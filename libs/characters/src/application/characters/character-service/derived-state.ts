@@ -1,62 +1,66 @@
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView
 } from '../../ports/characters.ports';
+import type { CharactersSystem } from '../../ports/characters-system-source.port';
+import type { CharactersCampaignContext } from '../../characters-context.types';
 import {
   mergeCharacterSummaryIntoDerivedCache,
   summarizeModuleSheet
 } from '../../../domain/character-summary';
-import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types';
+import type { RuntimeCharacterRecord } from '../../../domain/character.types';
+import type { CharacterServiceDeps } from './types';
 
 export type DerivedStateCompilerDeps = Pick<
   CharacterServiceDeps,
-  | 'advancementDerivedStateService'
-  | 'advancementDerivedStateLookup'
-  | 'ownedRuntimeCollections'
-  | 'system'
+  'advancementDerivedStateService' | 'ownedRuntimeCollections'
 >;
 
 /**
- * Compiles a character's advancement-derived state when the system enables it, and builds the
- * derived cache from it and the sheet summary.
+ * Compiles a character's advancement-derived state when the campaign's pinned module enables it,
+ * and builds the derived cache from it and the sheet summary.
  */
 export class DerivedStateCompiler {
   constructor(private readonly deps: DerivedStateCompilerDeps) {}
 
-  /** `null` when the system has no advancement-derived state. */
-  compileIfEnabled(input: {
-    characterId: string;
-    sheetVersion: number;
-    moduleSheet: Record<string, unknown>;
-    runtimeCollections?: DerivedRuntimeCollectionsView;
-  }): CompiledCharacterDerivedState | null {
-    if (!this.deps.advancementDerivedStateService) {
+  /** `null` when the campaign's module has no advancement-derived state. */
+  compileIfEnabled(
+    campaign: CharactersCampaignContext,
+    input: {
+      characterId: string;
+      sheetVersion: number;
+      moduleSheet: Record<string, unknown>;
+      runtimeCollections?: DerivedRuntimeCollectionsView;
+    }
+  ): CompiledCharacterDerivedState | null {
+    const service = this.deps.advancementDerivedStateService;
+
+    if (!service.isEnabled(campaign)) {
       return null;
     }
 
-    if (!this.deps.advancementDerivedStateLookup) {
+    if (!campaign.advancementDerivedStateLookup) {
       throw new Error(
         'advancementDerivedStateLookup is required when advancementDerivedStateService is configured'
       );
     }
 
-    return this.deps.advancementDerivedStateService.compile({
+    return service.compile(campaign, {
       characterId: input.characterId,
       sheetVersion: input.sheetVersion,
       moduleSheet: input.moduleSheet,
       runtimeCollections: input.runtimeCollections,
-      lookup: this.deps.advancementDerivedStateLookup
+      lookup: campaign.advancementDerivedStateLookup
     });
   }
 
-  /** The character's owned items and prepared powers; `undefined` without runtime collections. */
-  buildRuntimeCollectionsView(characterId: string): DerivedRuntimeCollectionsView | undefined {
-    const ownedRuntimeCollections = this.deps.ownedRuntimeCollections;
-
-    if (!ownedRuntimeCollections) {
-      return undefined;
-    }
-
+  /** The character's owned items and prepared powers. */
+  buildRuntimeCollectionsView(
+    campaign: CampaignContext,
+    characterId: string
+  ): DerivedRuntimeCollectionsView {
+    const { ownedRuntimeCollections } = this.deps;
     const owner = { kind: 'character' as const, id: characterId };
 
     return {
@@ -66,16 +70,17 @@ export class DerivedStateCompiler {
         ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
       })),
       preparedPowerRefs: ownedRuntimeCollections
-        .listPowerState(owner)
+        .listPowerState(campaign, owner)
         .prepared.map((prepared) => prepared.powerRef)
     };
   }
 
   mergeCompiledDerivedCache(
+    system: CharactersSystem,
     record: RuntimeCharacterRecord,
     compiled?: CompiledCharacterDerivedState | null
   ) {
-    const summary = summarizeModuleSheet(record, this.deps.system.character.mappings);
+    const summary = summarizeModuleSheet(record, system.character.mappings);
 
     return mergeCharacterSummaryIntoDerivedCache({
       derivedCache: compiled?.derivedCacheView ?? {},

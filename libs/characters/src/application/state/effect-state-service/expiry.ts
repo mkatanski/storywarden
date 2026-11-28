@@ -1,4 +1,4 @@
-import type { RuntimeSubjectEffectStateRow } from '../../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import type { RuntimeSubjectEffectStateRow } from '../../../domain/runtime-subject-state.types';
 import type { EffectDefinition } from '../../../domain/character-state.types';
 import { getEffectDefinition } from './definitions';
 import { parseEffectStateId, parseRuntimeDuration, parseRuntimeDurationJson } from './schemas';

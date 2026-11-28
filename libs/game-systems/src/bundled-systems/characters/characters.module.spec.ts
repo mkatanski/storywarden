@@ -1,0 +1,145 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Test, type TestingModule } from '@nestjs/testing';
+import { afterEach, describe, it, vi } from 'vitest';
+import { expect } from '@storywarden/shared/testing';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
+import { seedCampaign } from '@storywarden/core/testing';
+import {
+  AdvancementDerivedStateService,
+  CharacterService,
+  CharactersModule,
+  CombatantRemoval,
+  EncounterEntityRepository,
+  EntityInstantiationService,
+  OwnedRuntimeCollectionsService,
+  type OwnedRuntimeCollectionsLookup
+} from '@storywarden/characters';
+import { charactersCampaign, CharactersPortsModule } from '@storywarden/characters/testing';
+import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
+import { RegistryCharactersSystemSource } from '../../infrastructure/system-sources/registry-characters-system-source';
+import { createGameSystemRegistry } from '../../testing/providers';
+
+/** The combatant removal combat implements, recording each call and removing combatant `wolf`. */
+class RecordingCombatantRemoval extends CombatantRemoval {
+  readonly removed = vi.fn<(encounterId: string, subject: RuntimeSubjectRef) => string[]>(() => [
+    'wolf'
+  ]);
+
+  override removeSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[] {
+    return this.removed(encounterId, subject);
+  }
+}
+
+const tempDirs: string[] = [];
+const openModules: TestingModule[] = [];
+
+const exampleFantasy = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
+const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+
+afterEach(async () => {
+  await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
+
+  for (const dir of tempDirs.splice(0)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * `CharactersModule` on a database in a temp data directory, with its ports bound to the registry
+ * of the repository's `systems/`, the built-in advancement providers and a recording combatant
+ * removal, and a campaign pinned to `example-fantasy@0.2.0`.
+ */
+async function compileCharactersModule() {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-module-'));
+  tempDirs.push(dataDir);
+  const combatantRemoval = new RecordingCombatantRemoval();
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRootAsync({
+        useFactory: () => new DatabaseOptions(path.join(dataDir, 'game.sqlite'))
+      }),
+      CharactersModule,
+      CharactersPortsModule.forSpec({
+        systems: new RegistryCharactersSystemSource(createGameSystemRegistry()),
+        advancementProviders: new BuiltInAdvancementProviders(),
+        combatantRemoval
+      })
+    ]
+  }).compile();
+  openModules.push(moduleRef);
+  const campaignId = seedCampaign(moduleRef.get<GameDatabase>(GameDatabase).connection, {
+    name: 'Ashfall',
+    playMode: 'solo',
+    systemModuleId: exampleFantasy.systemModuleId,
+    systemModuleVersion: exampleFantasy.systemModuleVersion
+  });
+
+  return { moduleRef, campaignId, removeSubjectCombatants: combatantRemoval.removed };
+}
+
+describe('CharactersModule', () => {
+  it('enables the advancement service only for a module with the capability', async () => {
+    const { moduleRef, campaignId } = await compileCharactersModule();
+    const advancement = moduleRef.get(AdvancementDerivedStateService);
+
+    expect(advancement.isEnabled(charactersCampaign(campaignId, { system: exampleFantasy }))).toBe(
+      false
+    );
+    expect(advancement.isEnabled(charactersCampaign(campaignId, { system: dnd5eBasic }))).toBe(
+      true
+    );
+  });
+
+  it('checks item moves against the legality lookup only when one is given', async () => {
+    const moveShield = async (lookup?: OwnedRuntimeCollectionsLookup) => {
+      const { moduleRef, campaignId } = await compileCharactersModule();
+      const campaign = charactersCampaign(campaignId, { ownedRuntimeCollectionsLookup: lookup });
+      const ownedRuntimeCollections = moduleRef.get(OwnedRuntimeCollectionsService);
+      const { characterId } = moduleRef.get(CharacterService).importLibraryCharacter(campaign, {
+        templateId: 'apprentice-scout'
+      });
+      const item = ownedRuntimeCollections.grantItem({
+        owner: { kind: 'character', id: characterId },
+        itemRef: { kind: 'item', id: 'shield' },
+        quantity: 1
+      });
+
+      return () =>
+        ownedRuntimeCollections.setItemLocation(campaign, {
+          itemInstanceId: item.id,
+          location: 'equipped'
+        });
+    };
+
+    expect(await moveShield()).not.toThrow();
+    expect(await moveShield({ isItemAssignmentLegal: () => false })).toThrow(
+      'Illegal item assignment for item:shield at equipped'
+    );
+  });
+
+  it("removes an encounter entity's combatants through the combatant removal port", async () => {
+    const { moduleRef, removeSubjectCombatants } = await compileCharactersModule();
+    const entity = moduleRef.get<EncounterEntityRepository>(EncounterEntityRepository).create({
+      encounterId: 'enc_1',
+      blueprintRef: { kind: 'creature', id: 'wolf' },
+      displayName: 'Wolf',
+      summary: ['Beast'],
+      moduleState: {},
+      status: 'active'
+    });
+
+    expect(
+      moduleRef.get(EntityInstantiationService).remove({ entityId: entity.id, reasonCode: 'fled' })
+    ).toEqual({
+      entityId: entity.id,
+      removedCombatantIds: ['wolf']
+    });
+    expect(removeSubjectCombatants).toHaveBeenCalledWith('enc_1', {
+      kind: 'encounter_entity',
+      id: entity.id
+    });
+  });
+});

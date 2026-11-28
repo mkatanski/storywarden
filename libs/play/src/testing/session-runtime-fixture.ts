@@ -49,8 +49,7 @@ export async function createSessionFixture(
       systemModuleId,
       systemModuleVersion,
       builtInAdvancementProviders
-    ),
-    advancementProviders: builtInAdvancementProviders
+    )
   });
 
   return { storage, campaignId, turn, campaignScope };
@@ -59,19 +58,15 @@ export async function createSessionFixture(
 export type SessionFixture = Awaited<ReturnType<typeof createSessionFixture>>;
 
 /** Imports a scoped character and a copy pinned to an older module version, both without resources. */
-export function seedCharactersNeedingReconciliation({
-  storage,
-  campaignId,
-  campaignScope
-}: SessionFixture) {
-  const { characterId } = campaignScope.actors.characterService.importLibraryCharacter({
-    campaignId,
+export function seedCharactersNeedingReconciliation({ storage, campaignScope }: SessionFixture) {
+  const { characterService, characters, runtimeSubjectResources } = storage.characters;
+  const { characterId } = characterService.importLibraryCharacter(campaignScope.campaignContext, {
     templateId: 'apprentice-scout'
   });
-  const imported = defined(storage.actors.characters.get(characterId));
+  const imported = defined(characters.get(characterId));
 
-  storage.actors.runtimeSubjectResources.deleteBySubject({ kind: 'character', id: characterId });
-  storage.actors.characters.upsert({
+  runtimeSubjectResources.deleteBySubject({ kind: 'character', id: characterId });
+  characters.upsert({
     ...imported,
     id: 'pc-old',
     systemModuleVersion: '0.1.0'

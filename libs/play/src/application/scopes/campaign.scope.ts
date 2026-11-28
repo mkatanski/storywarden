@@ -1,9 +1,8 @@
-import {
-  ActorsCampaignModule,
-  type AdvancementDerivedStateLookup,
-  type AdvancementDerivedStateProviderRegistry,
-  type OwnedRuntimeCollectionsLookup,
-  type SuggestCharacterCreation
+import type {
+  AdvancementDerivedStateLookup,
+  CharactersCampaignContext,
+  OwnedRuntimeCollectionsLookup,
+  SuggestCharacterCreation
 } from '@storywarden/characters';
 import type { LoadedSystemModule } from '@storywarden/game-systems';
 import { NarrativeCampaignModule } from '@storywarden/narrative';
@@ -21,26 +20,26 @@ export type CampaignCoordinates = {
 export type CampaignScopeInput = {
   campaign: CampaignCoordinates;
   system: LoadedSystemModule;
-  /** The registry the derived-state service resolves the system's advancement provider in. */
-  advancementProviders: AdvancementDerivedStateProviderRegistry;
   advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
   ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
   generateCharacterSuggestion?: SuggestCharacterCreation;
 };
 
 /**
- * The campaign scope: the app scope it was built on, its inputs, the rules pack built from the
- * pinned module, and the campaign-scope module of each domain. Everything here needs only a
- * campaign and its pinned system module; onboarding uses this level directly, before the campaign
- * has a session.
+ * The campaign scope: the app scope it was built on, its inputs, the campaign's context as the
+ * character services take it, the rules pack built from the pinned module, and the campaign-scope
+ * module of each library that is not a Nest module yet. Everything here needs only a campaign and
+ * its pinned system module; onboarding uses this level directly, before the campaign has a
+ * session.
  */
 export class CampaignScope {
   readonly appScope: AppScope;
   readonly campaign: CampaignCoordinates;
   readonly system: LoadedSystemModule;
-  readonly advancementDerivedStateLookup: AdvancementDerivedStateLookup | undefined;
+  /** The campaign, its pin and the lookups its caller supplies, for every characters call. */
+  readonly campaignContext: CharactersCampaignContext;
+  readonly generateCharacterSuggestion: SuggestCharacterCreation | undefined;
   readonly rulesPack: RulesPack;
-  readonly actors: ActorsCampaignModule;
   readonly narrative: NarrativeCampaignModule;
   readonly resolution: ResolutionCampaignModule;
 
@@ -54,30 +53,27 @@ export class CampaignScope {
     this.appScope = appScope;
     this.campaign = campaign;
     this.system = system;
-    this.advancementDerivedStateLookup = input.advancementDerivedStateLookup;
-    this.rulesPack = createRulesPackFromModule(system);
-    this.actors = new ActorsCampaignModule({
-      scope: {
-        campaign,
-        system,
-        rulesPackId: this.rulesPack.id,
-        dataDir: appScope.dataDir,
-        transaction: appScope.transaction,
-        advancementProviders: input.advancementProviders,
-        advancementDerivedStateLookup: input.advancementDerivedStateLookup,
-        ownedRuntimeCollectionsLookup: input.ownedRuntimeCollectionsLookup,
-        generateCharacterSuggestion: input.generateCharacterSuggestion
+    this.campaignContext = {
+      campaignId: campaign.id,
+      system: {
+        systemModuleId: campaign.systemModuleId,
+        systemModuleVersion: campaign.systemModuleVersion
       },
-      actors: appScope.actors,
-      rules: appScope.rules,
-      combatantRemoval: appScope.cadence.combatantRemover
-    });
+      advancementDerivedStateLookup: input.advancementDerivedStateLookup,
+      ownedRuntimeCollectionsLookup: input.ownedRuntimeCollectionsLookup
+    };
+    this.generateCharacterSuggestion = input.generateCharacterSuggestion;
+    this.rulesPack = createRulesPackFromModule(system);
     this.narrative = new NarrativeCampaignModule({
       scope: { campaignId: campaign.id, system },
       narrative: appScope.narrative,
-      actors: appScope.actors,
+      characters: appScope.characters.characters,
       campaign: appScope.campaign
     });
-    this.resolution = new ResolutionCampaignModule(system, this.actors);
+    this.resolution = new ResolutionCampaignModule(
+      this.campaignContext,
+      system,
+      appScope.characters.subjectSheets
+    );
   }
 }

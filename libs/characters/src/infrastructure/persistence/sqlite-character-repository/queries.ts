@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { CharacterSummary } from '../../../domain/character.types';
+import type {
+  CharacterIdRow,
+  CharacterSummary,
+  StoredRuntimeCharacter
+} from '../../../domain/character.types';
 import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
 import {
   hydrateRuntimeCharacter,
@@ -7,14 +11,10 @@ import {
   runtimeCharacterSummaryRowSchema,
   summarizeRuntimeRow,
   type RuntimeCharacterRow,
-  type RuntimeCharacterSummaryRow,
-  type StoredRuntimeCharacter
+  type RuntimeCharacterSummaryRow
 } from './rows';
 
-const characterIdRowSchema = z.object({ id: z.string() });
-
-/** One runtime character's id, as `listIdsByCampaign` returns it. */
-export type CharacterIdRow = z.infer<typeof characterIdRowSchema>;
+const characterIdRowSchema = z.object({ id: z.string() }) satisfies z.ZodType<CharacterIdRow>;
 
 /** Runtime character reads, prepared once. */
 export class CharacterQueries {

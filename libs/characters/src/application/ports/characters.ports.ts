@@ -1,16 +1,17 @@
 import type { z } from 'zod';
-import type { PackScopedRef, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { PackScopedRef } from '@storywarden/shared/domain';
 import type {
   AdvancementDerivedActorStateConfig,
   AdvancementState,
   DerivedOutputDocument
 } from '../../domain/advancement.types';
-import type {
-  CharacterServiceDeps,
-  RuntimeCharacterRecord
-} from '../characters/character-service/types';
+import type { RuntimeCharacterRecord } from '../../domain/character.types';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
-import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
+
+// The contracts of the characters context that no Nest provider is injected as: the system
+// shape the advancement checks read, the legality rules a caller supplies, and the
+// advancement-derived-state provider contract. The ports that providers inject sit in their own
+// `*.port.ts` and `*.repository.ts` files next to this one.
 
 /** A system module's `advancement_derived_actor_state` capability, as the module loader resolves it. */
 export interface AdvancementDerivedActorStateContract {
@@ -21,38 +22,14 @@ export interface AdvancementDerivedActorStateContract {
 
 /**
  * The parts of a loaded system module that the advancement-derived-state service and
- * `assertAdvancementDerivedStateLookupConfigured` read. The game-system domain imports actors, so
- * actors owns this port: a loaded module matches it by shape, and the actors domain does not
- * depend on the module loader's types.
+ * `assertAdvancementDerivedStateLookupConfigured` read. game-systems imports characters, so
+ * characters owns this shape: a loaded module matches it, and characters does not depend on the
+ * module loader's types.
  */
 export interface AdvancementDerivedStateSystem {
   id?: string;
   version?: string;
   advancementDerivedActorState?: AdvancementDerivedActorStateContract;
-}
-
-/**
- * The parts of a loaded system module that the actors campaign module reads: its resource and
- * effect definitions, its character contract and templates, and its advancement capability. A
- * loaded module matches it by shape, as with `AdvancementDerivedStateSystem`.
- */
-export interface ActorsSystem extends AdvancementDerivedStateSystem {
-  id: string;
-  version: string;
-  resources: ResourcesDocument;
-  effects: EffectsDocument;
-  character: CharacterServiceDeps['system']['character'] & { creationPath: string };
-  templates?: CharacterServiceDeps['system']['templates'];
-}
-
-/**
- * Removes a subject's combatants from an encounter, for an encounter entity that leaves it.
- * Combatants are cadence state and cadence imports actors, so actors owns this port and cadence's
- * `CombatantRemover` implements it.
- */
-export interface CombatantRemoval {
-  /** Removes the subject's combatants from the encounter and returns their ids. */
-  removeSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[];
 }
 
 /**

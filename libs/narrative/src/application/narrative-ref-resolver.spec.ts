@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository } from '@storywarden/campaigns/testing';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import { SqliteNarrativeRefRepository } from '../infrastructure/persistence/sqlite-narrative-ref.repository';
@@ -10,7 +11,7 @@ function seedResolverHarness() {
   runMigrations(db);
 
   const campaigns = new SqliteCampaignRepository(db);
-  const characters = new SqliteCharacterRepository(db);
+  const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
   const narrativeRefs = new SqliteNarrativeRefRepository(db);
 
   const campaignId = campaigns.create({

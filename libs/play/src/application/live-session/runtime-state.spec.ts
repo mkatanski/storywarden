@@ -19,7 +19,7 @@ import {
   SqliteRuntimeSubjectEffectRepository,
   SqliteRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, gameDatabaseOn } from '@storywarden/core/testing';
 import {
   createCapabilityEnabledSystem,
   createSpellGrantLookup
@@ -251,9 +251,10 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
-    const characters = new SqliteCharacterRepository(db);
+    const characters = new SqliteCharacterRepository(database);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
@@ -410,10 +411,11 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
-    const characters = new SqliteCharacterRepository(db);
-    const derivedState = new SqliteCharacterDerivedStateRepository(db);
+    const characters = new SqliteCharacterRepository(database);
+    const derivedState = new SqliteCharacterDerivedStateRepository(database);
     const campaignId = 'campaign-dnd-owned-refresh';
     const characterId = 'pc_cleric_1';
 
@@ -556,14 +558,15 @@ describe('createLiveSession', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const characters = new SqliteCharacterRepository(db);
-    const derivedState = new SqliteCharacterDerivedStateRepository(db);
-    const entities = new SqliteEncounterEntityRepository(db);
-    const resources = new SqliteRuntimeSubjectResourceRepository(db);
-    const effects = new SqliteRuntimeSubjectEffectRepository(db);
+    const characters = new SqliteCharacterRepository(database);
+    const derivedState = new SqliteCharacterDerivedStateRepository(database);
+    const entities = new SqliteEncounterEntityRepository(database);
+    const resources = new SqliteRuntimeSubjectResourceRepository(database);
+    const effects = new SqliteRuntimeSubjectEffectRepository(database);
     const campaignId = 'campaign-derived-state';
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);

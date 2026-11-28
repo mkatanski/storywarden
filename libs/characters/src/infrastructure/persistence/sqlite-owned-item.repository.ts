@@ -1,11 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { Injectable } from '@nestjs/common';
+import { runtimeSubjectKindSchema, type RuntimeSubjectRef } from '@storywarden/shared/domain';
 import {
-  type PackScopedRef,
-  runtimeSubjectKindSchema,
-  type RuntimeSubjectRef
-} from '@storywarden/shared/domain';
-import {
+  GameDatabase,
   type GameDb,
   parseJsonColumn,
   prepareRowQuery,
@@ -13,9 +11,13 @@ import {
 } from '@storywarden/core/database';
 import {
   ownedItemLocationValues,
-  type OwnedItemInstance,
-  type OwnedItemLocation
+  type OwnedItemInstance
 } from '../../domain/owned-collection.types';
+import {
+  OwnedItemRepository,
+  type CreateOwnedItemInput,
+  type UpdateOwnedItemLocationInput
+} from '../../application/ports/owned-item.repository';
 
 const ownedItemRowSchema = z.object({
   id: z.string(),
@@ -35,33 +37,6 @@ type OwnedItemSqlRow = z.infer<typeof ownedItemRowSchema>;
 
 // Module state belongs to the system module, so only "a JSON object" is checked here.
 const storedModuleStateSchema = z.record(z.string(), z.unknown());
-
-export type CreateOwnedItemInput = {
-  id?: string;
-  owner: RuntimeSubjectRef;
-  itemRef: PackScopedRef;
-  quantity: number;
-  location: OwnedItemLocation;
-  assignmentKey?: string;
-  moduleState?: Record<string, unknown>;
-};
-
-export type UpdateOwnedItemLocationInput = {
-  id: string;
-  location: OwnedItemLocation;
-  assignmentKey?: string;
-};
-
-/** The item instances each runtime subject owns, with where each one is carried, equipped or assigned. */
-export interface OwnedItemRepository {
-  /** Inserts the item under `id`, or a new id, and returns the stored row. */
-  create(input: CreateOwnedItemInput): OwnedItemInstance;
-  get(id: string): OwnedItemInstance | null;
-  /** Oldest first. */
-  listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[];
-  /** Moves the item. A carried item keeps no assignment key. Returns `null` for an unknown id. */
-  updateLocation(input: UpdateOwnedItemLocationInput): OwnedItemInstance | null;
-}
 
 function hydrateOwnedItem(row: OwnedItemSqlRow): OwnedItemInstance {
   return {
@@ -86,12 +61,17 @@ function hydrateOwnedItem(row: OwnedItemSqlRow): OwnedItemInstance {
   };
 }
 
-export class SqliteOwnedItemRepository implements OwnedItemRepository {
+/** The owned item instances in `owned_item_instances`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqliteOwnedItemRepository extends OwnedItemRepository {
+  private readonly db: GameDb;
   private readonly selectById: RowQuery<OwnedItemSqlRow>;
   private readonly selectByOwner: RowQuery<OwnedItemSqlRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectById = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectById = prepareRowQuery(this.db, {
       label: 'owned item',
       row: ownedItemRowSchema,
       sql: `SELECT
@@ -109,7 +89,7 @@ export class SqliteOwnedItemRepository implements OwnedItemRepository {
            FROM owned_item_instances
            WHERE id = ?`
     });
-    this.selectByOwner = prepareRowQuery(db, {
+    this.selectByOwner = prepareRowQuery(this.db, {
       label: 'owned item',
       row: ownedItemRowSchema,
       sql: `SELECT
@@ -130,7 +110,7 @@ export class SqliteOwnedItemRepository implements OwnedItemRepository {
     });
   }
 
-  create(input: CreateOwnedItemInput): OwnedItemInstance {
+  override create(input: CreateOwnedItemInput): OwnedItemInstance {
     const id = input.id ?? randomUUID();
     this.db
       .prepare(
@@ -167,17 +147,17 @@ export class SqliteOwnedItemRepository implements OwnedItemRepository {
     return row;
   }
 
-  get(id: string): OwnedItemInstance | null {
+  override get(id: string): OwnedItemInstance | null {
     const row = this.selectById.get(id);
 
     return row ? hydrateOwnedItem(row) : null;
   }
 
-  listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[] {
+  override listByOwner(owner: RuntimeSubjectRef): OwnedItemInstance[] {
     return this.selectByOwner.all(owner.kind, owner.id).map(hydrateOwnedItem);
   }
 
-  updateLocation(input: UpdateOwnedItemLocationInput): OwnedItemInstance | null {
+  override updateLocation(input: UpdateOwnedItemLocationInput): OwnedItemInstance | null {
     this.db
       .prepare(
         `UPDATE owned_item_instances

@@ -1,7 +1,8 @@
 import * as z from 'zod';
 import { promiseTry } from '@storywarden/shared/util';
 import type { EntityInstantiationService } from '../../application/encounter-entities/entity-instantiation.service';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { SessionContext } from '@storywarden/shared/domain';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import {
   nonEmptyStringInputSchema,
@@ -41,15 +42,15 @@ const removeEncounterEntityOutput = z.object({
 });
 
 /**
- * What the encounter entity tools use: the session's event log and turn metadata, the transaction
+ * What the encounter entity tools use: the session of each call, the event log, the transaction
  * runner, and the service that instantiates and removes encounter entities.
  */
 export type EncounterEntityToolsDeps = {
-  sessionId: string;
+  /** The session the tools serve, with the turn in progress at the moment of the call. */
+  session: () => SessionContext;
   transaction: TransactionRunner;
   eventLog: Pick<EventLogRepository, 'append'>;
-  getEventMetadata: () => EventMetadata | undefined;
-  /** Removal also removes the entity's combatants, through the actors' combatant removal port. */
+  /** Removal also removes the entity's combatants, through the combatant removal port. */
   entityInstantiation: Pick<EntityInstantiationService, 'instantiate' | 'remove'>;
 };
 
@@ -73,8 +74,8 @@ export class EncounterEntityTools {
   > {
     return promiseTry(() =>
       this.deps.transaction.run(() => {
-        const metadata = this.deps.getEventMetadata();
-        const { entity } = this.deps.entityInstantiation.instantiate({
+        const session = this.deps.session();
+        const { entity } = this.deps.entityInstantiation.instantiate(session, {
           encounterId,
           blueprintRef,
           ...(displayNameOverride ? { displayNameOverride } : {}),
@@ -82,7 +83,7 @@ export class EncounterEntityTools {
         });
 
         this.deps.eventLog.append(
-          this.deps.sessionId,
+          session.sessionId,
           'encounter_entity_instantiated',
           {
             entityId: entity.id,
@@ -93,7 +94,7 @@ export class EncounterEntityTools {
             ...(entity.sideKey ? { sideKey: entity.sideKey } : {})
           },
           'public',
-          metadata
+          session.turn
         );
 
         return entity;
@@ -116,15 +117,15 @@ export class EncounterEntityTools {
   > {
     return promiseTry(() =>
       this.deps.transaction.run(() => {
-        const metadata = this.deps.getEventMetadata();
+        const session = this.deps.session();
         const result = this.deps.entityInstantiation.remove({ entityId, reasonCode });
 
         this.deps.eventLog.append(
-          this.deps.sessionId,
+          session.sessionId,
           'encounter_entity_removed',
           { ...result, reasonCode },
           'public',
-          metadata
+          session.turn
         );
 
         return result;

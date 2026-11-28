@@ -1,11 +1,17 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { seedCampaign } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { EffectStateService } from './effect-state.service';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { EffectDefinition } from '../../domain/character-state.types';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
+
+/** The campaign the calls name; the service reads only its pin, `example-fantasy@0.2.0`. */
+const campaign = charactersCampaign('campaign-1');
 
 const characterSubject: RuntimeSubjectRef = {
   kind: 'character',
@@ -16,7 +22,8 @@ function seedService() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const characters = new SqliteCharacterRepository(db);
+  const database = gameDatabaseOn(db);
+  const characters = new SqliteCharacterRepository(database);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -39,8 +46,8 @@ function seedService() {
     derivedCache: {}
   });
 
-  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
-  const service = new EffectStateService(effectRepo, [
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
+  const effects: EffectDefinition[] = [
     {
       id: 'watchful_focus',
       visibility: 'public',
@@ -90,7 +97,11 @@ function seedService() {
         kind: 'indefinite'
       }
     }
-  ]);
+  ];
+  const service = new EffectStateService(
+    effectRepo,
+    new StaticCharactersSystemSource(charactersSystem({ effects: { effects } }))
+  );
 
   return { service, effectRepo };
 }
@@ -99,7 +110,7 @@ describe('EffectStateService', () => {
   it('applies an effect and stores runtime duration state', () => {
     const { service, effectRepo } = seedService();
 
-    const result = service.applyEffect({
+    const result = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: '  ability_used  ',
@@ -136,13 +147,13 @@ describe('EffectStateService', () => {
   it('supersedes an active effect in a shared exclusive slot when configured', () => {
     const { service, effectRepo } = seedService();
 
-    const first = service.applyEffect({
+    const first = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'first_apply'
     });
 
-    const second = service.applyEffect({
+    const second = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'second_apply'
@@ -161,14 +172,14 @@ describe('EffectStateService', () => {
   it('rejects an exclusive slot conflict when configured to reject', () => {
     const { service } = seedService();
 
-    service.applyEffect({
+    service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'warded_focus',
       reasonCode: 'first_apply'
     });
 
     expect(() =>
-      service.applyEffect({
+      service.applyEffect(campaign, {
         subject: characterSubject,
         effectId: 'warded_focus',
         reasonCode: 'second_apply'
@@ -183,7 +194,7 @@ describe('EffectStateService', () => {
       id: 'wolf_1'
     };
 
-    const result = service.applyEffect({
+    const result = service.applyEffect(campaign, {
       subject,
       effectId: 'brief_haste',
       reasonCode: 'trap_triggered'
@@ -195,22 +206,22 @@ describe('EffectStateService', () => {
   it('evaluates effect expiry from explicit progression contexts', () => {
     const { service, effectRepo } = seedService();
 
-    const timeLimited = service.applyEffect({
+    const timeLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply_time'
     });
-    const stepLimited = service.applyEffect({
+    const stepLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
-    const recoveryLimited = service.applyEffect({
+    const recoveryLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'lingering_silence',
       reasonCode: 'apply_recovery'
     });
-    const indefinite = service.applyEffect({
+    const indefinite = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'enduring_aura',
       reasonCode: 'apply_indefinite'
@@ -326,14 +337,14 @@ describe('EffectStateService', () => {
   it('rejects malformed duration updates', () => {
     const { service, effectRepo } = seedService();
 
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [],
         durationUpdates: [
           {
@@ -350,7 +361,7 @@ describe('EffectStateService', () => {
     ).toThrow(/Invalid runtime duration/);
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [],
         durationUpdates: [
           {
@@ -411,14 +422,14 @@ describe('EffectStateService', () => {
     'rejects duration updates inconsistent with module-owned duration rules for $effectId',
     ({ effectId, invalidDuration }) => {
       const { service, effectRepo } = seedService();
-      const applied = service.applyEffect({
+      const applied = service.applyEffect(campaign, {
         subject: characterSubject,
         effectId,
         reasonCode: 'apply'
       });
 
       expect(() =>
-        service.expireEffects({
+        service.expireEffects(campaign, {
           effectStateIds: [],
           durationUpdates: [
             {
@@ -438,19 +449,19 @@ describe('EffectStateService', () => {
 
   it('does not partially persist earlier duration updates when a later update violates duration rules', () => {
     const { service, effectRepo } = seedService();
-    const stepLimited = service.applyEffect({
+    const stepLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
-    const recoveryLimited = service.applyEffect({
+    const recoveryLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'lingering_silence',
       reasonCode: 'apply_recovery'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [],
         durationUpdates: [
           {
@@ -492,14 +503,14 @@ describe('EffectStateService', () => {
 
   it('rejects duplicate duration updates for the same effect state without persisting any change', () => {
     const { service, effectRepo } = seedService();
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [],
         durationUpdates: [
           {
@@ -535,14 +546,14 @@ describe('EffectStateService', () => {
 
   it('rejects duplicate duration updates before validating a later duplicate duration payload', () => {
     const { service, effectRepo } = seedService();
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [],
         durationUpdates: [
           {
@@ -578,19 +589,19 @@ describe('EffectStateService', () => {
 
   it('rejects countdown duration updates that increase remaining time', () => {
     const { service, effectRepo } = seedService();
-    const stepLimited = service.applyEffect({
+    const stepLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_step'
     });
-    const timeLimited = service.applyEffect({
+    const timeLimited = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply_time'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [],
         durationUpdates: [
           {
@@ -635,14 +646,14 @@ describe('EffectStateService', () => {
   it('does not partially persist earlier updates when a later target is invalid', () => {
     const { service, effectRepo } = seedService();
 
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: ['missing_effect_state'],
         durationUpdates: [
           {
@@ -671,13 +682,13 @@ describe('EffectStateService', () => {
   it('dedupes expired effect ids when duplicate targets are provided', () => {
     const { service, effectRepo } = seedService();
 
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
 
-    const result = service.expireEffects({
+    const result = service.expireEffects(campaign, {
       effectStateIds: [applied.effectStateId, applied.effectStateId],
       durationUpdates: [],
       reasonCode: 'expire'
@@ -692,14 +703,14 @@ describe('EffectStateService', () => {
   it('rejects overlapping expire targets and duration updates before mutating state', () => {
     const { service, effectRepo } = seedService();
 
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
     });
 
     expect(() =>
-      service.expireEffects({
+      service.expireEffects(campaign, {
         effectStateIds: [applied.effectStateId],
         durationUpdates: [
           {
@@ -728,7 +739,7 @@ describe('EffectStateService', () => {
   it('removes an active effect and expires listed effects deterministically', () => {
     const { service, effectRepo } = seedService();
 
-    const applied = service.applyEffect({
+    const applied = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply'
@@ -752,18 +763,18 @@ describe('EffectStateService', () => {
       endedAt: expect.any(String)
     });
 
-    const expiring = service.applyEffect({
+    const expiring = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'brief_haste',
       reasonCode: 'apply_expire'
     });
-    const durationUpdated = service.applyEffect({
+    const durationUpdated = service.applyEffect(campaign, {
       subject: characterSubject,
       effectId: 'watchful_focus',
       reasonCode: 'apply_duration'
     });
 
-    const expired = service.expireEffects({
+    const expired = service.expireEffects(campaign, {
       effectStateIds: [expiring.effectStateId],
       durationUpdates: [
         {
@@ -816,7 +827,7 @@ describe('EffectStateService', () => {
     const { service } = seedService();
 
     expect(() =>
-      service.applyEffect({
+      service.applyEffect(campaign, {
         subject: characterSubject,
         effectId: 'missing_effect',
         reasonCode: 'apply'

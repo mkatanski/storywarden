@@ -3,6 +3,7 @@ import {
   type CharacterStateReconciliation,
   type OwnedRuntimeCollectionsService
 } from '@storywarden/characters';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type { SessionScope } from '../scopes';
 
 function reconciliationChanged(reconciliation: CharacterStateReconciliation) {
@@ -19,6 +20,7 @@ function buildRuntimeCollectionsView(
     OwnedRuntimeCollectionsService,
     'listOwnedItems' | 'listPowerState'
   >,
+  campaign: CampaignContext,
   characterId: string
 ) {
   const owner = { kind: 'character' as const, id: characterId };
@@ -30,7 +32,7 @@ function buildRuntimeCollectionsView(
       ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
     })),
     preparedPowerRefs: ownedRuntimeCollections
-      .listPowerState(owner)
+      .listPowerState(campaign, owner)
       .prepared.map((prepared) => prepared.powerRef)
   };
 }
@@ -43,31 +45,32 @@ function buildRuntimeCollectionsView(
  */
 export function runSessionStartup(sessionScope: SessionScope): void {
   const { campaignScope } = sessionScope;
-  const { appScope, system, actors } = campaignScope;
-  const { reconciliationRecorder } = sessionScope.actors;
+  const { appScope, system, campaignContext: campaign } = campaignScope;
+  const { characters } = appScope;
 
   appScope.rules.indexPack(campaignScope.rulesPack);
 
   appScope.transaction.run(() => {
-    for (const character of actors.characterScope.list()) {
+    for (const character of characters.characterScope.list(campaign)) {
       const repaired = rebuildCharacterDerivedStateIfStale({
+        campaign,
         character,
-        advancementDerivedStateService: actors.advancementDerivedStateService,
-        advancementDerivedStateLookup: campaignScope.advancementDerivedStateLookup,
+        advancementDerivedStateService: characters.advancementDerivedStateService,
         runtimeCollections: buildRuntimeCollectionsView(
-          actors.ownedRuntimeCollections,
+          characters.ownedRuntimeCollections,
+          campaign,
           character.id
         ),
-        characterRepo: appScope.actors.characters,
+        characterRepo: characters.characters,
         mappings: system.character.mappings
       });
-      const reconciliation = actors.projectionService.reconcileCharacterState({
+      const reconciliation = characters.projectionService.reconcileCharacterState(campaign, {
         character: repaired.character,
         trigger: 'startup'
       });
 
       if (reconciliationChanged(reconciliation)) {
-        reconciliationRecorder.record({
+        characters.reconciliationRecorder.record(sessionScope.sessionContext(), {
           characterId: character.id,
           reconciliation
         });

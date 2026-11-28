@@ -1,4 +1,5 @@
 import { describe, it, vi } from 'vitest';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { EncounterEntityTools, type EncounterEntityToolsDeps } from './encounter-entity.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
@@ -6,10 +7,10 @@ import { seedRuntimeState } from '../../testing/seed-runtime-state';
 
 type InstantiateInput = Parameters<
   EncounterEntityToolsDeps['entityInstantiation']['instantiate']
->[0];
+>[1];
 
 function createEntityInstantiation() {
-  const instantiate = vi.fn((input: InstantiateInput) => ({
+  const instantiate = vi.fn((_campaign: CampaignContext, input: InstantiateInput) => ({
     entity: {
       id: 'wolf_1',
       encounterId: input.encounterId,
@@ -40,10 +41,9 @@ function setup(
 ) {
   const seed = seedRuntimeState();
   const tools = new EncounterEntityTools({
-    sessionId: seed.sessionId,
+    session: () => seed.session,
     transaction: seed.transaction,
     eventLog: seed.eventLog,
-    getEventMetadata: () => undefined,
     entityInstantiation
   });
 
@@ -62,7 +62,7 @@ describe('encounter entity tools', () => {
 
   it('records encounter entity instantiation and removal through the runtime event log', async () => {
     const entityInstantiation = createEntityInstantiation();
-    const { registry, eventLog, sessionId } = setup(entityInstantiation);
+    const { registry, eventLog, sessionId, session } = setup(entityInstantiation);
 
     await expect(
       registry.execute('instantiate_encounter_entity', {
@@ -87,7 +87,7 @@ describe('encounter entity tools', () => {
       registry.execute('remove_encounter_entity', { entityId: ' wolf_1 ', reasonCode: ' fled ' })
     ).resolves.toEqual({ entityId: 'wolf_1', removedCombatantIds: ['wolf_1'] });
 
-    expect(entityInstantiation.instantiate).toHaveBeenCalledWith({
+    expect(entityInstantiation.instantiate).toHaveBeenCalledWith(session, {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },
       displayNameOverride: 'Hungry Wolf',
@@ -118,14 +118,14 @@ describe('encounter entity tools', () => {
 
   it('omits absent optional fields from the instantiation request', async () => {
     const entityInstantiation = createEntityInstantiation();
-    const { registry } = setup(entityInstantiation);
+    const { registry, session } = setup(entityInstantiation);
 
     await registry.execute('instantiate_encounter_entity', {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' }
     });
 
-    expect(entityInstantiation.instantiate).toHaveBeenCalledWith({
+    expect(entityInstantiation.instantiate).toHaveBeenCalledWith(session, {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' }
     });

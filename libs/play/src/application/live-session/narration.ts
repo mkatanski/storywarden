@@ -47,7 +47,8 @@ export function createLiveNarration(setup: LiveSessionSetup): LiveNarration {
     sessions,
     eventLog,
     rules,
-    characterScope: campaignScope.actors.characterScope,
+    campaign: campaignScope.campaignContext,
+    characterScope: appScope.characters.characterScope,
     narrativeContextService: campaignScope.narrative.narrativeContextService,
     cadenceService: sessionScope.cadence.cadenceService,
     loadRuntimeResources

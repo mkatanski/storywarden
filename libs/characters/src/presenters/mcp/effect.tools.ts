@@ -2,7 +2,8 @@ import * as z from 'zod';
 import {
   mostRestrictiveVisibility,
   visibilitySchema,
-  type RuntimeSubjectRef
+  type RuntimeSubjectRef,
+  type SessionContext
 } from '@storywarden/shared/domain';
 import type {
   ApplyEffectResult,
@@ -12,8 +13,8 @@ import type {
   RuntimeDuration
 } from '../../application/state/effect-state.service';
 import type { CharacterScope } from '../../application/characters/character-scope';
-import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { RuntimeSubjectEffectRepository } from '../../application/ports/runtime-subject-effect.repository';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import {
@@ -162,16 +163,15 @@ function assertNoDuplicateDurationUpdates(durationUpdates: Array<{ effectStateId
 }
 
 /**
- * What the effect tools use: the campaign's character scope, the session's event log and
+ * What the effect tools use: the session of each call, the character scope, the event log and
  * transaction runner, the stored effect states, and the effect state service.
  */
 export type EffectToolsDeps = {
+  /** The session the tools serve, with the turn in progress at the moment of the call. */
+  session: () => SessionContext;
   characterScope: Pick<CharacterScope, 'require'>;
-  sessionId: string;
   transaction: TransactionRunner;
   eventLog: Pick<EventLogRepository, 'append'>;
-  /** Read on every append, so events carry the turn metadata current at that moment. */
-  getEventMetadata: () => EventMetadata | undefined;
   runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;
   effectStateService: Pick<
     EffectStateService,
@@ -219,14 +219,14 @@ export class EffectTools {
   }: z.output<typeof removeEffectInput>): Promise<z.output<typeof removeEffectResultSchema>> {
     return promiseTry(() =>
       this.deps.transaction.run(() => {
-        const metadata = this.deps.getEventMetadata();
-        const existingEffect = this.getScopedEffectState(effectStateId);
+        const session = this.deps.session();
+        const existingEffect = this.getScopedEffectState(session, effectStateId);
         const removed = this.deps.effectStateService.removeEffect({ effectStateId, reasonCode });
 
         appendEffectStateChangedEvent({
           eventLog: this.deps.eventLog,
-          metadata,
-          sessionId: this.deps.sessionId,
+          metadata: session.turn,
+          sessionId: session.sessionId,
           effectStateId: removed.effectStateId,
           subject: removed.subject,
           effectId: removed.effectId,
@@ -276,28 +276,28 @@ export class EffectTools {
       assertNoDuplicateDurationUpdates(durationUpdates);
 
       return this.deps.transaction.run(() => {
-        const metadata = this.deps.getEventMetadata();
+        const session = this.deps.session();
         const existingEffects = effectStateIds.map((effectStateId) =>
-          this.getScopedEffectState(effectStateId)
+          this.getScopedEffectState(session, effectStateId)
         );
         const existingEffectsById = new Map(
           existingEffects.map((effect) => [effect.id, effect] as const)
         );
         const scopedDurationUpdates = durationUpdates.map((durationUpdate) => ({
           ...durationUpdate,
-          effectStateId: this.getScopedEffectState(durationUpdate.effectStateId).id
+          effectStateId: this.getScopedEffectState(session, durationUpdate.effectStateId).id
         }));
         const visibilityEffects = Array.from(
           new Map(
             [
               ...existingEffects,
               ...scopedDurationUpdates.map((update) =>
-                this.getScopedEffectState(update.effectStateId)
+                this.getScopedEffectState(session, update.effectStateId)
               )
             ].map((effect) => [effect.id, effect] as const)
           ).values()
         );
-        const result = this.deps.effectStateService.expireEffects({
+        const result = this.deps.effectStateService.expireEffects(session, {
           effectStateIds,
           durationUpdates: scopedDurationUpdates,
           reasonCode
@@ -313,7 +313,7 @@ export class EffectTools {
         });
 
         this.deps.eventLog.append(
-          this.deps.sessionId,
+          session.sessionId,
           'effects_expired',
           {
             expiredEffectIds: result.expiredEffectIds,
@@ -329,7 +329,7 @@ export class EffectTools {
             }))
           },
           mostRestrictiveVisibility(visibilityEffects.map((effect) => effect.visibility)),
-          metadata
+          session.turn
         );
 
         return result;
@@ -337,14 +337,14 @@ export class EffectTools {
     });
   }
 
-  private getScopedEffectState(effectStateId: string) {
+  private getScopedEffectState(session: SessionContext, effectStateId: string) {
     const effect = this.deps.runtimeSubjectEffects.get(effectStateId);
 
     if (!effect) {
       throw new Error(`Effect state not found: ${effectStateId}`);
     }
 
-    assertScopedSubject(this.deps.characterScope, effect.subject);
+    assertScopedSubject(this.deps.characterScope, session, effect.subject);
     return effect;
   }
 
@@ -355,19 +355,20 @@ export class EffectTools {
     state?: Record<string, unknown>;
   }): ApplyEffectResult {
     const { subject, effectId, reasonCode, state } = input;
-    const metadata = this.deps.getEventMetadata();
+    const session = this.deps.session();
+    const metadata = session.turn;
 
-    assertScopedSubject(this.deps.characterScope, subject);
+    assertScopedSubject(this.deps.characterScope, session, subject);
 
-    const result = this.deps.effectStateService.applyEffect({
+    const result = this.deps.effectStateService.applyEffect(session, {
       subject,
       effectId,
       reasonCode,
       ...(state ? { state } : {})
     });
-    const appliedEffect = this.getScopedEffectState(result.effectStateId);
+    const appliedEffect = this.getScopedEffectState(session, result.effectStateId);
     const supersededEffect = result.supersededEffectStateId
-      ? this.getScopedEffectState(result.supersededEffectStateId)
+      ? this.getScopedEffectState(session, result.supersededEffectStateId)
       : null;
     const supersessionVisibility = supersededEffect
       ? mostRestrictiveVisibility([supersededEffect.visibility, result.visibility])
@@ -377,7 +378,7 @@ export class EffectTools {
       appendEffectStateChangedEvent({
         eventLog: this.deps.eventLog,
         metadata,
-        sessionId: this.deps.sessionId,
+        sessionId: session.sessionId,
         effectStateId: supersededEffect.id,
         subject: supersededEffect.subject,
         effectId: supersededEffect.effectId,
@@ -395,7 +396,7 @@ export class EffectTools {
     appendEffectStateChangedEvent({
       eventLog: this.deps.eventLog,
       metadata,
-      sessionId: this.deps.sessionId,
+      sessionId: session.sessionId,
       effectStateId: result.effectStateId,
       subject: result.subject,
       effectId: result.effectId,
@@ -418,7 +419,7 @@ export class EffectTools {
     subject: RuntimeSubjectRef;
     context: EffectExpiryContext;
   }): EffectExpiryEvaluation {
-    assertScopedSubject(this.deps.characterScope, input.subject);
+    assertScopedSubject(this.deps.characterScope, this.deps.session(), input.subject);
 
     return this.deps.effectStateService.evaluateEffectExpiry(input);
   }

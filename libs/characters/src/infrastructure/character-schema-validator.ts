@@ -6,7 +6,7 @@ import {
   formatJsonSchemaErrors,
   type JsonSchemaValidator
 } from '@storywarden/shared/util';
-import type { RuntimeCharacter } from '../domain/character.types';
+import type { CharacterSheetValidator } from '../application/ports/character-schemas.port';
 
 function pointerRelation(left: string, right: string) {
   if (!left || !right) {
@@ -32,7 +32,7 @@ function isPendingError(error: ErrorObject, pendingTargets: string[]) {
 }
 
 /** Checks module sheets against a system module's character schema. */
-export class CharacterSchemaValidator {
+export class CharacterSchemaValidator implements CharacterSheetValidator {
   private readonly validateSheet: JsonSchemaValidator;
 
   /** `schema` is the parsed schema document; it is compiled here. */
@@ -40,9 +40,9 @@ export class CharacterSchemaValidator {
     this.validateSheet = compileJsonSchema(schema);
   }
 
-  validate(sheet: unknown): RuntimeCharacter['moduleSheet'] {
+  validate(sheet: unknown): Record<string, unknown> {
     if (this.validateSheet(sheet)) {
-      return sheet as RuntimeCharacter['moduleSheet'];
+      return sheet as Record<string, unknown>;
     }
 
     throw new Error(

@@ -72,7 +72,7 @@ function onlyCampaignId(storywarden: Storywarden): string {
 }
 
 function onlyCharacterId(storage: Storage, campaignId: string): string {
-  return only(storage.actors.characters.listSummaries(campaignId), 'character').id;
+  return only(storage.characters.characters.listSummaries(campaignId), 'character').id;
 }
 
 /** Walks the creation dialog up to character onboarding of an example-fantasy campaign. */

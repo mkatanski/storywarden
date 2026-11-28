@@ -102,9 +102,10 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
-    const characters = new SqliteCharacterRepository(db);
+    const characters = new SqliteCharacterRepository(database);
     const sessions = new SqliteSessionRepository(db);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
@@ -216,17 +217,18 @@ describe('createPersistentToolRegistry', () => {
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
+    const database = gameDatabaseOn(db);
 
     const campaigns = new SqliteCampaignRepository(db);
     const cadenceState = new SqliteCadenceStateRepository(db);
-    const characters = new SqliteCharacterRepository(db);
-    const derivedState = new SqliteCharacterDerivedStateRepository(db);
-    const entities = new SqliteEncounterEntityRepository(db);
-    const resources = new SqliteRuntimeSubjectResourceRepository(db);
-    const effects = new SqliteRuntimeSubjectEffectRepository(db);
+    const characters = new SqliteCharacterRepository(database);
+    const derivedState = new SqliteCharacterDerivedStateRepository(database);
+    const entities = new SqliteEncounterEntityRepository(database);
+    const resources = new SqliteRuntimeSubjectResourceRepository(database);
+    const effects = new SqliteRuntimeSubjectEffectRepository(database);
     const policyVersions = new SqlitePolicyVersionRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const turns = new SqliteTurnRepository(gameDatabaseOn(db));
+    const turns = new SqliteTurnRepository(database);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({

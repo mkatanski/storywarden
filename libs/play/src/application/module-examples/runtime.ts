@@ -6,6 +6,7 @@ import {
   type RecoveryStateService,
   type ResourceStateService
 } from '@storywarden/characters';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type { CadenceService } from '@storywarden/combat';
 import type { LoadedSystemModule, ModuleExample } from '@storywarden/game-systems';
 import type { ResolutionService } from '@storywarden/checks';
@@ -14,6 +15,8 @@ import { saveSessionCheckpoint } from '../live-session/checkpoint-saving';
 import { AppScope, CampaignScope, SessionScope } from '../scopes';
 
 export type ExampleRuntime = {
+  /** The example's campaign, which the resource, effect and recovery services take. */
+  campaign: CampaignContext;
   characterSchemaValidator: CharacterSchemaValidator;
   characterRepo: CharacterRepository;
   resolutionService: ResolutionService;
@@ -28,12 +31,13 @@ export type ExampleRuntime = {
 /**
  * A runtime for one example: an application context of its own on a fresh in-memory database and
  * `systemsRoot`, with a campaign pinned to `system`, a session, a turn and the example's
- * characters. The campaign scope takes `system` as it is handed in, not from the context's
- * registry, so `system` may live outside `systemsRoot`.
+ * characters. The character services read the campaign's definitions from the context's registry
+ * by its pin, so `system` must be the module installed under `systemsRoot` with its id and
+ * version.
  */
 export async function createExampleRuntime(
   system: LoadedSystemModule,
-  characters: ModuleExample['characters'],
+  exampleCharacters: ModuleExample['characters'],
   systemsRoot: string
 ): Promise<ExampleRuntime> {
   const app = await createPlayApplication({ env: {}, dataFile: ':memory:', systemsRoot });
@@ -41,8 +45,8 @@ export async function createExampleRuntime(
   try {
     const appScope = AppScope.fromContext(app);
     const { campaigns, sessions } = appScope.campaign;
-    const { turns } = appScope;
-    const characterRepo = appScope.actors.characters;
+    const { turns, characters } = appScope;
+    const characterRepo = characters.characters;
     const campaignId = campaigns.create({
       name: 'Module Example Campaign',
       playMode: 'solo',
@@ -59,7 +63,7 @@ export async function createExampleRuntime(
     });
     const characterSchemaValidator = createCharacterSchemaValidator(system.character.schemaPath);
 
-    for (const character of characters) {
+    for (const character of exampleCharacters) {
       const moduleSheet = characterSchemaValidator.validate(character.moduleSheet);
 
       characterRepo.upsert({
@@ -81,9 +85,9 @@ export async function createExampleRuntime(
         systemModuleId: system.id,
         systemModuleVersion: system.version
       },
-      system,
-      advancementProviders: appScope.advancementProviders
+      system
     });
+    const campaign = campaignScope.campaignContext;
     const { cadenceService } = new SessionScope(campaignScope, {
       sessionId,
       getEventMetadata: () => ({
@@ -93,14 +97,14 @@ export async function createExampleRuntime(
       turnContextAvailable: true,
       saveCheckpoint: (label) => saveSessionCheckpoint(campaignScope, sessionId, label)
     }).cadence;
-    const { actors, resolution } = campaignScope;
+    const { resolution } = campaignScope;
 
     // Examples reconcile projection only: no events, no derived-state repair, no rules index.
-    for (const character of characters) {
+    for (const character of exampleCharacters) {
       const record = characterRepo.get(character.id);
 
       if (record) {
-        actors.projectionService.reconcileCharacterState({
+        characters.projectionService.reconcileCharacterState(campaign, {
           character: record,
           trigger: 'startup'
         });
@@ -108,12 +112,13 @@ export async function createExampleRuntime(
     }
 
     return {
+      campaign,
       characterSchemaValidator,
       characterRepo,
       resolutionService: resolution.resolutionService,
-      resourceService: actors.resourceStateService,
-      effectService: actors.effectStateService,
-      recoveryService: actors.recoveryService,
+      resourceService: characters.resourceStateService,
+      effectService: characters.effectStateService,
+      recoveryService: characters.recoveryService,
       cadenceService,
       close: () => app.close()
     };

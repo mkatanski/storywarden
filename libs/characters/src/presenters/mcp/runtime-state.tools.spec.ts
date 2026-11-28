@@ -5,7 +5,10 @@ import { createFakeEventLog } from '@storywarden/audit/testing';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { RuntimeStateTools, type RuntimeStateToolsDeps } from './runtime-state.tools';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+
+const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 const subjectSchema = z.object({ kind: z.string(), id: z.string() });
 
@@ -23,11 +26,10 @@ const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 function setupSeeded() {
   const seed = seedRuntimeState();
   const tools = new RuntimeStateTools({
+    session: () => seed.session,
     characterScope: seed.characterScope,
-    sessionId: seed.sessionId,
     transaction: seed.transaction,
     eventLog: seed.eventLog,
-    getEventMetadata: () => undefined,
     resourceStateService: seed.resourceStateService,
     effectStateService: seed.effectStateService
   });
@@ -47,11 +49,10 @@ function fakeResourceStateService(): RuntimeStateToolsDeps['resourceStateService
 /** The runtime-state tools over fakes whose every method throws until `overrides` replaces it. */
 function setupFake(overrides: Partial<RuntimeStateToolsDeps> = {}) {
   const tools = new RuntimeStateTools({
+    session: () => fakeSession,
     characterScope: { require: notStubbed('characterScope.require') },
-    sessionId: 'session-1',
     transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
-    getEventMetadata: () => undefined,
     resourceStateService: fakeResourceStateService(),
     effectStateService: { listEffects: notStubbed('effectStateService.listEffects') },
     ...overrides

@@ -44,20 +44,20 @@ function runResourceExample(runtime: ExampleRuntime, example: ExampleOfKind<'res
   const method = example.request.method;
 
   return method === 'spend'
-    ? runtime.resourceService.spendResource({
+    ? runtime.resourceService.spendResource(runtime.campaign, {
         subject: { kind: 'character', id: String(payload.characterId) },
         resourceId: String(payload.resourceId),
         amount: Number(payload.amount),
         reasonCode: String(payload.reasonCode)
       })
     : method === 'restore'
-      ? runtime.resourceService.restoreResource({
+      ? runtime.resourceService.restoreResource(runtime.campaign, {
           subject: { kind: 'character', id: String(payload.characterId) },
           resourceId: String(payload.resourceId),
           amount: Number(payload.amount),
           reasonCode: String(payload.reasonCode)
         })
-      : runtime.resourceService.setResourceValue({
+      : runtime.resourceService.setResourceValue(runtime.campaign, {
           subject: { kind: 'character', id: String(payload.characterId) },
           resourceId: String(payload.resourceId),
           value: Number(payload.value),
@@ -74,7 +74,7 @@ function runEffectExample(runtime: ExampleRuntime, example: ExampleOfKind<'effec
         effectStateId: String(payload.effectStateId),
         reasonCode: String(payload.reasonCode)
       })
-    : runtime.effectService.applyEffect({
+    : runtime.effectService.applyEffect(runtime.campaign, {
         subject: { kind: 'character', id: String(payload.characterId) },
         effectId: String(payload.effectId),
         reasonCode: String(payload.reasonCode),
@@ -85,7 +85,7 @@ function runEffectExample(runtime: ExampleRuntime, example: ExampleOfKind<'effec
 function runRecoveryExample(runtime: ExampleRuntime, example: ExampleOfKind<'recovery'>) {
   const payload = asRecord(example.request.payload);
 
-  return runtime.recoveryService.applyRecovery({
+  return runtime.recoveryService.applyRecovery(runtime.campaign, {
     subject: { kind: 'character', id: String(payload.characterId) },
     recoveryId: String(payload.recoveryId),
     context: payload.context,

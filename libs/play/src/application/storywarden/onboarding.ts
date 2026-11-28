@@ -20,7 +20,6 @@ function createOnboardingScope(context: StorywardenContext, campaign: CampaignRe
   return new CampaignScope(appScope, {
     campaign,
     system,
-    advancementProviders,
     advancementDerivedStateLookup: resolveAdvancementLookup(
       options.advancementDerivedStateLookup,
       () => system,
@@ -49,10 +48,12 @@ export function createCampaignOnboarding(
   campaign: CampaignRecord
 ): CampaignOnboarding {
   const { appScope } = context;
+  const onboardingScope = createOnboardingScope(context, campaign);
   const characters = createCampaignCharacters({
-    campaignId: campaign.id,
+    campaign: onboardingScope.campaignContext,
     transaction: appScope.transaction,
-    runtime: createOnboardingScope(context, campaign).actors,
+    characters: appScope.characters,
+    suggest: onboardingScope.generateCharacterSuggestion,
     session: null
   });
 

@@ -1,16 +1,12 @@
-import { mostRestrictiveVisibility, type Visibility } from '@storywarden/shared/domain';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import { Injectable } from '@nestjs/common';
+import {
+  mostRestrictiveVisibility,
+  type SessionContext,
+  type Visibility
+} from '@storywarden/shared/domain';
+import { EventLogRepository } from '@storywarden/audit';
 import type { CharacterStateReconciliation } from './character-state-projection.service';
-import type { RuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
-
-/** What the recorder needs: the session it records into, and where it reads visibility. */
-export type CharacterReconciliationRecorderDeps = {
-  sessionId: string;
-  /** Read on every append, so the event carries the turn metadata current at that moment. */
-  getEventMetadata: () => EventMetadata | undefined;
-  eventLog: Pick<EventLogRepository, 'append'>;
-  resources: Pick<RuntimeSubjectResourceRepository, 'get'>;
-};
+import { RuntimeSubjectResourceRepository } from '../ports/runtime-subject-resource.repository';
 
 /** Input of `CharacterReconciliationRecorder.record`. */
 export type RecordCharacterReconciliationInput = {
@@ -45,30 +41,37 @@ function reconciliationVisibilities(
 
 /**
  * Records a character's state reconciliation in the session's event log as
- * `character_state_reconciled`. The event takes the most restrictive visibility of the resources
- * the reconciliation touched, including the visibility a resource changed from, so it never
- * reveals more than the state it describes.
+ * `character_state_reconciled`, with the session's turn. The event takes the most restrictive
+ * visibility of the resources the reconciliation touched, including the visibility a resource
+ * changed from, so it never reveals more than the state it describes.
  */
+@Injectable()
 export class CharacterReconciliationRecorder {
-  constructor(private readonly deps: CharacterReconciliationRecorderDeps) {}
+  constructor(
+    private readonly eventLog: EventLogRepository,
+    private readonly resources: RuntimeSubjectResourceRepository
+  ) {}
 
-  record({ characterId, reconciliation }: RecordCharacterReconciliationInput): void {
+  record(
+    session: SessionContext,
+    { characterId, reconciliation }: RecordCharacterReconciliationInput
+  ): void {
     const visibility = mostRestrictiveVisibility(
       reconciliationVisibilities(reconciliation, (resourceId) => {
-        const row = this.deps.resources.get({ kind: 'character', id: characterId }, resourceId);
+        const row = this.resources.get({ kind: 'character', id: characterId }, resourceId);
         return row?.visibility ?? null;
       })
     );
 
-    this.deps.eventLog.append(
-      this.deps.sessionId,
+    this.eventLog.append(
+      session.sessionId,
       'character_state_reconciled',
       {
         characterId,
         ...reconciliation
       },
       visibility,
-      this.deps.getEventMetadata()
+      session.turn
     );
   }
 }

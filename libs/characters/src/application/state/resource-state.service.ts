@@ -1,12 +1,9 @@
-import type { Visibility, RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type {
-  RuntimeSubjectResourceRepository,
-  RuntimeSubjectResourceStateRow
-} from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext, RuntimeSubjectRef, Visibility } from '@storywarden/shared/domain';
+import { RuntimeSubjectResourceRepository } from '../ports/runtime-subject-resource.repository';
+import { CharactersSystemSource } from '../ports/characters-system-source.port';
+import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
 import type { ResourceDefinition } from '../../domain/character-state.types';
-
-/** The resource rows `ResourceStateService` reads and writes. */
-type ResourceRows = Pick<RuntimeSubjectResourceRepository, 'get' | 'upsert' | 'listBySubject'>;
 
 export type ResourceMutationResult = {
   subject: RuntimeSubjectRef;
@@ -119,33 +116,29 @@ function buildMutationResult(input: {
 }
 
 /**
- * Spends, restores and sets the runtime resources of a subject against the campaign's resource
- * definitions. A restore stops at the maximum; a spend or a set outside the range throws.
+ * Spends, restores and sets the runtime resources of a subject against the resource definitions
+ * of the campaign's pinned module. A restore stops at the maximum; a spend or a set outside the
+ * range throws.
  */
+@Injectable()
 export class ResourceStateService {
-  private readonly resourceDefinitions: Map<string, ResourceDefinition>;
-
   constructor(
-    private readonly resourceRepo: ResourceRows,
-    resources: ResourceDefinition[]
-  ) {
-    this.resourceDefinitions = buildResourceDefinitionMap(resources);
-  }
+    private readonly resourceRepo: RuntimeSubjectResourceRepository,
+    private readonly systems: CharactersSystemSource
+  ) {}
 
   listResources(subject: RuntimeSubjectRef): RuntimeSubjectResourceStateRow[] {
     return this.resourceRepo.listBySubject(subject);
   }
 
-  spendResource({
-    subject,
-    resourceId,
-    amount,
-    reasonCode
-  }: ResourceAmountChangeInput): ResourceMutationResult {
+  spendResource(
+    campaign: CampaignContext,
+    { subject, resourceId, amount, reasonCode }: ResourceAmountChangeInput
+  ): ResourceMutationResult {
     assertPositiveInteger(amount, 'amount');
     const normalizedReasonCode = normalizeReasonCode(reasonCode);
 
-    return this.mutateResource({
+    return this.mutateResource(campaign, {
       subject,
       resourceId,
       reasonCode: normalizedReasonCode,
@@ -162,16 +155,14 @@ export class ResourceStateService {
     });
   }
 
-  restoreResource({
-    subject,
-    resourceId,
-    amount,
-    reasonCode
-  }: ResourceAmountChangeInput): ResourceMutationResult {
+  restoreResource(
+    campaign: CampaignContext,
+    { subject, resourceId, amount, reasonCode }: ResourceAmountChangeInput
+  ): ResourceMutationResult {
     assertPositiveInteger(amount, 'amount');
     const normalizedReasonCode = normalizeReasonCode(reasonCode);
 
-    return this.mutateResource({
+    return this.mutateResource(campaign, {
       subject,
       resourceId,
       reasonCode: normalizedReasonCode,
@@ -182,14 +173,12 @@ export class ResourceStateService {
     });
   }
 
-  setResourceValue({
-    subject,
-    resourceId,
-    value,
-    reasonCode
-  }: SetResourceValueInput): ResourceMutationResult {
+  setResourceValue(
+    campaign: CampaignContext,
+    { subject, resourceId, value, reasonCode }: SetResourceValueInput
+  ): ResourceMutationResult {
     const normalizedReasonCode = normalizeReasonCode(reasonCode);
-    assertKnownResourceDefinition(this.resourceDefinitions, resourceId);
+    assertKnownResourceDefinition(this.resourceDefinitions(campaign), resourceId);
 
     const row = this.assertRuntimeResourceRow(subject, resourceId);
     assertValueWithinRange(value, row.maxValue);
@@ -210,8 +199,11 @@ export class ResourceStateService {
     });
   }
 
-  private mutateResource(mutator: ResourceMutation): ResourceMutationResult {
-    assertKnownResourceDefinition(this.resourceDefinitions, mutator.resourceId);
+  private mutateResource(
+    campaign: CampaignContext,
+    mutator: ResourceMutation
+  ): ResourceMutationResult {
+    assertKnownResourceDefinition(this.resourceDefinitions(campaign), mutator.resourceId);
 
     const row = this.assertRuntimeResourceRow(mutator.subject, mutator.resourceId);
     const nextCurrentValue = mutator.nextCurrentValue(row);
@@ -230,6 +222,10 @@ export class ResourceStateService {
       reasonCode: mutator.reasonCode,
       afterCurrentValue: nextCurrentValue
     });
+  }
+
+  private resourceDefinitions(campaign: CampaignContext): Map<string, ResourceDefinition> {
+    return buildResourceDefinitionMap(this.systems.get(campaign.system).resources.resources);
   }
 
   private assertRuntimeResourceRow(

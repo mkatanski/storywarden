@@ -3,9 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';
-import type { RuntimeSubjectResourceStateRow } from '@storywarden/characters';
 import { loadSystemModule } from '../infrastructure/system-module.loader';
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { defined } from '@storywarden/shared/testing';
 import { builtInAdvancementProviders } from './providers';
 
@@ -168,36 +166,4 @@ export function pointerTerms(
         ...(profile.opponentPassive?.terms ?? [])
       ];
   }
-}
-
-export function createMemoryResourceRepo() {
-  const rows = new Map<string, RuntimeSubjectResourceStateRow>();
-
-  function key(subject: RuntimeSubjectRef, resourceId: string) {
-    return `${subject.kind}:${subject.id}:${resourceId}`;
-  }
-
-  return {
-    get(subject: RuntimeSubjectRef, resourceId: string) {
-      return rows.get(key(subject, resourceId)) ?? null;
-    },
-    upsert(row: {
-      subject: RuntimeSubjectRef;
-      resourceId: string;
-      currentValue: number;
-      maxValue: number;
-      visibility: RuntimeSubjectResourceStateRow['visibility'];
-    }) {
-      rows.set(key(row.subject, row.resourceId), {
-        ...row,
-        createdAt: '1970-01-01T00:00:00.000Z',
-        updatedAt: '1970-01-01T00:00:00.000Z'
-      });
-    },
-    listBySubject(subject: RuntimeSubjectRef) {
-      return [...rows.values()].filter(
-        (row) => row.subject.kind === subject.kind && row.subject.id === subject.id
-      );
-    }
-  };
 }

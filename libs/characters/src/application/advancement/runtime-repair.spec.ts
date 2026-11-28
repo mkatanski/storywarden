@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { rebuildCharacterDerivedStateIfStale } from './runtime-repair';
+import { charactersCampaign } from '../../testing/characters-contexts';
+
+const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
 
 describe('rebuildCharacterDerivedStateIfStale', () => {
   it('rebuilds stale provider projections, replaces compatibility cache, and preserves summary fields', () => {
@@ -11,7 +14,12 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       resolveNumericScale: vi.fn(() => 2),
       resolveGrantedAccess: vi.fn(() => [])
     };
+    const campaign = charactersCampaign('cmp_1', {
+      system: dnd5eBasic,
+      advancementDerivedStateLookup: lookup
+    });
     const service = {
+      isEnabled: vi.fn().mockReturnValue(true),
       needsRebuild: vi.fn().mockReturnValue(true),
       compile: vi.fn().mockReturnValue({
         advancementState: { tracks: [] },
@@ -54,10 +62,10 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
     };
 
     const result = rebuildCharacterDerivedStateIfStale({
+      campaign,
       character,
       advancementDerivedStateService: service,
       characterRepo,
-      advancementDerivedStateLookup: lookup,
       mappings: {
         displayName: '/identity/name',
         summary: ['/identity/archetype', '/narrative/origin']
@@ -86,6 +94,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
     );
     expect(service.compile).toHaveBeenCalledTimes(1);
     expect(service.compile).toHaveBeenCalledWith(
+      campaign,
       expect.objectContaining({
         lookup
       })
@@ -104,7 +113,12 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       ],
       preparedPowerRefs: [{ kind: 'spell' as const, id: 'bless' }]
     };
+    const campaign = charactersCampaign('cmp_1', {
+      system: dnd5eBasic,
+      advancementDerivedStateLookup: {}
+    });
     const service = {
+      isEnabled: vi.fn().mockReturnValue(true),
       needsRebuild: vi.fn().mockReturnValue(true),
       compile: vi.fn().mockReturnValue({
         advancementState: { tracks: [] },
@@ -126,6 +140,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
     };
 
     rebuildCharacterDerivedStateIfStale({
+      campaign,
       character: {
         id: 'pc_1',
         campaignId: 'cmp_1',
@@ -147,7 +162,6 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
       characterRepo: {
         upsert: vi.fn()
       },
-      advancementDerivedStateLookup: {},
       runtimeCollections,
       mappings: {
         displayName: '/identity/name',
@@ -156,6 +170,7 @@ describe('rebuildCharacterDerivedStateIfStale', () => {
     });
 
     expect(service.compile).toHaveBeenCalledWith(
+      campaign,
       expect.objectContaining({
         runtimeCollections
       })

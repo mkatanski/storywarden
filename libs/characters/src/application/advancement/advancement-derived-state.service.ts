@@ -1,17 +1,18 @@
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext } from '@storywarden/shared/domain';
 import type { RuntimeCharacter } from '../../domain/character.types';
+import type { CharacterDerivedStateRecord } from '../../domain/advancement.types';
 import type {
   AdvancementDerivedActorStateContract,
   AdvancementDerivedStateLookup,
-  AdvancementDerivedStateProviderRegistry,
   AdvancementDerivedStateSystem,
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView,
   RegisteredAdvancementDerivedStateProvider
 } from '../ports/characters.ports';
-import type {
-  CharacterDerivedStateRecord,
-  CharacterDerivedStateRepository
-} from '../../infrastructure/persistence/sqlite-character-derived-state.repository';
+import { AdvancementProviders } from '../ports/advancement-providers.port';
+import { CharacterDerivedStateRepository } from '../ports/character-derived-state.repository';
+import { CharactersSystemSource } from '../ports/characters-system-source.port';
 import { resolveAdvancementDerivedStateProviderFrom } from './provider-registry';
 
 export function assertAdvancementDerivedStateLookupConfigured(input: {
@@ -33,18 +34,6 @@ export function assertAdvancementDerivedStateLookupConfigured(input: {
   );
 }
 
-/**
- * What `AdvancementDerivedStateService` needs: the pinned system module, the repository it keeps
- * compiled state in, the provider registry it resolves the module's provider in, and optionally a
- * clock for `compiledAt`.
- */
-export type AdvancementDerivedStateServiceDeps = {
-  system: AdvancementDerivedStateSystem;
-  repo: CharacterDerivedStateRepository;
-  providers: AdvancementDerivedStateProviderRegistry;
-  now?: () => string;
-};
-
 /** One character's sheet, as `AdvancementDerivedStateService.compile` reads it. */
 export type CompileCharacterDerivedStateInput = {
   characterId: string;
@@ -54,62 +43,69 @@ export type CompileCharacterDerivedStateInput = {
   lookup: AdvancementDerivedStateLookup;
 };
 
+/** The pinned module's advancement capability and the provider it names. */
+type ActiveProvider = {
+  contract: AdvancementDerivedActorStateContract;
+  provider: RegisteredAdvancementDerivedStateProvider;
+};
+
 /**
- * Compiles characters' advancement into derived state with the provider the system module names,
- * and keeps the compiled state. Without the `advancement_derived_actor_state` capability it is
- * disabled: nothing needs a rebuild and nothing compiles.
+ * Compiles characters' advancement into derived state with the provider the campaign's pinned
+ * module names, and keeps the compiled state. For a module without the
+ * `advancement_derived_actor_state` capability it is disabled: nothing needs a rebuild and nothing
+ * compiles.
  */
+@Injectable()
 export class AdvancementDerivedStateService {
-  private readonly contract: AdvancementDerivedActorStateContract | undefined;
-  private readonly provider: RegisteredAdvancementDerivedStateProvider | null;
+  constructor(
+    private readonly repo: CharacterDerivedStateRepository,
+    private readonly providers: AdvancementProviders,
+    private readonly systems: CharactersSystemSource
+  ) {}
 
-  constructor(private readonly deps: AdvancementDerivedStateServiceDeps) {
-    this.contract = deps.system.advancementDerivedActorState;
-    this.provider = this.contract
-      ? resolveAdvancementDerivedStateProviderFrom(this.contract.provider, deps.providers)
-      : null;
-  }
-
-  isEnabled(): boolean {
-    return !!this.contract && !!this.provider;
+  isEnabled(campaign: CampaignContext): boolean {
+    return this.activeProvider(campaign) !== null;
   }
 
   get(characterId: string): CharacterDerivedStateRecord | null {
-    return this.deps.repo.get(characterId);
+    return this.repo.get(characterId);
   }
 
   /**
    * Whether the stored state is missing, or was compiled by another provider, another provider
    * version, or from another sheet version.
    */
-  needsRebuild(input: { character: RuntimeCharacter }): boolean {
-    const provider = this.provider;
+  needsRebuild(campaign: CampaignContext, input: { character: RuntimeCharacter }): boolean {
+    const active = this.activeProvider(campaign);
 
-    if (!this.contract || !provider) {
+    if (!active) {
       return false;
     }
 
-    const persisted = this.deps.repo.get(input.character.id);
+    const persisted = this.repo.get(input.character.id);
 
     if (!persisted) {
       return true;
     }
 
     return (
-      persisted.document.providerId !== provider.id ||
-      persisted.document.providerVersion !== provider.version ||
+      persisted.document.providerId !== active.provider.id ||
+      persisted.document.providerVersion !== active.provider.version ||
       persisted.document.sourceSheetVersion !== input.character.sheetVersion
     );
   }
 
-  compile(input: CompileCharacterDerivedStateInput): CompiledCharacterDerivedState | null {
-    const contract = this.contract;
-    const provider = this.provider;
+  compile(
+    campaign: CampaignContext,
+    input: CompileCharacterDerivedStateInput
+  ): CompiledCharacterDerivedState | null {
+    const active = this.activeProvider(campaign);
 
-    if (!contract || !provider) {
+    if (!active) {
       return null;
     }
 
+    const { contract, provider } = active;
     const compiled = provider.compile({
       characterId: input.characterId,
       sheetVersion: input.sheetVersion,
@@ -126,16 +122,31 @@ export class AdvancementDerivedStateService {
         providerId: provider.id,
         providerVersion: provider.version,
         sourceSheetVersion: input.sheetVersion,
-        compiledAt: this.deps.now?.() ?? new Date().toISOString()
+        compiledAt: new Date().toISOString()
       }
     };
   }
 
   upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void {
-    this.deps.repo.upsert({
+    this.repo.upsert({
       characterId: input.characterId,
       advancementState: input.compiled.advancementState,
       document: input.compiled.document
     });
+  }
+
+  /** `null` when the campaign's pinned module has no advancement capability. */
+  private activeProvider(campaign: CampaignContext): ActiveProvider | null {
+    const contract = this.systems.get(campaign.system).advancementDerivedActorState;
+
+    return contract
+      ? {
+          contract,
+          provider: resolveAdvancementDerivedStateProviderFrom(
+            contract.provider,
+            this.providers.registry
+          )
+        }
+      : null;
   }
 }

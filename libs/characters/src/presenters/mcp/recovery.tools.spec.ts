@@ -6,7 +6,10 @@ import type { EventLogRepository } from '@storywarden/audit';
 import { RecoveryTools, type RecoveryToolsDeps } from './recovery.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+
+const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 const breatherContext = { elapsed: { unit: 'minute', amount: 10 }, interrupted: false };
 const pcSubject = { kind: 'character', id: 'pc_1' } as const;
@@ -15,11 +18,10 @@ const pcSubject = { kind: 'character', id: 'pc_1' } as const;
 function setupSeeded(overrides: Partial<RecoveryToolsDeps> = {}) {
   const seed = seedRuntimeState();
   const tools = new RecoveryTools({
+    session: () => seed.session,
     characterScope: seed.characterScope,
-    sessionId: seed.sessionId,
     transaction: seed.transaction,
     eventLog: seed.eventLog,
-    getEventMetadata: () => undefined,
     runtimeSubjectEffects: seed.effectRepo,
     recoveryService: seed.recoveryService,
     ...overrides
@@ -31,11 +33,10 @@ function setupSeeded(overrides: Partial<RecoveryToolsDeps> = {}) {
 /** The recovery tools over fakes whose every method throws until `overrides` replaces it. */
 function setupFake(overrides: Partial<RecoveryToolsDeps> = {}) {
   const tools = new RecoveryTools({
+    session: () => fakeSession,
     characterScope: { require: notStubbed('characterScope.require') },
-    sessionId: 'session-1',
     transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
-    getEventMetadata: () => undefined,
     runtimeSubjectEffects: { get: notStubbed('runtimeSubjectEffects.get') },
     recoveryService: { applyRecovery: notStubbed('recoveryService.applyRecovery') },
     ...overrides
@@ -135,7 +136,7 @@ describe('recovery tools', () => {
     }));
     const { registry } = setupFake({
       characterScope: {
-        require: (id) =>
+        require: (_campaign, id) =>
           fakeStoredCharacter({
             id,
             campaignId: 'campaign-1',
@@ -153,7 +154,7 @@ describe('recovery tools', () => {
       reasonCode: 'recover'
     });
 
-    expect(applyRecovery).toHaveBeenCalledWith({
+    expect(applyRecovery).toHaveBeenCalledWith(fakeSession, {
       subject: { kind: 'character', id: 'pc_1' },
       recoveryId: '0',
       context: breatherContext,

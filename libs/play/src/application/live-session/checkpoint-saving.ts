@@ -13,8 +13,8 @@ export function saveSessionCheckpoint(
   sessionId: string,
   label: string
 ): Promise<string> {
-  const { appScope, campaign } = campaignScope;
-  const { characterScope } = campaignScope.actors;
+  const { appScope, campaign, campaignContext } = campaignScope;
+  const { characterScope } = appScope.characters;
   const { sessions, checkpoints } = appScope.campaign;
   const { eventLog } = appScope;
 
@@ -30,7 +30,7 @@ export function saveSessionCheckpoint(
       recap: session.recap,
       scene: sessions.getSceneState(sessionId) ?? DEFAULT_SCENE_STATE,
       sessionId,
-      characters: characterScope,
+      characters: { listSummaries: () => characterScope.listSummaries(campaignContext) },
       events: eventLog
     });
     const checkpointId = checkpoints.save(label, snapshot);

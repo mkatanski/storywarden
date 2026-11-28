@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  gameDatabaseOn,
   PassThroughTransactionRunner,
   seedCampaign,
   transactionRunnerOn
@@ -11,16 +12,52 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { EffectStateService } from './effect-state.service';
 import { RecoveryStateService } from './recovery-state.service';
 import { ResourceStateService } from './resource-state.service';
+import type { CharactersSystemSource } from '../ports/characters-system-source.port';
+import type { EffectDefinition, ResourceDefinition } from '../../domain/character-state.types';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
 
 const pc1 = { kind: 'character' as const, id: 'pc_1' };
+
+/** The campaign the calls name; the service reads only its pin, `example-fantasy@0.2.0`. */
+const campaign = charactersCampaign('campaign-1');
+
+const stamina: ResourceDefinition = {
+  id: 'stamina',
+  visibility: 'public',
+  initialValue: { kind: 'fixed', value: 6 },
+  maxValue: { kind: 'fixed', value: 6 }
+};
+
+const lingeringSilence: EffectDefinition = {
+  id: 'lingering_silence',
+  visibility: 'gm_hidden',
+  exclusiveBehavior: 'reject',
+  duration: { kind: 'indefinite' }
+};
+
+/** The recovery service of the module `systems` serves, on a database without any state. */
+function recoveryServiceOn(systems: CharactersSystemSource) {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  const database = gameDatabaseOn(db);
+
+  return new RecoveryStateService(
+    systems,
+    new ResourceStateService(new SqliteRuntimeSubjectResourceRepository(database), systems),
+    new EffectStateService(new SqliteRuntimeSubjectEffectRepository(database), systems),
+    new PassThroughTransactionRunner()
+  );
+}
 
 function seedService() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const characters = new SqliteCharacterRepository(db);
-  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+  const database = gameDatabaseOn(db);
+  const characters = new SqliteCharacterRepository(database);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -105,126 +142,118 @@ function seedService() {
     appliedAt: '2026-04-19T10:02:00.000Z'
   });
 
-  const service = new RecoveryStateService({
-    recoveries: [
-      {
-        id: 'breather',
-        requirements: {
-          minimumElapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interruptionsInvalidate: true
-        },
-        resourceChanges: [
+  const systems = new StaticCharactersSystemSource(
+    charactersSystem({
+      resources: {
+        resources: [
           {
-            resourceId: 'stamina',
-            mode: 'restore_to_max'
+            id: 'stamina',
+            visibility: 'public',
+            initialValue: { kind: 'fixed', value: 6 },
+            maxValue: { kind: 'fixed', value: 6 }
           },
           {
-            resourceId: 'focus',
-            mode: 'restore_by_amount',
-            amount: 2
+            id: 'focus',
+            visibility: 'owner_audit',
+            initialValue: { kind: 'fixed', value: 1 },
+            maxValue: { kind: 'fixed', value: 3 }
           },
           {
-            resourceId: 'resolve',
-            mode: 'set_to_value',
-            value: 2
+            id: 'resolve',
+            visibility: 'public',
+            initialValue: { kind: 'fixed', value: 4 },
+            maxValue: { kind: 'fixed', value: 5 }
           }
         ],
-        effectChanges: [
+        recoveries: [
           {
-            effectId: 'lingering_silence',
-            mode: 'remove_active'
+            id: 'breather',
+            requirements: {
+              minimumElapsed: {
+                unit: 'minute',
+                amount: 10
+              },
+              interruptionsInvalidate: true
+            },
+            resourceChanges: [
+              {
+                resourceId: 'stamina',
+                mode: 'restore_to_max'
+              },
+              {
+                resourceId: 'focus',
+                mode: 'restore_by_amount',
+                amount: 2
+              },
+              {
+                resourceId: 'resolve',
+                mode: 'set_to_value',
+                value: 2
+              }
+            ],
+            effectChanges: [
+              {
+                effectId: 'lingering_silence',
+                mode: 'remove_active'
+              }
+            ]
+          },
+          {
+            id: 'unstable_breather',
+            requirements: {
+              minimumElapsed: {
+                unit: 'minute',
+                amount: 10
+              },
+              interruptionsInvalidate: false
+            },
+            resourceChanges: [
+              {
+                resourceId: 'stamina',
+                mode: 'restore_by_amount',
+                amount: 1
+              },
+              {
+                resourceId: 'focus',
+                mode: 'set_to_value',
+                value: 99
+              }
+            ],
+            effectChanges: []
           }
         ]
       },
-      {
-        id: 'unstable_breather',
-        requirements: {
-          minimumElapsed: {
-            unit: 'minute',
-            amount: 10
-          },
-          interruptionsInvalidate: false
-        },
-        resourceChanges: [
+      effects: {
+        effects: [
           {
-            resourceId: 'stamina',
-            mode: 'restore_by_amount',
-            amount: 1
+            id: 'lingering_silence',
+            visibility: 'gm_hidden',
+            exclusiveBehavior: 'reject',
+            duration: {
+              kind: 'indefinite'
+            }
           },
           {
-            resourceId: 'focus',
-            mode: 'set_to_value',
-            value: 99
+            id: 'watchful_focus',
+            visibility: 'public',
+            exclusiveSlotKey: 'focus',
+            exclusiveBehavior: 'supersede',
+            duration: {
+              kind: 'step_count',
+              counter: 'round',
+              amount: 10
+            }
           }
-        ],
-        effectChanges: []
+        ]
       }
-    ],
-    resourceDefinitions: [
-      {
-        id: 'stamina'
-      },
-      {
-        id: 'focus'
-      },
-      {
-        id: 'resolve'
-      }
-    ],
-    effectDefinitions: [
-      {
-        id: 'lingering_silence'
-      },
-      {
-        id: 'watchful_focus'
-      }
-    ],
-    resourceService: new ResourceStateService(resourceRepo, [
-      {
-        id: 'stamina',
-        visibility: 'public',
-        initialValue: { kind: 'fixed', value: 6 },
-        maxValue: { kind: 'fixed', value: 6 }
-      },
-      {
-        id: 'focus',
-        visibility: 'owner_audit',
-        initialValue: { kind: 'fixed', value: 1 },
-        maxValue: { kind: 'fixed', value: 3 }
-      },
-      {
-        id: 'resolve',
-        visibility: 'public',
-        initialValue: { kind: 'fixed', value: 4 },
-        maxValue: { kind: 'fixed', value: 5 }
-      }
-    ]),
-    effectService: new EffectStateService(effectRepo, [
-      {
-        id: 'lingering_silence',
-        visibility: 'gm_hidden',
-        exclusiveBehavior: 'reject',
-        duration: {
-          kind: 'indefinite'
-        }
-      },
-      {
-        id: 'watchful_focus',
-        visibility: 'public',
-        exclusiveSlotKey: 'focus',
-        exclusiveBehavior: 'supersede',
-        duration: {
-          kind: 'step_count',
-          counter: 'round',
-          amount: 10
-        }
-      }
-    ]),
-    transaction: transactionRunnerOn(db)
-  });
+    })
+  );
+  const service = new RecoveryStateService(
+    systems,
+    new ResourceStateService(resourceRepo, systems),
+    new EffectStateService(effectRepo, systems),
+    transactionRunnerOn(db)
+  );
 
   return {
     service,
@@ -237,7 +266,7 @@ describe('RecoveryStateService', () => {
   it('applies a valid recovery and removes matching active effects', () => {
     const { service, resourceRepo, effectRepo } = seedService();
 
-    const result = service.applyRecovery({
+    const result = service.applyRecovery(campaign, {
       subject: pc1,
       recoveryId: 'breather',
       context: {
@@ -335,9 +364,10 @@ describe('RecoveryStateService', () => {
   });
 
   it('rejects recovery definitions that reference unknown module resources', () => {
-    expect(
-      () =>
-        new RecoveryStateService({
+    const systems = new StaticCharactersSystemSource(
+      charactersSystem({
+        resources: {
+          resources: [stamina],
           recoveries: [
             {
               id: 'breather',
@@ -356,45 +386,28 @@ describe('RecoveryStateService', () => {
               ],
               effectChanges: []
             }
-          ],
-          resourceDefinitions: [
-            {
-              id: 'stamina'
-            }
-          ],
-          effectDefinitions: [
-            {
-              id: 'lingering_silence'
-            }
-          ],
-          resourceService: {
-            listResources() {
-              return [];
-            },
-            restoreResource() {
-              throw new Error('not used');
-            },
-            setResourceValue() {
-              throw new Error('not used');
-            }
-          },
-          effectService: {
-            listEffects() {
-              return [];
-            },
-            removeEffect() {
-              throw new Error('not used');
-            }
-          },
-          transaction: new PassThroughTransactionRunner()
-        })
+          ]
+        },
+        effects: { effects: [lingeringSilence] }
+      })
+    );
+    const service = recoveryServiceOn(systems);
+
+    expect(() =>
+      service.applyRecovery(campaign, {
+        subject: pc1,
+        recoveryId: 'breather',
+        context: { elapsed: { unit: 'minute', amount: 10 }, interrupted: false },
+        reasonCode: 'downtime'
+      })
     ).toThrow(/Unknown resource definition: missing_resource/);
   });
 
   it('rejects recovery definitions that reference unknown module effects', () => {
-    expect(
-      () =>
-        new RecoveryStateService({
+    const systems = new StaticCharactersSystemSource(
+      charactersSystem({
+        resources: {
+          resources: [stamina],
           recoveries: [
             {
               id: 'breather',
@@ -413,38 +426,20 @@ describe('RecoveryStateService', () => {
                 }
               ]
             }
-          ],
-          resourceDefinitions: [
-            {
-              id: 'stamina'
-            }
-          ],
-          effectDefinitions: [
-            {
-              id: 'lingering_silence'
-            }
-          ],
-          resourceService: {
-            listResources() {
-              return [];
-            },
-            restoreResource() {
-              throw new Error('not used');
-            },
-            setResourceValue() {
-              throw new Error('not used');
-            }
-          },
-          effectService: {
-            listEffects() {
-              return [];
-            },
-            removeEffect() {
-              throw new Error('not used');
-            }
-          },
-          transaction: new PassThroughTransactionRunner()
-        })
+          ]
+        },
+        effects: { effects: [lingeringSilence] }
+      })
+    );
+    const service = recoveryServiceOn(systems);
+
+    expect(() =>
+      service.applyRecovery(campaign, {
+        subject: pc1,
+        recoveryId: 'breather',
+        context: { elapsed: { unit: 'minute', amount: 10 }, interrupted: false },
+        reasonCode: 'downtime'
+      })
     ).toThrow(/Unknown effect definition: missing_effect/);
   });
 
@@ -452,7 +447,7 @@ describe('RecoveryStateService', () => {
     const { service } = seedService();
 
     expect(() =>
-      service.applyRecovery({
+      service.applyRecovery(campaign, {
         subject: pc1,
         recoveryId: 'missing_recovery',
         context: {
@@ -471,7 +466,7 @@ describe('RecoveryStateService', () => {
     const { service } = seedService();
 
     expect(() =>
-      service.applyRecovery({
+      service.applyRecovery(campaign, {
         subject: pc1,
         recoveryId: 'breather',
         context: {
@@ -490,7 +485,7 @@ describe('RecoveryStateService', () => {
     const { service } = seedService();
 
     expect(() =>
-      service.applyRecovery({
+      service.applyRecovery(campaign, {
         subject: pc1,
         recoveryId: 'breather',
         context: {
@@ -509,7 +504,7 @@ describe('RecoveryStateService', () => {
     const { service } = seedService();
 
     expect(() =>
-      service.applyRecovery({
+      service.applyRecovery(campaign, {
         subject: pc1,
         recoveryId: 'breather',
         context: {
@@ -528,7 +523,7 @@ describe('RecoveryStateService', () => {
     const { service, resourceRepo, effectRepo } = seedService();
 
     expect(() =>
-      service.applyRecovery({
+      service.applyRecovery(campaign, {
         subject: pc1,
         recoveryId: 'unstable_breather',
         context: {
@@ -562,9 +557,10 @@ describe('RecoveryStateService', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
 
-    const characters = new SqliteCharacterRepository(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+    const database = gameDatabaseOn(db);
+    const characters = new SqliteCharacterRepository(database);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
+    const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
     const campaignId = seedCampaign(db, {
       name: 'Ashfall',
       playMode: 'solo',
@@ -606,62 +602,60 @@ describe('RecoveryStateService', () => {
       appliedAt: '2026-04-19T10:00:00.000Z'
     });
 
-    const service = new RecoveryStateService({
-      recoveries: [
-        {
-          id: 'breather',
-          requirements: {
-            minimumElapsed: {
-              unit: 'minute',
-              amount: 10
-            },
-            interruptionsInvalidate: true
-          },
-          resourceChanges: [
+    const systems = new StaticCharactersSystemSource(
+      charactersSystem({
+        resources: {
+          resources: [
             {
-              resourceId: 'stamina',
-              mode: 'restore_to_max'
+              id: 'stamina',
+              visibility: 'public',
+              initialValue: { kind: 'fixed', value: 6 },
+              maxValue: { kind: 'fixed', value: 6 }
             }
           ],
-          effectChanges: [
+          recoveries: [
             {
-              effectId: 'lingering_silence',
-              mode: 'remove_active'
+              id: 'breather',
+              requirements: {
+                minimumElapsed: {
+                  unit: 'minute',
+                  amount: 10
+                },
+                interruptionsInvalidate: true
+              },
+              resourceChanges: [
+                {
+                  resourceId: 'stamina',
+                  mode: 'restore_to_max'
+                }
+              ],
+              effectChanges: [
+                {
+                  effectId: 'lingering_silence',
+                  mode: 'remove_active'
+                }
+              ]
             }
           ]
-        }
-      ],
-      resourceDefinitions: [
-        {
-          id: 'stamina'
-        }
-      ],
-      effectDefinitions: [
-        {
-          id: 'lingering_silence'
-        }
-      ],
-      resourceService: new ResourceStateService(resourceRepo, [
-        {
-          id: 'stamina',
-          visibility: 'public',
-          initialValue: { kind: 'fixed', value: 6 },
-          maxValue: { kind: 'fixed', value: 6 }
-        }
-      ]),
-      effectService: {
-        listEffects(subject) {
-          return effectRepo.listActiveBySubject(subject);
         },
-        removeEffect() {
-          throw new Error('remove effect failed');
-        }
-      },
-      transaction: transactionRunnerOn(db)
+        effects: { effects: [lingeringSilence] }
+      })
+    );
+    const effectService = new EffectStateService(effectRepo, systems);
+
+    vi.spyOn(effectService, 'removeEffect').mockImplementation(() => {
+      throw new Error('remove effect failed');
     });
 
+    const service = new RecoveryStateService(
+      systems,
+      new ResourceStateService(resourceRepo, systems),
+      effectService,
+      transactionRunnerOn(db)
+    );
+
     expect(() =>
-      service.applyRecovery({
+      service.applyRecovery(campaign, {
         subject: pc1,
         recoveryId: 'breather',
         context: {

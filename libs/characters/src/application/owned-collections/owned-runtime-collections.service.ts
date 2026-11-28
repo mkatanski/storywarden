@@ -1,8 +1,10 @@
-import type { PackScopedRef, RuntimeSubjectRef } from '@storywarden/shared/domain';
-import type { OwnedCollectionLegality } from './owned-collection-legality';
-import type { AdvancementGrantedPowers } from './advancement-granted-powers';
-import type { OwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';
-import type { PreparedPowerRepository } from '../../infrastructure/persistence/sqlite-prepared-power.repository';
+import { Injectable } from '@nestjs/common';
+import type { CampaignContext, PackScopedRef, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { OwnedCollectionLegality } from './owned-collection-legality';
+import { AdvancementGrantedPowers } from './advancement-granted-powers';
+import { OwnedItemRepository } from '../ports/owned-item.repository';
+import { PreparedPowerRepository } from '../ports/prepared-power.repository';
+import type { CharactersCampaignContext } from '../characters-context.types';
 import type {
   CharacterOwnerRef,
   GrantedPowerAccessView,
@@ -31,17 +33,6 @@ export type CharacterCollectionsReconciliation = {
   removedPreparedPowers: PackScopedRef[];
 };
 
-/**
- * What `OwnedRuntimeCollectionsService` needs: the two repositories, the powers a character is
- * granted, and the system's optional legality rules for item locations and power preparation.
- */
-export type OwnedRuntimeCollectionsServiceDeps = {
-  ownedItems: OwnedItemRepository;
-  preparedPowers: PreparedPowerRepository;
-  grantedPowers: Pick<AdvancementGrantedPowers, 'listGrantedPowerRefs'>;
-  legality?: Pick<OwnedCollectionLegality, 'validateItemLocation' | 'validatePreparedPower'>;
-};
-
 function assertCharacterOwner(owner: RuntimeSubjectRef): asserts owner is CharacterOwnerRef {
   if (owner.kind !== 'character') {
     throw new Error('Owned runtime collections only support character owners');
@@ -65,18 +56,25 @@ function buildGrantedView(
 
 /**
  * A character's owned items and prepared powers. Only characters own collections; every method
- * rejects any other owner.
+ * rejects any other owner. Moving an item and preparing a power are checked against the legality
+ * lookup of the campaign's caller, and only granted powers can be prepared.
  */
+@Injectable()
 export class OwnedRuntimeCollectionsService {
-  constructor(private readonly deps: OwnedRuntimeCollectionsServiceDeps) {}
+  constructor(
+    private readonly ownedItems: OwnedItemRepository,
+    private readonly preparedPowers: PreparedPowerRepository,
+    private readonly grantedPowers: AdvancementGrantedPowers,
+    private readonly legality: OwnedCollectionLegality
+  ) {}
 
   getOwnedItem(itemInstanceId: string): OwnedItemInstance | null {
-    return this.deps.ownedItems.get(itemInstanceId);
+    return this.ownedItems.get(itemInstanceId);
   }
 
-  listGrantedPowerRefs(owner: RuntimeSubjectRef): PackScopedRef[] {
+  listGrantedPowerRefs(campaign: CampaignContext, owner: RuntimeSubjectRef): PackScopedRef[] {
     assertCharacterOwner(owner);
-    return this.deps.grantedPowers.listGrantedPowerRefs(owner);
+    return this.grantedPowers.listGrantedPowerRefs(campaign, owner);
   }
 
   grantItem({
@@ -94,7 +92,7 @@ export class OwnedRuntimeCollectionsService {
       throw new Error('Owned item quantity must be a positive integer');
     }
 
-    return this.deps.ownedItems.create({
+    return this.ownedItems.create({
       owner,
       itemRef,
       quantity,
@@ -103,30 +101,33 @@ export class OwnedRuntimeCollectionsService {
     });
   }
 
-  setItemLocation({
-    itemInstanceId,
-    location,
-    assignmentKey
-  }: {
-    itemInstanceId: string;
-    location: OwnedItemLocation;
-    assignmentKey?: string;
-  }): OwnedItemInstance {
-    const existing = this.deps.ownedItems.get(itemInstanceId);
+  setItemLocation(
+    campaign: CharactersCampaignContext,
+    {
+      itemInstanceId,
+      location,
+      assignmentKey
+    }: {
+      itemInstanceId: string;
+      location: OwnedItemLocation;
+      assignmentKey?: string;
+    }
+  ): OwnedItemInstance {
+    const existing = this.ownedItems.get(itemInstanceId);
 
     if (!existing) {
       throw new Error(`Owned item not found: ${itemInstanceId}`);
     }
 
     assertCharacterOwner(existing.owner);
-    this.deps.legality?.validateItemLocation({
+    this.legality.validateItemLocation(campaign, {
       owner: existing.owner,
       item: existing,
       location,
       ...(assignmentKey !== undefined ? { assignmentKey } : {})
     });
 
-    const updated = this.deps.ownedItems.updateLocation({
+    const updated = this.ownedItems.updateLocation({
       id: itemInstanceId,
       location,
       assignmentKey
@@ -141,31 +142,28 @@ export class OwnedRuntimeCollectionsService {
 
   listOwnedItems(owner: RuntimeSubjectRef): OwnedItemInstance[] {
     assertCharacterOwner(owner);
-    return this.deps.ownedItems.listByOwner(owner);
+    return this.ownedItems.listByOwner(owner);
   }
 
-  preparePower({
-    owner,
-    powerRef
-  }: {
-    owner: RuntimeSubjectRef;
-    powerRef: PackScopedRef;
-  }): PreparedPowerState {
+  preparePower(
+    campaign: CharactersCampaignContext,
+    { owner, powerRef }: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }
+  ): PreparedPowerState {
     assertCharacterOwner(owner);
-    const grantedPowerRefs = this.deps.grantedPowers.listGrantedPowerRefs(owner);
+    const grantedPowerRefs = this.grantedPowers.listGrantedPowerRefs(campaign, owner);
 
     if (!hasPowerRef(grantedPowerRefs, powerRef)) {
       throw new Error(`Power is not granted: ${powerRef.kind}:${powerRef.id}`);
     }
 
-    this.deps.legality?.validatePreparedPower({
+    this.legality.validatePreparedPower(campaign, {
       owner,
       powerRef,
       grantedPowerRefs,
-      preparedPowerRefs: this.deps.preparedPowers.listByOwner(owner).map((entry) => entry.powerRef)
+      preparedPowerRefs: this.preparedPowers.listByOwner(owner).map((entry) => entry.powerRef)
     });
 
-    return this.deps.preparedPowers.create({
+    return this.preparedPowers.create({
       owner,
       powerRef
     });
@@ -173,16 +171,16 @@ export class OwnedRuntimeCollectionsService {
 
   unpreparePower({ owner, powerRef }: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }): void {
     assertCharacterOwner(owner);
-    this.deps.preparedPowers.delete(owner, powerRef);
+    this.preparedPowers.delete(owner, powerRef);
   }
 
-  listPowerState(owner: RuntimeSubjectRef): PowerStateView {
+  listPowerState(campaign: CampaignContext, owner: RuntimeSubjectRef): PowerStateView {
     assertCharacterOwner(owner);
-    const grantedPowerRefs = this.deps.grantedPowers.listGrantedPowerRefs(owner);
+    const grantedPowerRefs = this.grantedPowers.listGrantedPowerRefs(campaign, owner);
 
     return {
       granted: buildGrantedView(owner, grantedPowerRefs),
-      prepared: this.deps.preparedPowers.listByOwner(owner)
+      prepared: this.preparedPowers.listByOwner(owner)
     };
   }
 
@@ -200,12 +198,12 @@ export class OwnedRuntimeCollectionsService {
     const illegalAssignments: IllegalItemAssignment[] = [];
     const removedPreparedPowers: PackScopedRef[] = [];
 
-    for (const item of this.deps.ownedItems.listByOwner(owner)) {
+    for (const item of this.ownedItems.listByOwner(owner)) {
       if (item.location === 'carried' || isItemAssignmentLegal(item)) {
         continue;
       }
 
-      this.deps.ownedItems.updateLocation({
+      this.ownedItems.updateLocation({
         id: item.id,
         location: 'carried'
       });
@@ -216,7 +214,7 @@ export class OwnedRuntimeCollectionsService {
       });
     }
 
-    for (const prepared of this.deps.preparedPowers.listByOwner(owner)) {
+    for (const prepared of this.preparedPowers.listByOwner(owner)) {
       if (
         hasPowerRef(grantedPowerRefs, prepared.powerRef) &&
         isPreparationLegal(prepared.powerRef)
@@ -224,7 +222,7 @@ export class OwnedRuntimeCollectionsService {
         continue;
       }
 
-      this.deps.preparedPowers.delete(owner, prepared.powerRef);
+      this.preparedPowers.delete(owner, prepared.powerRef);
       removedPreparedPowers.push(prepared.powerRef);
     }
 

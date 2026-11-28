@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seedCampaign } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
 import { SqliteCharacterRepository } from './sqlite-character.repository';
 import { SqliteCharacterDerivedStateRepository } from './sqlite-character-derived-state.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -8,7 +8,8 @@ function seedRuntimeCharacter() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const characters = new SqliteCharacterRepository(db);
+  const database = gameDatabaseOn(db);
+  const characters = new SqliteCharacterRepository(database);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -35,7 +36,7 @@ function seedRuntimeCharacter() {
 
   return {
     db,
-    derivedState: new SqliteCharacterDerivedStateRepository(db)
+    derivedState: new SqliteCharacterDerivedStateRepository(database)
   };
 }
 

@@ -1,28 +1,36 @@
 import {
   CreationStepHasNoOptionsError,
-  type ActorsCampaignModule,
   type CharacterCreationDraft,
-  type CharacterReconciliationRecorder,
-  type CharacterStateReconciliation
+  type CharactersCampaignContext,
+  type CharacterStateReconciliation,
+  type SuggestCharacterCreation
 } from '@storywarden/characters';
 import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
+import type { SessionContext } from '@storywarden/shared/domain';
 import type { CampaignCharacters } from '../api/handles.types';
 import type { CharacterDraftView } from '../api/views.types';
+import type { CharacterProviders } from '../scopes';
 import { commitCharacterReconciliation } from './character-persistence';
 
-export type CharacterSessionContext = {
-  sessionId: string;
+/** The session character operations record their events in. */
+export type CharacterSession = {
+  /** The session, with the turn in progress at the moment of each write. */
+  context: () => SessionContext;
   eventLog: EventLogRepository;
-  reconciliationRecorder: CharacterReconciliationRecorder;
 };
 
 export type CampaignCharactersDeps = {
-  campaignId: string;
+  campaign: CharactersCampaignContext;
   transaction: TransactionRunner;
-  /** The campaign's actors module: its characters, character creation and character scope. */
-  runtime: Pick<ActorsCampaignModule, 'characterService' | 'creationService' | 'characterScope'>;
-  session: CharacterSessionContext | null;
+  /** The characters, character creation and character scope, and the reconciliation recorder. */
+  characters: Pick<
+    CharacterProviders,
+    'characterService' | 'creationService' | 'characterScope' | 'reconciliationRecorder'
+  >;
+  /** Asks for a new draft's opening; without it a draft starts at the first step. */
+  suggest: SuggestCharacterCreation | undefined;
+  session: CharacterSession | null;
 };
 
 function toDraftView(draft: CharacterCreationDraft): CharacterDraftView {
@@ -38,22 +46,23 @@ function toDraftView(draft: CharacterCreationDraft): CharacterDraftView {
  * without one (before the first session) nothing is written to the event log.
  */
 export function createCampaignCharacters(deps: CampaignCharactersDeps): CampaignCharacters {
-  const { campaignId, transaction, session } = deps;
-  const { characterService, creationService, characterScope } = deps.runtime;
+  const { campaign, transaction, suggest, session } = deps;
+  const { characterService, creationService, characterScope, reconciliationRecorder } =
+    deps.characters;
   let activeDraft: CharacterCreationDraft | null = null;
 
   const reconciled = (characterId: string, reconciliation: CharacterStateReconciliation) => {
     if (session) {
-      session.reconciliationRecorder.record({ characterId, reconciliation });
+      reconciliationRecorder.record(session.context(), { characterId, reconciliation });
     }
   };
 
   const persistDraft = (draft: CharacterCreationDraft) =>
     commitCharacterReconciliation(
       transaction,
-      () => characterService.persistCompletedDraft({ campaignId, draft }),
+      () => characterService.persistCompletedDraft(campaign, { draft }),
       ({ characterId, reconciliation }) => {
-        session?.eventLog.append(session.sessionId, 'character_created', {
+        session?.eventLog.append(session.context().sessionId, 'character_created', {
           characterId,
           draftId: draft.draftId
         });
@@ -64,27 +73,27 @@ export function createCampaignCharacters(deps: CampaignCharactersDeps): Campaign
   const applyStep = async (draft: CharacterCreationDraft, stepId: string, selection: string) => {
     try {
       return await Promise.resolve(
-        creationService.applyChoice({ draft, stepId, optionId: selection })
+        creationService.applyChoice(campaign, { draft, stepId, optionId: selection })
       );
     } catch (error) {
       if (!(error instanceof CreationStepHasNoOptionsError)) {
         throw error;
       }
 
-      return creationService.applyValue({ draft, stepId, value: selection });
+      return creationService.applyValue(campaign, { draft, stepId, value: selection });
     }
   };
 
   return {
-    list: () => characterScope.listSummaries(),
-    hasPlayableCharacter: () => characterScope.listPlayableSummaries().length > 0,
+    list: () => characterScope.listSummaries(campaign),
+    hasPlayableCharacter: () => characterScope.listPlayableSummaries(campaign).length > 0,
     activeDraft: () => (activeDraft ? toDraftView(activeDraft) : null),
     importTemplate: (templateId) => {
       const { characterId } = commitCharacterReconciliation(
         transaction,
-        () => characterService.importLibraryCharacter({ campaignId, templateId }),
+        () => characterService.importLibraryCharacter(campaign, { templateId }),
         ({ characterId, reconciliation }) => {
-          session?.eventLog.append(session.sessionId, 'character_imported', {
+          session?.eventLog.append(session.context().sessionId, 'character_imported', {
             characterId,
             templateId
           });
@@ -95,9 +104,9 @@ export function createCampaignCharacters(deps: CampaignCharactersDeps): Campaign
       return { characterId };
     },
     startDraft: async (seedPrompt) => {
-      const draft = await creationService.startDraft({ seedPrompt });
+      const draft = await creationService.startDraft(campaign, { seedPrompt, suggest });
       activeDraft = draft;
-      session?.eventLog.append(session.sessionId, 'character_creation_started', {
+      session?.eventLog.append(session.context().sessionId, 'character_creation_started', {
         currentStepId: draft.currentStepId,
         draftId: draft.draftId
       });
@@ -125,19 +134,22 @@ export function createCampaignCharacters(deps: CampaignCharactersDeps): Campaign
       return { ok: true, value: { status: 'completed', characterId } };
     },
     exportFirst: () => {
-      const characterId = characterScope.list()[0]?.id;
+      const characterId = characterScope.list(campaign)[0]?.id;
 
       if (!characterId) {
         return { ok: false, error: { kind: 'no_characters' } };
       }
 
-      const { filePath } = characterService.exportCharacter({ campaignId, characterId });
-      session?.eventLog.append(session.sessionId, 'character_exported', { characterId, filePath });
+      const { filePath } = characterService.exportCharacter(campaign, { characterId });
+      session?.eventLog.append(session.context().sessionId, 'character_exported', {
+        characterId,
+        filePath
+      });
 
       return { ok: true, value: { characterId, filePath } };
     },
     reloadFirst: () => {
-      const characterId = characterScope.list()[0]?.id;
+      const characterId = characterScope.list(campaign)[0]?.id;
 
       if (!characterId) {
         return { ok: false, error: { kind: 'no_characters' } };
@@ -145,15 +157,17 @@ export function createCampaignCharacters(deps: CampaignCharactersDeps): Campaign
 
       commitCharacterReconciliation(
         transaction,
-        () => ({ characterId, ...characterService.reloadCharacter({ campaignId, characterId }) }),
+        () => ({ characterId, ...characterService.reloadCharacter(campaign, { characterId }) }),
         ({ reconciliation }) => {
-          session?.eventLog.append(session.sessionId, 'character_reloaded', { characterId });
+          session?.eventLog.append(session.context().sessionId, 'character_reloaded', {
+            characterId
+          });
           reconciled(characterId, reconciliation);
         }
       );
       const displayName =
-        characterScope.listSummaries().find((summary) => summary.id === characterId)?.displayName ??
-        characterId;
+        characterScope.listSummaries(campaign).find((summary) => summary.id === characterId)
+          ?.displayName ?? characterId;
 
       return { ok: true, value: { characterId, displayName } };
     }

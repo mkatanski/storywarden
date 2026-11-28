@@ -54,7 +54,7 @@ export function hasAdvancementDerivedStateProvider(
 
 /**
  * Looks up an advancement-derived-state provider by id in the given registry. The caller
- * supplies the registry, so the actors domain never depends on which providers an app ships.
+ * supplies the registry, so characters never depends on which providers an app ships.
  */
 export function resolveAdvancementDerivedStateProviderFrom(
   id: string,

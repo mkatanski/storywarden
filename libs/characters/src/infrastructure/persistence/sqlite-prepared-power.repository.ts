@@ -4,8 +4,18 @@ import {
   runtimeSubjectKindSchema,
   type RuntimeSubjectRef
 } from '@storywarden/shared/domain';
-import { type GameDb, prepareRowQuery, type RowQuery } from '@storywarden/core/database';
+import { Injectable } from '@nestjs/common';
+import {
+  GameDatabase,
+  type GameDb,
+  prepareRowQuery,
+  type RowQuery
+} from '@storywarden/core/database';
 import type { PreparedPowerState } from '../../domain/owned-collection.types';
+import {
+  PreparedPowerRepository,
+  type CreatePreparedPowerInput
+} from '../../application/ports/prepared-power.repository';
 
 const preparedPowerRowSchema = z.object({
   ownerKind: runtimeSubjectKindSchema,
@@ -16,18 +26,6 @@ const preparedPowerRowSchema = z.object({
 });
 
 type PreparedPowerSqlRow = z.infer<typeof preparedPowerRowSchema>;
-
-export type CreatePreparedPowerInput = { owner: RuntimeSubjectRef; powerRef: PackScopedRef };
-
-/** The powers each runtime subject has prepared, one row per owner and power. */
-export interface PreparedPowerRepository {
-  /** Prepares the power, unless it is prepared already, and returns the stored row. */
-  create(input: CreatePreparedPowerInput): PreparedPowerState;
-  get(owner: RuntimeSubjectRef, powerRef: PackScopedRef): PreparedPowerState | null;
-  /** Ordered by power ref kind, then id. */
-  listByOwner(owner: RuntimeSubjectRef): PreparedPowerState[];
-  delete(owner: RuntimeSubjectRef, powerRef: PackScopedRef): void;
-}
 
 function hydratePreparedPower(row: PreparedPowerSqlRow): PreparedPowerState {
   return {
@@ -43,12 +41,17 @@ function hydratePreparedPower(row: PreparedPowerSqlRow): PreparedPowerState {
   };
 }
 
-export class SqlitePreparedPowerRepository implements PreparedPowerRepository {
+/** The prepared powers in `prepared_power_states`, on the connection `DatabaseModule` provides. */
+@Injectable()
+export class SqlitePreparedPowerRepository extends PreparedPowerRepository {
+  private readonly db: GameDb;
   private readonly selectOne: RowQuery<PreparedPowerSqlRow>;
   private readonly selectByOwner: RowQuery<PreparedPowerSqlRow>;
 
-  constructor(private readonly db: GameDb) {
-    this.selectOne = prepareRowQuery(db, {
+  constructor(database: GameDatabase) {
+    super();
+    this.db = database.connection;
+    this.selectOne = prepareRowQuery(this.db, {
       label: 'prepared power',
       row: preparedPowerRowSchema,
       sql: `SELECT
@@ -60,7 +63,7 @@ export class SqlitePreparedPowerRepository implements PreparedPowerRepository {
            FROM prepared_power_states
            WHERE owner_kind = ? AND owner_id = ? AND power_ref_kind = ? AND power_ref_id = ?`
     });
-    this.selectByOwner = prepareRowQuery(db, {
+    this.selectByOwner = prepareRowQuery(this.db, {
       label: 'prepared power',
       row: preparedPowerRowSchema,
       sql: `SELECT
@@ -75,7 +78,7 @@ export class SqlitePreparedPowerRepository implements PreparedPowerRepository {
     });
   }
 
-  create(input: CreatePreparedPowerInput): PreparedPowerState {
+  override create(input: CreatePreparedPowerInput): PreparedPowerState {
     this.db
       .prepare(
         `INSERT INTO prepared_power_states (
@@ -99,17 +102,17 @@ export class SqlitePreparedPowerRepository implements PreparedPowerRepository {
     return row;
   }
 
-  get(owner: RuntimeSubjectRef, powerRef: PackScopedRef): PreparedPowerState | null {
+  override get(owner: RuntimeSubjectRef, powerRef: PackScopedRef): PreparedPowerState | null {
     const row = this.selectOne.get(owner.kind, owner.id, powerRef.kind, powerRef.id);
 
     return row ? hydratePreparedPower(row) : null;
   }
 
-  listByOwner(owner: RuntimeSubjectRef): PreparedPowerState[] {
+  override listByOwner(owner: RuntimeSubjectRef): PreparedPowerState[] {
     return this.selectByOwner.all(owner.kind, owner.id).map(hydratePreparedPower);
   }
 
-  delete(owner: RuntimeSubjectRef, powerRef: PackScopedRef): void {
+  override delete(owner: RuntimeSubjectRef, powerRef: PackScopedRef): void {
     this.db
       .prepare(
         `DELETE FROM prepared_power_states

@@ -6,7 +6,7 @@ import { SqliteEventLogRepository, SqliteTurnRepository } from '@storywarden/aud
 import { CharacterReconciliationRecorder } from './character-reconciliation-recorder';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
 import type { CharacterStateReconciliation } from './character-state-projection.service';
-import type { EventMetadata } from '@storywarden/audit';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 
 const unchanged: CharacterStateReconciliation = {
   trigger: 'startup',
@@ -16,8 +16,11 @@ const unchanged: CharacterStateReconciliation = {
   visibilityChangedResources: []
 };
 
-/** A session with resources `stamina` (public) and `focus` (owner audit) on character `pc_1`. */
-function seedRecorder(getEventMetadata: () => EventMetadata | undefined = () => undefined) {
+/**
+ * A session, without a turn, with resources `stamina` (public) and `focus` (owner audit) on
+ * character `pc_1`.
+ */
+function seedRecorder() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
@@ -31,7 +34,7 @@ function seedRecorder(getEventMetadata: () => EventMetadata | undefined = () => 
   const database = gameDatabaseOn(db);
   const turns = new SqliteTurnRepository(database);
   const eventLog = new SqliteEventLogRepository(database);
-  const resources = new SqliteRuntimeSubjectResourceRepository(db);
+  const resources = new SqliteRuntimeSubjectResourceRepository(database);
   const subject = { kind: 'character', id: 'pc_1' } as const;
 
   resources.upsert({
@@ -49,19 +52,15 @@ function seedRecorder(getEventMetadata: () => EventMetadata | undefined = () => 
     visibility: 'owner_audit'
   });
 
-  const recorder = new CharacterReconciliationRecorder({
-    sessionId,
-    getEventMetadata,
-    eventLog,
-    resources
-  });
+  const recorder = new CharacterReconciliationRecorder(eventLog, resources);
+  const session = charactersSession(charactersCampaign(campaignId), sessionId);
 
-  return { recorder, eventLog, sessionId, turns };
+  return { recorder, eventLog, session, sessionId, turns };
 }
 
 describe('CharacterReconciliationRecorder', () => {
   it('keeps reconciliation events restrictive when the payload includes prior hidden visibility', () => {
-    const { recorder, eventLog, sessionId } = seedRecorder();
+    const { recorder, eventLog, session, sessionId } = seedRecorder();
     const visibilityChangedResources = [
       {
         resourceId: 'stamina',
@@ -70,7 +69,7 @@ describe('CharacterReconciliationRecorder', () => {
       }
     ];
 
-    recorder.record({
+    recorder.record(session, {
       characterId: 'pc_1',
       reconciliation: { ...unchanged, visibilityChangedResources }
     });
@@ -85,9 +84,9 @@ describe('CharacterReconciliationRecorder', () => {
   });
 
   it('takes the most restrictive visibility of the resources it touched', () => {
-    const { recorder, eventLog, sessionId } = seedRecorder();
+    const { recorder, eventLog, session, sessionId } = seedRecorder();
 
-    recorder.record({
+    recorder.record(session, {
       characterId: 'pc_1',
       reconciliation: { ...unchanged, initializedResources: ['stamina', 'focus'] }
     });
@@ -101,13 +100,14 @@ describe('CharacterReconciliationRecorder', () => {
     ]);
   });
 
-  it('reads the turn metadata when it records, not when it was built', () => {
-    const turnContext: { metadata?: EventMetadata } = {};
-    const { recorder, eventLog, sessionId, turns } = seedRecorder(() => turnContext.metadata);
+  it('records the turn of the session it records into, not one it was built with', () => {
+    const { recorder, eventLog, session, sessionId, turns } = seedRecorder();
     const turn = turns.start({ sessionId, policyVersionId: 1 });
 
-    turnContext.metadata = { turnId: turn.id, policyVersionId: 1 };
-    recorder.record({ characterId: 'pc_1', reconciliation: unchanged });
+    recorder.record(
+      { ...session, turn: { turnId: turn.id, policyVersionId: 1 } },
+      { characterId: 'pc_1', reconciliation: unchanged }
+    );
 
     expect(eventLog.listRecent(sessionId, 1)).toEqual([
       expect.objectContaining({ visibility: 'public', turnId: turn.id, policyVersionId: 1 })

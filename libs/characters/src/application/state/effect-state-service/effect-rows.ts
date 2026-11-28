@@ -1,4 +1,4 @@
-import type { RuntimeSubjectEffectStateRow } from '../../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
+import type { RuntimeSubjectEffectStateRow } from '../../../domain/runtime-subject-state.types';
 
 export function nowIso() {
   return new Date().toISOString();

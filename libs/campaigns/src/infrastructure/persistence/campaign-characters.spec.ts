@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
 import { SqliteCampaignRepository } from './sqlite-campaign.repository';
 import { SqliteCharacterRepository } from '@storywarden/characters/testing';
 import { SqliteSessionRepository } from './sqlite-session.repository';
@@ -11,7 +12,7 @@ describe('game repositories', () => {
 
     const campaigns = new SqliteCampaignRepository(db);
     const sessions = new SqliteSessionRepository(db);
-    const characters = new SqliteCharacterRepository(db);
+    const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
 
     const campaignId = campaigns.create({
       name: 'Ashfall',
@@ -87,7 +88,7 @@ describe('game repositories', () => {
     runMigrations(db);
 
     const sessions = new SqliteSessionRepository(db);
-    const characters = new SqliteCharacterRepository(db);
+    const characters = new SqliteCharacterRepository(gameDatabaseOn(db));
 
     expect(() =>
       sessions.create({

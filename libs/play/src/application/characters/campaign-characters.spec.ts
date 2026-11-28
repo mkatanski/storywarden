@@ -12,7 +12,7 @@ import { CampaignScope } from '../scopes/campaign.scope';
 import { SessionScope } from '../scopes/session.scope';
 import type { AppScope } from '../scopes/app.scope';
 import { openAppScope } from '../../testing/app-scope';
-import { createCampaignCharacters } from './campaign-characters';
+import { createCampaignCharacters, type CharacterSession } from './campaign-characters';
 
 const SYSTEM_MODULE_ID = 'example-fantasy';
 const SYSTEM_MODULE_VERSION = '0.2.0';
@@ -46,7 +46,6 @@ async function createFixture(options: { withSession: boolean }) {
       SYSTEM_MODULE_VERSION,
       builtInAdvancementProviders
     ),
-    advancementProviders: builtInAdvancementProviders,
     generateCharacterSuggestion: () =>
       Promise.resolve({
         narrative: { origin: 'Moss-road caravan child' },
@@ -54,7 +53,7 @@ async function createFixture(options: { withSession: boolean }) {
         suggestedStepId: 'archetype'
       })
   });
-  let session = null;
+  let session: CharacterSession | null = null;
 
   if (options.withSession) {
     storage.campaign.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
@@ -64,17 +63,14 @@ async function createFixture(options: { withSession: boolean }) {
       turnContextAvailable: true,
       saveCheckpoint: () => Promise.reject(new Error('saveCheckpoint is not used here'))
     });
-    session = {
-      sessionId: SESSION_ID,
-      eventLog: storage.eventLog,
-      reconciliationRecorder: sessionScope.actors.reconciliationRecorder
-    };
+    session = { context: () => sessionScope.sessionContext(), eventLog: storage.eventLog };
   }
 
   const characters = createCampaignCharacters({
-    campaignId,
+    campaign: campaignScope.campaignContext,
     transaction: storage.transaction,
-    runtime: campaignScope.actors,
+    characters: storage.characters,
+    suggest: campaignScope.generateCharacterSuggestion,
     session
   });
   const eventKinds = () => storage.eventLog.listRecent(SESSION_ID, 100).map((event) => event.kind);

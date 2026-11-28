@@ -1,16 +1,5 @@
 import type { GameDb } from '@storywarden/core/database';
-
-export type UpsertRuntimeCharacterInput = {
-  id: string;
-  campaignId: string;
-  systemModuleId: string;
-  systemModuleVersion: string;
-  kind: string;
-  sheetVersion: number;
-  sourceLibraryId?: string;
-  moduleSheet: Record<string, unknown>;
-  derivedCache?: Record<string, unknown>;
-};
+import type { UpsertRuntimeCharacterInput } from '../../../application/ports/character.repository';
 
 /** Runtime character writes. They open no transaction of their own. */
 export class CharacterCommands {

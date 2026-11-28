@@ -407,7 +407,7 @@ describe('openStorywarden', () => {
 
     expect(characters.activeDraft()).toBeNull();
     expect(characters.hasPlayableCharacter()).toBe(true);
-    expect(storage.actors.characters.listSummaries(campaignId)).toEqual([
+    expect(storage.characters.characters.listSummaries(campaignId)).toEqual([
       expect.objectContaining({ id: completed.characterId })
     ]);
     expect(countEvents(storage)).toBe(0);

@@ -91,7 +91,6 @@ function buildSessionToolRegistry(
   const campaignScope = new CampaignScope(appScope, {
     campaign,
     system,
-    advancementProviders,
     advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup
   });

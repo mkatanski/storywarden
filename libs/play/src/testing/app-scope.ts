@@ -6,7 +6,12 @@ import {
   SqliteTurnRepository
 } from '@storywarden/audit/testing';
 import { SqliteRulesRepository } from '@storywarden/rules/testing';
-import { BuiltInAdvancementProviders } from '@storywarden/game-systems';
+import { createCharacterProviders } from '@storywarden/characters/testing';
+import { CadenceModule } from '@storywarden/combat';
+import {
+  BuiltInAdvancementProviders,
+  RegistryCharactersSystemSource
+} from '@storywarden/game-systems';
 import { createGameSystemRegistry } from '@storywarden/game-systems/testing';
 import { AppScope } from '../application/scopes/app.scope';
 
@@ -18,16 +23,32 @@ import { AppScope } from '../application/scopes/app.scope';
  */
 export function openAppScope(dataFile: string): AppScope {
   const database = SqliteGameDatabase.open(dataFile);
+  const databaseOptions = new DatabaseOptions(dataFile);
+  const transaction = transactionRunnerOn(database.connection);
+  const eventLog = new SqliteEventLogRepository(database);
+  const rules = new SqliteRulesRepository(database);
+  const systems = createGameSystemRegistry();
+  const advancementProviders = new BuiltInAdvancementProviders();
 
   return new AppScope({
     database,
-    databaseOptions: new DatabaseOptions(dataFile),
-    transaction: transactionRunnerOn(database.connection),
-    eventLog: new SqliteEventLogRepository(database),
+    databaseOptions,
+    transaction,
+    eventLog,
     turns: new SqliteTurnRepository(database),
     explanations: new SqliteExplanationRepository(database),
-    rules: new SqliteRulesRepository(database),
-    systems: createGameSystemRegistry(),
-    advancementProviders: new BuiltInAdvancementProviders()
+    rules,
+    systems,
+    advancementProviders,
+    characters: createCharacterProviders({
+      database,
+      databaseOptions,
+      transaction,
+      eventLog,
+      rules,
+      systems: new RegistryCharactersSystemSource(systems),
+      advancementProviders,
+      combatantRemoval: new CadenceModule(database.connection).combatantRemover
+    })
   });
 }

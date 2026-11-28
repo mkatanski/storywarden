@@ -1,10 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { PackScopedRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
+import { SqliteCharacterDerivedStateRepository } from '../../infrastructure/persistence/sqlite-character-derived-state.repository';
+import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
 import { SqliteOwnedItemRepository } from '../../infrastructure/persistence/sqlite-owned-item.repository';
 import { SqlitePreparedPowerRepository } from '../../infrastructure/persistence/sqlite-prepared-power.repository';
+import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
+import { CharacterScope } from '../characters/character-scope';
+import { AdvancementGrantedPowers } from './advancement-granted-powers';
+import { OwnedCollectionLegality } from './owned-collection-legality';
 import { OwnedRuntimeCollectionsService } from './owned-runtime-collections.service';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import {
+  charactersSystem,
+  StaticAdvancementProviders,
+  StaticCharactersSystemSource
+} from '../../testing/characters-systems';
+
+const campaign = charactersCampaign('campaign-1');
 
 const characterOwner = {
   kind: 'character',
@@ -44,16 +59,37 @@ function createService(
 ) {
   const db = createDatabase(':memory:');
   runMigrations(db);
+  const database = gameDatabaseOn(db);
+  const systems = new StaticCharactersSystemSource(charactersSystem());
+  const characters = new CharacterScope(new SqliteCharacterRepository(database));
 
-  return new OwnedRuntimeCollectionsService({
-    ownedItems: new SqliteOwnedItemRepository(db),
-    preparedPowers: new SqlitePreparedPowerRepository(db),
-    grantedPowers: { listGrantedPowerRefs: options.listGrantedPowerRefs ?? (() => []) },
-    legality: {
-      validateItemLocation: options.validateItemLocation ?? (() => undefined),
-      validatePreparedPower: options.validatePreparedPower ?? (() => undefined)
-    }
+  const grantedPowers = new AdvancementGrantedPowers(
+    new AdvancementDerivedStateService(
+      new SqliteCharacterDerivedStateRepository(database),
+      new StaticAdvancementProviders(),
+      systems
+    )
+  );
+  const legality = new OwnedCollectionLegality(characters);
+
+  // Grants what `options.listGrantedPowerRefs` lists, whatever the derived state holds, and runs
+  // the legality checks `options` gives, allowing everything else.
+  vi.spyOn(grantedPowers, 'listGrantedPowerRefs').mockImplementation(
+    (_campaign, owner) => options.listGrantedPowerRefs?.(owner) ?? []
+  );
+  vi.spyOn(legality, 'validateItemLocation').mockImplementation((_campaign, change) => {
+    options.validateItemLocation?.(change);
   });
+  vi.spyOn(legality, 'validatePreparedPower').mockImplementation((_campaign, preparation) => {
+    options.validatePreparedPower?.(preparation);
+  });
+
+  return new OwnedRuntimeCollectionsService(
+    new SqliteOwnedItemRepository(database),
+    new SqlitePreparedPowerRepository(database),
+    grantedPowers,
+    legality
+  );
 }
 
 describe('OwnedRuntimeCollectionsService', () => {
@@ -65,7 +101,7 @@ describe('OwnedRuntimeCollectionsService', () => {
       quantity: 1
     });
 
-    const updated = service.setItemLocation({
+    const updated = service.setItemLocation(campaign, {
       itemInstanceId: item.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -95,7 +131,7 @@ describe('OwnedRuntimeCollectionsService', () => {
       listGrantedPowerRefs: () => [bless, cureWounds]
     });
 
-    expect(service.listPowerState(characterOwner)).toEqual({
+    expect(service.listPowerState(campaign, characterOwner)).toEqual({
       granted: [
         {
           owner: characterOwner,
@@ -111,12 +147,12 @@ describe('OwnedRuntimeCollectionsService', () => {
       prepared: []
     });
 
-    service.preparePower({
+    service.preparePower(campaign, {
       owner: characterOwner,
       powerRef: bless
     });
 
-    const powerState = service.listPowerState(characterOwner);
+    const powerState = service.listPowerState(campaign, characterOwner);
 
     expect(powerState.granted.map((entry) => entry.powerRef.id)).toEqual(['bless', 'cure_wounds']);
     expect(powerState.prepared.map((entry) => entry.powerRef.id)).toEqual(['bless']);
@@ -138,7 +174,7 @@ describe('OwnedRuntimeCollectionsService', () => {
       'Owned runtime collections only support character owners'
     );
     expect(() =>
-      service.preparePower({
+      service.preparePower(campaign, {
         owner: encounterOwner,
         powerRef: ref('spell', 'bless')
       })
@@ -151,7 +187,7 @@ describe('OwnedRuntimeCollectionsService', () => {
     });
 
     expect(() =>
-      service.preparePower({
+      service.preparePower(campaign, {
         owner: characterOwner,
         powerRef: ref('spell', 'cure_wounds')
       })
@@ -173,7 +209,7 @@ describe('OwnedRuntimeCollectionsService', () => {
     });
 
     expect(() =>
-      service.setItemLocation({
+      service.setItemLocation(campaign, {
         itemInstanceId: item.id,
         location: 'equipped',
         assignmentKey: 'armor'
@@ -204,18 +240,18 @@ describe('OwnedRuntimeCollectionsService', () => {
       }
     });
 
-    service.preparePower({
+    service.preparePower(campaign, {
       owner: characterOwner,
       powerRef: bless
     });
 
     expect(() =>
-      service.preparePower({
+      service.preparePower(campaign, {
         owner: characterOwner,
         powerRef: cureWounds
       })
     ).toThrow('Preparation limit reached');
-    expect(service.listPowerState(characterOwner)).toEqual({
+    expect(service.listPowerState(campaign, characterOwner)).toEqual({
       granted: [
         {
           owner: characterOwner,
@@ -244,17 +280,17 @@ describe('OwnedRuntimeCollectionsService', () => {
       listGrantedPowerRefs: () => [bless, aid]
     });
 
-    service.preparePower({
+    service.preparePower(campaign, {
       owner: characterOwner,
       powerRef: bless
     });
-    service.preparePower({
+    service.preparePower(campaign, {
       owner: characterOwner,
       powerRef: aid
     });
 
     expect(
-      service.listPowerState(characterOwner).prepared.map((entry) => entry.powerRef.id)
+      service.listPowerState(campaign, characterOwner).prepared.map((entry) => entry.powerRef.id)
     ).toEqual(['aid', 'bless']);
   });
 
@@ -271,12 +307,12 @@ describe('OwnedRuntimeCollectionsService', () => {
       quantity: 1
     });
 
-    service.setItemLocation({
+    service.setItemLocation(campaign, {
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
     });
-    service.preparePower({
+    service.preparePower(campaign, {
       owner: characterOwner,
       powerRef: bless
     });
@@ -306,7 +342,7 @@ describe('OwnedRuntimeCollectionsService', () => {
         location: 'carried'
       })
     ]);
-    expect(service.listPowerState(characterOwner)).toEqual({
+    expect(service.listPowerState(campaign, characterOwner)).toEqual({
       granted: [],
       prepared: []
     });

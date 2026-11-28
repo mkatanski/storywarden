@@ -5,7 +5,10 @@ import type { PackScopedRef } from '@storywarden/shared/domain';
 import { PowerTools, type PowerToolsDeps } from './power.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+
+const fakeSession = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 /**
  * The power tools over seeded runtime state, with `overrides` replacing some of their deps. Every
@@ -17,11 +20,10 @@ function setupSeeded(
 ) {
   const seed = seedRuntimeState(options);
   const tools = new PowerTools({
+    session: () => seed.session,
     characterScope: seed.characterScope,
-    sessionId: seed.sessionId,
     transaction: seed.transaction,
     eventLog: seed.eventLog,
-    getEventMetadata: () => undefined,
     ownedRuntimeCollections: seed.ownedRuntimeCollections,
     refreshCharacterProjection: () => null,
     reconciliationRecorder: seed.reconciliationRecorder,
@@ -42,11 +44,10 @@ function fakeOwnedRuntimeCollections(): PowerToolsDeps['ownedRuntimeCollections'
 /** The power tools over fakes whose every method throws until `overrides` replaces it. */
 function setupFake(overrides: Partial<PowerToolsDeps> = {}) {
   const tools = new PowerTools({
+    session: () => fakeSession,
     characterScope: { require: notStubbed('characterScope.require') },
-    sessionId: 'session-1',
     transaction: new PassThroughTransactionRunner(),
     eventLog: createFakeEventLog(),
-    getEventMetadata: () => undefined,
     ownedRuntimeCollections: fakeOwnedRuntimeCollections(),
     refreshCharacterProjection: notStubbed('refreshCharacterProjection'),
     reconciliationRecorder: { record: notStubbed('reconciliationRecorder.record') },
@@ -71,7 +72,7 @@ describe('power tools', () => {
     const refreshCharacterProjection = vi.fn(() => null);
     const owner = { kind: 'character', id: 'pc_1' };
     const powerRef = { kind: 'spell', id: 'bless' };
-    const { registry, eventLog, sessionId } = setupSeeded(
+    const { registry, eventLog, sessionId, session } = setupSeeded(
       { refreshCharacterProjection },
       { grantedPowerRefs: [powerRef] }
     );
@@ -93,8 +94,8 @@ describe('power tools', () => {
     });
 
     expect(refreshCharacterProjection.mock.calls).toEqual([
-      [{ characterId: 'pc_1', reason: 'power_prepared' }],
-      [{ characterId: 'pc_1', reason: 'power_unprepared' }]
+      [session, { characterId: 'pc_1', reason: 'power_prepared' }],
+      [session, { characterId: 'pc_1', reason: 'power_unprepared' }]
     ]);
     expect(eventLog.listRecent(sessionId, 2)).toEqual([
       expect.objectContaining({

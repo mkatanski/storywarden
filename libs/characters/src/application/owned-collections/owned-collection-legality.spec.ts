@@ -1,10 +1,16 @@
 import { describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import type { CharacterScope } from '../characters/character-scope';
-import type { StoredRuntimeCharacter } from '../../infrastructure/persistence/sqlite-character.repository';
+import { CharacterScope } from '../characters/character-scope';
+import { CharacterRepository } from '../ports/character.repository';
+import type {
+  CharacterIdRow,
+  CharacterSummary,
+  StoredRuntimeCharacter
+} from '../../domain/character.types';
 import { OwnedCollectionLegality } from './owned-collection-legality';
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 import type { OwnedRuntimeCollectionsLookup } from '../ports/characters.ports';
+import { charactersCampaign } from '../../testing/characters-contexts';
 
 const owner = { kind: 'character', id: 'pc_1' } as const;
 const bless = { kind: 'spell', id: 'bless' };
@@ -35,32 +41,47 @@ const shield: OwnedItemInstance = {
   updatedAt: '2026-11-27T10:00:00.000Z'
 };
 
+/** The stored characters of a campaign with only `hero`. */
+class HeroRepository extends CharacterRepository {
+  override upsert(): void {
+    throw new Error('The legality checks only read characters.');
+  }
+
+  override get(id: string): StoredRuntimeCharacter | null {
+    return id === hero.id ? hero : null;
+  }
+
+  override listByCampaign(): CharacterIdRow[] {
+    return [{ id: hero.id }];
+  }
+
+  override listSummaries(): CharacterSummary[] {
+    return [];
+  }
+}
+
+/** The legality checks of hero's campaign, whose caller supplies `lookup`. */
 function legalityWith(lookup: OwnedRuntimeCollectionsLookup) {
-  const require = vi.fn((id: string) => {
-    if (id !== hero.id) {
-      throw new Error(`Character not found: ${id}`);
-    }
+  const characters = new CharacterScope(new HeroRepository());
+  const require = vi.spyOn(characters, 'require');
+  const campaign = charactersCampaign(hero.campaignId, { ownedRuntimeCollectionsLookup: lookup });
 
-    return hero;
-  });
-  const characters: Pick<CharacterScope, 'require'> = { require };
-
-  return { require, legality: new OwnedCollectionLegality(characters, lookup) };
+  return { require, campaign, legality: new OwnedCollectionLegality(characters) };
 }
 
 describe('OwnedCollectionLegality', () => {
   it('asks the lookup about the item at its next location and assignment', () => {
     const isItemAssignmentLegal = vi.fn(() => true);
-    const { legality } = legalityWith({ isItemAssignmentLegal });
+    const { campaign, legality } = legalityWith({ isItemAssignmentLegal });
 
-    legality.validateItemLocation({
+    legality.validateItemLocation(campaign, {
       owner,
       item: shield,
       location: 'assigned',
       assignmentKey: 'back'
     });
-    legality.validateItemLocation({ owner, item: shield, location: 'carried' });
-    legality.validateItemLocation({ owner, item: shield, location: 'equipped' });
+    legality.validateItemLocation(campaign, { owner, item: shield, location: 'carried' });
+    legality.validateItemLocation(campaign, { owner, item: shield, location: 'equipped' });
 
     expect(isItemAssignmentLegal.mock.calls).toEqual([
       [{ character: hero, item: { ...shield, location: 'assigned', assignmentKey: 'back' } }],
@@ -70,19 +91,19 @@ describe('OwnedCollectionLegality', () => {
   });
 
   it('throws on an illegal item assignment', () => {
-    const { legality } = legalityWith({ isItemAssignmentLegal: () => false });
+    const { campaign, legality } = legalityWith({ isItemAssignmentLegal: () => false });
 
     expect(() => {
-      legality.validateItemLocation({ owner, item: shield, location: 'equipped' });
+      legality.validateItemLocation(campaign, { owner, item: shield, location: 'equipped' });
     }).toThrow('Illegal item assignment for item:shield at equipped');
   });
 
   it('throws on an illegal power preparation, passing the granted and prepared powers', () => {
     const isPreparationLegal = vi.fn(() => false);
-    const { legality } = legalityWith({ isPreparationLegal });
+    const { campaign, legality } = legalityWith({ isPreparationLegal });
 
     expect(() => {
-      legality.validatePreparedPower({
+      legality.validatePreparedPower(campaign, {
         owner,
         powerRef: bless,
         grantedPowerRefs: [bless],
@@ -98,10 +119,10 @@ describe('OwnedCollectionLegality', () => {
   });
 
   it('requires the character to be in scope when the lookup has the rule', () => {
-    const { legality } = legalityWith({ isItemAssignmentLegal: () => true });
+    const { campaign, legality } = legalityWith({ isItemAssignmentLegal: () => true });
 
     expect(() => {
-      legality.validateItemLocation({
+      legality.validateItemLocation(campaign, {
         owner: { kind: 'character', id: 'pc_other' },
         item: shield,
         location: 'equipped'
@@ -110,10 +131,10 @@ describe('OwnedCollectionLegality', () => {
   });
 
   it('allows everything, without looking the character up, for a rule the lookup lacks', () => {
-    const { require, legality } = legalityWith({});
+    const { require, campaign, legality } = legalityWith({});
 
-    legality.validateItemLocation({ owner, item: shield, location: 'equipped' });
-    legality.validatePreparedPower({
+    legality.validateItemLocation(campaign, { owner, item: shield, location: 'equipped' });
+    legality.validatePreparedPower(campaign, {
       owner,
       powerRef: bless,
       grantedPowerRefs: [bless],

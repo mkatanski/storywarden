@@ -146,7 +146,6 @@ export function setUpLiveSession(
   const playMode = options.playMode ?? 'solo';
   const { campaigns, sessions } = appScope.campaign;
   const { agentRuntime } = options;
-  const { advancementProviders } = appScope;
   const { systemsRoot } = options;
   const existingCampaign = campaigns.get(campaignId);
   const studio = createLocalStudio(appScope, {
@@ -176,7 +175,6 @@ export function setUpLiveSession(
   const campaignScope = new CampaignScope(appScope, {
     campaign: activeCampaign,
     system: initialResources.system,
-    advancementProviders,
     advancementDerivedStateLookup: options.advancementDerivedStateLookup,
     ownedRuntimeCollectionsLookup: options.ownedRuntimeCollectionsLookup,
     generateCharacterSuggestion: options.generateCharacterSuggestion

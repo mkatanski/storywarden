@@ -5,9 +5,13 @@ import type {
   RecoveryContext,
   RecoveryStateService
 } from '../../application/state/recovery-state.service';
-import type { RuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
-import { type RuntimeSubjectRef, mostRestrictiveVisibility } from '@storywarden/shared/domain';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { RuntimeSubjectEffectRepository } from '../../application/ports/runtime-subject-effect.repository';
+import {
+  type RuntimeSubjectRef,
+  type SessionContext,
+  mostRestrictiveVisibility
+} from '@storywarden/shared/domain';
+import type { EventLogRepository } from '@storywarden/audit';
 import type { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { removeEffectResultSchema } from './effect.tools';
@@ -48,16 +52,15 @@ const applyRecoveryOutput = z.object({
 });
 
 /**
- * What the recovery tools use: the campaign's character scope, the session's event log and
+ * What the recovery tools use: the session of each call, the character scope, the event log and
  * transaction runner, the stored effect states, and the recovery service.
  */
 export type RecoveryToolsDeps = {
+  /** The session the tools serve, with the turn in progress at the moment of the call. */
+  session: () => SessionContext;
   characterScope: Pick<CharacterScope, 'require'>;
-  sessionId: string;
   transaction: TransactionRunner;
   eventLog: Pick<EventLogRepository, 'append'>;
-  /** Read on every append, so events carry the turn metadata current at that moment. */
-  getEventMetadata: () => EventMetadata | undefined;
   runtimeSubjectEffects: Pick<RuntimeSubjectEffectRepository, 'get'>;
   recoveryService: Pick<RecoveryStateService, 'applyRecovery'>;
 };
@@ -97,11 +100,12 @@ export class RecoveryTools {
     reasonCode: string;
   }): RecoveryApplicationResult {
     const { subject, recoveryId, context, reasonCode } = input;
-    const metadata = this.deps.getEventMetadata();
+    const session = this.deps.session();
+    const metadata = session.turn;
 
-    assertScopedSubject(this.deps.characterScope, subject);
+    assertScopedSubject(this.deps.characterScope, session, subject);
 
-    const result = this.deps.recoveryService.applyRecovery({
+    const result = this.deps.recoveryService.applyRecovery(session, {
       subject,
       recoveryId,
       context,
@@ -113,7 +117,7 @@ export class RecoveryTools {
         eventLog: this.deps.eventLog,
         metadata,
         result: resourceChange,
-        sessionId: this.deps.sessionId,
+        sessionId: session.sessionId,
         source: 'recovery'
       });
     }
@@ -124,7 +128,7 @@ export class RecoveryTools {
       appendEffectStateChangedEvent({
         eventLog: this.deps.eventLog,
         metadata,
-        sessionId: this.deps.sessionId,
+        sessionId: session.sessionId,
         effectStateId: effectChange.effectStateId,
         subject: effectChange.subject,
         effectId: effectChange.effectId,
@@ -139,7 +143,7 @@ export class RecoveryTools {
     }
 
     this.deps.eventLog.append(
-      this.deps.sessionId,
+      session.sessionId,
       'recovery_applied',
       { ...result, context },
       mostRestrictiveVisibility([

@@ -1,16 +1,63 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
+import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { createDatabase, runMigrations, type GameDatabase } from '@storywarden/core/database';
+import { gameDatabaseOn } from '@storywarden/core/testing';
+import { SqliteRulesRepository } from '@storywarden/rules/testing';
 import { SqliteEncounterEntityRepository } from '../../infrastructure/persistence/sqlite-encounter-entity.repository';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
+import { CombatantRemoval } from '../ports/combatant-removal.port';
+import { EncounterEntitySeeder } from '../ports/encounter-entity-seeder.port';
+import type { EncounterBlueprint } from '../../domain/encounter-entity.types';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
+import { CompendiumBlueprints } from './compendium-blueprints';
 import { EntityInstantiationService } from './entity-instantiation.service';
+
+const campaign = charactersCampaign('campaign-1');
+
+/** A combatant removal that removes the given combatants of any subject. */
+class FixedCombatantRemoval extends CombatantRemoval {
+  constructor(private readonly removedCombatantIds: string[] = []) {
+    super();
+  }
+
+  override removeSubjectCombatants(): string[] {
+    return this.removedCombatantIds;
+  }
+}
+
+/** A seeder that hands each new entity and its blueprint to `onSeed`. */
+class CallbackSeeder extends EncounterEntitySeeder {
+  constructor(
+    private readonly onSeed: (subject: RuntimeSubjectRef, blueprint: EncounterBlueprint) => void
+  ) {
+    super();
+  }
+
+  override seed(subject: RuntimeSubjectRef, blueprint: EncounterBlueprint): void {
+    this.onSeed(subject, blueprint);
+  }
+}
+
+/** Blueprints that resolve every ref to `blueprint`. */
+function blueprintsOf(database: GameDatabase, blueprint: EncounterBlueprint) {
+  const blueprints = new CompendiumBlueprints(
+    new SqliteRulesRepository(database),
+    new StaticCharactersSystemSource(charactersSystem())
+  );
+
+  vi.spyOn(blueprints, 'resolve').mockReturnValue(blueprint);
+  return blueprints;
+}
 
 describe('EntityInstantiationService', () => {
   it('instantiates a creature blueprint into an encounter entity with stable source linkage', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const entities = new SqliteEncounterEntityRepository(db);
-    const resources = new SqliteRuntimeSubjectResourceRepository(db);
+    const database = gameDatabaseOn(db);
+    const entities = new SqliteEncounterEntityRepository(database);
+    const resources = new SqliteRuntimeSubjectResourceRepository(database);
     const seedSubjectState = vi.fn(
       (subject: { kind: 'character' | 'encounter_entity'; id: string }) => {
         if (subject.kind !== 'encounter_entity') {
@@ -26,24 +73,22 @@ describe('EntityInstantiationService', () => {
         });
       }
     );
-    const service = new EntityInstantiationService({
+    const service = new EntityInstantiationService(
       entities,
-      blueprints: {
-        resolve: () => ({
-          name: 'Wolf',
-          summary: ['Beast', 'Fast hunter'],
-          moduleState: {
-            challenge: '1/4'
-          }
-        })
-      },
-      combatants: { removeSubjectCombatants: () => [] },
+      blueprintsOf(database, {
+        name: 'Wolf',
+        summary: ['Beast', 'Fast hunter'],
+        moduleState: {
+          challenge: '1/4'
+        }
+      }),
+      new FixedCombatantRemoval(),
       resources,
-      effects: { deleteBySubject: () => undefined },
-      seeder: { seed: seedSubjectState }
-    });
+      new SqliteRuntimeSubjectEffectRepository(database),
+      new CallbackSeeder(seedSubjectState)
+    );
 
-    const result = service.instantiate({
+    const result = service.instantiate(campaign, {
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },
       displayNameOverride: 'Hungry Wolf',
@@ -79,9 +124,10 @@ describe('EntityInstantiationService', () => {
   it('removes encounter membership and subject-scoped state on despawn', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const entities = new SqliteEncounterEntityRepository(db);
-    const resources = new SqliteRuntimeSubjectResourceRepository(db);
-    const effects = new SqliteRuntimeSubjectEffectRepository(db);
+    const database = gameDatabaseOn(db);
+    const entities = new SqliteEncounterEntityRepository(database);
+    const resources = new SqliteRuntimeSubjectResourceRepository(database);
+    const effects = new SqliteRuntimeSubjectEffectRepository(database);
     const entity = entities.create({
       id: 'wolf_1',
       encounterId: 'enc_1',
@@ -110,20 +156,19 @@ describe('EntityInstantiationService', () => {
       appliedAt: '2026-04-22T10:00:00.000Z'
     });
 
-    const removeSubjectCombatants = vi.fn(() => ['wolf_1']);
-    const service = new EntityInstantiationService({
+    const combatants = new FixedCombatantRemoval(['wolf_1']);
+    const removeSubjectCombatants = vi.spyOn(combatants, 'removeSubjectCombatants');
+    const service = new EntityInstantiationService(
       entities,
-      blueprints: {
-        resolve: () => ({
-          name: 'Wolf',
-          summary: ['Beast'],
-          moduleState: {}
-        })
-      },
-      combatants: { removeSubjectCombatants },
+      blueprintsOf(database, {
+        name: 'Wolf',
+        summary: ['Beast'],
+        moduleState: {}
+      }),
+      combatants,
       resources,
       effects
-    });
+    );
 
     expect(service.remove({ entityId: 'wolf_1', reasonCode: 'fled' })).toEqual({
       entityId: 'wolf_1',

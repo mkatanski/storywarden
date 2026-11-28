@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
-import { seedCampaign } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
 import { ResourceStateService } from './resource-state.service';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { ResourceDefinition } from '../../domain/character-state.types';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
+
+/** The campaign the calls name; the service reads only its pin, `example-fantasy@0.2.0`. */
+const campaign = charactersCampaign('campaign-1');
+
+/** The system source of a module that defines `resources`. */
+function systemWith(resources: ResourceDefinition[]) {
+  return new StaticCharactersSystemSource(
+    charactersSystem({ resources: { resources, recoveries: [] } })
+  );
+}
 
 const characterSubject: RuntimeSubjectRef = {
   kind: 'character',
@@ -15,8 +28,9 @@ function createContext() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const characters = new SqliteCharacterRepository(db);
-  const resources = new SqliteRuntimeSubjectResourceRepository(db);
+  const database = gameDatabaseOn(db);
+  const characters = new SqliteCharacterRepository(database);
+  const resources = new SqliteRuntimeSubjectResourceRepository(database);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -53,20 +67,23 @@ function createContext() {
 
   return {
     resourceRepo: resources,
-    service: new ResourceStateService(resources, [
-      {
-        id: 'stamina',
-        visibility: 'public',
-        initialValue: { kind: 'fixed', value: 6 },
-        maxValue: { kind: 'fixed', value: 6 }
-      },
-      {
-        id: 'focus',
-        visibility: 'owner_audit',
-        initialValue: { kind: 'fixed', value: 1 },
-        maxValue: { kind: 'fixed', value: 3 }
-      }
-    ])
+    service: new ResourceStateService(
+      resources,
+      systemWith([
+        {
+          id: 'stamina',
+          visibility: 'public',
+          initialValue: { kind: 'fixed', value: 6 },
+          maxValue: { kind: 'fixed', value: 6 }
+        },
+        {
+          id: 'focus',
+          visibility: 'owner_audit',
+          initialValue: { kind: 'fixed', value: 1 },
+          maxValue: { kind: 'fixed', value: 3 }
+        }
+      ])
+    )
   };
 }
 
@@ -96,7 +113,7 @@ describe('ResourceStateService', () => {
     const { service } = createContext();
 
     expect(
-      service.spendResource({
+      service.spendResource(campaign, {
         subject: characterSubject,
         resourceId: 'stamina',
         amount: 2,
@@ -113,7 +130,7 @@ describe('ResourceStateService', () => {
     });
 
     expect(
-      service.restoreResource({
+      service.restoreResource(campaign, {
         subject: characterSubject,
         resourceId: 'stamina',
         amount: 10,
@@ -130,7 +147,7 @@ describe('ResourceStateService', () => {
     });
 
     expect(
-      service.setResourceValue({
+      service.setResourceValue(campaign, {
         subject: characterSubject,
         resourceId: 'focus',
         value: 2,
@@ -150,15 +167,18 @@ describe('ResourceStateService', () => {
   it('stores runtime resource state by encounter-entity subject ref', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const service = new ResourceStateService(resourceRepo, [
-      {
-        id: 'hit_points',
-        visibility: 'public',
-        initialValue: { kind: 'fixed', value: 11 },
-        maxValue: { kind: 'fixed', value: 11 }
-      }
-    ]);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(gameDatabaseOn(db));
+    const service = new ResourceStateService(
+      resourceRepo,
+      systemWith([
+        {
+          id: 'hit_points',
+          visibility: 'public',
+          initialValue: { kind: 'fixed', value: 11 },
+          maxValue: { kind: 'fixed', value: 11 }
+        }
+      ])
+    );
     const subject: RuntimeSubjectRef = {
       kind: 'encounter_entity',
       id: 'wolf_1'
@@ -186,15 +206,18 @@ describe('ResourceStateService', () => {
   it('spends a resource of an encounter-entity subject', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
-    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-    const service = new ResourceStateService(resourceRepo, [
-      {
-        id: 'stamina',
-        visibility: 'public',
-        initialValue: { kind: 'fixed', value: 2 },
-        maxValue: { kind: 'fixed', value: 6 }
-      }
-    ]);
+    const resourceRepo = new SqliteRuntimeSubjectResourceRepository(gameDatabaseOn(db));
+    const service = new ResourceStateService(
+      resourceRepo,
+      systemWith([
+        {
+          id: 'stamina',
+          visibility: 'public',
+          initialValue: { kind: 'fixed', value: 2 },
+          maxValue: { kind: 'fixed', value: 6 }
+        }
+      ])
+    );
     const subject: RuntimeSubjectRef = { kind: 'encounter_entity', id: 'wolf_1' };
 
     resourceRepo.upsert({
@@ -206,7 +229,12 @@ describe('ResourceStateService', () => {
     });
 
     expect(
-      service.spendResource({ subject, resourceId: 'stamina', amount: 1, reasonCode: 'bite' })
+      service.spendResource(campaign, {
+        subject,
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'bite'
+      })
     ).toEqual(
       expect.objectContaining({
         subject,
@@ -220,7 +248,7 @@ describe('ResourceStateService', () => {
     const { service } = createContext();
 
     expect(() =>
-      service.spendResource({
+      service.spendResource(campaign, {
         subject: characterSubject,
         resourceId: 'stamina',
         amount: 0,
@@ -229,7 +257,7 @@ describe('ResourceStateService', () => {
     ).toThrow(/amount must be a positive integer/);
 
     expect(() =>
-      service.spendResource({
+      service.spendResource(campaign, {
         subject: characterSubject,
         resourceId: 'stamina',
         amount: 7,
@@ -238,7 +266,7 @@ describe('ResourceStateService', () => {
     ).toThrow(/Cannot spend 7 from stamina/);
 
     expect(() =>
-      service.restoreResource({
+      service.restoreResource(campaign, {
         subject: characterSubject,
         resourceId: 'missing',
         amount: 1,
@@ -247,7 +275,7 @@ describe('ResourceStateService', () => {
     ).toThrow(/Unknown resource definition/);
 
     expect(() =>
-      service.setResourceValue({
+      service.setResourceValue(campaign, {
         subject: characterSubject,
         resourceId: 'focus',
         value: 4,
@@ -256,7 +284,7 @@ describe('ResourceStateService', () => {
     ).toThrow(/value must be between 0 and 3/);
 
     expect(() =>
-      service.spendResource({
+      service.spendResource(campaign, {
         subject: characterSubject,
         resourceId: 'unknown',
         amount: 1,
@@ -265,7 +293,7 @@ describe('ResourceStateService', () => {
     ).toThrow(/Unknown resource definition/);
 
     expect(() =>
-      service.restoreResource({
+      service.restoreResource(campaign, {
         subject: {
           kind: 'character',
           id: 'pc_2'
@@ -281,7 +309,7 @@ describe('ResourceStateService', () => {
     const { service } = createContext();
 
     expect(() =>
-      service.spendResource({
+      service.spendResource(campaign, {
         subject: characterSubject,
         resourceId: 'stamina',
         amount: 1,

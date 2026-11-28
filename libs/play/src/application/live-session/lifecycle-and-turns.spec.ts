@@ -351,7 +351,8 @@ describe('createLiveSession', () => {
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
     runMigrations(db);
-    const characters = new SqliteCharacterRepository(db);
+    const database = gameDatabaseOn(db);
+    const characters = new SqliteCharacterRepository(database);
     const relationships = new SqliteRelationshipStateRepository(db);
     const consequences = new SqliteNarrativeConsequenceRepository(db);
     const threads = new SqliteNarrativeThreadRepository(db);

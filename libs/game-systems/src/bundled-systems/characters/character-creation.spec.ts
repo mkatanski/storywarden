@@ -5,12 +5,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import {
+  CharacterCreationService,
   CreationStepHasNoOptionsError,
-  createCharacterSchemaValidator
+  type CharactersSystem
 } from '@storywarden/characters';
 import {
-  CharacterCreationService,
-  loadCharacterCreationConfig
+  charactersCampaign,
+  FileSystemCharacterCreationConfigs,
+  FileSystemCharacterSchemas,
+  StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { promiseTry } from '@storywarden/shared/util';
@@ -33,16 +36,29 @@ function loadExampleFantasySystem() {
   );
 }
 
+/** The creation service over the character schema and creation config of `system`. */
+function creationServiceFor(system: CharactersSystem) {
+  const systems = new StaticCharactersSystemSource(system);
+
+  return new CharacterCreationService(
+    new FileSystemCharacterSchemas(systems),
+    new FileSystemCharacterCreationConfigs(systems)
+  );
+}
+
+const campaign = charactersCampaign('cmp_1');
+
 describe('CharacterCreationService', () => {
   const exampleModuleRoot = fileURLToPath(
     new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
   );
 
-  function createService(system = loadExampleFantasySystem()) {
-    return new CharacterCreationService(
-      loadCharacterCreationConfig(system.character.creationPath),
-      createCharacterSchemaValidator(system.character.schemaPath),
-      ({ seedPrompt }) =>
+  it('starts a draft without failing on pending required fields and completes the flow', async () => {
+    const service = creationServiceFor(loadExampleFantasySystem());
+
+    const draft = await service.startDraft(campaign, {
+      seedPrompt: 'I want a road scout',
+      suggest: ({ seedPrompt }) =>
         promiseTry(() => {
           expect(seedPrompt).toBe('I want a road scout');
           return {
@@ -50,14 +66,6 @@ describe('CharacterCreationService', () => {
             suggestedStepId: 'archetype'
           };
         })
-    );
-  }
-
-  it('starts a draft without failing on pending required fields and completes the flow', async () => {
-    const service = createService();
-
-    const draft = await service.startDraft({
-      seedPrompt: 'I want a road scout'
     });
 
     expect(draft).toEqual({
@@ -79,7 +87,7 @@ describe('CharacterCreationService', () => {
       nextPrompt: 'What kind of wanderer are you?'
     });
 
-    const afterChoice = service.applyChoice({
+    const afterChoice = service.applyChoice(campaign, {
       draft,
       stepId: 'archetype',
       optionId: 'scout'
@@ -106,7 +114,7 @@ describe('CharacterCreationService', () => {
       nextPrompt: 'Ask where the character learned their craft.'
     });
 
-    const finished = service.applyValue({
+    const finished = service.applyValue(campaign, {
       draft: afterChoice,
       stepId: 'origin',
       value: 'Moss-road caravan child'
@@ -170,21 +178,18 @@ describe('CharacterCreationService', () => {
     );
 
     const system = loadSystemModule(pathToFileURL(`${systemDir}/`), builtInAdvancementProviders);
-    const service = new CharacterCreationService(
-      loadCharacterCreationConfig(system.character.creationPath),
-      createCharacterSchemaValidator(system.character.schemaPath),
-      () =>
+    const service = creationServiceFor(system);
+
+    const draft = await service.startDraft(campaign, {
+      seedPrompt: 'I want a road scout',
+      suggest: () =>
         Promise.resolve({
           suggestedStepId: 'archetype'
         })
-    );
-
-    const draft = await service.startDraft({
-      seedPrompt: 'I want a road scout'
     });
 
     expect(() =>
-      service.applyChoice({
+      service.applyChoice(campaign, {
         draft,
         stepId: 'archetype',
         optionId: 'broken'
@@ -192,21 +197,21 @@ describe('CharacterCreationService', () => {
     ).toThrow(/Character sheet validation failed/);
 
     expect(() =>
-      service.applyValue({
+      service.applyValue(campaign, {
         draft,
         stepId: 'archetype',
         value: 'Scout'
       })
     ).toThrow(/does not accept freeform values/);
 
-    const afterChoice = service.applyChoice({
+    const afterChoice = service.applyChoice(campaign, {
       draft,
       stepId: 'archetype',
       optionId: 'scout'
     });
 
     expect(() =>
-      service.applyChoice({
+      service.applyChoice(campaign, {
         draft: afterChoice,
         stepId: 'origin',
         optionId: 'caravan'
@@ -214,7 +219,7 @@ describe('CharacterCreationService', () => {
     ).toThrow(CreationStepHasNoOptionsError);
 
     expect(() =>
-      service.applyValue({
+      service.applyValue(campaign, {
         draft: afterChoice,
         stepId: 'missing',
         value: 'whatever'

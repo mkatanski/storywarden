@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CharacterStateProjectionService } from './character-state-projection.service';
 import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
-import { seedCampaign } from '@storywarden/core/testing';
+import { gameDatabaseOn, seedCampaign } from '@storywarden/core/testing';
+import { charactersCampaign } from '../../testing/characters-contexts';
+import { charactersSystem, StaticCharactersSystemSource } from '../../testing/characters-systems';
 import { SqliteRuntimeSubjectEffectRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-effect.repository';
 import { SqliteCharacterRepository } from '../../infrastructure/persistence/sqlite-character.repository';
 import { SqliteRuntimeSubjectResourceRepository } from '../../infrastructure/persistence/sqlite-runtime-subject-resource.repository';
@@ -12,9 +14,10 @@ function createContext() {
   const db = createDatabase(':memory:');
   runMigrations(db);
 
-  const characters = new SqliteCharacterRepository(db);
-  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(db);
-  const effectRepo = new SqliteRuntimeSubjectEffectRepository(db);
+  const database = gameDatabaseOn(db);
+  const characters = new SqliteCharacterRepository(database);
+  const resourceRepo = new SqliteRuntimeSubjectResourceRepository(database);
+  const effectRepo = new SqliteRuntimeSubjectEffectRepository(database);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
@@ -46,13 +49,8 @@ function createContext() {
     }
   });
 
-  return {
-    character: defined(characters.get(characterId), 'seeded character'),
-    effectRepo,
-    resourceRepo,
-    projectionService: new CharacterStateProjectionService({
-      resourceRepo,
-      effectRepo,
+  const systems = new StaticCharactersSystemSource(
+    charactersSystem({
       resources: {
         resources: [
           {
@@ -103,14 +101,22 @@ function createContext() {
         ]
       } satisfies EffectsDocument
     })
+  );
+
+  return {
+    campaign: charactersCampaign(campaignId),
+    character: defined(characters.get(characterId), 'seeded character'),
+    effectRepo,
+    resourceRepo,
+    projectionService: new CharacterStateProjectionService(resourceRepo, effectRepo, systems)
   };
 }
 
 describe('CharacterStateProjectionService', () => {
   it('seeds missing runtime resource rows from module definitions', () => {
-    const { character, effectRepo, resourceRepo, projectionService } = createContext();
+    const { campaign, character, effectRepo, resourceRepo, projectionService } = createContext();
 
-    const result = projectionService.reconcileCharacterState({
+    const result = projectionService.reconcileCharacterState(campaign, {
       character,
       trigger: 'created'
     });
@@ -144,9 +150,9 @@ describe('CharacterStateProjectionService', () => {
   });
 
   it('preserves current values on reload and clamps only when maxValue drops', () => {
-    const { character, resourceRepo, projectionService } = createContext();
+    const { campaign, character, resourceRepo, projectionService } = createContext();
 
-    projectionService.reconcileCharacterState({
+    projectionService.reconcileCharacterState(campaign, {
       character,
       trigger: 'created'
     });
@@ -159,7 +165,7 @@ describe('CharacterStateProjectionService', () => {
       visibility: 'public'
     });
 
-    const preservedReload = projectionService.reconcileCharacterState({
+    const preservedReload = projectionService.reconcileCharacterState(campaign, {
       character,
       trigger: 'reloaded'
     });
@@ -178,7 +184,7 @@ describe('CharacterStateProjectionService', () => {
       })
     );
 
-    const clampedReload = projectionService.reconcileCharacterState({
+    const clampedReload = projectionService.reconcileCharacterState(campaign, {
       character: {
         ...character,
         moduleSheet: {
@@ -222,9 +228,9 @@ describe('CharacterStateProjectionService', () => {
   });
 
   it('reports max-value and visibility-only changes when current value does not need clamping', () => {
-    const { character, resourceRepo, projectionService } = createContext();
+    const { campaign, character, resourceRepo, projectionService } = createContext();
 
-    projectionService.reconcileCharacterState({
+    projectionService.reconcileCharacterState(campaign, {
       character,
       trigger: 'created'
     });
@@ -237,7 +243,7 @@ describe('CharacterStateProjectionService', () => {
       visibility: 'gm_hidden'
     });
 
-    const reloaded = projectionService.reconcileCharacterState({
+    const reloaded = projectionService.reconcileCharacterState(campaign, {
       character,
       trigger: 'reloaded'
     });
@@ -271,7 +277,7 @@ describe('CharacterStateProjectionService', () => {
   });
 
   it('fails when runtime resources are orphaned from module definitions', () => {
-    const { character, projectionService, resourceRepo } = createContext();
+    const { campaign, character, projectionService, resourceRepo } = createContext();
 
     resourceRepo.upsert({
       subject: { kind: 'character', id: character.id },
@@ -282,7 +288,7 @@ describe('CharacterStateProjectionService', () => {
     });
 
     expect(() =>
-      projectionService.reconcileCharacterState({
+      projectionService.reconcileCharacterState(campaign, {
         character,
         trigger: 'reloaded'
       })
@@ -290,7 +296,7 @@ describe('CharacterStateProjectionService', () => {
   });
 
   it('fails when active effects are orphaned from module definitions', () => {
-    const { character, effectRepo, projectionService } = createContext();
+    const { campaign, character, effectRepo, projectionService } = createContext();
 
     effectRepo.create({
       id: 'fx_1',
@@ -304,7 +310,7 @@ describe('CharacterStateProjectionService', () => {
     });
 
     expect(() =>
-      projectionService.reconcileCharacterState({
+      projectionService.reconcileCharacterState(campaign, {
         character,
         trigger: 'reloaded'
       })

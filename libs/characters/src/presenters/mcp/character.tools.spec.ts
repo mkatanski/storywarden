@@ -1,9 +1,21 @@
 import { describe, it, vi } from 'vitest';
+import type { CampaignContext, RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { expect, notStubbed } from '@storywarden/shared/testing';
+import { EventLogRepository, type AuditEventEntry } from '@storywarden/audit';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { fakeStoredCharacter } from '../../testing/fake-stored-character';
+import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { CharacterScope } from '../../application/characters/character-scope';
+import type { ReloadCharacterResult } from '../../application/characters/character-service/types';
+import { CharacterRepository } from '../../application/ports/character.repository';
+import { RuntimeSubjectResourceRepository } from '../../application/ports/runtime-subject-resource.repository';
 import { CharacterReconciliationRecorder } from '../../application/state/character-reconciliation-recorder';
+import type {
+  CharacterIdRow,
+  CharacterSummary,
+  StoredRuntimeCharacter
+} from '../../domain/character.types';
+import type { RuntimeSubjectResourceStateRow } from '../../domain/runtime-subject-state.types';
 import { CharacterTools, type CharacterToolsDeps } from './character.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { PassThroughTransactionRunner } from '@storywarden/core/testing';
@@ -28,43 +40,94 @@ const reconciliation = {
   visibilityChangedResources: []
 };
 
-// The real character scope of campaign-1, over the records above.
-const characterScope = new CharacterScope(
-  {
-    get: (id) => characterRecords.get(id) ?? null,
-    listByCampaign: notStubbed('characters.listByCampaign'),
-    listSummaries: notStubbed('characters.listSummaries')
-  },
-  { campaignId: 'campaign-1', systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' }
-);
+/** The stored characters above; the character scope reads nothing else. */
+class RecordedCharacters extends CharacterRepository {
+  override get(id: string): StoredRuntimeCharacter | null {
+    return characterRecords.get(id) ?? null;
+  }
+
+  override upsert(): void {
+    notStubbed('characters.upsert')();
+  }
+
+  override listByCampaign(): CharacterIdRow[] {
+    return notStubbed('characters.listByCampaign')();
+  }
+
+  override listSummaries(): CharacterSummary[] {
+    return notStubbed('characters.listSummaries')();
+  }
+}
+
+/** An event log that keeps its appends in `events`, as the fake event log does. */
+class RecordingEventLog extends EventLogRepository {
+  private readonly log = createFakeEventLog();
+
+  get events() {
+    return this.log.events;
+  }
+
+  override append(...event: Parameters<EventLogRepository['append']>): number {
+    return this.log.append(...event);
+  }
+
+  override listRecent(): AuditEventEntry[] {
+    return notStubbed('eventLog.listRecent')();
+  }
+
+  override listOwnerAudit(): AuditEventEntry[] {
+    return notStubbed('eventLog.listOwnerAudit')();
+  }
+}
+
+/** Every resource a reconciliation names is hidden from the player. */
+class HiddenResources extends RuntimeSubjectResourceRepository {
+  override get(subject: RuntimeSubjectRef, resourceId: string): RuntimeSubjectResourceStateRow {
+    return {
+      subject,
+      resourceId,
+      currentValue: 3,
+      maxValue: 3,
+      visibility: 'gm_hidden',
+      createdAt: '2026-11-26T00:00:00.000Z',
+      updatedAt: '2026-11-26T00:00:00.000Z'
+    };
+  }
+
+  override upsert(): void {
+    notStubbed('resources.upsert')();
+  }
+
+  override listBySubject(): RuntimeSubjectResourceStateRow[] {
+    return notStubbed('resources.listBySubject')();
+  }
+
+  override deleteBySubject(): void {
+    notStubbed('resources.deleteBySubject')();
+  }
+}
+
+// The real character scope, over the records above, and the session of campaign-1 it serves.
+const characterScope = new CharacterScope(new RecordedCharacters());
+const session = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
 function setup(overrides: Partial<CharacterToolsDeps> = {}) {
-  const exportCharacter = vi.fn(({ characterId }: { characterId: string }) => ({
-    filePath: `/tmp/campaign-1/${characterId}.yaml`
+  const exportCharacter = vi.fn(
+    (_campaign: CampaignContext, { characterId }: { characterId: string }) => ({
+      filePath: `/tmp/campaign-1/${characterId}.yaml`
+    })
+  );
+  const reloadCharacter = vi.fn((): ReloadCharacterResult => ({
+    reconciliation,
+    collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] }
   }));
-  const reloadCharacter = vi.fn(() => ({ reconciliation }));
-  const eventLog = createFakeEventLog();
+  const eventLog = new RecordingEventLog();
   const tools = new CharacterTools({
-    campaignId: 'campaign-1',
+    session: () => session,
     transaction: new PassThroughTransactionRunner(),
     characterScope,
     characterService: { exportCharacter, reloadCharacter },
-    reconciliationRecorder: new CharacterReconciliationRecorder({
-      sessionId: 'session-1',
-      getEventMetadata: () => undefined,
-      eventLog,
-      resources: {
-        get: (subject, resourceId) => ({
-          subject,
-          resourceId,
-          currentValue: 3,
-          maxValue: 3,
-          visibility: 'gm_hidden',
-          createdAt: '2026-11-26T00:00:00.000Z',
-          updatedAt: '2026-11-26T00:00:00.000Z'
-        })
-      }
-    }),
+    reconciliationRecorder: new CharacterReconciliationRecorder(eventLog, new HiddenResources()),
     ...overrides
   });
 
@@ -105,7 +168,7 @@ describe('character tools', () => {
     await expect(
       registry.execute('export_character_yaml', { characterId: ' pc-1 ' })
     ).resolves.toEqual({ filePath: '/tmp/campaign-1/pc-1.yaml' });
-    expect(exportCharacter).toHaveBeenCalledWith({ campaignId: 'campaign-1', characterId: 'pc-1' });
+    expect(exportCharacter).toHaveBeenCalledWith(session, { characterId: 'pc-1' });
   });
 
   it('rejects out-of-scope characters for export and reload', async () => {
@@ -130,7 +193,7 @@ describe('character tools', () => {
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })
     ).resolves.toEqual({ ok: true });
     expect(run).toHaveBeenCalledTimes(1);
-    expect(reloadCharacter).toHaveBeenCalledWith({ campaignId: 'campaign-1', characterId: 'pc-1' });
+    expect(reloadCharacter).toHaveBeenCalledWith(session, { characterId: 'pc-1' });
     expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',

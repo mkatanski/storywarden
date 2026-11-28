@@ -4,6 +4,7 @@ import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config';
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { AuditModule } from '@storywarden/audit';
+import { CharactersModule } from '@storywarden/characters';
 import { RulesModule } from '@storywarden/rules';
 import { GameSystemsModule } from '@storywarden/game-systems';
 import { databaseFileIn } from './application/live-session/session-setup';
@@ -52,6 +53,7 @@ export class PlayModule {
         }),
         AuditModule,
         RulesModule,
+        CharactersModule,
         gameSystems,
         ContextPortsModule.forRoot(gameSystems)
       ]

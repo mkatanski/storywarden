@@ -1,5 +1,8 @@
 import { getPointer } from '@storywarden/shared/util';
-import type { CharacterServiceDeps, RuntimeCharacterRecord } from './types';
+import type { CharactersSystem } from '../../ports/characters-system-source.port';
+import type { CharactersCampaignContext } from '../../characters-context.types';
+import type { RuntimeCharacterRecord } from '../../../domain/character.types';
+import type { CharacterServiceDeps } from './types';
 
 function readSeedStringValues(input: unknown) {
   if (typeof input === 'string' && input.trim().length > 0) {
@@ -18,16 +21,19 @@ function readSeedStringValues(input: unknown) {
 /** Grants the items and prepares the powers the system's seed paths name on the sheet. */
 export class RuntimeCollectionSeeder {
   constructor(
-    private readonly ownedRuntimeCollections: CharacterServiceDeps['ownedRuntimeCollections'],
-    private readonly system: CharacterServiceDeps['system']
+    private readonly ownedRuntimeCollections: CharacterServiceDeps['ownedRuntimeCollections']
   ) {}
 
   /** Whether anything was seeded. */
-  seedFromSheet(character: RuntimeCharacterRecord): boolean {
-    const ownedRuntimeCollections = this.ownedRuntimeCollections;
-    const seedConfig = this.system.character.runtimeCollections;
+  seedFromSheet(
+    campaign: CharactersCampaignContext,
+    system: CharactersSystem,
+    character: RuntimeCharacterRecord
+  ): boolean {
+    const { ownedRuntimeCollections } = this;
+    const seedConfig = system.character.runtimeCollections;
 
-    if (!ownedRuntimeCollections || !seedConfig) {
+    if (!seedConfig) {
       return false;
     }
 
@@ -43,7 +49,7 @@ export class RuntimeCollectionSeeder {
         });
 
         if (seed.location !== 'carried') {
-          ownedRuntimeCollections.setItemLocation({
+          ownedRuntimeCollections.setItemLocation(campaign, {
             itemInstanceId: granted.id,
             location: seed.location,
             ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})
@@ -56,7 +62,7 @@ export class RuntimeCollectionSeeder {
 
     for (const seed of seedConfig.preparedPowerSeeds) {
       for (const powerId of readSeedStringValues(getPointer(character.moduleSheet, seed.path))) {
-        ownedRuntimeCollections.preparePower({
+        ownedRuntimeCollections.preparePower(campaign, {
           owner,
           powerRef: { kind: seed.kind, id: powerId }
         });
