@@ -237,13 +237,14 @@ tools (`openStdioSession`), and the server writes its mechanics in an implicit t
 - `host-mode.spec.ts`: started with no argument under an empty temporary home folder, the client
   creates a campaign, imports a character, opens a session and runs a mechanic, whose events carry
   the implicit turn.
-
 - `mcp-stdio.spec.ts`: the real MCP SDK client over stdio, against a temporary dnd5e campaign, and
   the `tools/list` snapshot in `src/__snapshots__/tools-list.json`.
-- `golden-session.spec.ts`: a session played end to end through the live session; only the model
-  is scripted, and its tool calls go over stdio to the built server
-  (`support/scripted-stdio-gm.ts`).
-- `legacy-database.spec.ts`: a turn on a database the runner before Drizzle created.
+- `golden-session.spec.ts`: a campaign begun from a scripted MCP client on the built server, then
+  continued in the TUI's live session, which closes the turn the stopped server left in progress
+  and narrates from the state the server wrote; only the models are scripted. No spec plays one
+  session from two processes at once, which the engine does not support.
+- `legacy-database.spec.ts`: the server adopts a database the runner before Drizzle created, and
+  its client plays the campaign's next session on it.
 - `shutdown.spec.ts`: the process closes its database when stdin closes and on SIGTERM, SIGHUP and
   SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does.
 - `default-paths.spec.ts`: started without `--data-file` and `--systems-root`, under a temporary

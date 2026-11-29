@@ -2351,7 +2351,7 @@ exactly the baseline is adopted: the baseline is recorded in `__drizzle_migratio
 `schema_migrations` dropped, with no data touched; an empty one gets the baseline run; any other is
 refused. The takeover is one way: a build from before Drizzle cannot open an adopted database.
 `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database for specs, and
-`apps/mcp-server-e2e/src/legacy-database.spec.ts` plays a turn on one.
+`apps/mcp-server-e2e/src/legacy-database.spec.ts` has the MCP server adopt one and play on it.
 
 A schema change: change the schema file, then run `npx drizzle-kit generate --name <change>` from
 the workspace root (`drizzle.config.ts`), which writes the next folder. Review its SQL before it
@@ -2449,22 +2449,24 @@ no top-level `tests/` folder.
 The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
 
-| Spec                                               | Covers                                                                                                                                                                     |
-| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/host-mode.spec.ts`                            | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn |
-| `src/golden-session.spec.ts`                       | a session played through the live session, with a scripted model whose tool calls go to the built MCP server                                                               |
-| `src/mcp-stdio.spec.ts`                            | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                        |
-| `src/shutdown.spec.ts`                             | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does  |
-| `src/default-paths.spec.ts`                        | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                           |
-| `src/legacy-database.spec.ts`                      | a turn played on a database the runner before Drizzle migrated, whose rows stay                                                                                            |
-| `src/support/mcp-stdio.ts`, `scripted-stdio-gm.ts` | the helpers                                                                                                                                                                |
+| Spec                          | Covers                                                                                                                                                                                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/host-mode.spec.ts`       | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                  |
+| `src/golden-session.spec.ts`  | a campaign begun from a scripted MCP client on the built server (campaign, character, session, mechanics in an implicit turn), then continued in the TUI's live session, which closes the turn the stopped server left and narrates from the server's state |
+| `src/mcp-stdio.spec.ts`       | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                         |
+| `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                   |
+| `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                            |
+| `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                           |
+| `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                 |
 
 They launch the built MCP server process directly, most with both paths named
 (`stdioServerLaunch` in `src/support/mcp-stdio.ts`), `host-mode.spec.ts` and
 `default-paths.spec.ts` with none, which is what makes them end-to-end; the golden session needs no
-TUI, so there is no `tui-e2e`. Where a live session of the spec seeds the campaign, the client opens
-the same session through the host tools (`openStdioSession`), and the server runs its calls as an
-external GM's, in an implicit turn of its own (5.6). The `e2e` target depends on `@storywarden/mcp-server:build`, because
+TUI process, so there is no `tui-e2e`. In `mcp-stdio.spec.ts` a live session of the spec seeds the
+campaign and reads the audit, without ever beginning a turn, and the client opens the same session
+through the host tools (`openStdioSession`); the server runs its calls as an external GM's, in an
+implicit turn of its own (5.6). No spec plays one session from two processes at once, which the
+engine does not support (7.6). The `e2e` target depends on `@storywarden/mcp-server:build`, because
 the specs launch the built server. `npm test` runs `nx run-many -t test e2e`, and CI runs the `e2e`
 target next to `test` (section 10), so these specs run on every pull request.
 
