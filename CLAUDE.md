@@ -21,7 +21,9 @@ is already named `Storywarden` (`~/Library/Application Support/Storywarden` on m
 Done:
 
 - the Codex SDK live GM runtime and the deterministic MCP tool bridge
-- SQLite persistence with versioned migrations
+- SQLite persistence with versioned migrations, on Node's built-in `node:sqlite`, so no app
+  carries a native module; the apps run on Node 24.15 or newer (`engines`), development and CI on
+  Node 26 (`.nvmrc`), and CI runs the end-to-end specs on Node 24.15.0 too
 - versioned system modules in `systems/<system-id>/<version>/`, with starter character templates
 - campaign pinning to one exact system module version
 - file-backed campaign policy and prompt override loading
@@ -95,8 +97,8 @@ it:
   maps its input to a command or query; the handler loads, applies the domain rule and writes in
   one synchronous transaction with its audit entry, then publishes its events. Combat is
   event-sourced; the other aggregates are stored as state.
-- Persistence is Drizzle on one SQLite connection per application context; the schema of every
-  table lives in core, migrations are drizzle-kit's.
+- Persistence is Drizzle on one `node:sqlite` connection per application context; the schema of
+  every table lives in core, migrations are drizzle-kit's.
 - `docs/architecture/design.md` is the full design and wins where anything else disagrees.
   `docs/architecture/overview.md` describes the runtime flow.
 

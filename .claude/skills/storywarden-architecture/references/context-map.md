@@ -72,10 +72,11 @@ or SIGINT. Folders: `commands/` (parser and command catalog), `controller/`
 player-facing text), components and hooks. React files keep React names, not Nest suffixes.
 
 **`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process per
-session. `src/main.ts` parses the arguments (`parseMcpServerArgs` from play), where a left-out
-`--data-file` or `--systems-root` defaults to what core's resolver finds (the database in the user's
-data directory, the modules of the install), starts the server and closes its context when Codex
-closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
+session. `src/main.ts` checks that the Node has `node:sqlite` (`node-runtime-check.ts`) and only
+then imports `src/launch.ts`, which parses the arguments (`parseMcpServerArgs` from play), where a
+left-out `--data-file` or `--systems-root` defaults to what core's resolver finds (the database in
+the user's data directory, the modules of the install), starts the server and closes its context
+when Codex closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
 `McpServerModule.forSession(args)` (`mcp-server.module.ts`, which imports `PlayModule` on the
 session's database file) with `StderrLogger`, because stdout carries the protocol. Providers:
 `McpServerArgs`; `SessionTools`, which checks the campaign, its pin and the session through the
