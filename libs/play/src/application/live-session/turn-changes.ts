@@ -68,12 +68,12 @@ export class TurnChanges {
   }
 
   /**
-   * Runs `call`, a call of `tool` by an external GM on the live session's value, as one turn change.
-   * With no turn in progress, a tool that writes opens an implicit turn first, and a read-only one
-   * runs in no turn, since it changes nothing a turn would hold. The call runs after the changes
-   * queued before it, in the turn in progress if there is one, which nothing can end until the call
-   * settled. Nothing the call runs may queue a turn change of the same session, or both wait
-   * forever: play's turn and lifecycle commands are never such calls.
+   * Runs `call`, a call of `tool` by an external GM on the live session's value, as one turn
+   * change. With no turn in progress, a tool that writes opens an implicit turn first, and a
+   * read-only one runs in no turn, since it changes nothing a turn would hold. The call runs after
+   * the changes queued before it, in the turn in progress if there is one, which nothing can end
+   * until the call settled. Nothing the call runs may queue a turn change of the same session, or
+   * both wait forever: play's turn and lifecycle commands are never such calls.
    */
   runToolCall<T>(
     session: SessionContext,

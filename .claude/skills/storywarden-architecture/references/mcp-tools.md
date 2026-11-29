@@ -72,9 +72,9 @@ applyEffect(
 ```
 
 - One method per tool, with `@Tool({ name, description, input, output })`, plus `isAvailable`
-  when gated and `readOnly: true` when it changes nothing (below). Its parameters are the parsed input and the call's `SessionContext`. A tool that
-  reads no input names the parameter `_input`; a tool that needs no session leaves the second
-  parameter out.
+  when gated and `readOnly: true` when it changes nothing (below). Its parameters are the parsed
+  input and the call's `SessionContext`. A tool that reads no input names the parameter `_input`;
+  a tool that needs no session leaves the second parameter out.
 - The input and output schemas are module-level zod constants, because the method's types name
   them: `z.output<typeof xInput>` in, `Promise<z.output<typeof xOutput>>` out.
 - A method that does synchronous work wraps it in `promiseTry` (`@storywarden/shared/util`), so a

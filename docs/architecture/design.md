@@ -1226,8 +1226,9 @@ with a factory whose `inject` is that list, so a tool class that no module provi
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
 context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
 calls each of those outside a turn and checks that no row changed but the event log, where only
-the rules lookup logs. The `tools/list` snapshot (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`)
-sorts the tools by name and pins their contracts byte for byte.
+the rules lookup logs. The `tools/list` snapshot
+(`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`) sorts the tools by name and pins their
+contracts byte for byte.
 
 Adding a tool:
 
@@ -1600,10 +1601,10 @@ A read-only tool (6.1) opens none:
 - **Start.** `ExternalGmToolRegistries.forSession(session)` serves every tool of the contexts' tool
   classes, with the turn context available. It runs each call as one turn change
   (`TurnChanges.runToolCall`): with no turn in progress, a call of a tool that writes dispatches
-  `OpenImplicitTurnCommand` first, which starts a turn under the active policy version and logs `implicit_turn_opened`,
-  `{ tool }`, with visibility `owner_audit`, in it; then it runs the call on the live session's
-  value. It records no player input: the GM acted without one. Consecutive calls share the
-  implicit turn.
+  `OpenImplicitTurnCommand` first, which starts a turn under the active policy version and logs
+  `implicit_turn_opened`, `{ tool }`, with visibility `owner_audit`, in it; then it runs the call
+  on the live session's value. It records no player input: the GM acted without one. Consecutive
+  calls share the implicit turn.
 - **Read-only calls.** A read-only tool called with no turn in progress runs in no turn: it
   changes nothing a turn would hold, and in MCP mode most player messages start with a read, which
   would otherwise leave an empty implicit turn each. The rules lookup's `rules_lookup` entry then
@@ -1819,7 +1820,8 @@ Some aggregates and rules worth knowing:
   queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery`,
   `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Its `domain/` holds the rules of what a
   live session has in progress (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`,
-  `GmTurnError`, `LifecycleStepError`, `SessionEndedError`), which lives in memory, not in an aggregate. Where another context has the command or query, the facade dispatches that one;
+  `GmTurnError`, `LifecycleStepError`, `SessionEndedError`), which lives in memory, not in an
+  aggregate. Where another context has the command or query, the facade dispatches that one;
   resuming a campaign stays the facade's composition of dispatches, because its result is a
   handle. Play publishes no domain events.
 - The campaign studio adds `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand`, which

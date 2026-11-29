@@ -340,12 +340,13 @@ returns, next to the session's internal GM (none with `gm: 'external'`). Every c
 session carries that value, and its `turn` reads the runtime. The key is the value's identity: a
 copy (`{ ...session }`) rejects with `No live session is open for session <id>`. The rules are in
 play's `domain/` (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`; `GmTurnError`,
-`LifecycleStepError`, `SessionEndedError`). Anything that changes what is in progress runs through `TurnChanges`
-(`live-session/turn-changes.ts`), which queues it on the session's runtime so no two changes
-interleave across their awaits: `beginning` for a begin, `endingStep` for a record or failure,
-`runToolCall` for an external GM's tool call, which is one change from its implicit turn to its
-last write (a read-only call outside a turn opens no turn, but still queues). Do not set the turn or the step outside a turn change, and never queue a turn change
-from inside one: both would wait forever.
+`LifecycleStepError`, `SessionEndedError`). Anything that changes what is in progress runs
+through `TurnChanges` (`live-session/turn-changes.ts`), which queues it on the session's runtime so
+no two changes interleave across their awaits: `beginning` for a begin, `endingStep` for a record
+or failure, `runToolCall` for an external GM's tool call, which is one change from its implicit
+turn to its last write (a read-only call outside a turn opens no turn, but still queues). Do not
+set the turn or the step outside a turn change, and never queue a turn change from inside one:
+both would wait forever.
 
 The campaign studio's brief and submission, `GetCampaignDraftBriefQuery` and
 `SubmitCampaignDraftCommand`, are play's too; `DraftCampaignCommand` composes them with the draft

@@ -142,8 +142,8 @@ slash syntax, and the root module of the runtime.
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
   `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
   tools of a session an external GM drives: each call is one turn change, in the turn in progress
-  or, for a tool that writes, an implicit turn opened for it), the launch of the MCP server process and its arguments, and
-  `McpServerEntry`, the built server the app resolved.
+  or, for a tool that writes, an implicit turn opened for it), the launch of the MCP server
+  process and its arguments, and `McpServerEntry`, the built server the app resolved.
 - `application/ports/`: `PromptBundles` and `TurnContextFiles`, with file-system adapters in
   `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the

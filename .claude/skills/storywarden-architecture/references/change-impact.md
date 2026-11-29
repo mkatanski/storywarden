@@ -146,9 +146,9 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
   56 without a turn context, and the 15 read-only ones) and `tool-providers.turn-events.spec.ts`
   (every tool called in one GM turn, each event in that turn; every read-only tool called outside
   a turn, changing no row but the event log)
-- For a tool's `readOnly` flag: `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts`
-  (a read-only call outside a turn opens none) and `apps/mcp-server/src/server.spec.ts`
-  (`readOnlyHint`)
+- For a tool's `readOnly` flag:
+  `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` (a read-only call
+  outside a turn opens none) and `apps/mcp-server/src/server.spec.ts` (`readOnlyHint`)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai/adapters/codex/*.spec.ts`
