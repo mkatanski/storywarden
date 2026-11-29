@@ -66,6 +66,21 @@ describe('the turn commands', () => {
     ).rejects.toThrow(`Cannot complete turn ${turn.id} because it is not in_progress`);
   });
 
+  it('complete an implicit turn without input and response events', async () => {
+    const fixture = await openAudit();
+    const { commandBus, session, turns } = fixture;
+    const turn = await commandBus.execute(new StartTurnCommand(session, 1));
+    appendInTurn(fixture, 'implicit_turn_opened', turn.id);
+
+    await commandBus.execute(new CompleteTurnCommand(session, { id: turn.id }));
+    expect(turns.get(turn.id)).toMatchObject({
+      status: 'completed',
+      playerInputEventId: null,
+      gmResponseEventId: null,
+      completedAt: expect.any(String)
+    });
+  });
+
   it('fail a turn with the events it recorded, and refuse an event of another turn', async () => {
     const fixture = await openAudit();
     const { commandBus, session, turns } = fixture;

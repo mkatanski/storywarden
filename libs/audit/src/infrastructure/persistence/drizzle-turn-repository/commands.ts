@@ -149,7 +149,9 @@ export class TurnCommands {
     const turn = this.requireTurnInProgress(input.id, 'complete');
 
     for (const eventId of [input.playerInputEventId, input.gmResponseEventId]) {
-      this.requireLinkedEvent(turn, eventId, 'complete');
+      if (eventId !== undefined) {
+        this.requireLinkedEvent(turn, eventId, 'complete');
+      }
     }
 
     runStatement(
@@ -157,8 +159,8 @@ export class TurnCommands {
         .update(turns)
         .set({
           status: 'completed',
-          playerInputEventId: input.playerInputEventId,
-          gmResponseEventId: input.gmResponseEventId,
+          playerInputEventId: input.playerInputEventId ?? null,
+          gmResponseEventId: input.gmResponseEventId ?? null,
           completedAt: sql`CURRENT_TIMESTAMP`
         })
         .where(eq(turns.id, input.id))
