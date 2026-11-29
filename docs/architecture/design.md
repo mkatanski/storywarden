@@ -1018,9 +1018,10 @@ the campaign, its pin, the session and, during a turn, the turn context file.
 
 - **`main.ts`** checks that the Node it runs on has `node:sqlite` (`node-runtime-check.ts`, section
   10), then imports `launch.ts`, which parses the arguments with play's `parseMcpServerArgs` and
-  calls `startMcpServer` (`server.ts`). `--data-file` and `--systems-root` are optional: for a path its arguments leave
-  out, and only then, the server resolves `resolveDatabaseFile(process.env, machine)` or the modules
-  of its install (`bundledSystemsRoot(import.meta.url)`, section 10), as every app finds them. Once
+  calls `startMcpServer` (`server.ts`). `--data-file` and `--systems-root` are optional: for a
+  path its arguments leave out, and only then, the server resolves
+  `resolveDatabaseFile(process.env, machine)` or the modules of its install
+  (`bundledSystemsRoot` of the entry's `import.meta.url`, section 10), as every app finds them. Once
   the server serves, it calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and closes the
   context when Codex closes stdin. Nest shares one shutdown between a signal and an explicit
   `close()`, then raises the signal again.
@@ -1759,7 +1760,8 @@ Decision, from the spike: **an own synchronous `TransactionRunner` port. No
 `@nestjs-cls/transactional`.**
 
 Why: the driver, node:sqlite, is synchronous, so a transaction runs synchronously and a nested one
-becomes a savepoint (the spike checked this on better-sqlite3, the driver before node:sqlite). `@nestjs-cls/transactional` assumes asynchronous work: with the synchronous driver, a
+becomes a savepoint (the spike checked this on better-sqlite3, the driver before node:sqlite).
+`@nestjs-cls/transactional` assumes asynchronous work: with the synchronous driver, a
 `@Transactional()` method returns a promise while its type stays synchronous,
 `TransactionHost.withTransaction` takes an async callback (the case that breaks: writes after the
 first `await` land outside the transaction), and three of its propagation modes crash on a
@@ -1784,12 +1786,12 @@ export abstract class TransactionRunner {
 
 - `DatabaseModule` provides it as `DrizzleTransactionRunner`, which `extends` the port like every
   adapter (4.2) and runs the work through `runInTransaction` on the Drizzle client's connection.
-  node:sqlite has no transaction helper, so `runInTransaction` (`libs/core/src/database/database.ts`)
-  writes the statements itself: `BEGIN DEFERRED` (or `BEGIN IMMEDIATE`, which the migration runner
-  asks for), `COMMIT`, and `ROLLBACK` when the work or the commit fails; inside an open transaction
-  (`isTransaction`) a `SAVEPOINT`, `RELEASE`, and `ROLLBACK TO` with `RELEASE` on failure. It rolls
-  back and throws when work forced through a cast returns a promise, and undoes nothing when SQLite
-  already ended the transaction itself.
+  node:sqlite has no transaction helper, so `runInTransaction`
+  (`libs/core/src/database/database.ts`) writes the statements itself: `BEGIN DEFERRED` (or
+  `BEGIN IMMEDIATE`, which the migration runner asks for), `COMMIT`, and `ROLLBACK` when the work
+  or the commit fails; inside an open transaction (`isTransaction`) a `SAVEPOINT`, `RELEASE`, and
+  `ROLLBACK TO` with `RELEASE` on failure. It rolls back and throws when work forced through a cast
+  returns a promise, and undoes nothing when SQLite already ended the transaction itself.
 - A handler or service that writes through several repositories injects `TransactionRunner` and
   calls `this.transactions.run(() => …)`. A repository that runs several statements for one call
   wraps them in `runInTransaction(this.db, () => …)` from `@storywarden/core/database`, on its
@@ -2156,11 +2158,11 @@ each item names the spike's section.
 ### Versions and format
 
 - **Versions** (all): Node 26 for development and CI (`.nvmrc`), and Node 24.15 or newer for the
-  apps (`engines`): Claude Desktop runs the MCP server on the Node 24 of its Electron, and node:sqlite
-  is a release candidate from 24.15 on, so CI also runs the end-to-end specs on Node 24.15.0
-  (`docs/claude-desktop-extension.md`); npm workspaces; `nx` and every `@nx/*` plugin 24.1, upgraded
-  together with `nx migrate`; TypeScript `~6.0.3` (typescript-eslint and `@nx/js/typescript` need
-  its API); Nest 12.6 and `reflect-metadata` 0.2; rolldown 1.3; Vitest 5.1 on Vite 8.4; MCP SDK v1;
+  apps (`engines`): Claude Desktop runs the MCP server on the Node 24 of its Electron, and
+  node:sqlite is a release candidate from 24.15 on, so CI also runs the end-to-end specs on Node
+  24.15.0 (`docs/claude-desktop-extension.md`); npm workspaces; `nx` and every `@nx/*` plugin
+  24.1, upgraded together with `nx migrate`; TypeScript `~6.0.3` (typescript-eslint and
+  `@nx/js/typescript` need its API); Nest 12.6 and `reflect-metadata` 0.2; rolldown 1.3; Vitest 5.1 on Vite 8.4; MCP SDK v1;
   `drizzle-orm` and `drizzle-kit` `1.0.0-rc.6`, pinned exactly. The Nx plugins are `@nx/js`,
   `@nx/rolldown`, `@nx/vitest`, `@nx/eslint` and `@nx/eslint-plugin`; not `@nx/nest`, whose
   generators write a CommonJS webpack app.

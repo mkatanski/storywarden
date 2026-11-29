@@ -30,9 +30,9 @@ built-in `node:sqlite` (`GameDb`), so no app carries a native module. It provide
 - `TransactionRunner`: `DrizzleTransactionRunner`, for classes that run no SQL themselves.
 
 `createDatabase(file)` sets the busy timeout (5000 ms; node:sqlite waits for none by default)
-first, then write-ahead logging, then foreign keys. The MCP server process writes the same file as the app: WAL lets one connection
-read while the other writes, and the busy timeout makes a write wait for the other's lock instead
-of failing at once. The repo uses no `@nestjs/drizzle` and no Drizzle module of its own: that
+first, then write-ahead logging, then foreign keys. The MCP server process writes the same file as
+the app: WAL lets one connection read while the other writes, and the busy timeout makes a write
+wait for the other's lock instead of failing at once. The repo uses no `@nestjs/drizzle` and no Drizzle module of its own: that
 package injects by a string token and would own a second connection.
 
 ## The schema
@@ -149,11 +149,11 @@ the migration runner, the seed helpers and specs use:
 - Bind `null`, never `undefined`: Node 24 refuses to bind `undefined`, while Node 26 binds it as
   NULL, so code that passes `undefined` works in the specs and fails in Claude Desktop.
 - A failed statement throws an `Error` with SQLite's message, the code `ERR_SQLITE_ERROR` for every
-  SQLite failure, and SQLite's result code, as a number, in `errcode` (`SQLITE_CONSTRAINT_FOREIGNKEY`
-  is 787). Specs match it with `sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY')`
-  (`@storywarden/core/testing`).
-- No `pragma()` and no transaction helper: read a pragma with `prepare('PRAGMA foreign_keys').get()`,
-  and run a transaction with `runInTransaction`.
+  SQLite failure, and SQLite's result code, as a number, in `errcode`
+  (`SQLITE_CONSTRAINT_FOREIGNKEY` is 787). Specs match it with
+  `sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY')` (`@storywarden/core/testing`).
+- No `pragma()` and no transaction helper: read a pragma with
+  `prepare('PRAGMA foreign_keys').get()`, and run a transaction with `runInTransaction`.
 
 ## JSON columns and row checks
 
