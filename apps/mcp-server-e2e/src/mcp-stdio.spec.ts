@@ -9,7 +9,7 @@ import {
   createTempDir,
   FIGHTER_TEMPLATE_ID,
   importCharacter,
-  type LiveSession,
+  openStdioSession,
   readOwnerAudit,
   releaseStdioResources,
   STDIO_CAMPAIGN_ID,
@@ -21,10 +21,11 @@ import { runtimeStateEnvelopeSchema } from '@storywarden/characters/testing';
 
 /**
  * Unlike `server.spec.ts`, nothing here is mocked. A real live session opens a session over a
- * temporary data directory; the test launches the built MCP server for that session and talks to it
- * through the real MCP SDK client over stdio, the way an MCP client does. Mechanics that the server
- * writes are then read back through the live session, for example with `/audit`.
- * `golden-session.spec.ts` plays a whole session over the same harness.
+ * temporary data directory and imports a fighter; the test launches the built MCP server on that
+ * database, opens the same session on its connection, and talks to it through the real MCP SDK
+ * client over stdio, the way an MCP client does. Mechanics that the server writes are then read
+ * back through the live session, for example with `/audit`. `golden-session.spec.ts` plays a
+ * session over the same harness, and `host-mode.spec.ts` plays from an empty data directory.
  */
 
 const characterListSchema = z.object({
@@ -45,8 +46,8 @@ const resourceMutationSchema = z.object({
 afterEach(releaseStdioResources);
 
 /**
- * Starts a live session for a dnd5e campaign, whose GM never runs, and connects an MCP client to
- * the built server for that session.
+ * Starts a live session for a dnd5e campaign, whose GM never runs, with a fighter in it, and
+ * connects an MCP client to the built server, which opens that session on its connection.
  */
 async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
   const dataDir = await createCampaignDataDir('MCP stdio integration');
@@ -54,9 +55,11 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
     { CODEX_DM_DATA_DIR: dataDir },
     { ...testAppPaths, campaignId: STDIO_CAMPAIGN_ID, sessionId: STDIO_SESSION_ID, dataDir }
   );
+  const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
   const client = await connectMcpClient(stdioServerLaunch(dataDir), options);
+  await openStdioSession(client);
 
-  return { session, client };
+  return { session, client, characterId };
 }
 
 async function readHitPoints(client: Client, characterId: string) {
@@ -67,8 +70,6 @@ async function readHitPoints(client: Client, characterId: string) {
   return state.resources.find((resource) => resource.resourceId === 'hit_points');
 }
 
-const importFighter = (session: LiveSession) => importCharacter(session, FIGHTER_TEMPLATE_ID);
-
 describe('MCP server over stdio', () => {
   it('lists every tool with an object input schema', async () => {
     const { client } = await startLiveSessionWithMcpClient();
@@ -76,6 +77,9 @@ describe('MCP server over stdio', () => {
 
     expect(tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining([
+        'list_campaigns',
+        'create_campaign',
+        'open_session',
         'roll_dice',
         'list_characters',
         'get_character_runtime_state',
@@ -84,7 +88,8 @@ describe('MCP server over stdio', () => {
         'remove_effect',
         'expire_effects',
         'apply_recovery',
-        'register_narrative_ref'
+        'register_narrative_ref',
+        'record_narrative_influence'
       ])
     );
     for (const tool of tools) {
@@ -116,8 +121,7 @@ describe('MCP server over stdio', () => {
   });
 
   it('reads a character imported by the live session', async () => {
-    const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = await importFighter(session);
+    const { client, characterId } = await startLiveSessionWithMcpClient();
 
     const { characters } = characterListSchema.parse(await callTool(client, 'list_characters', {}));
 
@@ -132,8 +136,7 @@ describe('MCP server over stdio', () => {
   });
 
   it('persists a spent resource across tool calls', async () => {
-    const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = await importFighter(session);
+    const { client, characterId } = await startLiveSessionWithMcpClient();
 
     const mutation = resourceMutationSchema.parse(
       await callTool(client, 'spend_resource', {
@@ -156,8 +159,7 @@ describe('MCP server over stdio', () => {
   });
 
   it('records a hidden check in the owner audit but keeps public mechanics out of it', async () => {
-    const { session, client } = await startLiveSessionWithMcpClient();
-    const characterId = await importFighter(session);
+    const { session, client, characterId } = await startLiveSessionWithMcpClient();
 
     const check = await callTool(client, 'resolve_check', {
       profileId: 'ability_check',
@@ -180,8 +182,14 @@ describe('MCP server over stdio', () => {
       reasonCode: 'goblin_scimitar_hit'
     });
 
+    // The check opened the implicit turn the spend ran in too, and the audit lists where it opened.
     await expect(readOwnerAudit(session)).resolves.toEqual([
-      { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' }
+      { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' },
+      {
+        kind: 'implicit_turn_opened',
+        payload: { tool: 'resolve_check' },
+        visibility: 'owner_audit'
+      }
     ]);
   });
 

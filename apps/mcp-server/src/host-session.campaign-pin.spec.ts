@@ -1,348 +1,159 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
+import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import {
-  DrizzleCampaignRepository,
-  DrizzleSessionRepository
-} from '@storywarden/campaigns/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
-import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
+import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import {
+  createCapabilityEnabledSystem,
+  createLiveSession,
+  testAppPaths
+} from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
-import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
+import { closeToolRegistries, connectHostTools, openSessionTools } from './testing/tool-registries';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
-describe('SessionTools', () => {
+const checkpointSaved = z.object({ checkpointId: z.string() });
+
+/** A cleric whose sheet carries the advancement that an advancement-derived-state module reads. */
+const SEREN_TEMPLATE = `identity:
+  name: Seren
+  archetype: Cleric
+narrative:
+  origin: Temple watch
+mechanics:
+  core:
+    focus: lore
+  advancement:
+    tracks: []
+`;
+const storedCheckpoint = z.object({ snapshotJson: z.string() });
+
+/** A TUI live session of the default `example-fantasy` campaign with the apprentice scout in it. */
+async function openScoutCampaign() {
+  const dataDir = await createTempDir();
+  const session = await createLiveSession(
+    { CODEX_DM_DATA_DIR: dataDir },
+    { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
+  );
+  const { characterId } = await session.characters.importTemplate('apprentice-scout');
+
+  return { dataDir, dataFile: path.join(dataDir, 'codex-dm.sqlite'), session, characterId };
+}
+
+describe('the session a connection opens, on the pinned module', () => {
   it('loads the pinned module from the systems root it is given', async () => {
-    const dataDir = await createTempDir();
+    const { dataFile } = await openScoutCampaign();
     const emptySystemsRoot = await createTempDir();
-    const session = await createLiveSession(
-      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-    const options = {
+
+    await expect(
+      (await connectHostTools({ dataFile, systemsRoot: emptySystemsRoot })).execute(
+        'choose_campaign',
+        { campaignId: 'default-campaign' }
+      )
+    ).rejects.toThrow('Installed system not found: example-fantasy@0.2.0');
+
+    const tools = await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
-    };
-
-    await expect(openToolRegistry({ ...options, systemsRoot: emptySystemsRoot })).rejects.toThrow(
-      /ENOENT/
-    );
-
-    const registry = await openToolRegistry({ ...options, systemsRoot: REPO_SYSTEMS_ROOT });
-
-    await expect(registry.execute('list_characters', {})).resolves.toEqual({ characters: [] });
-  });
-
-  it('skips startup backfill for campaign characters outside the pinned module coordinates', async () => {
-    const dataDir = await createTempDir();
-    const session = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-
-    const { characterId } = await session.characters.importTemplate('apprentice-scout');
-
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
-    runMigrations(db);
-    db.prepare(
-      `UPDATE runtime_characters
-       SET system_module_version = '9.9.9'
-       WHERE id = ?`
-    ).run(characterId);
-    db.prepare(
-      `DELETE FROM runtime_subject_resource_states
-       WHERE subject_kind = 'character' AND subject_id = ?`
-    ).run(characterId);
-    db.prepare('DELETE FROM event_log').run();
-
-    await openToolRegistry({
-      campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      dataFile,
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
-    expect(
-      db
-        .prepare(
-          `SELECT COUNT(*) AS count
-         FROM runtime_subject_resource_states
-         WHERE subject_kind = 'character' AND subject_id = ?`
-        )
-        .get(characterId)
-    ).toEqual({ count: 0 });
-    expect(
-      db
-        .prepare(
-          `SELECT COUNT(*) AS count
-         FROM event_log
-         WHERE session_id = ?
-           AND kind = 'character_state_reconciled'`
-        )
-        .get(session.session.id)
-    ).toEqual({ count: 0 });
+    await expect(tools.execute('list_characters', {})).resolves.toEqual({
+      characters: [expect.objectContaining({ displayName: 'Tamsin Vale' })]
+    });
   });
 
-  it('scopes registry character surfaces to the pinned module coordinates', async () => {
+  it("serves the default lookup of the pinned module's provider, from the systems root it is given", async () => {
     const dataDir = await createTempDir();
-    const session = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
+    const systemsRoot = path.join(dataDir, 'systems');
+    const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
+    const tools = await connectHostTools({
+      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      systemsRoot
+    });
 
-    const mismatchedCharacterId = (await session.characters.importTemplate('apprentice-scout'))
-      .characterId;
+    await tools.execute('create_campaign', {
+      systemId,
+      systemVersion,
+      name: 'Derived State Campaign',
+      playMode: 'solo'
+    });
+    // A template of the data library, with the advancement the module's provider compiles.
+    const libraryRoot = path.join(dataDir, 'characters', 'library', systemId);
+    await fs.mkdir(libraryRoot, { recursive: true });
+    await fs.writeFile(path.join(libraryRoot, 'seren.yaml'), SEREN_TEMPLATE, 'utf8');
+    // The import compiles the character's derived state through the provider's default lookup.
+    await tools.execute('import_character', { templateId: 'seren' });
+    await tools.execute('open_session', {});
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    await expect(tools.execute('list_characters', {})).resolves.toEqual({
+      characters: [expect.objectContaining({ displayName: 'Seren' })]
+    });
+    // The module comes from the systems root of the paths, not the repository's.
+    await expect(
+      tools.execute('get_compendium_entry', { kind: 'creature', idOrName: 'Wolf' })
+    ).resolves.toMatchObject({ entry: { kind: 'creature', id: 'wolf' } });
+  });
+
+  it("scopes the session tools' characters to the pinned module coordinates", async () => {
+    const { dataFile, session, characterId: mismatchedCharacterId } = await openScoutCampaign();
+    const db = createDatabase(dataFile);
     runMigrations(db);
-    db.prepare(
-      `UPDATE runtime_characters
-       SET system_module_version = '9.9.9'
-       WHERE id = ?`
-    ).run(mismatchedCharacterId);
-
+    db.prepare(`UPDATE runtime_characters SET system_module_version = '9.9.9' WHERE id = ?`).run(
+      mismatchedCharacterId
+    );
     const matchingCharacterId = (await session.characters.importTemplate('apprentice-scout'))
       .characterId;
 
-    const registry = await openToolRegistry({
+    const tools = await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      dataFile,
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
-    await expect(registry.execute('list_characters', {})).resolves.toEqual({
-      characters: [
-        expect.objectContaining({
-          id: matchingCharacterId,
-          displayName: 'Tamsin Vale'
-        })
-      ]
+    await expect(tools.execute('list_characters', {})).resolves.toEqual({
+      characters: [expect.objectContaining({ id: matchingCharacterId, displayName: 'Tamsin Vale' })]
     });
-
     await expect(
-      registry.execute('export_character_yaml', {
-        characterId: mismatchedCharacterId
-      })
+      tools.execute('export_character_yaml', { characterId: mismatchedCharacterId })
     ).rejects.toThrow(/Character not found/);
     await expect(
-      registry.execute('reload_character_yaml', {
-        characterId: mismatchedCharacterId
-      })
+      tools.execute('reload_character_yaml', { characterId: mismatchedCharacterId })
     ).rejects.toThrow(/Character not found/);
 
-    const checkpointResult = (await registry.execute('save_checkpoint', {
-      label: 'registry-scoped'
-    })) as { checkpointId: string };
-    const checkpoint = db
-      .prepare(
-        `SELECT snapshot_json AS snapshotJson
-         FROM checkpoints
-         WHERE id = ?`
-      )
-      .get(checkpointResult.checkpointId) as { snapshotJson: string };
+    const { checkpointId } = checkpointSaved.parse(
+      await tools.execute('save_checkpoint', { label: 'registry-scoped' })
+    );
+    const { snapshotJson } = storedCheckpoint.parse(
+      db
+        .prepare('SELECT snapshot_json AS snapshotJson FROM checkpoints WHERE id = ?')
+        .get(checkpointId)
+    );
 
-    expect(JSON.parse(checkpoint.snapshotJson)).toMatchObject({
-      party: [
-        {
-          id: matchingCharacterId,
-          displayName: 'Tamsin Vale'
-        }
-      ]
+    expect(JSON.parse(snapshotJson)).toMatchObject({
+      party: [{ id: matchingCharacterId, displayName: 'Tamsin Vale' }]
     });
-  });
-
-  it('fails fast when requested module coordinates do not match the campaign pin even if the requested module is missing', async () => {
-    const dataDir = await createTempDir();
-    const session = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-
-    await expect(
-      openToolRegistry({
-        campaignId: 'default-campaign',
-        dataFile,
-        systemsRoot: REPO_SYSTEMS_ROOT,
-        systemId: 'example-fantasy',
-        systemVersion: '9.9.9',
-        sessionId: session.session.id
-      })
-    ).rejects.toThrow(
-      /Campaign default-campaign is pinned to example-fantasy@0\.2\.0, but registry requested example-fantasy@9\.9\.9/
-    );
-  });
-
-  it('rejects system module versions that escape the systems root', async () => {
-    const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-    const db = createDatabase(dataFile);
-    runMigrations(db);
     db.close();
-
-    await expect(
-      openToolRegistry({
-        campaignId: 'campaign-1',
-        dataFile,
-        systemsRoot: REPO_SYSTEMS_ROOT,
-        systemId: 'example-fantasy',
-        systemVersion: '../../outside',
-        sessionId: 'session-1'
-      })
-    ).rejects.toThrow(/escapes systems root/);
   });
 
-  it('fails fast when the requested campaign does not exist', async () => {
-    const dataDir = await createTempDir();
-    const session = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-
-    await expect(
-      openToolRegistry({
-        campaignId: 'missing-campaign',
-        dataFile,
-        systemsRoot: REPO_SYSTEMS_ROOT,
-        systemId: 'example-fantasy',
-        systemVersion: '0.2.0',
-        sessionId: session.session.id
-      })
-    ).rejects.toThrow(/Missing campaign: missing-campaign/);
-  });
-
-  it('fails fast when the requested session belongs to a different campaign', async () => {
-    const dataDir = await createTempDir();
-    // Only seeds the default campaign and its session.
-    const seed = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-    await seed.close();
-
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-    const db = createDatabase(dataFile);
-    runMigrations(db);
-    const drizzle = drizzleDatabaseOn(db);
-
-    const campaigns = new DrizzleCampaignRepository(drizzle);
-    const sessions = new DrizzleSessionRepository(drizzle);
-    const otherCampaignId = campaigns.create({
-      name: 'Other Campaign',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0'
-    });
-    const otherSessionId = sessions.create({
-      campaignId: otherCampaignId,
-      title: 'Other Session'
-    });
-
-    await expect(
-      openToolRegistry({
-        campaignId: 'default-campaign',
-        dataFile,
-        systemsRoot: REPO_SYSTEMS_ROOT,
-        systemId: 'example-fantasy',
-        systemVersion: '0.2.0',
-        sessionId: otherSessionId
-      })
-    ).rejects.toThrow(
-      new RegExp(
-        `Session ${otherSessionId} belongs to campaign ${otherCampaignId}, but registry requested campaign default-campaign`
-      )
-    );
-  });
-
-  it('fails fast when the requested session does not exist', async () => {
-    const dataDir = await createTempDir();
-    // Only seeds the default campaign and its session.
-    const seed = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-    await seed.close();
-
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-
-    await expect(
-      openToolRegistry({
-        campaignId: 'default-campaign',
-        dataFile,
-        systemsRoot: REPO_SYSTEMS_ROOT,
-        systemId: 'example-fantasy',
-        systemVersion: '0.2.0',
-        sessionId: 'missing-session'
-      })
-    ).rejects.toThrow(/Missing session: missing-session/);
-  });
-
-  it('scopes compendium tools to the campaign pinned module pack', async () => {
-    const dataDir = await createTempDir();
-    const session = await createLiveSession(
-      {
-        OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
-      },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-
-    const registry = await openToolRegistry({
+  it("scopes the compendium tools to the campaign's pinned module pack", async () => {
+    const { dataFile } = await openScoutCampaign();
+    const tools = await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      dataFile,
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
     await expect(
-      registry.execute('get_compendium_entry', {
-        kind: 'spell',
-        idOrName: 'Ember Dart'
-      })
-    ).resolves.toEqual({
-      entry: expect.objectContaining({
-        kind: 'spell',
-        id: 'ember_dart'
-      })
-    });
-
+      tools.execute('get_compendium_entry', { kind: 'spell', idOrName: 'Ember Dart' })
+    ).resolves.toEqual({ entry: expect.objectContaining({ kind: 'spell', id: 'ember_dart' }) });
     await expect(
-      registry.execute('build_play_rules_bundle', {
+      tools.execute('build_play_rules_bundle', {
         recipeId: 'starter_class_reference',
         focusRefs: [{ kind: 'class', id: 'fighter' }]
       })

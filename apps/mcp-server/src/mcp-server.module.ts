@@ -1,28 +1,28 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { CharacterRulesLookups } from '@storywarden/characters';
 import { PlayModule } from '@storywarden/play';
-import { McpServerArgs, type McpServerProcessOptions } from './mcp-server-args';
-import { SessionTools } from './session-tools';
+import type { McpServerPaths } from './mcp-server-args';
 import { StdioServer } from './stdio-server';
 
 export type McpServerModuleOptions = {
   /**
-   * Replaces the character rules lookups that the pinned module's advancement provider serves;
+   * Replaces the character rules lookups that the pinned modules' advancement providers serve;
    * specs pass their own.
    */
   readonly characterRulesLookups?: CharacterRulesLookups;
 };
 
 /**
- * The root module of the MCP server process, for the one session its arguments name: the runtime
- * on the session's database file, and the providers that serve the session's tools on stdio. The
- * process runs no GM, so the configuration reads an empty environment, which names no AI provider,
- * and its agent runtime rejects any run (`AiModule`).
+ * The root module of the MCP server process: the runtime on the database file and the system
+ * modules of `paths`, and the server that serves play's host tools and the session tools on stdio.
+ * The process runs no GM of its own: the client's model is the GM. So the configuration reads an
+ * empty environment, which names no AI provider, and its agent runtime rejects any run
+ * (`AiModule`).
  */
 @Module({})
 export class McpServerModule {
-  static forSession(
-    args: McpServerProcessOptions,
+  static forRoot(
+    paths: McpServerPaths,
     { characterRulesLookups }: McpServerModuleOptions = {}
   ): DynamicModule {
     return {
@@ -30,16 +30,12 @@ export class McpServerModule {
       imports: [
         PlayModule.forRoot({
           env: {},
-          dataFile: args.dataFile,
-          systemsRoot: args.systemsRoot,
+          dataFile: paths.dataFile,
+          systemsRoot: paths.systemsRoot,
           characterRulesLookups
         })
       ],
-      providers: [
-        { provide: McpServerArgs, useValue: new McpServerArgs(args) },
-        SessionTools,
-        StdioServer
-      ]
+      providers: [StdioServer]
     };
   }
 }

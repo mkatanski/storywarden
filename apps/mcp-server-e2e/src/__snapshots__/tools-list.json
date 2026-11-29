@@ -1371,6 +1371,95 @@
     }
   },
   {
+    "name": "answer_character_draft",
+    "description": "Answer the character draft's current step: an option id, or the value itself at a step without options. The last answer creates the character.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "answer"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "continued",
+            "completed"
+          ]
+        },
+        "draft": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "draftId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "currentStepId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nextPrompt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "draftId",
+                "currentStepId",
+                "nextPrompt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "characterId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "draft",
+        "characterId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "apply_effect",
     "description": "Apply a live runtime effect to a character.",
     "inputSchema": {
@@ -2579,6 +2668,99 @@
     }
   },
   {
+    "name": "choose_campaign",
+    "description": "Choose the campaign to play (see list_campaigns), to work on its characters and open its session. Choosing another campaign leaves the open session.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "campaignId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "campaignId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "campaign": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "systemModuleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "systemModuleVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "playMode": {
+              "type": "string",
+              "enum": [
+                "solo",
+                "kids",
+                "mixed"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "systemModuleId",
+            "systemModuleVersion",
+            "playMode"
+          ],
+          "additionalProperties": false
+        },
+        "session": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "campaign",
+        "session"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "complete_rest",
     "description": "Complete the active rest window and apply configured recoveries.",
     "inputSchema": {
@@ -3316,6 +3498,115 @@
         "cadence",
         "committedRecords",
         "derivedContexts"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "create_campaign",
+    "description": "Create a campaign pinned to an installed system module (see list_systems) and choose it. Play modes: solo, kids, mixed. Then add a playable character and call open_session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "systemId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "systemVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "playMode": {
+          "type": "string",
+          "enum": [
+            "solo",
+            "kids",
+            "mixed"
+          ]
+        }
+      },
+      "required": [
+        "systemId",
+        "systemVersion",
+        "name",
+        "playMode"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "campaign": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "systemModuleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "systemModuleVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "playMode": {
+              "type": "string",
+              "enum": [
+                "solo",
+                "kids",
+                "mixed"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "systemModuleId",
+            "systemModuleVersion",
+            "playMode"
+          ],
+          "additionalProperties": false
+        },
+        "session": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "campaign",
+        "session"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -5391,6 +5682,141 @@
     }
   },
   {
+    "name": "get_play_status",
+    "description": "Show what this connection plays: the chosen campaign, its open session and the character draft in progress, each null when there is none.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "campaign": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "systemModuleId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "systemModuleVersion": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "playMode": {
+                  "type": "string",
+                  "enum": [
+                    "solo",
+                    "kids",
+                    "mixed"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "systemModuleId",
+                "systemModuleVersion",
+                "playMode"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "characterDraft": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "draftId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "currentStepId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "nextPrompt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "draftId",
+                "currentStepId",
+                "nextPrompt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "campaign",
+        "session",
+        "characterDraft"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_related_compendium",
     "description": "Traverse pack-scoped compendium relationships from a typed ref.",
     "annotations": {
@@ -6174,6 +6600,37 @@
     }
   },
   {
+    "name": "import_character",
+    "description": "Import a character template (see list_character_templates) as a new player character.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "templateId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "templateId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "characterId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "characterId"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "instantiate_encounter_entity",
     "description": "Instantiate a creature blueprint into a light encounter entity.",
     "inputSchema": {
@@ -6646,6 +7103,209 @@
         "cadence",
         "committedRecords",
         "derivedContexts"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_campaign_characters",
+    "description": "List the characters of the chosen campaign, also before its first session.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "summary": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "sourceLibraryId": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "displayName",
+              "summary"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "characters"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_campaigns",
+    "description": "List the player's campaigns, each with its most recent session.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "campaigns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "systemModuleId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "systemModuleVersion": {
+                "type": "string",
+                "minLength": 1
+              },
+              "playMode": {
+                "type": "string",
+                "enum": [
+                  "solo",
+                  "kids",
+                  "mixed"
+                ]
+              },
+              "latestSession": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "status"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "systemModuleId",
+              "systemModuleVersion",
+              "playMode",
+              "latestSession"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "campaigns"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "list_character_templates",
+    "description": "List the character templates the chosen campaign can import, by id.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "bundled",
+                  "library"
+                ]
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "summary": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "source",
+              "displayName",
+              "summary"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "templates"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -7430,6 +8090,67 @@
     }
   },
   {
+    "name": "list_systems",
+    "description": "List the installed system modules a new campaign can be pinned to.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "systems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 1
+              },
+              "defaultLocale": {
+                "type": "string",
+                "minLength": 1
+              },
+              "supportedLocales": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "displayName",
+              "defaultLocale",
+              "supportedLocales"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "systems"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "load_checkpoint",
     "description": "Load a previously saved checkpoint by identifier.",
     "annotations": {
@@ -7618,6 +8339,85 @@
       },
       "required": [
         "hits"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "open_session",
+    "description": "Open the chosen campaign's session: its open session, or its next one. The campaign needs a playable character. Every other session tool needs an open session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "campaign": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "systemModuleId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "systemModuleVersion": {
+              "type": "string",
+              "minLength": 1
+            },
+            "playMode": {
+              "type": "string",
+              "enum": [
+                "solo",
+                "kids",
+                "mixed"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "systemModuleId",
+            "systemModuleVersion",
+            "playMode"
+          ],
+          "additionalProperties": false
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "resumed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "resumed"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "campaign",
+        "session"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -8418,6 +9218,128 @@
         "status",
         "createdAt",
         "updatedAt"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "record_narrative_influence",
+    "description": "Record a narrative influence explanation linked to the current turn.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "stateIds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "number"
+              }
+            ]
+          }
+        },
+        "outcomeEventId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "stateIds",
+        "summary"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "explanationRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "eventId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turnId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policyVersionId": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "stateIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "public",
+            "gm_hidden",
+            "owner_audit",
+            "reveal_later"
+          ]
+        },
+        "decisionKind": {
+          "type": "string",
+          "const": "narrative_influence"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcomeEventId": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "explanationRef",
+        "eventId",
+        "turnId",
+        "policyVersionId",
+        "stateIds",
+        "visibility",
+        "decisionKind",
+        "summary",
+        "outcomeEventId",
+        "createdAt"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -13367,6 +14289,60 @@
         "after",
         "reasonCode",
         "visibility"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "start_character_draft",
+    "description": "Start creating a new player character step by step, from the system module's creation steps. Answer each step with answer_character_draft.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "draft": {
+          "type": "object",
+          "properties": {
+            "draftId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "currentStepId": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "nextPrompt": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "draftId",
+            "currentStepId",
+            "nextPrompt"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "draft"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false

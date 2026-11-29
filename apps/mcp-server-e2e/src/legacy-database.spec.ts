@@ -104,8 +104,14 @@ describe('a database from before the Drizzle migrations', () => {
       gm.toolCalls.find((call) => call.name === 'resolve_check'),
       'the scripted resolve_check call'
     );
+    // It ran as an external GM, so the check opened an implicit turn, which the audit lists too.
     await expect(readOwnerAudit(session)).resolves.toEqual([
-      { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' }
+      { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' },
+      {
+        kind: 'implicit_turn_opened',
+        payload: { tool: 'resolve_check' },
+        visibility: 'owner_audit'
+      }
     ]);
 
     const adopted = openDataFile(dataDir);

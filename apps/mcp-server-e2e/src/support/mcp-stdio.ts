@@ -96,9 +96,9 @@ export async function createCampaignDataDir(
 }
 
 /**
- * The launch of the built server for the stdio campaign's session in `dataDir`, with every argument
- * named: the current Node binary runs the server on the database in `dataDir` and the repository's
- * system modules.
+ * The launch of the built server on the database in `dataDir` and the repository's system modules,
+ * with both paths named: the current Node binary runs the server, which serves every campaign of
+ * the database.
  */
 export function stdioServerLaunch(dataDir: string): McpServerLaunch {
   return {
@@ -106,18 +106,10 @@ export function stdioServerLaunch(dataDir: string): McpServerLaunch {
     args: [
       BUILT_MCP_SERVER_ENTRY,
       '--stdio',
-      '--campaign-id',
-      STDIO_CAMPAIGN_ID,
       '--data-file',
       path.join(dataDir, 'codex-dm.sqlite'),
       '--systems-root',
-      REPO_SYSTEMS_ROOT,
-      '--system-id',
-      STDIO_SYSTEM_MODULE_ID,
-      '--system-version',
-      STDIO_SYSTEM_MODULE_VERSION,
-      '--session-id',
-      STDIO_SESSION_ID
+      REPO_SYSTEMS_ROOT
     ]
   };
 }
@@ -148,6 +140,15 @@ export async function callTool(client: Client, name: string, args: Record<string
   expect(result.isError ?? false, `${name} failed: ${JSON.stringify(result.content)}`).toBe(false);
 
   return result.structuredContent;
+}
+
+/**
+ * Chooses the stdio campaign on the client's connection and opens its session, the one a live
+ * session of the specs opened, as a client's model does before it plays.
+ */
+export async function openStdioSession(client: Client) {
+  await callTool(client, 'choose_campaign', { campaignId: STDIO_CAMPAIGN_ID });
+  return callTool(client, 'open_session', {});
 }
 
 /** Imports a bundled character template through the live session's characters. */

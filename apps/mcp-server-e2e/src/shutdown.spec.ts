@@ -3,16 +3,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { BUILT_MCP_SERVER_ENTRY, createTempDir, releaseStdioResources } from './support/mcp-stdio';
 
 /**
  * The MCP server process closes its application context, and with it the database connection,
- * however it is told to stop. Closing the last connection to a database in WAL mode checkpoints it
- * and deletes the `-wal` file; a process that ends without closing leaves the file behind.
+ * however it is told to stop, and closes the connection even when the process exits before the
+ * context could close. Closing the last connection to a database in WAL mode checkpoints it and
+ * deletes the `-wal` file; a process that ends without closing leaves the file behind.
  */
+
+/**
+ * What Claude Desktop's built-in host does when it stops a server: on `SIGTERM` it ends the process
+ * at once, before any asynchronous shutdown. Loaded before the server's entry, so its listener runs
+ * first.
+ */
+const DESKTOP_HOST_EXIT = 'data:text/javascript,process.on("SIGTERM",()=>process.exit(0))';
 
 const servers: ChildProcessWithoutNullStreams[] = [];
 
@@ -25,39 +31,20 @@ afterEach(async () => {
 
 type Exit = { code: number | null; signal: NodeJS.Signals | null };
 
-/** A database file with one campaign pinned to `example-fantasy@0.2.0` and one session of it. */
-async function seedDataFile() {
-  const dataFile = path.join(await createTempDir('codex-dm-mcp-shutdown-'), 'codex-dm.sqlite');
-  const db = createDatabase(dataFile);
-  runMigrations(db);
-  const campaignId = seedCampaign(db);
-  const sessionId = seedSession(db, { campaignId });
-  db.close();
-
-  return { dataFile, campaignId, sessionId };
-}
-
 /**
  * Launches the built server as an MCP client does and resolves once it answered `initialize`, so
  * it is serving; `exited` settles when the process ends.
  */
-async function startServer() {
-  const { dataFile, campaignId, sessionId } = await seedDataFile();
+async function startServer(nodeOptions: string[] = []) {
+  const dataFile = path.join(await createTempDir('codex-dm-mcp-shutdown-'), 'codex-dm.sqlite');
   const server = spawn(process.execPath, [
+    ...nodeOptions,
     BUILT_MCP_SERVER_ENTRY,
     '--stdio',
-    '--campaign-id',
-    campaignId,
     '--data-file',
     dataFile,
     '--systems-root',
-    REPO_SYSTEMS_ROOT,
-    '--system-id',
-    'example-fantasy',
-    '--system-version',
-    '0.2.0',
-    '--session-id',
-    sessionId
+    REPO_SYSTEMS_ROOT
   ]);
   servers.push(server);
 
@@ -108,6 +95,17 @@ describe('the MCP server process', () => {
       expect(fs.existsSync(walFile)).toBe(false);
     }
   );
+
+  it('closes its database when the host ends the process at once on SIGTERM, as Claude Desktop does', async () => {
+    const { server, exited, walFile } = await startServer(['--import', DESKTOP_HOST_EXIT]);
+
+    expect(fs.existsSync(walFile)).toBe(true);
+
+    server.kill('SIGTERM');
+
+    await expect(exited).resolves.toEqual({ code: 0, signal: null });
+    expect(fs.existsSync(walFile)).toBe(false);
+  });
 
   it('closes its database and exits when the client closes stdin', async () => {
     const { server, exited, walFile } = await startServer();

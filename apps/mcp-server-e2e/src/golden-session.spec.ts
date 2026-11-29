@@ -17,8 +17,10 @@ import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
  * A short solo session played end to end. Only the model is scripted: it replays the GM's tool calls
  * and replies. Everything else is production code. The live session builds each GM input and runs
  * the opening and the turn, and every GM run launches the built MCP server as a child process and
- * calls its tools over stdio against a temporary SQLite database. The server serves the session
- * without a turn for now, so the events it writes carry none.
+ * opens the campaign's session on its connection and calls its tools over stdio against a
+ * temporary SQLite database. The server runs them as an external GM, outside the live session's
+ * turn, which lives in another process: each run's mechanics go into an implicit turn of the
+ * server's own, which their events carry.
  */
 
 afterEach(releaseStdioResources);
@@ -138,20 +140,39 @@ describe('golden session', () => {
       'character_imported',
       'character_state_reconciled',
       'session_opening_started',
+      'implicit_turn_opened',
       'scene_updated',
       'session_briefing_generated',
       'session_opening_completed',
       'player_input',
+      'implicit_turn_opened',
       'resolution_resolved',
       'resource_state_changed',
       'gm_response',
       'rules_lookup',
       'checkpoint_saved'
     ]);
+    // The turn's mechanics share the implicit turn the server opened for the check.
+    const serverTurnIds = events
+      .filter((event) => ['resolution_resolved', 'resource_state_changed'].includes(event.kind))
+      .map((event) => event.turnId);
+    expect(serverTurnIds).toEqual([expect.any(String), serverTurnIds[0]]);
+    expect(serverTurnIds[0]).not.toBe(playerInput?.turnId);
 
-    // Hidden mechanics written by the server show up in the audit; public ones stay out of it.
+    // Hidden mechanics written by the server show up in the audit, with where the server opened its
+    // implicit turns; public ones stay out of it.
     await expect(readOwnerAudit(session)).resolves.toEqual([
-      { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' }
+      { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' },
+      {
+        kind: 'implicit_turn_opened',
+        payload: { tool: 'resolve_check' },
+        visibility: 'owner_audit'
+      },
+      {
+        kind: 'implicit_turn_opened',
+        payload: { tool: 'update_scene_state' },
+        visibility: 'owner_audit'
+      }
     ]);
   });
 });

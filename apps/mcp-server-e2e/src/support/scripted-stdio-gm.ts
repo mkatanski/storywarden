@@ -1,5 +1,5 @@
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
-import { callTool, connectMcpClient, type McpServerLaunch } from './mcp-stdio';
+import { callTool, connectMcpClient, openStdioSession, type McpServerLaunch } from './mcp-stdio';
 
 export type ScriptedToolCall = {
   name: string;
@@ -18,8 +18,10 @@ export type ToolCallRecord = ScriptedToolCall & { result: unknown };
 
 /**
  * A GM whose model is a script, for a live session to run on (`runtime`). Each queued run checks
- * its input, launches the built MCP server with `launch`, calls the scripted tools over stdio with
- * the real MCP SDK client, stops the server and returns the reply. An unscripted run fails.
+ * its input, launches the built MCP server with `launch`, opens the stdio campaign's session on its
+ * connection, calls the scripted tools over stdio with the real MCP SDK client, stops the server
+ * and returns the reply. The server runs those calls as an external GM, outside the live session's
+ * turn, so the events they write carry an implicit turn of the server's. An unscripted run fails.
  */
 export function createScriptedStdioGm(launch: McpServerLaunch) {
   const scripted = createScriptedAgentRuntime();
@@ -35,6 +37,7 @@ export function createScriptedStdioGm(launch: McpServerLaunch) {
     const client = await connectMcpClient(launch);
 
     try {
+      await openStdioSession(client);
       for (const call of run.toolCalls) {
         toolCalls.push({ ...call, result: await callTool(client, call.name, call.arguments) });
       }

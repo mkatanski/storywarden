@@ -3,9 +3,9 @@ import { NestFactory } from '@nestjs/core';
 import { afterEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
-import { createMcpServer, startMcpServer } from './server';
-import { SessionTools } from './session-tools';
-import { cleanupTempDirs, seedCampaignSession } from './testing/session-fixture';
+import { HostToolRegistries } from '@storywarden/play';
+import { createMcpServer } from './server';
+import { cleanupTempDirs, createServerPaths } from './testing/session-fixture';
 
 // Records the application context the server creates, so a test can check that it closed the
 // connection again.
@@ -33,36 +33,16 @@ async function onlyConnection() {
 
 describe('the MCP server application context', () => {
   it('serves the tools from a context that close() closes, and closing twice is safe', async () => {
-    const app = await createMcpServer(await seedCampaignSession());
+    const app = await createMcpServer(await createServerPaths());
 
     await expect(
-      (await app.get(SessionTools).open()).execute('list_characters', {})
-    ).resolves.toEqual({
-      characters: []
-    });
+      app.get(HostToolRegistries).connect().execute('list_campaigns', {})
+    ).resolves.toEqual({ campaigns: [] });
     expect((await onlyConnection()).isOpen).toBe(true);
 
     await app.close();
 
     expect((await onlyConnection()).isOpen).toBe(false);
     await expect(app.close()).resolves.toBeUndefined();
-  });
-
-  it('closes its context before rethrowing when the session is missing', async () => {
-    const options = await seedCampaignSession();
-
-    await expect(startMcpServer({ ...options, sessionId: 'missing-session' })).rejects.toThrow(
-      'Missing session: missing-session'
-    );
-    expect((await onlyConnection()).isOpen).toBe(false);
-  });
-
-  it('closes its context before rethrowing when the campaign is missing', async () => {
-    const options = await seedCampaignSession();
-
-    await expect(startMcpServer({ ...options, campaignId: 'missing-campaign' })).rejects.toThrow(
-      'Missing campaign: missing-campaign'
-    );
-    expect((await onlyConnection()).isOpen).toBe(false);
   });
 });

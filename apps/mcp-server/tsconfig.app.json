@@ -10,25 +10,22 @@
   "exclude": ["src/**/*.spec.ts"],
   "references": [
     {
-      "path": "../../libs/campaigns/tsconfig.lib.json"
-    },
-    {
       "path": "../../libs/checks/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/game-systems/tsconfig.lib.json"
-    },
-    {
-      "path": "../../libs/play/tsconfig.lib.json"
     },
     {
       "path": "../../libs/characters/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/shared/tsconfig.lib.json"
+      "path": "../../libs/play/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/game-systems/tsconfig.lib.json"
     },
     {
       "path": "../../libs/core/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/shared/tsconfig.lib.json"
     }
   ]
 }
