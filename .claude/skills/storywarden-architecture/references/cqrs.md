@@ -20,6 +20,7 @@ skill's `references/cqrs.md` has the `@nestjs/cqrs` API.
 - Event-sourced combat
 - The model of each context
 - Play's flows and the GM turn
+- Generated content: a brief and a submission
 - Public API and module wiring
 - Specs
 
@@ -116,7 +117,8 @@ export class ResolveCheckCommand extends Command<CheckResolutionResult> {
 - A query may be generic when its answer's type follows from a field:
   `GetCheckProfileQuery<K extends CheckProfileKind>` extends `Query<CheckProfileOf<K>>`.
 - Commands carry the session and data, never callbacks: `DraftCampaignHandler` runs the draft agent
-  and hands the finished draft to `WriteCampaignDraftCommand`.
+  and hands its reply to `SubmitCampaignDraftCommand`, which hands the checked draft to
+  `WriteCampaignDraftCommand`.
 
 ## Command handlers: read, one synchronous segment, publish
 
@@ -336,6 +338,50 @@ begun or an implicit turn; `GmTurnError`). A handler that changes the turn runs 
 `TurnChanges` (`commands/turn-changes.ts`), which queues it on the session's runtime so turn
 changes never interleave across their awaits; `outsideTurns` refuses a begun turn in progress and
 ends an implicit one first. Do not set the turn outside a turn change.
+
+The campaign studio's brief and submission, `GetCampaignDraftBriefQuery` and
+`SubmitCampaignDraftCommand`, are play's too; `DraftCampaignCommand` composes them with the draft
+agent (next section).
+
+## Generated content: a brief and a submission
+
+Content a model writes for the engine is asked for with a query and taken back with a command, so
+the studio's own agent and an MCP client's model go through the same checks and writes. Campaign
+drafts are the worked example (`libs/play/src/application/studio/`, design doc 7.8); new generated
+content, such as character suggestions, follows the same shape:
+
+1. **One zod schema** is the contract. Checks JSON Schema cannot express (a blank title) are
+   refinements on it, with a message: `z.toJSONSchema` leaves them out, `safeParse` applies them.
+   A campaign draft's schema is a constant (`campaignDraftSchema`). Content that depends on the
+   campaign (a character suggestion's fields from the pinned module's character schema, its step
+   from the module's creation steps) gets its schema from one function of the campaign that both
+   handlers call; the submit handler builds it from its own campaign and never takes one from the
+   client.
+2. **A brief query** (`GetCampaignDraftBriefQuery`) returns the instructions and the content's JSON
+   Schema (`z.toJSONSchema(schema, { target: 'draft-07' })`), refuses a blank request, and calls
+   no model.
+3. **A submit command** (`SubmitCampaignDraftCommand`) takes the content as `unknown`, refuses a
+   blank request, checks the content with the schema, derives what the engine needs (the slug),
+   writes and appends the audit entry. A submission that fails the check writes nothing and fails
+   with one error whose message the owner reads (`NoCampaignDraftError`), the zod error as its
+   `cause`.
+4. **The internal command composes them** (`DraftCampaignHandler`): the brief, then
+   `AgentRuntime.generate({ input: brief.instructions, output: schema })`, then the submit command.
+   `generate` rejects with `StructuredOutputError` (`@storywarden/core/ai`) when the model replied
+   without a usable output; key on that class only, never on `SyntaxError` or `z.ZodError`, and let
+   every other error through. The composing command decides what such a generation means: the
+   draft's one error for a campaign draft, a fallback and a note to the player for a character
+   suggestion.
+5. **Clients dispatch the query and the command**; none checks the content itself. The MCP tool's
+   input shape is its own choice, but a client's model needs the reason a submission failed: the
+   tool returns the cause's issues (as `formatParseError` formats them), the owner keeps the one
+   message.
+
+Specs: the schema and the derivation as a plain spec (`campaign-draft.spec.ts`), the brief
+(`campaign-draft-brief.spec.ts`), the agent on the scripted runtime with a reply that is not JSON
+(`rawReply('...')` from `@storywarden/core/testing`) and with a runtime failure that must pass
+through, and each handler on real buses, checking that a refused request or submission writes,
+logs and calls nothing.
 
 ## Public API and module wiring
 

@@ -26,6 +26,7 @@ import { OpenLiveSessionHandler } from './application/commands/open-live-session
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
 import { RecordSessionOpeningHandler } from './application/commands/record-session-opening.handler';
 import { RecordSessionWrapUpHandler } from './application/commands/record-session-wrap-up.handler';
+import { SubmitCampaignDraftHandler } from './application/commands/submit-campaign-draft.handler';
 import { TurnChanges } from './application/commands/turn-changes';
 import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
 import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
@@ -36,6 +37,7 @@ import { SessionStartup } from './application/live-session/session-startup';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
+import { GetCampaignDraftBriefHandler } from './application/queries/get-campaign-draft-brief.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
 import { GetOpeningKindHandler } from './application/queries/get-opening-kind.handler';
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
@@ -153,6 +155,7 @@ export class PlayModule {
         PlayTurnHandler,
         WrapUpSessionHandler,
         DraftCampaignHandler,
+        SubmitCampaignDraftHandler,
         ExplainTurnHandler,
         GetRuntimeResourcesHandler,
         GetTurnContextHandler,
@@ -167,7 +170,8 @@ export class PlayModule {
         RecordSessionOpeningHandler,
         BeginSessionWrapUpHandler,
         RecordSessionWrapUpHandler,
-        ExternalGmToolRegistries
+        ExternalGmToolRegistries,
+        GetCampaignDraftBriefHandler
       ],
       exports: [
         gameSystems,

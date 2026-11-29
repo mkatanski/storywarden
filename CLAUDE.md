@@ -151,8 +151,9 @@ ports, commands and queries.
 - `libs/play/` (`scope:play`): the use cases and the facade (`StorywardenService`), the live
   session, the GM turn, opening and wrap-up as operations any GM drives (`BeginGmTurnCommand`,
   `CompleteGmTurnCommand`, implicit turns; design doc 7.6) with the internal GM's compositions
-  (`PlayTurnHandler`), the GM agent and its brief, the campaign draft agent, the tool order
-  (`TOOL_PROVIDERS`), `PlayModule` (the runtime's root module) and `ContextPortsModule`
+  (`PlayTurnHandler`), the GM agent and its brief, the campaign studio (the draft's brief, its
+  submission and the draft agent), the tool order (`TOOL_PROVIDERS`), `PlayModule` (the runtime's
+  root module) and `ContextPortsModule`
 - `libs/campaigns/` (`scope:campaigns`): campaigns and their pin, canon, policy versions,
   sessions, scene and recap, checkpoints, campaign drafts; the scene tools
 - `libs/characters/` (`scope:characters`): characters, creation, sheets, resources, effects,
@@ -307,6 +308,9 @@ exports stable, and move the internals into a folder named after the file, as
   invariants, adding an AI provider
 - `docs/testing.md`, `docs/codex-runtime-notes.md`, `docs/billing-and-auth.md`,
   `docs/distribution-notes.md`
+- `docs/claude-desktop-extension.md`: the Claude Desktop extension spike (SW-122): the `.mcpb`
+  format, the Node that Claude Desktop runs a server on, the SQLite driver choice and the plan
+  for packaging
 - `docs/roadmap.md`, `docs/platform-readiness-epics.md`, `docs/reference/dm-toolkit-reference.md`,
   and the D&D planning in `docs/dnd-srd-and-campaign-strategy.md` and
   `docs/dnd-srd-and-campaign-phases-and-epics.md`

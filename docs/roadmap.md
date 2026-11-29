@@ -47,7 +47,8 @@ engine (README, "Direction"). In order:
 4. MCP tools let the client's model play a whole session as GM, and expose the
    owner commands (audit, turn explanations, policy).
 5. The MCP server ships as a one-click Claude Desktop extension, with a player
-   guide.
+   guide. `docs/claude-desktop-extension.md` records what the spike found and
+   what this step builds.
 
 ## Immediate Next Steps
 

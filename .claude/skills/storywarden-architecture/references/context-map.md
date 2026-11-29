@@ -113,6 +113,9 @@ slash syntax, and the root module of the runtime.
   `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
   context, and `GetOpeningKindQuery`, whether a session opens as new or resumes. For an operation
   another context already has a command or query for, the facade dispatches that one.
+  The campaign studio's `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` are the
+  brief and the submission that any model writes a draft through; `DraftCampaignCommand` composes
+  them with the draft agent.
 - `domain/`: the rules of a live session's turn in progress (`active-turn.ts`: a begun or an
   implicit turn) and `GmTurnError`.
 - `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
@@ -124,7 +127,10 @@ slash syntax, and the root module of the runtime.
   contract and instructions, the GM brief (`gm-brief.ts`, one builder for every GM), its
   rendering into the internal GM's input, the context packet, the GM session on the
   `AgentRuntime` port.
-- `application/studio/`: the campaign draft agent.
+- `application/studio/`: the campaign studio. The draft's zod schema and its check and slug
+  (`campaign-draft.ts`), the brief (`campaign-draft-brief.ts`), the theme rule
+  (`campaign-draft-theme.ts`), `NoCampaignDraftError`, and the draft agent on the `AgentRuntime`
+  port (`draft-agent.ts`).
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
   `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
   tools of a session an external GM drives: each call runs in the turn `EnsureTurnCommand` gives
@@ -327,8 +333,10 @@ validation, the capability contract, and module authoring.
   of every table (`src/database/schema/`), the query helpers, row parsing, and the migrations
   (`persistence.md`).
 - `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`.
-- `/ai`: the provider-neutral `AgentRuntime` port, the `AiConfig` union, the adapter choice
-  (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK adapter in `adapters/codex/`.
+- `/ai`: the provider-neutral `AgentRuntime` port, `StructuredOutputError` and
+  `parseStructuredOutput` (`structured-output.ts`, how every adapter reads a structured reply), the
+  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK
+  adapter in `adapters/codex/`.
   `docs/architecture/ai-adapters.md` explains how to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.

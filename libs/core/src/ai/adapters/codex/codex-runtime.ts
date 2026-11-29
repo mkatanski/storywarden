@@ -8,6 +8,7 @@ import {
   type AgentSessionSpec,
   type StructuredRequest
 } from '../../agent-runtime.port';
+import { parseStructuredOutput } from '../../structured-output';
 import { createCodexClient } from './codex-client';
 import type { CodexAiConfig } from './config';
 import { toCodexOutputSchema } from './output-schema';
@@ -91,9 +92,8 @@ async function generateWithCodex<S extends z.ZodType>(
       ? request.input
       : `${request.instructions}\n\n${request.input}`;
   const result = await thread.run(input, { outputSchema: toCodexOutputSchema(request.output) });
-  const reply: unknown = JSON.parse(result.finalResponse);
 
-  return request.output.parse(reply);
+  return parseStructuredOutput(result.finalResponse, request.output);
 }
 
 /**
