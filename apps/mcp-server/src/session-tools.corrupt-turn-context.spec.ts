@@ -164,7 +164,8 @@ describe('SessionTools with a corrupt turn context file', () => {
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'rules_lookup'`).get()
     ).toEqual({ count: 0 });
-    // A scene update logs the new scene in the turn, so it fails before it saves anything.
+    // A scene update logs the new scene in the turn, so it fails at the append, after saving the
+    // scene, and the transaction rolls the saved scene back.
     await expect(registry.execute('update_scene_state', { title: 'Ruins' })).rejects.toThrow(
       SyntaxError
     );
@@ -174,7 +175,8 @@ describe('SessionTools with a corrupt turn context file', () => {
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'scene_updated'`).get()
     ).toEqual({ count: 0 });
-    // A checkpoint logs itself in the turn, so it fails before it saves the snapshot.
+    // A checkpoint logs itself in the turn, so it fails at the append, and the transaction rolls
+    // the saved checkpoint back.
     await expect(registry.execute('save_checkpoint', { label: 'camp' })).rejects.toThrow(
       SyntaxError
     );

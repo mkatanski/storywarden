@@ -145,11 +145,9 @@ synchronous segment to its end, transaction included, so nothing interleaves it.
 - Keep the order of the checks. When a request breaks two rules, the error the GM reads must stay
   the same: `ResolveContestHandler` runs `assertNoAutomaticParticipant(request)` before it reads
   the subjects.
-- Read `session.turn` once the checks passed: at the append, or just before the first write when
-  other writes come before the append outside a transaction (`UpdateSceneHandler`,
-  `SaveCheckpointHandler`). The turn may come from the turn context file, so a refused request
-  that never reads it reports its own error, and a corrupt file fails the command with nothing
-  saved.
+- Read `session.turn` at the append, not before. The turn may come from the turn context file, so
+  a refused request that never reads it reports its own error, and a corrupt file fails only the
+  writes.
 
 ## Transactions
 
@@ -162,9 +160,10 @@ synchronous segment to its end, transaction included, so nothing interleaves it.
 - A nested run becomes a savepoint, so a handler may call a repository or another context's
   service that opens its own transaction (characters' `CharacterEffectExpiry` and
   `RecoveryStateService` run inside combat's).
-- Known gap: some campaigns handlers write several rows without one common transaction
-  (`StartSessionHandler`, `EnsureSessionHandler`, `DraftPolicyVersionHandler`,
-  `ActivatePolicyVersionHandler`). Do not copy that into new code; the rule above holds.
+- A file cannot roll back, so it is the last write inside the transaction: a file that cannot be
+  written rolls the rows back (`CreateCampaignHandler`, `EnsureCampaignHandler`,
+  `DraftPolicyVersionHandler` write a policy file). Design doc section 8 lists the campaigns
+  commands' transactions; `campaign-commands.transactions.spec.ts` pins them.
 
 ## Aggregates, entities and value objects
 

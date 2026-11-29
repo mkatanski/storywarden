@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { SessionStartedEvent } from '../../domain/events/session-started.event';
@@ -72,5 +72,23 @@ describe('StartSessionHandler', () => {
     expect(started.title).toBe('Session 2');
     expect(next.recap).toBe('They rested.');
     expect(sessions.getSceneState(started.sessionId)).toEqual(ruins);
+  });
+
+  it('leaves no session behind, and publishes nothing, when its carry-over cannot be written', async () => {
+    const { commandBus, sessions, published, campaign, campaignId } = await openCampaign();
+    const firstId = sessions.create({ campaignId, title: 'Session 1' });
+    sessions.updateRecap(firstId, 'They rested.');
+    sessions.setSceneState(firstId, ruins);
+    sessions.close(firstId);
+    // The scene is the last of the three writes, after the session row and the recap.
+    vi.spyOn(sessions, 'setSceneState').mockImplementation(() => {
+      throw new Error('disk I/O error');
+    });
+
+    await expect(commandBus.execute(new StartSessionCommand(campaign))).rejects.toThrow(
+      'disk I/O error'
+    );
+    expect(sessions.listByCampaign(campaignId).map((session) => session.id)).toEqual([firstId]);
+    expect(published).toEqual([]);
   });
 });

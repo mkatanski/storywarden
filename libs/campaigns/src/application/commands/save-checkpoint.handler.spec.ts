@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
@@ -104,6 +104,19 @@ describe('SaveCheckpointHandler', () => {
     ]);
   });
 
+  it('rolls the checkpoint back, and publishes nothing, when checkpoint_saved cannot be logged', async () => {
+    const { commandBus, checkpoints, eventLog, published, session } = await openCheckpointFixture();
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      throw new Error('event log unavailable');
+    });
+
+    await expect(
+      commandBus.execute(new SaveCheckpointCommand(session(SESSION_ID), 'camp'))
+    ).rejects.toThrow('event log unavailable');
+    expect(checkpoints.listRecent()).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
   it('refuses a checkpoint when the session row is missing', async () => {
     const { commandBus, published, session } = await openCheckpointFixture();
 
@@ -113,8 +126,8 @@ describe('SaveCheckpointHandler', () => {
     expect(published).toEqual([]);
   });
 
-  it('fails with nothing saved when the turn cannot be read', async () => {
-    const { commandBus, db, eventLog, published, sessionReadingTurn } =
+  it('rolls the checkpoint back when the turn cannot be read', async () => {
+    const { commandBus, checkpoints, eventLog, published, sessionReadingTurn } =
       await openCheckpointFixture();
     const { session, reads } = sessionReadingTurn(() => {
       throw new SyntaxError('Unexpected token');
@@ -124,7 +137,7 @@ describe('SaveCheckpointHandler', () => {
       SyntaxError
     );
     expect(reads.count).toBe(1);
-    expect(db.prepare('SELECT COUNT(*) AS count FROM checkpoints').get()).toEqual({ count: 0 });
+    expect(checkpoints.listRecent()).toEqual([]);
     expect(eventLog.listRecent(SESSION_ID)).toEqual([]);
     expect(published).toEqual([]);
   });

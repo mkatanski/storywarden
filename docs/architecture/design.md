@@ -969,7 +969,7 @@ Decision: **explicit values everywhere, no async-local context.**
   access, not when the session value is built. A tool or handler reads `session.turn` only where it
   uses it: at the append, after its checks passed. So a request that is refused never reads the
   turn context file, a tool that needs no turn answers even when that file is corrupt, and a write
-  with a corrupt file fails at its append, or just before its first write, with nothing saved
+  with a corrupt file fails at its append with nothing saved
   (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts` pins which tools read it). A
   handler reads the turn once per write (`requireTurn` in combat's `CombatChanges`).
 - **`turnContextAvailable`** (gates `record_narrative_influence`) is an option of the registry,
@@ -1484,7 +1484,7 @@ the ports and the other contexts' services it reads, positionally. In order:
    aggregate, append the audit entries). Writes that must succeed or fail together run in one
    `this.transactions.run(() => …)` that also holds those loads, as 7.3 shows; a command whose only
    write is one statement runs it without `TransactionRunner`, because the statement is atomic by
-   itself. Section 8 lists the handlers that keep separate writes.
+   itself. A file cannot roll back, so it is the last write inside the transaction (section 8).
 3. Publish the domain events, after the write committed: `aggregate.commit()` on an aggregate
    merged with `EventPublisher.mergeObjectContext`, or
    `this.eventBus.publish(new CheckResolvedEvent(session.sessionId, result))` when the context has
@@ -1678,23 +1678,41 @@ The connection: `DatabaseModule` opens one per application context, in WAL journ
 the MCP server process writes to the same file as the app, with a busy timeout of 5 s and foreign
 keys on, and migrates it before any provider reads it (8.3).
 
-Multi-row writes, as the code stands: the handlers of characters, combat and narrative run the
-database writes of a command in one transaction (7.7, step 2), themselves or through the
-collaborator that holds it (`CombatChanges`, `CollectionChanges`, `NarrativeInfluenceService`).
-Checks and rules make one write per command (an audit entry, or the indexing of a pack, which the
-rules repository runs in one transaction), and each of audit's turn commands is one repository
-call that runs its own transaction. Play's flows are not one transaction: each command they
-dispatch is (7.6). Several campaigns handlers keep their writes apart:
-`StartSessionHandler` (the session row, then its carried-over recap and scene),
-`ActivatePolicyVersionHandler` and `DraftPolicyVersionHandler` (the policy version, the campaign
-row or the policy file, and the audit entry), `EnsureCampaignHandler` (the row and the default
-policy file), `UpdateSceneHandler` and `SaveCheckpointHandler` (the write and its audit entry).
-Each repository call is atomic on its own, but a failure between two of them leaves the first, for
-example a new session without its carry-over. This is a known gap; closing it means wrapping each
-handler's synchronous segment in `TransactionRunner.run`.
-`campaigns-and-policy.transactions.spec.ts` pins the statements and transactions of the campaign
-and policy writes. `CreateCampaignHandler` runs the campaign insert, the policy seed and the
-policy file in one transaction, the file last, so a file that cannot be written rolls the row back.
+Multi-row writes: the handlers of characters, combat, narrative and campaigns run the database
+writes of a command in one transaction (7.7, step 2), themselves or through the collaborator that
+holds it (`CombatChanges`, `CollectionChanges`, `NarrativeInfluenceService`). Checks and rules make
+one write per command (an audit entry, or the indexing of a pack, which the rules repository runs
+in one transaction), and each of audit's turn commands is one repository call that runs its own
+transaction. Play's flows are not one transaction: each command they dispatch is (7.6).
+
+The campaigns commands, one transaction each:
+
+| Command                                               | Writes that succeed or fail together                                                     |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| create a campaign                                     | the campaign row with its policy seed, then its first policy file                        |
+| ensure a campaign                                     | the campaign row with its policy seed, then the default policy file of a new campaign    |
+| draft a policy version                                | the version's lifecycle row and its `policy_change` entry, then its policy file          |
+| activate a policy version                             | the lifecycle rows, the campaign row and the `policy_change` entry                       |
+| start a session                                       | the session row, then the recap and the scene it carries over from the session before it |
+| ensure a session                                      | the session row of a new session, then its default scene                                 |
+| update a scene                                        | the scene and its `scene_updated` entry                                                  |
+| save a checkpoint                                     | the checkpoint and its `checkpoint_saved` entry                                          |
+| end a session, update a recap, write a campaign draft | one statement each (closing the row, the recap, the canon entry), no transaction         |
+
+A repository call that opens its own transaction (the campaign insert with its seed, a policy
+version upsert or activation, `setActivePolicy`) nests in the command's as a savepoint. A policy
+file cannot roll back, so it is the command's last write inside the transaction: a file that
+cannot be written rolls the rows back, and no campaign or version is left without its file, which
+the invariant "missing pinned policy files for existing campaigns are an error" relies on. Only a
+commit that fails after the file can leave a file without its row. A leftover draft file stays
+visible to `/policy diff`, which reads policy files by number without checking their rows, until
+the next draft of that number writes over it. A leftover default file is kept, not overwritten,
+when the campaign is ensured again; it holds the same defaults a retry with the same input writes.
+Writing a campaign draft writes its file before the canon insert, outside any transaction, and
+removes the file when the insert fails. `campaign-commands.transactions.spec.ts` pins each
+command's statements and transaction, `campaigns-and-policy.transactions.spec.ts` those of the
+campaign and policy repositories, and each handler's spec shows that a write that fails leaves
+none of the command's other writes behind.
 
 ### 8.1 Where the Drizzle schema lives
 
@@ -1866,7 +1884,8 @@ no top-level `tests/` folder.
   specs of a library's persistence have no single subject and are named after what they cover
   (`campaigns-and-policy.spec.ts`, `migrations-and-schema.spec.ts`,
   `campaigns-and-policy.transactions.spec.ts` in campaigns, `turns-and-events.spec.ts` in
-  narrative).
+  narrative), and so is campaigns' `campaign-commands.transactions.spec.ts`, which pins the
+  transaction of every campaigns command.
 - Specs of `characters`, `combat`, `checks`, `narrative` or `rules` that need a loaded system
   module live in `libs/game-systems/src/bundled-systems/`; specs in `play` load modules in place
   (2.2).

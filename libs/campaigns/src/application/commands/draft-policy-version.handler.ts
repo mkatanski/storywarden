@@ -1,6 +1,7 @@
 import { CommandHandler, EventPublisher, type ICommandHandler } from '@nestjs/cqrs';
 import YAML from 'yaml';
 import { EventLogRepository } from '@storywarden/audit';
+import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { CampaignNotFoundError } from '../../domain/campaign-not-found.error';
 import { InvalidPolicyChangeError } from '../../domain/invalid-policy-change.error';
@@ -23,14 +24,15 @@ function parsePolicyValue(rawValue: string): unknown {
 }
 
 /**
- * Reads the active policy, sets the value, has the campaign draft its next version, writes that
- * version's file and lifecycle row, records `policy_change` and publishes
- * `PolicyVersionDraftedEvent`. The writes run without a common transaction, a known gap (tracked
- * as SW-104).
+ * Reads the active policy, sets the value, has the campaign draft its next version, and writes
+ * that version's lifecycle row, its `policy_change` entry and its file in one transaction, the
+ * file last, so a file that cannot be written rolls the row and the entry back; then publishes
+ * `PolicyVersionDraftedEvent`.
  */
 @CommandHandler(DraftPolicyVersionCommand)
 export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVersionCommand> {
   constructor(
+    private readonly transactions: TransactionRunner,
     private readonly campaigns: CampaignRepository,
     private readonly policyVersions: PolicyVersionRepository,
     private readonly files: CampaignPolicyFiles,
@@ -41,27 +43,34 @@ export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVer
   execute({ session, path, rawValue }: DraftPolicyVersionCommand): Promise<CampaignPolicy> {
     return promiseTry(() => {
       const { campaignId } = session;
-      const loaded = this.campaigns.load(campaignId);
+      const { campaign, draft } = this.transactions.run(() => {
+        const loaded = this.campaigns.load(campaignId);
 
-      if (!loaded) {
-        throw new CampaignNotFoundError(campaignId);
-      }
+        if (!loaded) {
+          throw new CampaignNotFoundError(campaignId);
+        }
 
-      const campaign = this.publisher.mergeObjectContext(loaded);
-      const activePolicy = this.files.read(campaignId, campaign.activePolicyVersion);
-      const changedPolicy = withPolicyValue(activePolicy, path, parsePolicyValue(rawValue));
-      const draft = {
-        ...changedPolicy,
-        version: campaign.draftPolicyVersion()
-      } satisfies CampaignPolicy;
+        const drafting = this.publisher.mergeObjectContext(loaded);
+        const activePolicy = this.files.read(campaignId, drafting.activePolicyVersion);
+        const changedPolicy = withPolicyValue(activePolicy, path, parsePolicyValue(rawValue));
+        const drafted = {
+          ...changedPolicy,
+          version: drafting.draftPolicyVersion()
+        } satisfies CampaignPolicy;
 
-      this.files.write(campaignId, draft);
-      this.policyVersions.upsert({ campaignId, version: draft.version, status: 'draft' });
-      appendPolicyChange(this.eventLog, session, {
-        changeKind: 'version_created',
-        path,
-        version: draft.version
+        this.policyVersions.upsert({ campaignId, version: drafted.version, status: 'draft' });
+        appendPolicyChange(this.eventLog, session, {
+          changeKind: 'version_created',
+          path,
+          version: drafted.version
+        });
+        // A file cannot roll back, so it is written last. A commit that fails after it leaves a
+        // file without its row, which the next draft of that number replaces.
+        this.files.write(campaignId, drafted);
+
+        return { campaign: drafting, draft: drafted };
       });
+
       campaign.commit();
 
       return draft;

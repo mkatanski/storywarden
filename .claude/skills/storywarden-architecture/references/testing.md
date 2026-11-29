@@ -62,7 +62,8 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   of the flow (`libs/play/src/application/live-session/lifecycle-and-turns.spec.ts`). A few
   persistence specs cover several repositories of one library and are named for what they pin
   (`campaigns-and-policy.spec.ts`, `campaigns-and-policy.transactions.spec.ts`,
-  `migrations-and-schema.spec.ts`, `turns-and-events.spec.ts`).
+  `migrations-and-schema.spec.ts`, `turns-and-events.spec.ts`), and so does campaigns'
+  `campaign-commands.transactions.spec.ts`, which pins the transaction of every campaigns command.
 - A spec of another library's class that needs a loaded system module lives in
   `libs/game-systems/src/bundled-systems/` (`characters/`, and `dnd5e-basic/` for that module's
   content and runtime mechanics): game-systems depends on those libraries, so they cannot load a
@@ -96,7 +97,7 @@ the published events from `EventBus`:
 | `openCombat({ definitions? })` (`combat-fixture.ts`)        | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
 | `openCharacters(inputs)`, `openCharactersSpec(system)`      | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
 | `seedRuntimeState(options?)` (`seed-runtime-state.ts`)      | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
-| `openCampaigns({ eventLog? })` (`campaigns-fixture.ts`)     | the campaigns handlers and the scene tools on a database in a data directory of its own                                     |
+| `openCampaigns(options?)` (`campaigns-fixture.ts`)          | the campaigns handlers and the scene tools on a database in a data directory of its own, or on a connection a spec hands in |
 | `openNarrative(definitions?)` (`narrative-fixture.ts`)      | the narrative handlers and tools over an in-memory database with one session and a started turn                             |
 | `openRules(...systems)` (`rules-fixture.ts`)                | the rules handlers, a real repository, a `FakeEventLog`                                                                     |
 | `openAudit()` (`audit-fixture.ts`)                          | the audit handlers on a database with two campaigns and a session each                                                      |
