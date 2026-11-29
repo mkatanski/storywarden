@@ -116,7 +116,9 @@ describe('CharacterHandles', () => {
     );
   });
 
-  it('continues a draft step by step and returns completed with the character id', async () => {
+  // Which answer a step takes, an option or a free value, is the creation rules' decision, pinned
+  // in characters' `character-creation.spec.ts`; here the handle walks a draft through both.
+  it('continues a draft with an option, then a free value, and returns completed with the character id', async () => {
     const { characters } = await createFixture({ withSession: false });
 
     const draft = await characters.startDraft('sharp-eyed traveler');
@@ -125,21 +127,13 @@ describe('CharacterHandles', () => {
 
     const first = await characters.choose('scout');
     expect(first).toMatchObject({ ok: true, value: { status: 'continued' } });
+    expect(characters.activeDraft()).toMatchObject({ currentStepId: 'origin' });
 
     const second = await characters.choose('Moss-road caravan child');
-    expect(second).toMatchObject({ ok: true, value: { status: 'completed' } });
+    const [created] = await characters.list();
+    expect(second).toEqual({ ok: true, value: { status: 'completed', characterId: created?.id } });
     expect(characters.activeDraft()).toBeNull();
     expect(await characters.list()).toHaveLength(1);
-  });
-
-  it('applies a free value when the step has no options', async () => {
-    const { characters } = await createFixture({ withSession: false });
-
-    await characters.startDraft('sharp-eyed traveler');
-    await characters.choose('scout');
-    const result = await characters.choose('River watch');
-
-    expect(result).toMatchObject({ ok: true, value: { status: 'completed' } });
   });
 
   it('returns no_active_draft when choose runs without a draft', async () => {
