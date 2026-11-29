@@ -1,13 +1,13 @@
 import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { promiseTry } from '@storywarden/shared/util';
-import { SESSION_OPENING_COMPLETED } from '../commands/narrate-opening.command';
+import { SESSION_OPENING_COMPLETED } from '../commands/record-session-opening.command';
 import type { OpeningKind } from '../live-session/live-session.types';
 import { GetOpeningKindQuery } from './get-opening-kind.query';
 
 /**
  * Looks in the session's event log for the `SESSION_OPENING_COMPLETED` entry that
- * `NarrateOpeningHandler` logs when an opening completes.
+ * `RecordSessionOpeningHandler` logs when an opening completes.
  */
 @QueryHandler(GetOpeningKindQuery)
 export class GetOpeningKindHandler implements IQueryHandler<GetOpeningKindQuery> {

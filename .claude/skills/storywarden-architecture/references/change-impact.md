@@ -37,7 +37,12 @@ find every heading that matches what you touched, run the specs it lists
 - `libs/play/src/application/live-session/*.spec.ts` and the specs of play's handlers,
   `libs/play/src/application/{commands,queries}/*.spec.ts`
 - `libs/play/src/application/storywarden/storywarden.service.spec.ts`
-- `libs/play/src/application/live-session/gm/*.spec.ts`
+- `libs/play/src/application/live-session/gm/*.spec.ts` and `libs/play/src/domain/*.spec.ts`
+- For the GM's turn, opening and wrap-up operations, the turn in progress or implicit turns:
+  `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts`,
+  `live-session-runtimes.spec.ts`, `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts`,
+  `tool-providers.turn-events.spec.ts`, `apps/mcp-server-e2e/src/golden-session.spec.ts`, and
+  design doc 7.6
 - `apps/tui/src/tui.module.spec.ts` and `apps/tui/src/controller/*.spec.ts`
 - `apps/mcp-server/src/mcp-server.module.spec.ts` (its root module imports `PlayModule`) and
   `apps/mcp-server-e2e/src/golden-session.spec.ts`
@@ -113,7 +118,8 @@ Includes any handler's append: its visibility or its turn.
 - `libs/audit/src/domain/owner-audit.spec.ts` and `libs/audit/src/application/**/*.spec.ts`
 - `libs/play/src/application/live-session/*.spec.ts`
 - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` (every tool's events
-  carry the GM turn) and `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`
+  carry the GM turn), `external-gm-tool-registries.spec.ts` (an external GM's tool calls run in a
+  begun or implicit turn) and `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`
 - `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries)
   and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
@@ -144,13 +150,14 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 ## The AI runtime port, its config or an adapter
 
-Includes an update of the `openai` SDK.
+Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
   `StructuredOutputError`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
-  `libs/core/src/ai/adapters/openai/config.spec.ts` fails type checking when an `openai` update
-  adds or removes a reasoning effort level
+  `libs/core/src/ai/adapters/openai/config.spec.ts` and `adapters/claude/config.spec.ts` fail type
+  checking when an SDK update adds or removes an effort level, and
+  `adapters/claude/claude-client.spec.ts` runs the real Anthropic SDK client on a fake `fetch`
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
   fails the turn)

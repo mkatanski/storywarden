@@ -60,7 +60,7 @@ describe('PlayTurnHandler', () => {
 
     expect(turnsSeen).toEqual([{ turnId: turn.id, policyVersionId: turn.policyVersionId }]);
     expect(session.turn).toBeUndefined();
-    expect(app.get(LiveSessionRuntimes).activeTurnOf(session)).toBeUndefined();
+    expect(app.get(LiveSessionRuntimes).turnOf(session)).toBeUndefined();
     expect(eventKinds(storage, session.sessionId)).toEqual([
       'player_input',
       'gm_response',

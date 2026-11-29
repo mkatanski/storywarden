@@ -4,8 +4,8 @@ import { TurnRepository } from '../ports/turn.repository';
 import { CompleteTurnCommand } from './complete-turn.command';
 
 /**
- * Completes the turn. The repository checks that the turn is in progress and that both events
- * belong to it, and writes, in one transaction of its own.
+ * Completes the turn. The repository checks that the turn is in progress and that each event it
+ * names belongs to it, and writes, in one transaction of its own.
  */
 @CommandHandler(CompleteTurnCommand)
 export class CompleteTurnHandler implements ICommandHandler<CompleteTurnCommand> {

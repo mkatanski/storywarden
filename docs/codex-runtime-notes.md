@@ -18,7 +18,7 @@ It means:
 
 ## What Is True Today
 
-The GM runs on the provider-neutral `AgentRuntime` port (`libs/core/src/ai/agent-runtime.port.ts`). This document covers its Codex adapter, used with `codex_subscription`; with `openai_api` the GM runs on the OpenAI adapter, which calls the OpenAI API directly and involves no Codex (`docs/architecture/ai-adapters.md`). The Codex adapter and the GM agent together do all of the following:
+The GM runs on the provider-neutral `AgentRuntime` port (`libs/core/src/ai/agent-runtime.port.ts`). This document covers its Codex adapter, used with `codex_subscription`; with `openai_api` the GM runs on the OpenAI adapter and with `anthropic_api` on the Claude adapter, which call their APIs directly and involve no Codex (`docs/architecture/ai-adapters.md`). The Codex adapter and the GM agent together do all of the following:
 
 - put the Codex preamble before the GM's instructions: the model is not acting as a coding assistant, must not inspect files, run shell commands or modify the workspace, should prefer the MCP tools over any local command, and the workspace exists only to run this session
 - inject the GM session instructions (the GM contract and "Respond to the player in immersive plain text.") once per session, and per-turn GM instructions, policy summary, prompt fragments, and the current context packet in each input

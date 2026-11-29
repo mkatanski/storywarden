@@ -84,7 +84,7 @@ function readRequest(input: string, heading: string): string {
 }
 
 /**
- * Parses back the model input that `buildGmTurnInput` or `buildGmLifecycleInput` rendered, so a
+ * Parses back the model input that `renderGmInput` rendered, so a
  * scripted run can assert on the context the GM received. It cuts sections at the fixed headings
  * the builders write.
  */

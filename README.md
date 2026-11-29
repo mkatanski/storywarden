@@ -18,11 +18,11 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 ## Direction
 
-Storywarden is moving towards two ways to play on one engine. Only the OpenAI API runtime is built so far; today the app runs as described in the rest of this README.
+Storywarden is moving towards two ways to play on one engine. Only the OpenAI and Claude API runtimes are built so far; today the app runs as described in the rest of this README.
 
 - **Play from an MCP client.** The MCP server will become a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions. The client's model is the GM. Installing it should take one click, so players who never open a terminal can use it.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
-- **Your own API key.** The Codex subprocess will be replaced by runtimes that call the OpenAI or Anthropic API directly, with a key the player provides. The OpenAI one exists (`CODEX_DM_PROVIDER=openai_api`).
+- **Your own API key.** The Codex subprocess will be replaced by runtimes that call the OpenAI or Anthropic API directly, with a key the player provides. Both exist (`CODEX_DM_PROVIDER=openai_api` and `CODEX_DM_PROVIDER=anthropic_api`).
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
 
 `docs/roadmap.md` places this next to the work on the D&D slice.
@@ -30,7 +30,7 @@ Storywarden is moving towards two ways to play on one engine. Only the OpenAI AP
 ## Requirements
 
 - Node.js 24.15 or newer, which `package.json` declares in `engines`, and Node 26 for development: `.nvmrc` pins 26, the version development and CI use, so `nvm use` picks it up. The floor is 24.15 because Claude Desktop runs the MCP server on the Node 24 of its Electron, and the database runs on Node's built-in `node:sqlite`, a release candidate from Node 24.15 on; CI runs the end-to-end specs on Node 24.15.0 too. Nothing is compiled on install: the apps carry no native module.
-- Your own OpenAI authentication: a ChatGPT login for Codex (the default, `codex_subscription`) or an OpenAI API key (`openai_api`), which runs the GM directly on the OpenAI API without Codex. The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
+- Your own authentication: a ChatGPT login for Codex (the default, `codex_subscription`), an OpenAI API key (`openai_api`), which runs the GM directly on the OpenAI API without Codex, or an Anthropic API key (`anthropic_api`), which runs it on the Claude API. The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
 - A real terminal: the TUI needs a TTY.
 
 ## Getting Started
@@ -38,7 +38,7 @@ Storywarden is moving towards two ways to play on one engine. Only the OpenAI AP
 ```sh
 nvm use
 npm ci
-npx codex login   # the Codex CLI that @openai/codex-sdk bundles; skip it in openai_api mode
+npx codex login   # the Codex CLI that @openai/codex-sdk bundles; skip it in openai_api and anthropic_api mode
 npm run dev
 ```
 
@@ -90,10 +90,13 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 ## Environment
 
-- `CODEX_DM_PROVIDER` defaults to `codex_subscription`, which runs the GM through Codex on your ChatGPT login. `openai_api` runs it directly on the OpenAI API (the Responses API, with the GM's tools in process) and bills your API key
+- `CODEX_DM_PROVIDER` defaults to `codex_subscription`, which runs the GM through Codex on your ChatGPT login. `openai_api` runs it directly on the OpenAI API (the Responses API, with the GM's tools in process) and bills your API key; `anthropic_api` runs it on the Claude API (the Messages API, with the GM's tools in process) and bills your Anthropic API key
 - `OPENAI_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=openai_api`
 - `OPENAI_MODEL` defaults to `gpt-6.2-sol` in both modes
 - `OPENAI_REASONING_EFFORT` defaults to `medium`. With `codex_subscription` it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`); with `openai_api` the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` rejects `none`
+- `ANTHROPIC_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=anthropic_api`
+- `ANTHROPIC_MODEL` defaults to `claude-opus-5-5`
+- `ANTHROPIC_EFFORT` defaults to `medium`; it accepts the levels `@anthropic-ai/sdk` knows (`low`, `medium`, `high`, `xhigh`, `max`), but each model supports only some of them
 - `CODEX_DM_DATA_DIR` names the data directory; without it, the apps use the per-user one (see Local database)
 
 The TUI reads them from its environment, and from a `.env` file in the folder it starts in when there is one; a variable set in the environment wins over the file. The file is optional, so an installed TUI starts in any folder with its settings in the shell, and a `.env` that exists but cannot be read stops it with an error that names the file. The MCP server reads no `.env`: its settings come from the environment and the arguments its client launches it with. `.env.example` lists the variables; copy it to `.env` to start from it. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
@@ -121,12 +124,14 @@ The default is `gpt-6.2-sol` with `medium` reasoning effort in both modes. Game 
 
 For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capable model, slower) or raise `OPENAI_REASONING_EFFORT`. Both cost more per turn.
 
+With `CODEX_DM_PROVIDER=anthropic_api` the default is `claude-opus-5-5` at `medium` effort, for the same reason: the mechanics run in deterministic tools, and the player waits for every turn. `medium` is Anthropic's recommended starting level for that model; raise `ANTHROPIC_EFFORT` for deeper narrative reasoning at a higher cost per turn. The model always thinks, so effort is the only control over how much. Any model that takes adaptive thinking and an effort level works; `docs/architecture/ai-adapters.md` (section 9) describes how the adapter keeps a long session's history inside the context window.
+
 See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
 See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.
 
 ## Features
 
-- live GM runtime on the Codex SDK with your ChatGPT login, or directly on the OpenAI API with your API key and the tools in process
+- live GM runtime on the Codex SDK with your ChatGPT login, or directly on the OpenAI or Claude API with your API key and the tools in process
 - deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, combat and time, and narrative state
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`

@@ -5,8 +5,9 @@ import { TurnRepository } from '../ports/turn.repository';
 import { StartTurnCommand } from './start-turn.command';
 
 /**
- * Starts the turn. The repository checks the session and the policy version and numbers the turn
- * in one transaction of its own, so two turns started at once never share a number.
+ * Starts the turn. The repository checks that the session exists and is open and that the policy
+ * version is active, and numbers the turn in one transaction of its own, so two turns started at
+ * once never share a number.
  */
 @CommandHandler(StartTurnCommand)
 export class StartTurnHandler implements ICommandHandler<StartTurnCommand> {

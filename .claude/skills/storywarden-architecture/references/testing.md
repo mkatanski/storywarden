@@ -124,7 +124,10 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
   `dispose()` closes it, twice is safe.
 - `openLiveSessionContext({ request, runtime })`: a context with a scripted runtime and a live
   session opened through `OpenLiveSessionCommand`, for the specs of play's handlers, which dispatch
-  on its buses with its `session`; `storage` reads what they wrote.
+  on its buses with its `session`; `storage` reads what they wrote. `request: { gm: 'external' }`
+  opens a session an external GM drives, where tool calls may open implicit turns.
+  `session-records.ts` reads its events (`sessionEvents`) and queues a pending influence of a turn
+  (`queueInfluence`).
 - `createSessionFixture()`: a campaign, a session and a started turn, for the session use cases and
   the tool registry; `fixtureSession(fixture, readTurn)` is its session value.
 - `openPlayStorage(dataFile)`: the context libraries' providers on a second connection, without an
@@ -253,7 +256,8 @@ behaviour; do it only on purpose, and say so in the pull request.
 - **Tool events in their turn:**
   `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool in
   one GM turn and checks that each event they append carries the turn; a tool it does not call
-  fails it.
+  fails it. `external-gm-tool-registries.spec.ts` checks that an external GM's calls outside a turn
+  share one implicit turn, and that a turn begun while a call still writes waits for the call.
 - **Module check:** `npm run module:check` over every module in `systems/`.
 - **Type-level checks:** each `@ts-expect-error` in `libs/core/src/mcp/tool.decorator.spec.ts`
   fails `npm run check` if TypeScript stops rejecting a tool whose types do not match its schemas.

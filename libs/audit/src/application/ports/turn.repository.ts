@@ -2,10 +2,14 @@ import type { StartedTurn, TurnRecord } from '../../domain/turn.types';
 
 export type StartTurnInput = { sessionId: string; policyVersionId: number };
 
+/**
+ * A turn begun with the player's input completes with its input and response events; an implicit
+ * turn, which a tool call opened outside any begun turn, completes with neither.
+ */
 export type CompleteTurnInput = {
   id: string;
-  playerInputEventId: number;
-  gmResponseEventId: number;
+  playerInputEventId?: number;
+  gmResponseEventId?: number;
 };
 
 export type RecordGmResponseEventIdInput = { id: string; gmResponseEventId: number };

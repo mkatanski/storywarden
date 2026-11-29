@@ -5,6 +5,7 @@ import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
+import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { DraftCampaignCommand } from './draft-campaign.command';
 import { OpenLiveSessionCommand, type OpenLiveSessionRequest } from './open-live-session.command';
 import { PlayTurnCommand } from './play-turn.command';
@@ -41,4 +42,19 @@ describe('OpenLiveSessionHandler', () => {
       ]);
     }
   );
+
+  it('opens a session an external GM drives without an internal GM, and keeps its turn', async () => {
+    const { commandBus, session, scripted } = await openLiveSessionContext({
+      request: { gm: 'external' }
+    });
+
+    expect(scripted.sessions).toEqual([]);
+    await expect(commandBus.execute(new PlayTurnCommand(session, 'Hello!'))).rejects.toThrow(
+      `Session ${session.sessionId} has no internal GM: an external GM drives it`
+    );
+
+    const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'Hello!'));
+
+    expect(session.turn).toEqual(turn);
+  });
 });

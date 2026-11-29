@@ -38,6 +38,15 @@ describe('the turn commands', () => {
     );
   });
 
+  it('start no turn in a session that ended', async () => {
+    const { commandBus, session, db } = await openAudit();
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(session.sessionId);
+
+    await expect(commandBus.execute(new StartTurnCommand(session, 1))).rejects.toThrow(
+      `Cannot start turn for session ${session.sessionId}: the session has ended`
+    );
+  });
+
   it('record the GM response, then complete the turn with both events', async () => {
     const fixture = await openAudit();
     const { commandBus, session, turns } = fixture;
@@ -64,6 +73,21 @@ describe('the turn commands', () => {
         new CompleteTurnCommand(session, { id: turn.id, playerInputEventId, gmResponseEventId })
       )
     ).rejects.toThrow(`Cannot complete turn ${turn.id} because it is not in_progress`);
+  });
+
+  it('complete an implicit turn without input and response events', async () => {
+    const fixture = await openAudit();
+    const { commandBus, session, turns } = fixture;
+    const turn = await commandBus.execute(new StartTurnCommand(session, 1));
+    appendInTurn(fixture, 'implicit_turn_opened', turn.id);
+
+    await commandBus.execute(new CompleteTurnCommand(session, { id: turn.id }));
+    expect(turns.get(turn.id)).toMatchObject({
+      status: 'completed',
+      playerInputEventId: null,
+      gmResponseEventId: null,
+      completedAt: expect.any(String)
+    });
   });
 
   it('fail a turn with the events it recorded, and refuse an event of another turn', async () => {

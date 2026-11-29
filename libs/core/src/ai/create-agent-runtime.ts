@@ -1,3 +1,4 @@
+import { ClaudeRuntime } from './adapters/claude/claude-runtime';
 import { CodexRuntime } from './adapters/codex/codex-runtime';
 import { OpenAiRuntime } from './adapters/openai/openai-runtime';
 import type { AiConfig } from './ai-config';
@@ -12,7 +13,8 @@ type AiConfigFor<P extends AiProvider> = Extract<AiConfig, { provider: P }>;
  */
 const RUNTIME_FACTORIES: { [P in AiProvider]: (config: AiConfigFor<P>) => AgentRuntime } = {
   codex: (config) => new CodexRuntime(config),
-  openai: (config) => new OpenAiRuntime(config)
+  openai: (config) => new OpenAiRuntime(config),
+  claude: (config) => new ClaudeRuntime(config)
 };
 
 function createRuntimeFor<P extends AiProvider>(provider: P, config: AiConfigFor<P>): AgentRuntime {

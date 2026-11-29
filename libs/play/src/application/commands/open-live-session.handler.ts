@@ -45,9 +45,10 @@ import {
  * ensures the campaign (a new one is pinned to the default module and gets its default policy
  * file; an existing one keeps its pin and its policy files), loads its runtime resources and checks
  * that the rules lookups serve its module, ensures the session, drains the pending influences, runs
- * the startup step, and opens the GM with the session's tools, in process and, when the context has
- * an MCP server entry, as the launch of the MCP server process. Each write is a command of its own,
- * in that command's transaction: opening a session adds none around them.
+ * the startup step, and opens the internal GM with the session's tools, in process and, when the
+ * context has an MCP server entry, as the launch of the MCP server process. A session an external GM
+ * drives gets no internal GM; its runtime holds only its turn in progress. Each write is a command of
+ * its own, in that command's transaction: opening a session adds none around them.
  */
 @CommandHandler(OpenLiveSessionCommand)
 export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCommand> {
@@ -78,10 +79,10 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
       consumer: 'createLiveSession'
     });
 
-    // The session's turn is its live session's GM turn in progress, read from the runtime the
-    // session value keys; until the GM opens below, there is none.
+    // The session's turn is its live session's turn in progress, read from the runtime the session
+    // value keys; until the runtime is registered below, there is none.
     const session: SessionContext = sessionContextOf(campaign, target.sessionId, () =>
-      this.runtimes.activeTurnOf(session)
+      this.runtimes.turnOf(session)
     );
 
     await this.commandBus.execute(
@@ -97,12 +98,14 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
 
     this.runtimes.register(
       session,
-      createGmSession({
-        runtime: this.agentRuntime,
-        toolAccess: this.gmToolAccess(target, activeCampaign, session),
-        turnContextFiles: this.turnContextFiles,
-        ...target.gmPaths
-      })
+      request.gm === 'external'
+        ? null
+        : createGmSession({
+            runtime: this.agentRuntime,
+            toolAccess: this.gmToolAccess(target, activeCampaign, session),
+            turnContextFiles: this.turnContextFiles,
+            ...target.gmPaths
+          })
     );
 
     return { campaign: activeCampaign, session, title };

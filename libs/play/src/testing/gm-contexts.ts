@@ -3,8 +3,6 @@ import type { GmLifecycleContext, GmRunContext } from '../application/live-sessi
 /** A GM turn context with every section filled, for tests of the GM input and session. */
 export const baseGmRunContext: GmRunContext = {
   sessionId: 'session-1',
-  turnId: 'turn-1',
-  policyVersionId: 2,
   playMode: 'solo',
   checkpointLabels: ['before-bridge'],
   enginePolicy: {

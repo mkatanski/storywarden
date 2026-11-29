@@ -8,7 +8,8 @@ Claude Code and Codex read the same text.
 Storywarden is a local, terminal-first AI game master platform: one strong GM voice on top of
 deterministic mechanics, persistent state and auditable tool use. It is written in TypeScript on
 NestJS and Nx, stores its state in SQLite through Drizzle, runs the GM through the Codex SDK or
-directly on the OpenAI API, and serves the GM's deterministic tools from a local MCP server.
+directly on the OpenAI or Claude API, and serves the GM's deterministic tools from a local MCP
+server.
 
 The npm package, the MCP server name, the environment variables (`CODEX_DM_*`) and the database
 file (`codex-dm.sqlite`) keep the project's earlier name, `codex-dm`. The per-user data directory
@@ -23,6 +24,9 @@ Done:
 - the Codex SDK live GM runtime and the deterministic MCP tool bridge
 - the OpenAI API runtime (`CODEX_DM_PROVIDER=openai_api`): the GM and the campaign studio on the
   Responses API, with the tools in process and the session history kept client-side
+- the Claude API runtime (`CODEX_DM_PROVIDER=anthropic_api`): the GM and the campaign studio on
+  an Anthropic API key, tools in process, one append-only history per session, server-side
+  compaction
 - SQLite persistence with versioned migrations, on Node's built-in `node:sqlite`, so no app
   carries a native module; the apps run on Node 24.15 or newer (`engines`), development and CI on
   Node 26 (`.nvmrc`), and CI runs the end-to-end specs on Node 24.15.0 too
@@ -47,6 +51,7 @@ Not done:
 
 - D&D content beyond that slice: more classes, species, spells, monsters, items and progression
 - a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
+- a live API call through the OpenAI or Claude API runtime; their specs run on fake clients
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -57,8 +62,8 @@ narrow D&D slice. `docs/current-state.md` has the details.
 
 ## Direction
 
-This is where the project is heading. Only the OpenAI API runtime is built so far. New work should
-move towards it:
+This is where the project is heading. Only the OpenAI and Claude API runtimes are built so far.
+New work should move towards it:
 
 - **Two ways to play on one engine.**
   - The MCP server becomes a complete way to play on its own. A player installs it in an MCP
@@ -75,8 +80,9 @@ move towards it:
   external GM can drive: a brief, then a command that records the result.
 - **API-key runtimes instead of Codex.** The Codex subprocess will be removed. The TUI's GM will
   run on an OpenAI or Anthropic API key, chosen by the player, with its tools in process. Each
-  runtime keeps its session's conversation history itself. The OpenAI one exists
-  (`libs/core/src/ai/adapters/openai/`). Do not add new Codex-specific code.
+  runtime keeps its session's conversation history itself. Both exist
+  (`libs/core/src/ai/adapters/openai/` and `libs/core/src/ai/adapters/claude/`). Do not add new
+  Codex-specific code.
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
   one click.
 - **MCP mode is tools only.** It does not rely on MCP prompts, resources or client-specific
@@ -159,9 +165,11 @@ ports, commands and queries.
 - `apps/mcp-server-e2e/` (`type:e2e`): specs that drive the built MCP server, with the
   `tools/list` snapshot and the golden session
 - `libs/play/` (`scope:play`): the use cases and the facade (`StorywardenService`), the live
-  session and the GM turn (`PlayTurnHandler`), the GM agent, the campaign studio (the draft's
-  brief, its submission and the draft agent), the tool order (`TOOL_PROVIDERS`), `PlayModule`
-  (the runtime's root module) and `ContextPortsModule`
+  session, the GM turn, opening and wrap-up as operations any GM drives (`BeginGmTurnCommand`,
+  `CompleteGmTurnCommand`, implicit turns; design doc 7.6) with the internal GM's compositions
+  (`PlayTurnHandler`), the GM agent and its brief, the campaign studio (the draft's brief, its
+  submission and the draft agent), the tool order (`TOOL_PROVIDERS`), `PlayModule` (the runtime's
+  root module) and `ContextPortsModule`
 - `libs/campaigns/` (`scope:campaigns`): campaigns and their pin, canon, policy versions,
   sessions, scene and recap, checkpoints, campaign drafts; the scene tools
 - `libs/characters/` (`scope:characters`): characters, creation, sheets, resources, effects,
@@ -177,8 +185,8 @@ ports, commands and queries.
   authoring checks, `GameSystemRegistry`, and the adapters that serve every context's system
   port
 - `libs/core/` (`scope:core`): entry points `/database` (connection, Drizzle schema, migrations,
-  transactions), `/config`, `/ai` (the `AgentRuntime` port, the Codex and OpenAI adapters), `/mcp`
-  (the `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
+  transactions), `/config`, `/ai` (the `AgentRuntime` port, the Codex, OpenAI and Claude
+  adapters), `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
   `/util` and `/testing`
 - `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only
