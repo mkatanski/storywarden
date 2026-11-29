@@ -153,13 +153,13 @@ slash syntax, and the root module of the runtime.
 - `play.module.ts`: `PlayModule.forRoot(options)`, whose options are `env`, `systemsRoot`, and
   the optional `dataFile`, `machine` (the user's platform and home folder, for the default data
   directory), `requireAiProvider` (the TUI's: fail the bootstrap without `CODEX_DM_PROVIDER`),
-  `agentRuntime` and `characterRulesLookups`. It
-  imports `ConfigModule`, `AiModule`, `DatabaseModule` (after the agent runtime, see
-  `modules-and-ports.md`), `CqrsModule.forRoot()`, every context module,
-  `GameSystemsModule.forRoot({ systemsRoot })` and
+  `agentRuntime` and `characterRulesLookups`. It imports `ConfigModule`, `AiModule`,
+  `DatabaseModule` (after the agent runtime, see `modules-and-ports.md`), `CqrsModule.forRoot()`,
+  every context module, `GameSystemsModule.forRoot({ systemsRoot })` and
   `ContextPortsModule.forRoot(gameSystems, characterRulesLookups)`; it provides play's own
   providers and handlers, and exports the game systems module, `ToolRegistries` and
-  `SessionStartup` for the MCP server's root module. `agentRuntime` and `characterRulesLookups` are replacements only specs pass.
+  `SessionStartup` for the MCP server's root module. `agentRuntime` and `characterRulesLookups`
+  are replacements only specs pass.
 - `context-ports.module.ts`: `ContextPortsModule`, the bindings of ports a later library
   implements (`modules-and-ports.md`).
 

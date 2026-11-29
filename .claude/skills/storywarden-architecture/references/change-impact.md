@@ -157,7 +157,8 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
 Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
-  `StructuredOutputError`) and `ai.module.spec.ts` (the message without `CODEX_DM_PROVIDER`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+  `StructuredOutputError`) and `ai.module.spec.ts` (the message without `CODEX_DM_PROVIDER`),
+  `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
   `libs/core/src/ai/adapters/openai/config.spec.ts` and `adapters/claude/config.spec.ts` fail type
   checking when an SDK update adds or removes an effort level, and

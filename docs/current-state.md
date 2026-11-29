@@ -19,10 +19,10 @@ The repo is therefore in this state:
 ## Platform Architecture
 
 - an Nx workspace: the apps in `apps/` (the ink TUI, the MCP stdio server for
-  one session, which only its specs start for now, the module checker) and one library per bounded context in
-  `libs/` (audit, rules, characters, combat, checks, campaigns, narrative,
-  game-systems, play), plus `core`, `shared` and the system-specific plugins in
-  `libs/plugins/`
+  one session, which only its specs start for now, the module checker) and one
+  library per bounded context in `libs/` (audit, rules, characters, combat,
+  checks, campaigns, narrative, game-systems, play), plus `core`, `shared` and
+  the system-specific plugins in `libs/plugins/`
 - every library is a NestJS module; each app runs on a Nest application context
   of its own root module, and the runtime's object graph is built by dependency
   injection

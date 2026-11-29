@@ -145,7 +145,8 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
 - Missing pinned policy files for existing campaigns are an error.
 - Filesystem-derived ids and locale segments are validated before path use.
 - Hidden mechanics are persisted with visibility metadata and their turn, and remain available to
-  `/audit` and to `/explain-turn` for that turn.
+  `/audit` and to `/explain-turn` for that turn; the standalone MCP server process carries no turn
+  until SW-125, so its hidden rolls reach `/audit` but no turn's explanation.
 - `scene.openThreads` stay ephemeral scene framing; durable narrative state lives in the
   narrative tables.
 - Narrative state uses typed refs and semantic mutations, not arbitrary graph patches.

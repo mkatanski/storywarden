@@ -20,22 +20,32 @@ afterEach(cleanupTempDirs);
  * The process serves its session without a turn, until it serves sessions an external GM drives:
  * its tools run, their events carry no turn, and the tool that needs one is not listed.
  */
+/**
+ * A live session of the default campaign with the apprentice scout, and the registry the server
+ * serves for that session.
+ */
+async function openScoutSession() {
+  const dataDir = await createTempDir();
+  const session = await createLiveSession(
+    { CODEX_DM_DATA_DIR: dataDir },
+    { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
+  );
+  const { characterId } = await session.characters.importTemplate('apprentice-scout');
+  const registry = await openToolRegistry({
+    campaignId: session.campaign.id,
+    dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+    systemsRoot: REPO_SYSTEMS_ROOT,
+    systemId: 'example-fantasy',
+    systemVersion: '0.2.0',
+    sessionId: session.session.id
+  });
+
+  return { session, characterId, registry };
+}
+
 describe('SessionTools without a turn', () => {
   it('runs deterministic tools and logs their events without a turn', async () => {
-    const dataDir = await createTempDir();
-    const session = await createLiveSession(
-      { CODEX_DM_DATA_DIR: dataDir },
-      { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
-    );
-    const { characterId } = await session.characters.importTemplate('apprentice-scout');
-    const registry = await openToolRegistry({
-      campaignId: session.campaign.id,
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
-    });
+    const { session, characterId, registry } = await openScoutSession();
 
     const spent = await registry.execute('spend_resource', {
       characterId,
@@ -56,6 +66,32 @@ describe('SessionTools without a turn', () => {
         .filter((event) => event.kind === 'resource_state_changed')
         .map((event) => ({ turnId: event.turnId, policyVersionId: event.policyVersionId }))
     ).toEqual([{ turnId: null, policyVersionId: null }]);
+  });
+
+  it('refuses a combat change, which needs a turn, and saves nothing', async () => {
+    const { session, characterId, registry } = await openScoutSession();
+    const eventsBefore = session.listEvents(100);
+
+    await expect(
+      registry.execute('start_combat', {
+        encounterId: 'enc_1',
+        counterKey: 'round',
+        combatants: [
+          {
+            combatantId: characterId,
+            displayName: 'Tamsin',
+            subject: { kind: 'character', id: characterId },
+            sideKey: 'party'
+          }
+        ],
+        initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
+        activeCombatantId: characterId
+      })
+    ).rejects.toThrow('Cadence mutations require active turn metadata');
+    await expect(registry.execute('get_cadence_state', {})).resolves.toMatchObject({
+      activeEncounter: null
+    });
+    expect(session.listEvents(100)).toEqual(eventsBefore);
   });
 
   it("routes narrative tools through the session's tools", async () => {
