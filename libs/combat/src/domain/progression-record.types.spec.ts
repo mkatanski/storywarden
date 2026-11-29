@@ -87,6 +87,12 @@ const validDrafts: ProgressionRecordDraft[] = [
   {
     scopeType: 'encounter',
     scopeId: 'enc_1',
+    kind: 'combatants_detached',
+    payload: { combatantIds: ['npc_2'], activeCombatantCleared: false }
+  },
+  {
+    scopeType: 'encounter',
+    scopeId: 'enc_1',
     kind: 'combat_ended',
     payload: { encounterId: 'enc_1' }
   },
@@ -177,7 +183,7 @@ function unchecked(value: unknown): ProgressionRecordDraft {
 
 describe('parseProgressionRecordDrafts', () => {
   it('accepts a valid draft of every record kind unchanged', () => {
-    expect(new Set(validDrafts.map((draft) => draft.kind)).size).toBe(15);
+    expect(new Set(validDrafts.map((draft) => draft.kind)).size).toBe(16);
     expect(parseProgressionRecordDrafts(validDrafts)).toEqual(validDrafts);
   });
 
@@ -241,6 +247,16 @@ describe('parseProgressionRecordDrafts', () => {
         payload: {}
       },
       message: /kind/
+    },
+    {
+      name: 'a detachment without combatants',
+      draft: {
+        scopeType: 'encounter',
+        scopeId: 'enc_1',
+        kind: 'combatants_detached',
+        payload: { combatantIds: [], activeCombatantCleared: true }
+      },
+      message: /combatantIds/
     },
     {
       name: 'a rest subject that is not a character',

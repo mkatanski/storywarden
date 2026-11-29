@@ -16,8 +16,7 @@ import type {
  * The projected combat state of every session, the read model of combat: the session pointers,
  * elapsed time, counters, encounters with their combatants and action slots, travel and rest.
  * Saving a session's combat writes it from the new events in the same transaction, so a command
- * reads its own writes; the combat snapshot is read from it. Characters' removal of an encounter
- * entity takes the entity's combatants out of it directly (`CombatantRemover`).
+ * reads its own writes; the combat snapshot is read from it. Only that save writes it.
  */
 export abstract class CombatStateRepository {
   abstract upsertSession(input: SessionCombatState): void;

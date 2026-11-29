@@ -641,9 +641,21 @@
       "created_at": "2026-11-28 15:43:23"
     },
     {
-      "id": "0ee478f5-c8c1-4681-801d-855d97c8d267",
+      "id": "3ab4c47a-49a1-47b7-ad14-760ed546bc29",
       "session_id": "session_fixture",
       "sequence": 23,
+      "scope_type": "encounter",
+      "scope_id": "enc_1",
+      "kind": "combatants_detached",
+      "payload_json": "{\"combatantIds\":[\"wolf_2\"],\"activeCombatantCleared\":false}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "0ee478f5-c8c1-4681-801d-855d97c8d267",
+      "session_id": "session_fixture",
+      "sequence": 24,
       "scope_type": "encounter",
       "scope_id": "enc_1",
       "kind": "turn_started",
@@ -655,7 +667,7 @@
     {
       "id": "cc257b6d-0306-4ff8-a291-20ba44147633",
       "session_id": "session_fixture",
-      "sequence": 24,
+      "sequence": 25,
       "scope_type": "combatant",
       "scope_id": "bandit_1",
       "kind": "action_slot_opened",
@@ -667,7 +679,7 @@
     {
       "id": "67ffda6f-fce5-45a8-aa94-5678ab2ad478",
       "session_id": "session_fixture",
-      "sequence": 25,
+      "sequence": 26,
       "scope_type": "combatant",
       "scope_id": "bandit_1",
       "kind": "action_slot_opened",
@@ -679,7 +691,7 @@
     {
       "id": "6fd9d27f-a5c8-4784-aa9c-cb38c3acdba8",
       "session_id": "session_fixture",
-      "sequence": 26,
+      "sequence": 27,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "time_advanced",
@@ -691,7 +703,7 @@
     {
       "id": "a059e331-c573-4ed9-9ae5-24236da4dbd4",
       "session_id": "session_fixture",
-      "sequence": 27,
+      "sequence": 28,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "time_advanced",
@@ -703,7 +715,7 @@
     {
       "id": "9811cb1c-20d5-48a9-b286-a723a2e26448",
       "session_id": "session_fixture",
-      "sequence": 28,
+      "sequence": 29,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "time_advanced",
@@ -715,7 +727,7 @@
     {
       "id": "fc0dd03a-a6fa-4bba-bae4-327834938e74",
       "session_id": "session_fixture",
-      "sequence": 29,
+      "sequence": 30,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "travel_pace_set",
@@ -727,7 +739,7 @@
     {
       "id": "413d3708-86fe-4ca9-a135-c817a272c4b3",
       "session_id": "session_fixture",
-      "sequence": 30,
+      "sequence": 31,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "travel_pace_set",
@@ -739,7 +751,7 @@
     {
       "id": "151d6deb-2dce-43aa-8100-d1971b3ed403",
       "session_id": "session_fixture",
-      "sequence": 31,
+      "sequence": 32,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "travel_pace_set",
@@ -751,7 +763,7 @@
     {
       "id": "b929c295-d0fd-438e-8d1d-62028ea98cf7",
       "session_id": "session_fixture",
-      "sequence": 32,
+      "sequence": 33,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "rest_started",
@@ -763,7 +775,7 @@
     {
       "id": "52114e4f-b457-45e8-ada0-c24780bea6df",
       "session_id": "session_fixture",
-      "sequence": 33,
+      "sequence": 34,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "rest_started",
@@ -775,7 +787,7 @@
     {
       "id": "61cef5f5-c9ca-4a90-8b22-85dd6b745b7e",
       "session_id": "session_fixture",
-      "sequence": 34,
+      "sequence": 35,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "rest_completed",
@@ -787,7 +799,7 @@
     {
       "id": "46f32526-4f84-43b1-bf01-c7409a9ea2bf",
       "session_id": "session_fixture",
-      "sequence": 35,
+      "sequence": 36,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "rest_started",
@@ -799,7 +811,7 @@
     {
       "id": "850d17a6-321a-4db1-b809-bd946628522b",
       "session_id": "session_fixture",
-      "sequence": 36,
+      "sequence": 37,
       "scope_type": "session",
       "scope_id": "session_fixture",
       "kind": "rest_interrupted",
@@ -811,7 +823,7 @@
     {
       "id": "573eef2e-dc1a-4a34-b8b3-4fb32d8f6fe8",
       "session_id": "session_fixture",
-      "sequence": 37,
+      "sequence": 38,
       "scope_type": "encounter",
       "scope_id": "enc_1",
       "kind": "combat_ended",
@@ -823,7 +835,7 @@
     {
       "id": "d4aa4c7d-06f5-4767-a154-f7ea62ce3cec",
       "session_id": "session_fixture",
-      "sequence": 38,
+      "sequence": 39,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "combat_started",
@@ -835,7 +847,7 @@
     {
       "id": "67208d16-463a-440e-a270-b44d07d6c69f",
       "session_id": "session_fixture",
-      "sequence": 39,
+      "sequence": 40,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "combatant_added",
@@ -847,7 +859,7 @@
     {
       "id": "254bf531-06c5-4f05-94d3-a6f400b6d968",
       "session_id": "session_fixture",
-      "sequence": 40,
+      "sequence": 41,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "combatant_added",
@@ -859,7 +871,7 @@
     {
       "id": "a6236cd9-ca6f-41ad-b644-5fe0cbc1e5c1",
       "session_id": "session_fixture",
-      "sequence": 41,
+      "sequence": 42,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "combatant_added",
@@ -871,7 +883,7 @@
     {
       "id": "48c3f123-33d2-4901-b1ff-be03f5a9ba44",
       "session_id": "session_fixture",
-      "sequence": 42,
+      "sequence": 43,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "initiative_order_set",
@@ -883,7 +895,7 @@
     {
       "id": "b176f84b-a73a-421f-a4cf-efde1d819a9a",
       "session_id": "session_fixture",
-      "sequence": 43,
+      "sequence": 44,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "round_advanced",
@@ -895,7 +907,7 @@
     {
       "id": "5b935df6-688b-4ed8-952c-ac56aafd175d",
       "session_id": "session_fixture",
-      "sequence": 44,
+      "sequence": 45,
       "scope_type": "encounter",
       "scope_id": "enc_2",
       "kind": "turn_started",
@@ -907,7 +919,7 @@
     {
       "id": "5f87d69b-c53b-4c06-9efb-9d82b03383b0",
       "session_id": "session_fixture",
-      "sequence": 45,
+      "sequence": 46,
       "scope_type": "combatant",
       "scope_id": "ogre_1",
       "kind": "action_slot_opened",
@@ -919,7 +931,7 @@
     {
       "id": "531f1356-528b-47cd-9956-d82ca8d61ffd",
       "session_id": "session_fixture",
-      "sequence": 46,
+      "sequence": 47,
       "scope_type": "combatant",
       "scope_id": "ogre_1",
       "kind": "action_slot_opened",
@@ -931,7 +943,7 @@
     {
       "id": "b8f2926f-9033-4169-b30a-caaa61801f59",
       "session_id": "session_fixture",
-      "sequence": 47,
+      "sequence": 48,
       "scope_type": "combatant",
       "scope_id": "ogre_1",
       "kind": "action_slot_opened",
@@ -943,11 +955,23 @@
     {
       "id": "ae2f37c4-42f7-4a68-9028-b82d29fb8128",
       "session_id": "session_fixture",
-      "sequence": 48,
+      "sequence": 49,
       "scope_type": "combatant",
       "scope_id": "ogre_1",
       "kind": "action_slot_opened",
       "payload_json": "{\"encounterId\":\"enc_2\",\"combatantId\":\"ogre_1\",\"slotKey\":\"bonus\"}",
+      "origin_turn_id": "turn_fixture",
+      "origin_policy_version_id": 1,
+      "created_at": "2026-11-28 15:43:23"
+    },
+    {
+      "id": "8a771443-a86f-4dd1-8434-806317664179",
+      "session_id": "session_fixture",
+      "sequence": 50,
+      "scope_type": "encounter",
+      "scope_id": "enc_2",
+      "kind": "combatants_detached",
+      "payload_json": "{\"combatantIds\":[\"ogre_1\"],\"activeCombatantCleared\":true}",
       "origin_turn_id": "turn_fixture",
       "origin_policy_version_id": 1,
       "created_at": "2026-11-28 15:43:23"
@@ -960,7 +984,7 @@
         "active_encounter_id": "enc_2",
         "active_travel_state_id": "travel_2",
         "active_rest_state_id": null,
-        "last_progression_sequence": 48
+        "last_progression_sequence": 50
       }
     ],
     "encounter_states": [
@@ -1493,7 +1517,7 @@
         "active_encounter_id": "enc_2",
         "active_travel_state_id": "travel_3",
         "active_rest_state_id": null,
-        "last_progression_sequence": 59
+        "last_progression_sequence": 61
       }
     ],
     "encounter_states": [

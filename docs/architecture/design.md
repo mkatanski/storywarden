@@ -966,7 +966,10 @@ Decision: **explicit values everywhere, no async-local context.**
   turn context file, a tool that needs no turn answers even when that file is corrupt, and a write
   with a corrupt file fails at its append with nothing saved
   (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts` pins which tools read it). A
-  handler reads the turn once per write (`requireTurn` in combat's `CombatChanges`).
+  handler reads the turn once per write and hands that read to whatever writes with it, so every
+  row of the write names the same turn: combat's `CombatChanges` checks it with `requireTurn`, and
+  characters' `RemoveEncounterEntityHandler` passes it to the `CombatantRemoval` port, whose
+  `CombatantRemover` never reads `session.turn`.
 - **`turnContextAvailable`** (gates `record_narrative_influence`) is an option of the registry,
   given when the registry is built for a process or a session (6.4).
 
@@ -1297,7 +1300,9 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   own session's encounters.
 - **Events:** one event class per progression record kind, one to one (`combat_started` →
   `CombatStartedEvent`; `turn_started` → `CombatTurnStartedEvent`, because a bare "turn" names the
-  GM's turn in audit), each carrying the `sessionId`. The progression records are the event store:
+  GM's turn in audit), each carrying the `sessionId`. The progression records are the event store
+  and the whole truth of combat: loading a session replays its records alone and never reads the
+  read model, so the read model can be rebuilt from them.
   `infrastructure/persistence/progression-event.mapper.ts` maps records to events and back.
   Loading a session reads every record strictly, so a record that no longer matches its kind fails
   every combat command of its session.
@@ -1309,7 +1314,8 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   appends the new events as records and writes the rows of the projected state those events
   change, in one transaction (`writeReadModelChanges`, the rows mapped by
   `combat-session.mapper.ts`). A combatant is one upsert, so a roster change touches only the
-  combatants it changes. The upserts of encounters, travels and rests carry
+  combatants it changes; a detachment rewrites its encounter's roster, which deletes the detached
+  combatants with their action slots. The upserts of encounters, travels and rests carry
   `WHERE <table>.session_id = excluded.session_id`, so a conflict never updates another session's
   row.
 - **Read model:** the projected state tables, read through `CombatStateRepository`, are the read
@@ -1329,15 +1335,20 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   save, the side effects, the `progression_committed` audit entry and the snapshot, then the
   events published after the commit (7.3).
 
-The known exception to event sourcing: characters' removal of an encounter entity
-(`RemoveEncounterEntityCommand`) removes the entity's combatants through the `CombatantRemoval`
-port, and `CombatantRemover` deletes them from the projected state without writing a progression
-record. Replaying the records alone would keep them. So `load` compares the replayed session with
-each encounter's stored state and replays one `CombatantsDetachedEvent` per encounter the removals
-changed, last and at the session's version: the combatants missing from the stored roster, and
-whether the stored active combatant was cleared
-(`drizzle-combat-session-repository/detached-combatants.ts`). Giving the removal a progression
-record of its own would remove the exception.
+Characters' removal of an encounter entity (`RemoveEncounterEntityCommand`) is the one change of
+combat that starts in another context. It removes the entity's combatants through the
+`CombatantRemoval` port, inside the removal's transaction: `CombatantRemover` loads the call's
+session, `CombatSession.detachSubjectCombatants` applies one `CombatantsDetachedEvent` with the
+combatants and whether the active place was emptied, and the save appends it as a
+`combatants_detached` record of the turn the handler read for the removal (5.5), the turn of its
+audit entry too. The combatants leave the roster without a trace, an active one leaves the active
+place empty and the turn number as it is, and a combatant that joins again with one of their ids
+does not get the place back. A removal outside a turn that would detach a combatant is refused
+before anything is written, as every combat change is (`libs/play/src/context-ports.module.spec.ts`
+drives it through both contexts). The removal's audit entry is characters'
+`encounter_entity_removed`, which names the combatants, so the remover appends no
+`progression_committed` entry; it publishes nothing either, because the characters transaction is
+still open, and characters' own events record the removal.
 
 `VersionedAggregateRoot` (`libs/shared/src/domain/versioned-aggregate-root.ts`) has `version`,
 the position of the last event it replayed, and `loadFromHistory(history)`, which replays recorded

@@ -177,7 +177,12 @@ describe('PlayModule', () => {
     expect(combatantRemoval).toBeInstanceOf(CombatantRemoval);
     expect(combatantRemoval).toBe(app.get(CombatantRemover));
     expect(
-      combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
+      combatantRemoval.removeSubjectCombatants(
+        { campaignId: 'campaign_1', system: pin, sessionId: 'session_1' },
+        undefined,
+        'missing-encounter',
+        { kind: 'character', id: 'pc' }
+      )
     ).toEqual([]);
     expect(app.get(CharacterStateProjectionService)).toBeInstanceOf(
       CharacterStateProjectionService

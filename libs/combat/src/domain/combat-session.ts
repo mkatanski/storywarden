@@ -1,4 +1,4 @@
-import { VersionedAggregateRoot } from '@storywarden/shared/domain';
+import { VersionedAggregateRoot, type RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { ActiveEncounterNotFoundError } from './active-encounter-not-found.error';
 import { ActiveRestNotFoundError } from './active-rest-not-found.error';
 import {
@@ -34,7 +34,7 @@ import { CombatStartedEvent } from './events/combat-started.event';
 import { CombatTurnEndedEvent } from './events/combat-turn-ended.event';
 import { CombatTurnStartedEvent } from './events/combat-turn-started.event';
 import { CombatantAddedEvent } from './events/combatant-added.event';
-import type { CombatantsDetachedEvent } from './events/combatants-detached.event';
+import { CombatantsDetachedEvent } from './events/combatants-detached.event';
 import { CombatantRemovedEvent } from './events/combatant-removed.event';
 import { InitiativeOrderSetEvent } from './events/initiative-order-set.event';
 import { RestCompletedEvent } from './events/rest-completed.event';
@@ -208,6 +208,33 @@ export class CombatSession extends VersionedAggregateRoot {
   removeCombatant({ encounterId, combatantId }: RemoveCombatantRequest): void {
     this.requireActiveEncounter(encounterId).requireActiveCombatant(combatantId);
     this.apply(new CombatantRemovedEvent(this.id, encounterId, combatantId));
+  }
+
+  /**
+   * Takes the subject's combatants out of the encounter without a trace, for characters' removal
+   * of the encounter entity they stand for, and returns their ids. It reaches an ended encounter
+   * and removed combatants too, since the entity leaves the whole roster. An active one leaves the
+   * active place empty and the turn number as it is. A session without the encounter, or a subject
+   * without combatants in it, records nothing.
+   */
+  detachSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[] {
+    const encounter = this.encounterMap.get(encounterId);
+    const combatantIds = encounter?.combatantsOf(subject).map((combatant) => combatant.id) ?? [];
+
+    if (encounter && combatantIds.length > 0) {
+      const { activeCombatantId } = encounter;
+
+      this.apply(
+        new CombatantsDetachedEvent(
+          this.id,
+          encounterId,
+          [...combatantIds],
+          activeCombatantId !== null && combatantIds.includes(activeCombatantId)
+        )
+      );
+    }
+
+    return combatantIds;
   }
 
   setInitiativeOrder({ encounterId, order }: SetInitiativeOrderRequest): void {

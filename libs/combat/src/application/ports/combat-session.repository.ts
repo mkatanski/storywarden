@@ -7,10 +7,7 @@ import type { ProgressionRecord } from '../../domain/progression-record.types';
  * projected combat state is the read model, kept in step with them as each change is saved.
  */
 export abstract class CombatSessionRepository {
-  /**
-   * The session's combat, replayed from its progression records, and without the combatants
-   * the projected state no longer holds, which characters removes with their encounter entity.
-   */
+  /** The session's combat, replayed from its progression records alone. */
   abstract load(sessionId: string): CombatSession;
   /**
    * Appends the session's uncommitted events as progression records of the turn `origin`,
