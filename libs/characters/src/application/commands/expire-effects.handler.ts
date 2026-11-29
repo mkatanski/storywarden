@@ -10,7 +10,7 @@ import type {
   ExpireEffectsResult,
   RuntimeSubjectEffectStateRow
 } from '../../domain/runtime-subject-state.types';
-import { CharacterScope } from '../characters/character-scope';
+import { RuntimeSubjectScope } from '../runtime-subject-scope';
 import { RuntimeSubjectEffectRepository } from '../ports/runtime-subject-effect.repository';
 import { CharacterEffectExpiry } from '../state/character-effect-expiry';
 import { ExpireEffectsCommand } from './expire-effects.command';
@@ -37,14 +37,14 @@ function distinct(effects: RuntimeSubjectEffectStateRow[]): RuntimeSubjectEffect
 }
 
 /**
- * Expires the effects and counts the others down, every one of a subject in the campaign's scope,
+ * Expires the effects and counts the others down, every one of a subject in the session's scope,
  * and logs the expiry with the most restrictive visibility of every effect it touched, in one
  * transaction; then publishes the states' events.
  */
 @CommandHandler(ExpireEffectsCommand)
 export class ExpireEffectsHandler implements ICommandHandler<ExpireEffectsCommand> {
   constructor(
-    private readonly scope: CharacterScope,
+    private readonly scope: RuntimeSubjectScope,
     private readonly effects: RuntimeSubjectEffectRepository,
     private readonly expiry: CharacterEffectExpiry,
     private readonly eventLog: EventLogRepository,

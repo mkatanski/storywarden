@@ -3,21 +3,16 @@ import type { PackScopedRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCharacterDerivedStateRepository } from '../../infrastructure/persistence/drizzle-character-derived-state.repository';
-import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
 import { DrizzleOwnedItemRepository } from '../../infrastructure/persistence/drizzle-owned-item.repository';
 import { DrizzlePreparedPowerRepository } from '../../infrastructure/persistence/drizzle-prepared-power.repository';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
-import { CharacterScope } from '../characters/character-scope';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
-import { OwnedCollectionLegality } from './owned-collection-legality';
 import { OwnedCollections } from './owned-collections';
 import { DrizzleOwnedCollectionRepository } from '../../infrastructure/persistence/drizzle-owned-collection.repository';
-import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import {
   charactersSystem,
   StaticAdvancementProviders,
-  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '../../testing/characters-systems';
 
@@ -45,25 +40,12 @@ function ref(kind: string, id: string): PackScopedRef {
 function createService(
   options: {
     listGrantedPowerRefs?: (owner: CharacterOwner) => PackScopedRef[];
-    validateItemLocation?: (input: {
-      owner: CharacterOwner;
-      item: OwnedItemInstance;
-      location: 'carried' | 'equipped' | 'assigned';
-      assignmentKey?: string;
-    }) => void;
-    validatePreparedPower?: (input: {
-      owner: CharacterOwner;
-      powerRef: PackScopedRef;
-      grantedPowerRefs: PackScopedRef[];
-      preparedPowerRefs: PackScopedRef[];
-    }) => void;
   } = {}
 ) {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const drizzle = drizzleDatabaseOn(db);
   const systems = new StaticCharactersSystemSource(charactersSystem());
-  const characters = new CharacterScope(new DrizzleCharacterRepository(drizzle));
 
   const grantedPowers = new AdvancementGrantedPowers(
     new AdvancementDerivedStateService(
@@ -72,26 +54,17 @@ function createService(
       systems
     )
   );
-  const legality = new OwnedCollectionLegality(characters, new StaticCharacterRulesLookups());
 
-  // Grants what `options.listGrantedPowerRefs` lists, whatever the derived state holds, and runs
-  // the legality checks `options` gives, allowing everything else.
+  // Grants what `options.listGrantedPowerRefs` lists, whatever the derived state holds.
   vi.spyOn(grantedPowers, 'listGrantedPowerRefs').mockImplementation(
     (_campaign, owner) => options.listGrantedPowerRefs?.(owner) ?? []
   );
-  vi.spyOn(legality, 'validateItemLocation').mockImplementation((_campaign, change) => {
-    options.validateItemLocation?.(change);
-  });
-  vi.spyOn(legality, 'validatePreparedPower').mockImplementation((_campaign, preparation) => {
-    options.validatePreparedPower?.(preparation);
-  });
 
   const collections = new OwnedCollections(
     new DrizzleOwnedCollectionRepository(drizzle),
     new DrizzleOwnedItemRepository(drizzle),
     new DrizzlePreparedPowerRepository(drizzle),
-    grantedPowers,
-    legality
+    grantedPowers
   );
 
   // The collections' reads, and each change narrowed to the stored row it wrote, which is what the
@@ -128,7 +101,7 @@ describe('OwnedCollections', () => {
       quantity: 1
     });
 
-    const updated = service.setItemLocation(campaign, {
+    const updated = service.setItemLocation({
       itemInstanceId: item.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -221,85 +194,6 @@ describe('OwnedCollections', () => {
     ).toThrow('Power is not granted: spell:cure_wounds');
   });
 
-  it('rejects illegal live item location mutations before persisting them', () => {
-    const service = createService({
-      validateItemLocation: ({ location, assignmentKey }) => {
-        if (location === 'equipped' && assignmentKey === 'armor') {
-          throw new Error('Item cannot be equipped in armor');
-        }
-      }
-    });
-    const item = service.grantItem({
-      owner: characterOwner,
-      itemRef: ref('item', 'chain_mail'),
-      quantity: 1
-    });
-
-    expect(() =>
-      service.setItemLocation(campaign, {
-        itemInstanceId: item.id,
-        location: 'equipped',
-        assignmentKey: 'armor'
-      })
-    ).toThrow('Item cannot be equipped in armor');
-    expect(service.listOwnedItems(characterOwner)).toEqual([
-      expect.objectContaining({
-        id: item.id,
-        location: 'carried'
-      })
-    ]);
-  });
-
-  it('rejects live preparation mutations when module legality blocks the next prepared set', () => {
-    const bless = ref('spell', 'bless');
-    const cureWounds = ref('spell', 'cure_wounds');
-    const service = createService({
-      listGrantedPowerRefs: () => [bless, cureWounds],
-      validatePreparedPower: ({ preparedPowerRefs, powerRef }) => {
-        if (
-          preparedPowerRefs.length >= 1 &&
-          !preparedPowerRefs.some(
-            (candidate) => candidate.kind === powerRef.kind && candidate.id === powerRef.id
-          )
-        ) {
-          throw new Error('Preparation limit reached');
-        }
-      }
-    });
-
-    service.preparePower(campaign, {
-      owner: characterOwner,
-      powerRef: bless
-    });
-
-    expect(() =>
-      service.preparePower(campaign, {
-        owner: characterOwner,
-        powerRef: cureWounds
-      })
-    ).toThrow('Preparation limit reached');
-    expect(service.listPowerState(campaign, characterOwner)).toEqual({
-      granted: [
-        {
-          owner: characterOwner,
-          powerRef: bless,
-          source: 'lookup'
-        },
-        {
-          owner: characterOwner,
-          powerRef: cureWounds,
-          source: 'lookup'
-        }
-      ],
-      prepared: [
-        expect.objectContaining({
-          owner: characterOwner,
-          powerRef: bless
-        })
-      ]
-    });
-  });
-
   it('reads prepared powers back in deterministic order for one owner', () => {
     const aid = ref('spell', 'aid');
     const bless = ref('spell', 'bless');
@@ -321,7 +215,7 @@ describe('OwnedCollections', () => {
     ).toEqual(['aid', 'bless']);
   });
 
-  it('revalidates equipped items and prepared powers against current legality on reload', () => {
+  it('unprepares the powers no longer granted on reload, and leaves the items where they are', () => {
     const bless = ref('spell', 'bless');
     const chainMail = ref('item', 'chain_mail');
     let grantedPowerRefs = [bless];
@@ -334,7 +228,7 @@ describe('OwnedCollections', () => {
       quantity: 1
     });
 
-    service.setItemLocation(campaign, {
+    service.setItemLocation({
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -347,26 +241,13 @@ describe('OwnedCollections', () => {
     grantedPowerRefs = [];
 
     expect(
-      service.reconcileCharacterCollections({
-        owner: characterOwner,
-        grantedPowerRefs,
-        isItemAssignmentLegal: () => false,
-        isPreparationLegal: () => false
-      })
-    ).toEqual({
-      illegalAssignments: [
-        {
-          itemInstanceId: armor.id,
-          fromLocation: 'equipped',
-          assignmentKey: 'armor'
-        }
-      ],
-      removedPreparedPowers: [bless]
-    });
+      service.reconcileCharacterCollections({ owner: characterOwner, grantedPowerRefs })
+    ).toEqual({ removedPreparedPowers: [bless] });
     expect(service.listOwnedItems(characterOwner)).toEqual([
       expect.objectContaining({
         id: armor.id,
-        location: 'carried'
+        location: 'equipped',
+        assignmentKey: 'armor'
       })
     ]);
     expect(service.listPowerState(campaign, characterOwner)).toEqual({

@@ -257,7 +257,7 @@ describe('character commands', () => {
         maxValueChangedResources: [],
         visibilityChangedResources: []
       },
-      collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] }
+      collectionReconciliation: { removedPreparedPowers: [] }
     });
 
     const reloadedCharacter = repo.get(imported.characterId);
@@ -548,7 +548,7 @@ describe('character commands', () => {
     );
   });
 
-  it('revalidates owned collections before projection refresh on reload', async () => {
+  it('unprepares the powers no longer granted before the projection refreshes on reload', async () => {
     const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
@@ -559,23 +559,7 @@ describe('character commands', () => {
       {
         dataDir,
         system,
-        listGrantedPowerRefs: () => grantedPowerRefs,
-        rules: {
-          ownedRuntimeCollectionsLookup: {
-            isItemAssignmentLegal: ({ character, item }) =>
-              item.assignmentKey !== 'armor' ||
-              Boolean(
-                (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
-                  ?.core?.armorAllowed
-              ),
-            isPreparationLegal: ({ character, powerRef }) =>
-              powerRef.id !== 'bless' ||
-              Boolean(
-                (character.moduleSheet.mechanics as { core?: Record<string, unknown> } | undefined)
-                  ?.core?.blessAllowed
-              )
-          }
-        }
+        listGrantedPowerRefs: () => grantedPowerRefs
       }
     );
     const campaignId = seedCampaign(db, {
@@ -594,7 +578,8 @@ describe('character commands', () => {
             ownedCollections.listOwnedItems({ kind: 'character', id: input.character.id })
           ).toEqual([
             expect.objectContaining({
-              location: 'carried'
+              location: 'equipped',
+              assignmentKey: 'armor'
             })
           ]);
           expect(
@@ -628,9 +613,7 @@ describe('character commands', () => {
           narrative: { origin: 'Temple watch' },
           mechanics: {
             core: {
-              focus: 'wisdom',
-              armorAllowed: true,
-              blessAllowed: true
+              focus: 'wisdom'
             }
           }
         },
@@ -647,7 +630,7 @@ describe('character commands', () => {
       quantity: 1
     });
 
-    ownedCollections.setItemLocation(campaign, {
+    ownedCollections.setItemLocation({
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -683,13 +666,6 @@ describe('character commands', () => {
         visibilityChangedResources: []
       },
       collectionReconciliation: {
-        illegalAssignments: [
-          {
-            itemInstanceId: armor.id,
-            fromLocation: 'equipped',
-            assignmentKey: 'armor'
-          }
-        ],
         removedPreparedPowers: [{ kind: 'spell', id: 'bless' }]
       }
     });
@@ -708,7 +684,8 @@ describe('character commands', () => {
     expect(ownedCollections.listOwnedItems(owner)).toEqual([
       expect.objectContaining({
         id: armor.id,
-        location: 'carried'
+        location: 'equipped',
+        assignmentKey: 'armor'
       })
     ]);
     expect(ownedCollections.listPowerState(campaign, owner)).toEqual({
@@ -817,7 +794,7 @@ describe('character commands', () => {
       .find((item) => item.itemRef.id === 'chain_shirt');
 
     expect(chainShirt).toBeDefined();
-    ownedCollections.setItemLocation(campaign, {
+    ownedCollections.setItemLocation({
       itemInstanceId: defined(chainShirt, 'chain shirt item').id,
       location: 'carried'
     });
@@ -826,7 +803,7 @@ describe('character commands', () => {
       itemRef: { kind: 'item', id: 'chain_mail' },
       quantity: 1
     });
-    ownedCollections.setItemLocation(campaign, {
+    ownedCollections.setItemLocation({
       itemInstanceId: chainMail.id,
       location: 'equipped',
       assignmentKey: 'armor'

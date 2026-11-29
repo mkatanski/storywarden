@@ -75,13 +75,31 @@ describe('the campaign queries', () => {
     });
   });
 
-  it('read a checkpoint as it was saved, and null for an id without one', async () => {
-    const { queryBus, checkpoints } = await openCampaigns();
-    const checkpointId = checkpoints.save('camp', { recap: 'They rested.' });
+  it('read a checkpoint of the campaign as it was saved, and null for an id the campaign has not', async () => {
+    const { queryBus, campaigns, sessions, checkpoints } = await openCampaigns();
+    const campaignOf = (name: string) => {
+      const campaignId = campaigns.create({ name, playMode: 'solo', ...system });
+      const sessionId = sessions.create({ campaignId, title: 'Session 1' });
+      const session: SessionContext = { campaignId, system, sessionId };
 
-    await expect(queryBus.execute(new GetCheckpointQuery(checkpointId))).resolves.toEqual({
-      recap: 'They rested.'
+      return session;
+    };
+    const ashfall = campaignOf('Ashfall');
+    const emberfall = campaignOf('Emberfall');
+    const checkpointId = checkpoints.save({
+      campaignId: ashfall.campaignId,
+      sessionId: ashfall.sessionId,
+      label: 'camp',
+      snapshot: { recap: 'Rest.' }
     });
-    await expect(queryBus.execute(new GetCheckpointQuery('missing'))).resolves.toBeNull();
+
+    await expect(queryBus.execute(new GetCheckpointQuery(ashfall, checkpointId))).resolves.toEqual({
+      recap: 'Rest.'
+    });
+    await expect(queryBus.execute(new GetCheckpointQuery(ashfall, 'missing'))).resolves.toBeNull();
+    // A checkpoint of another campaign is not found.
+    await expect(
+      queryBus.execute(new GetCheckpointQuery(emberfall, checkpointId))
+    ).resolves.toBeNull();
   });
 });

@@ -51,7 +51,7 @@ export { ListCampaignsQuery } from './application/queries/list-campaigns.query';
 export type { NewCampaign } from './domain/campaign';
 export type { CampaignRecord } from './domain/campaign.types';
 export type { CanonEntry } from './domain/canon.types';
-export type { CheckpointSummary } from './domain/checkpoint.types';
+export type { NewCheckpoint } from './domain/checkpoint.types';
 export type { PolicyVersionRow, PolicyVersionStatus } from './domain/policy/policy-version.types';
 export type { CampaignListing } from './domain/read-models/campaign-listing.read-model';
 export type { SessionRecord } from './domain/session.types';

@@ -3,7 +3,7 @@ import * as z from 'zod';
 import { expect, notStubbed } from '@storywarden/shared/testing';
 import { createFakeEventLog } from '@storywarden/audit/testing';
 import { createToolRegistry } from '@storywarden/core/mcp';
-import { PassThroughTransactionRunner } from '@storywarden/core/testing';
+import { PassThroughTransactionRunner, seedSession } from '@storywarden/core/testing';
 import { ApplyEffectCommand } from '../../application/commands/apply-effect.command';
 import { ApplyEffectHandler } from '../../application/commands/apply-effect.handler';
 import { ExpireEffectsCommand } from '../../application/commands/expire-effects.command';
@@ -14,6 +14,7 @@ import { EvaluateEffectExpiryHandler } from '../../application/queries/evaluate-
 import { EvaluateEffectExpiryQuery } from '../../application/queries/evaluate-effect-expiry.query';
 import { CharacterEffectExpiry } from '../../application/state/character-effect-expiry';
 import { EffectTools } from './effect.tools';
+import { seedEncounterEntity } from '../../testing/seed-encounter-entity';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { charactersCampaign, charactersSession } from '../../testing/characters-contexts';
 import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
@@ -166,8 +167,10 @@ describe('effect tools', () => {
   });
 
   it('removes an encounter entity effect and reports its subject', async () => {
-    const { registry, effectRepo, eventLog, sessionId } = await setupSeeded();
+    const { registry, db, effectRepo, eventLog, sessionId } = await setupSeeded();
     const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
+
+    seedEncounterEntity(db, { sessionId, id: subject.id });
 
     effectRepo.create({
       id: 'fx_wolf',
@@ -190,6 +193,42 @@ describe('effect tools', () => {
         payload: expect.objectContaining({ effectStateId: 'fx_wolf', subject })
       })
     ]);
+  });
+
+  it("finds no effect of another campaign's encounter entity to remove or expire, as for a missing id", async () => {
+    const { registry, db, otherCampaignId, effectRepo, eventLog, sessionId } = await setupSeeded();
+    const subject = { kind: 'encounter_entity', id: 'wolf_other_campaign' } as const;
+
+    seedEncounterEntity(db, {
+      sessionId: seedSession(db, { campaignId: otherCampaignId }),
+      id: subject.id
+    });
+    effectRepo.create({
+      id: 'fx_wolf_other_campaign',
+      subject,
+      effectId: 'brief_haste',
+      status: 'active',
+      visibility: 'public',
+      durationJson: JSON.stringify({ kind: 'elapsed_time', unit: 'minute', remaining: 2 }),
+      stateJson: JSON.stringify({}),
+      appliedAt: '2026-04-19T10:05:00.000Z'
+    });
+
+    await expect(
+      registry.execute('remove_effect', {
+        effectStateId: 'fx_wolf_other_campaign',
+        reasonCode: 'dispel'
+      })
+    ).rejects.toThrow('Effect state not found: fx_wolf_other_campaign');
+    await expect(
+      registry.execute('expire_effects', {
+        effectStateIds: ['fx_wolf_other_campaign'],
+        durationUpdates: [],
+        reasonCode: 'dispel'
+      })
+    ).rejects.toThrow('Effect state not found: fx_wolf_other_campaign');
+    expect(effectRepo.get('fx_wolf_other_campaign')).toMatchObject({ status: 'active' });
+    expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
   });
 
   it('passes a numeric effect state id 0 as "0"', async () => {
@@ -287,7 +326,7 @@ describe('effect tools', () => {
         ],
         reasonCode: 'expire'
       })
-    ).rejects.toThrow(/Character not found: pc_2/);
+    ).rejects.toThrow('Effect state not found: fx_other_campaign');
 
     expect(effectRepo.get('fx_other_campaign')).toMatchObject({
       status: 'active',

@@ -91,6 +91,8 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
 - Campaign policy is file-backed and versioned.
 - Durable mechanics and state changes go through deterministic tools.
 - Rules lookups stay scoped to the active module pack.
+- Every id a tool takes stays in the active campaign, and in the active session where the object
+  belongs to one (design doc section 5.8).
 - Missing pinned policy files for existing campaigns are an error.
 - Filesystem-derived ids and locale segments are validated before path use.
 - Hidden mechanics are persisted with visibility metadata and their turn, and remain available to

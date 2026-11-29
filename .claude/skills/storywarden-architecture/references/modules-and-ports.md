@@ -183,7 +183,8 @@ something compiled per pin caches it by pin (narrative's `NarrativeKindCatalogs`
 ## Ports implemented by a later library
 
 Some ports point up the dependency chain: the system ports and `AdvancementProviders` are
-implemented by game-systems, and characters' `CombatantRemoval` by combat's `CombatantRemover`.
+implemented by game-systems, and characters' `CombatantRemoval` and `SessionEncounters` by
+combat's `CombatantRemover` and `CombatSessionEncounters`.
 A module cannot import a module that imports it, and the TypeScript import would be a cycle. So
 play, which depends on every context, binds them in `ContextPortsModule`
 (`libs/play/src/context-ports.module.ts`), a global module of aliases only:
@@ -197,6 +198,7 @@ static forRoot(gameSystems: DynamicModule, rulesLookups?: CharacterRulesLookups)
     providers: [
       { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
       { provide: CombatantRemoval, useExisting: CombatantRemover },
+      { provide: SessionEncounters, useExisting: CombatSessionEncounters },
       { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
       // … one Registry*SystemSource per context
       rulesLookups

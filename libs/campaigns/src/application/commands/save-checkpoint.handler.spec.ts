@@ -37,12 +37,12 @@ async function openCheckpointFixture() {
     return { session: context, reads };
   };
 
-  return { ...fixture, session, sessionReadingTurn };
+  return { ...fixture, campaignId, session, sessionReadingTurn };
 }
 
 describe('SaveCheckpointHandler', () => {
-  it('saves a checkpoint for the session', async () => {
-    const { moduleRef, eventLog, session } = await openCheckpointFixture();
+  it('saves a checkpoint in the session and its campaign', async () => {
+    const { moduleRef, db, eventLog, campaignId, session } = await openCheckpointFixture();
 
     const checkpointId = await moduleRef
       .get(SaveCheckpointHandler)
@@ -52,10 +52,13 @@ describe('SaveCheckpointHandler', () => {
     expect(checkpointId).toEqual(expect.any(String));
     expect(latest.kind).toBe('checkpoint_saved');
     expect(latest.payload).toEqual({ checkpointId, label: 'camp' });
+    expect(
+      db.prepare('SELECT campaign_id AS campaignId, session_id AS sessionId FROM checkpoints').all()
+    ).toEqual([{ campaignId, sessionId: SESSION_ID }]);
   });
 
   it('snapshots the party, the recap, the recent dialogue and the scene, and publishes the save', async () => {
-    const { commandBus, checkpoints, eventLog, sessions, published, session } =
+    const { commandBus, checkpoints, eventLog, sessions, published, campaignId, session } =
       await openCheckpointFixture();
     sessions.updateRecap(SESSION_ID, 'They rested.');
     eventLog.append(
@@ -75,7 +78,7 @@ describe('SaveCheckpointHandler', () => {
       new SaveCheckpointCommand(session(SESSION_ID), 'dawn')
     );
 
-    expect(checkpoints.load(checkpointId)).toEqual({
+    expect(checkpoints.load(campaignId, checkpointId)).toEqual({
       party: [],
       recap: 'They rested.',
       recentDialogue: ['Player: We wait.', 'GM: Dawn breaks.'],
@@ -105,7 +108,7 @@ describe('SaveCheckpointHandler', () => {
   });
 
   it('rolls the checkpoint back, and publishes nothing, when checkpoint_saved cannot be logged', async () => {
-    const { commandBus, checkpoints, eventLog, published, session } = await openCheckpointFixture();
+    const { commandBus, db, eventLog, published, session } = await openCheckpointFixture();
     vi.spyOn(eventLog, 'append').mockImplementation(() => {
       throw new Error('event log unavailable');
     });
@@ -113,7 +116,7 @@ describe('SaveCheckpointHandler', () => {
     await expect(
       commandBus.execute(new SaveCheckpointCommand(session(SESSION_ID), 'camp'))
     ).rejects.toThrow('event log unavailable');
-    expect(checkpoints.listRecent()).toEqual([]);
+    expect(db.prepare('SELECT id FROM checkpoints').all()).toEqual([]);
     expect(published).toEqual([]);
   });
 
@@ -127,7 +130,7 @@ describe('SaveCheckpointHandler', () => {
   });
 
   it('rolls the checkpoint back when the turn cannot be read', async () => {
-    const { commandBus, checkpoints, eventLog, published, sessionReadingTurn } =
+    const { commandBus, db, eventLog, published, sessionReadingTurn } =
       await openCheckpointFixture();
     const { session, reads } = sessionReadingTurn(() => {
       throw new SyntaxError('Unexpected token');
@@ -137,7 +140,7 @@ describe('SaveCheckpointHandler', () => {
       SyntaxError
     );
     expect(reads.count).toBe(1);
-    expect(checkpoints.listRecent()).toEqual([]);
+    expect(db.prepare('SELECT id FROM checkpoints').all()).toEqual([]);
     expect(eventLog.listRecent(SESSION_ID)).toEqual([]);
     expect(published).toEqual([]);
   });

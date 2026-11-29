@@ -7,15 +7,14 @@ import { promiseTry } from '@storywarden/shared/util';
 import { RuntimeStateDefinitions } from '../../domain/runtime-state-definitions';
 import type { ApplyEffectResult } from '../../domain/runtime-subject-state.types';
 import { ReasonCode } from '../../domain/value-objects/reason-code';
-import { CharacterScope } from '../characters/character-scope';
+import { RuntimeSubjectScope } from '../runtime-subject-scope';
 import { CharactersSystemSource } from '../ports/characters-system-source.port';
 import { RuntimeSubjectStateRepository } from '../ports/runtime-subject-state.repository';
-import { assertScopedSubject } from '../runtime-subjects';
 import { ApplyEffectCommand } from './apply-effect.command';
 import { appendEffectStateChangedEvent } from './append-runtime-state-events';
 
 /**
- * Applies the effect to the subject, which must be in the campaign's scope, under a new effect
+ * Applies the effect to the subject, which must be in the session's scope, under a new effect
  * state id, and logs the supersession, when the effect took an exclusive slot from another, and the
  * application, in one transaction; then publishes the state's events. Both entries take the most
  * restrictive visibility of the pair, so neither reveals the other.
@@ -23,7 +22,7 @@ import { appendEffectStateChangedEvent } from './append-runtime-state-events';
 @CommandHandler(ApplyEffectCommand)
 export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
   constructor(
-    private readonly scope: CharacterScope,
+    private readonly scope: RuntimeSubjectScope,
     private readonly systems: CharactersSystemSource,
     private readonly states: RuntimeSubjectStateRepository,
     private readonly eventLog: EventLogRepository,
@@ -38,7 +37,7 @@ export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
 
   private applyEffect({ session, request }: ApplyEffectCommand): ApplyEffectResult {
     const { state, result } = this.transactions.run(() => {
-      assertScopedSubject(this.scope, session, request.subject);
+      this.scope.require(session, request.subject);
 
       const reasonCode = ReasonCode.of(request.reasonCode);
       const definition = RuntimeStateDefinitions.of(this.systems.get(session.system)).effect(

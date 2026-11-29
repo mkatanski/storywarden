@@ -192,7 +192,11 @@ To change the schema:
 2. Run `npx drizzle-kit generate --name <change>` from the workspace root (`drizzle.config.ts`).
 3. Review the generated SQL. A rebuild of `encounter_states` or `combatant_slot_states`
    (`__new_<table>`) drops `DEFERRABLE`, and FTS5 tables are not in the schema, so write those
-   migrations by hand (`npx drizzle-kit generate --custom --name <change>`).
+   migrations by hand (`npx drizzle-kit generate --custom --name <change>`). SQLite cannot add a
+   `NOT NULL` column that references another table, and drizzle-kit still writes an `ALTER TABLE
+ADD`; rewrite it as a rebuild. Data steps (a backfill, dropping rows the new constraint refuses)
+   go into the generated file, as in `scope_checkpoints_to_their_campaign` and
+   `scope_encounter_entities_to_their_session`.
 4. A migration that moves rows (a rebuilt table, a new constraint) gets a test in
    `libs/core/src/database/migrations.spec.ts`: `migrateUpTo(db, migration)` builds the database
    it finds, the test writes rows, `runMigration(db, migration)` runs it and no later one, and the
@@ -234,8 +238,8 @@ from before it cannot open an adopted database.
   the MCP server on a database `migrateTheLegacyWay` built.
 - Repository specs pin results, order with tie-breakers, the driver's constraint errors and codes,
   JSON column errors, and writes inside the caller's transaction. Libraries that may not import
-  campaigns write the campaign and session rows their foreign keys need with `seedCampaign` and
-  `seedSession` (`@storywarden/core/testing`).
+  campaigns or combat write the campaign, session and encounter rows their foreign keys need with
+  `seedCampaign`, `seedSession` and `seedEncounter` (`@storywarden/core/testing`).
 - `openTracedDatabase()` records every statement, `BEGIN`, `SAVEPOINT` and `ROLLBACK` included, for
   a spec that pins where transactions begin and end
   (`libs/campaigns/src/infrastructure/persistence/campaigns-and-policy.transactions.spec.ts` for

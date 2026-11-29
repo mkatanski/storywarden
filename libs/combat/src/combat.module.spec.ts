@@ -7,10 +7,11 @@ import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
-import { CombatantRemoval } from '@storywarden/characters';
+import { CharacterRepository, CombatantRemoval, SessionEncounters } from '@storywarden/characters';
 import {
   charactersSystem,
   CharactersPortsModule,
+  seedEncounterEntity,
   StaticAdvancementProviders,
   StaticCharacterRulesLookups,
   StaticCharactersSystemSource
@@ -19,6 +20,7 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import { CombatModule } from './combat.module';
 import { StartCombatCommand } from './application/commands/start-combat.command';
 import { CombatantRemover } from './application/combatant-remover';
+import { CombatSessionEncounters } from './application/combat-session-encounters';
 import { GetCombatStateQuery } from './application/queries/get-combat-state.query';
 import { CombatTools } from './presenters/mcp/combat.tools';
 import { CombatPortsModule } from './testing/combat-ports';
@@ -37,6 +39,7 @@ import {
 class CombatConsumer {
   constructor(
     readonly combatantRemover: CombatantRemover,
+    readonly sessionEncounters: CombatSessionEncounters,
     readonly combatTools: CombatTools
   ) {}
 }
@@ -83,11 +86,14 @@ afterEach(async () => {
 });
 
 describe('CombatModule', () => {
-  it('exports the combatant remover, which serves the CombatantRemoval port', async () => {
-    const { combatantRemover } = (await compileCombatModule()).get(CombatConsumer);
+  it("exports the combatant remover and the session encounters, which serve characters' ports", async () => {
+    const { combatantRemover, sessionEncounters } = (await compileCombatModule()).get(
+      CombatConsumer
+    );
 
     expect(combatantRemover).toBeInstanceOf(CombatantRemover);
     expect(combatantRemover).toBeInstanceOf(CombatantRemoval);
+    expect(sessionEncounters).toBeInstanceOf(SessionEncounters);
   });
 
   it('runs combat in the session of each call, and takes a combatant out through the remover', async () => {
@@ -105,6 +111,18 @@ describe('CombatModule', () => {
       sessionId,
       turn: { turnId: turn.id, policyVersionId: 1 }
     };
+
+    // The combatants' subjects: a character of the campaign and an entity of the session.
+    moduleRef.get<CharacterRepository>(CharacterRepository).upsert({
+      id: 'pc_1',
+      campaignId,
+      systemModuleId: combatPin.systemModuleId,
+      systemModuleVersion: combatPin.systemModuleVersion,
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {}
+    });
+    seedEncounterEntity(db, { sessionId, id: 'wolf_1' });
 
     await moduleRef.get(CommandBus).execute(
       new StartCombatCommand(session, {

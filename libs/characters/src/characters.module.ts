@@ -31,7 +31,6 @@ import { UnpreparePowerHandler } from './application/commands/unprepare-power.ha
 import { CharacterScope } from './application/characters/character-scope';
 import { CompendiumBlueprints } from './application/encounter-entities/compendium-blueprints';
 import { AdvancementGrantedPowers } from './application/owned-collections/advancement-granted-powers';
-import { OwnedCollectionLegality } from './application/owned-collections/owned-collection-legality';
 import { OwnedCollections } from './application/owned-collections/owned-collections';
 import { OwnedCollectionRepository } from './application/ports/owned-collection.repository';
 import { CharacterCreationConfigs } from './application/ports/character-creation-configs.port';
@@ -50,6 +49,8 @@ import { GetRuntimeStateHandler } from './application/queries/get-runtime-state.
 import { GetPowerStateHandler } from './application/queries/get-power-state.handler';
 import { ListCharactersHandler } from './application/queries/list-characters.handler';
 import { ListOwnedItemsHandler } from './application/queries/list-owned-items.handler';
+import { EncounterEntityScope } from './application/encounter-entities/encounter-entity-scope';
+import { RuntimeSubjectScope } from './application/runtime-subject-scope';
 import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 import { CharacterEffectExpiry } from './application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
@@ -82,9 +83,9 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
  * the campaign or session of each call. Each change of a character, of a subject's resources and
  * effects, of an owned collection or of an encounter entity is a command, and each read of them a
  * query, whose handlers the buses of the root
- * module's `CqrsModule` find here. It injects four ports other contexts implement, which the application
+ * module's `CqrsModule` find here. It injects five ports other contexts implement, which the application
  * binds: `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups`
- * (game-systems) and `CombatantRemoval` (combat).
+ * (game-systems), and `CombatantRemoval` and `SessionEncounters` (combat).
  */
 @Module({
   // The reconciliation recorder appends to the event log; encounter blueprints come from the
@@ -122,9 +123,10 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     ExpireEffectsHandler,
     ApplyRecoveryHandler,
     AdvancementGrantedPowers,
-    OwnedCollectionLegality,
     OwnedCollections,
     CompendiumBlueprints,
+    EncounterEntityScope,
+    RuntimeSubjectScope,
     RuntimeSubjectSheets,
     DerivedStateCompiler,
     RuntimeCollectionSeeder,
@@ -166,6 +168,7 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     RecoveryStateService,
     CharacterEffectExpiry,
     CharacterReconciliationRecorder,
+    RuntimeSubjectScope,
     RuntimeSubjectSheets,
     CharacterTools,
     OwnedItemTools,

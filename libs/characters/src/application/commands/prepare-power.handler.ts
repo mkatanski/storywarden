@@ -9,8 +9,8 @@ import { CollectionChanges } from './collection-changes';
 import { PreparePowerCommand } from './prepare-power.command';
 
 /**
- * Prepares a granted power of a character in the campaign's scope, once the legality lookup allows
- * it, and logs `power_prepared`, then refreshes the character's projection (`CollectionChanges`).
+ * Prepares a granted power of a character in the campaign's scope and logs `power_prepared`, then
+ * refreshes the character's projection (`CollectionChanges`).
  */
 @CommandHandler(PreparePowerCommand)
 export class PreparePowerHandler implements ICommandHandler<PreparePowerCommand> {

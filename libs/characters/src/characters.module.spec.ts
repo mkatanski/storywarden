@@ -16,6 +16,7 @@ import { CharacterRepository } from './application/ports/character.repository';
 import { CombatantRemoval } from './application/ports/combatant-removal.port';
 import { RuntimeSubjectEffectRepository } from './application/ports/runtime-subject-effect.repository';
 import { RuntimeSubjectResourceRepository } from './application/ports/runtime-subject-resource.repository';
+import { RuntimeSubjectScope } from './application/runtime-subject-scope';
 import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 import { CharacterEffectExpiry } from './application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from './application/state/character-reconciliation-recorder';
@@ -57,6 +58,7 @@ class CharactersConsumer {
     readonly recovery: RecoveryStateService,
     readonly characterEffectExpiry: CharacterEffectExpiry,
     readonly reconciliationRecorder: CharacterReconciliationRecorder,
+    readonly subjectScope: RuntimeSubjectScope,
     readonly subjectSheets: RuntimeSubjectSheets,
     readonly characterTools: CharacterTools,
     readonly ownedItemTools: OwnedItemTools,
@@ -248,7 +250,8 @@ describe('CharactersModule', () => {
       expect.objectContaining({ before: { currentValue: 1, maxValue: 6 } })
     ]);
     expect(recovery.effectChanges).toEqual([expect.objectContaining({ effectId: 'winded' })]);
-    expect(consumer.subjectSheets.find(campaign, subject)).toMatchObject({
+    expect(consumer.subjectScope.require(session, subject)).toEqual(subject);
+    expect(consumer.subjectSheets.find(session, subject)).toMatchObject({
       moduleSheet: { identity: { name: 'Nim' } }
     });
     expect(consumer.advancementDerivedState.isEnabled(campaign)).toBe(false);

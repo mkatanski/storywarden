@@ -10,20 +10,15 @@ import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import {
   AdvancementDerivedStateService,
-  CharacterRulesLookups,
   CharactersModule,
   CombatantRemoval,
   EncounterEntityRepository,
-  ImportCharacterCommand,
-  RemoveEncounterEntityCommand,
-  type OwnedRuntimeCollectionsLookup
+  RemoveEncounterEntityCommand
 } from '@storywarden/characters';
 import {
   charactersCampaign,
   CharactersPortsModule,
-  charactersSession,
-  OwnedCollections,
-  StaticCharacterRulesLookups
+  charactersSession
 } from '@storywarden/characters/testing';
 import { BuiltInAdvancementProviders } from '../../infrastructure/built-in-advancement-providers';
 import { RegistryCharacterRulesLookups } from '../../infrastructure/system-sources/registry-character-rules-lookups';
@@ -69,10 +64,10 @@ afterEach(async () => {
 /**
  * `CharactersModule` on a database in a temp data directory, with its ports and the rules system
  * source bound to the registry of the repository's `systems/`, the built-in advancement providers,
- * the given rules lookups (by default the ones the registry serves) and a recording combatant
- * removal, and a campaign pinned to `example-fantasy@0.2.0`.
+ * the rules lookups the registry serves and a recording combatant removal, and a campaign pinned to
+ * `example-fantasy@0.2.0`.
  */
-async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
+async function compileCharactersModule() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-module-'));
   tempDirs.push(dataDir);
   const registry = createGameSystemRegistry();
@@ -90,8 +85,7 @@ async function compileCharactersModule(rulesLookups?: CharacterRulesLookups) {
       CharactersPortsModule.forSpec({
         systems: new RegistryCharactersSystemSource(registry),
         advancementProviders,
-        rulesLookups:
-          rulesLookups ?? new RegistryCharacterRulesLookups(registry, advancementProviders),
+        rulesLookups: new RegistryCharacterRulesLookups(registry, advancementProviders),
         combatantRemoval,
         rulesSystems: new RegistryRulesSystemSource(registry)
       })
@@ -123,42 +117,16 @@ describe('CharactersModule', () => {
     );
   });
 
-  it('checks item moves against the legality lookup only when one is given', async () => {
-    const moveShield = async (lookup?: OwnedRuntimeCollectionsLookup) => {
-      const { moduleRef, campaignId } = await compileCharactersModule(
-        new StaticCharacterRulesLookups({ ownedRuntimeCollectionsLookup: lookup })
-      );
-      const campaign = charactersCampaign(campaignId);
-      const ownedCollections = moduleRef.get(OwnedCollections);
-      const { characterId } = await moduleRef
-        .get(CommandBus)
-        .execute(new ImportCharacterCommand(campaign, null, 'apprentice-scout'));
-      const { item } = ownedCollections.grantItem({
-        owner: { kind: 'character', id: characterId },
-        itemRef: { kind: 'item', id: 'shield' },
-        quantity: 1
-      });
-
-      return () =>
-        ownedCollections.setItemLocation(campaign, {
-          itemInstanceId: item.id,
-          location: 'equipped'
-        });
-    };
-
-    expect(await moveShield()).not.toThrow();
-    expect(await moveShield({ isItemAssignmentLegal: () => false })).toThrow(
-      'Illegal item assignment for item:shield at equipped'
-    );
-  });
-
   it("removes an encounter entity's combatants through the combatant removal port", async () => {
     const { moduleRef, campaignId, removeSubjectCombatants } = await compileCharactersModule();
+    const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
     const session = charactersSession(
       charactersCampaign(campaignId),
-      seedSession(moduleRef.get<GameDatabase>(GameDatabase).connection, { campaignId })
+      seedSession(db, { campaignId })
     );
+
     const entity = moduleRef.get<EncounterEntityRepository>(EncounterEntityRepository).create({
+      sessionId: session.sessionId,
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },
       displayName: 'Wolf',

@@ -8,7 +8,7 @@ import {
   text,
   uniqueIndex
 } from 'drizzle-orm/sqlite-core';
-import { campaigns } from './campaigns.schema';
+import { campaigns, sessions } from './campaigns.schema';
 
 // The characters context's tables: characters and their derived state, and the runtime subjects'
 // resources, effects, owned items, prepared powers and encounter entities.
@@ -198,10 +198,15 @@ export const preparedPowerStates = sqliteTable(
   ]
 );
 
+// An encounter entity belongs to the session that instantiated it, and goes with it. Its encounter
+// is a plain id: combat may start that encounter after the entity exists, or never.
 export const instantiatedEncounterEntities = sqliteTable(
   'instantiated_encounter_entities',
   {
     id: text('id').primaryKey(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
     encounterId: text('encounter_id').notNull(),
     blueprintRefKind: text('blueprint_ref_kind').notNull(),
     blueprintRefId: text('blueprint_ref_id').notNull(),

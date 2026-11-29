@@ -1,4 +1,5 @@
 import { afterEach, describe, it } from 'vitest';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { expect } from '@storywarden/shared/testing';
 import { NarrativeInfluenceRecordedEvent } from '../../domain/events/narrative-influence-recorded.event';
 import { NarrativeThread } from '../../domain/narrative-thread';
@@ -112,6 +113,40 @@ describe('RecordNarrativeInfluenceHandler', () => {
         })
       )
     ).rejects.toThrow('Narrative state not found: missing_state');
+    expect(fixture.pendingNarrativeInfluences.listByTurn(turn.id)).toEqual([]);
+    expect(fixture.published).toEqual([]);
+  });
+
+  it('refuses an outcome event of another session, and records and publishes nothing', async () => {
+    const fixture = await openWithThreads();
+    const { db, session, turn } = fixture;
+    const otherSessionId = seedSession(db, { campaignId: seedCampaign(db) });
+    const otherOutcomeEventId = fixture.eventLog.append(
+      otherSessionId,
+      'gm_response',
+      { text: 'Elsewhere.' },
+      { visibility: 'public', turn: undefined }
+    );
+
+    await expect(
+      fixture.commandBus.execute(
+        new RecordNarrativeInfluenceCommand(session, {
+          stateIds: ['thr-1'],
+          outcomeEventId: otherOutcomeEventId,
+          summary: "Another session's outcome."
+        })
+      )
+    ).rejects.toThrow(`Outcome event not found: ${String(otherOutcomeEventId)}`);
+    await expect(
+      fixture.commandBus.execute(
+        new RecordNarrativeInfluenceCommand(session, {
+          stateIds: ['thr-1'],
+          outcomeEventId: otherOutcomeEventId + 1,
+          summary: 'No such outcome.'
+        })
+      )
+    ).rejects.toThrow(`Outcome event not found: ${String(otherOutcomeEventId + 1)}`);
+    expect(fixture.eventLog.listRecent(session.sessionId)).toEqual([]);
     expect(fixture.pendingNarrativeInfluences.listByTurn(turn.id)).toEqual([]);
     expect(fixture.published).toEqual([]);
   });

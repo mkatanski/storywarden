@@ -45,6 +45,7 @@ import { RemoveEncounterEntityHandler } from '../application/commands/remove-enc
 import { SetOwnedItemLocationHandler } from '../application/commands/set-owned-item-location.handler';
 import { UnpreparePowerHandler } from '../application/commands/unprepare-power.handler';
 import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
+import { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
 import { OwnedCollections } from '../application/owned-collections/owned-collections';
 import { EncounterEntityRepository } from '../application/ports/encounter-entity.repository';
 import { CharacterCreationConfigs } from '../application/ports/character-creation-configs.port';
@@ -68,6 +69,7 @@ import { CharacterEffectExpiry } from '../application/state/character-effect-exp
 import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
 import { CharacterStateProjectionService } from '../application/state/character-state-projection.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
+import { RuntimeSubjectScope } from '../application/runtime-subject-scope';
 import { CharacterTools } from '../presenters/mcp/character.tools';
 import { EffectTools } from '../presenters/mcp/effect.tools';
 import { EncounterEntityTools } from '../presenters/mcp/encounter-entity.tools';
@@ -82,6 +84,7 @@ import {
   StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from './characters-systems';
+import { SeededSessionEncounters } from './seeded-session-encounters';
 
 /** What `openCharacters` builds the handlers over: providers built with `new`, and their ports. */
 export type CharactersInputs = {
@@ -120,6 +123,8 @@ export async function openCharacters({
     imports: [CqrsModule.forRoot()],
     providers: [
       { provide: CharacterScope, useValue: providers.characterScope },
+      { provide: EncounterEntityScope, useValue: providers.encounterEntityScope },
+      { provide: RuntimeSubjectScope, useValue: providers.runtimeSubjectScope },
       { provide: CharacterRepository, useValue: providers.characters },
       { provide: CharactersSystemSource, useValue: systems },
       { provide: CharacterRulesLookups, useValue: rulesLookups },
@@ -241,7 +246,8 @@ export async function openCharactersSpec(system: CharactersSystem): Promise<Char
     systems,
     advancementProviders: new StaticAdvancementProviders(),
     rulesLookups,
-    combatantRemoval: new NoCombatants()
+    combatantRemoval: new NoCombatants(),
+    sessionEncounters: new SeededSessionEncounters(drizzle)
   });
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',

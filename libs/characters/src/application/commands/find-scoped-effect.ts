@@ -1,26 +1,25 @@
-import type { CampaignContext } from '@storywarden/shared/domain';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { EffectNotFoundError } from '../../domain/effect-not-found.error';
 import type { RuntimeSubjectEffectStateRow } from '../../domain/runtime-subject-state.types';
-import type { CharacterScope } from '../characters/character-scope';
 import type { RuntimeSubjectEffectRepository } from '../ports/runtime-subject-effect.repository';
-import { assertScopedSubject } from '../runtime-subjects';
+import type { RuntimeSubjectScope } from '../runtime-subject-scope';
 
 /**
- * The stored effect with the id, active or ended, once its subject is in the campaign's scope;
- * `EffectNotFoundError` when no effect was ever applied under the id.
+ * The stored effect with the id, active or ended, when its subject is in the session's scope;
+ * `EffectNotFoundError` when no effect was ever applied under the id, or its subject is out of
+ * scope, so an effect of another campaign or session reads as a missing one and names no subject.
  */
 export function findScopedEffect(
   effects: RuntimeSubjectEffectRepository,
-  scope: CharacterScope,
-  campaign: CampaignContext,
+  scope: Pick<RuntimeSubjectScope, 'includes'>,
+  session: SessionContext,
   effectStateId: string
 ): RuntimeSubjectEffectStateRow {
   const effect = effects.get(effectStateId);
 
-  if (!effect) {
+  if (!effect || !scope.includes(session, effect.subject)) {
     throw EffectNotFoundError.stored(effectStateId);
   }
 
-  assertScopedSubject(scope, campaign, effect.subject);
   return effect;
 }

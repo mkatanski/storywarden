@@ -18,6 +18,8 @@ export abstract class EventLogRepository {
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
   /** Every non-public event of one turn of the session, oldest first. */
   abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
+  /** Whether the session's log holds the event; an event of another session is not its. */
+  abstract includes(sessionId: string, eventId: number): boolean;
   /** Whether the session logged at least one event of `kind`, whatever its visibility. */
   abstract hasEvent(sessionId: string, kind: string): boolean;
 }

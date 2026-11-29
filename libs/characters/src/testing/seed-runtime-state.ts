@@ -17,6 +17,7 @@ import {
   StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from './characters-systems';
+import { SeededSessionEncounters } from './seeded-session-encounters';
 
 /**
  * The advancement provider the seeded module names. Its derived state is seeded, never compiled:
@@ -138,7 +139,8 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     systems,
     advancementProviders: grantingProviders,
     rulesLookups,
-    combatantRemoval: new NoCombatants()
+    combatantRemoval: new NoCombatants(),
+    sessionEncounters: new SeededSessionEncounters(drizzle)
   });
   const {
     characters,
@@ -258,6 +260,7 @@ export function seedRuntimeState(options: { grantedPowerRefs?: PackScopedRef[] }
     rulesLookups,
     db,
     campaignId,
+    otherCampaignId,
     sessionId,
     campaign,
     session,

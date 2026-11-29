@@ -1,6 +1,10 @@
-import { z } from 'zod';
-
-/** A saved checkpoint's id and label, as `listRecent` returns them. */
-export const checkpointSummarySchema = z.object({ id: z.string(), label: z.string() });
-
-export type CheckpointSummary = z.infer<typeof checkpointSummarySchema>;
+/**
+ * A checkpoint to save: a snapshot of play under a label, in the session it was taken in and that
+ * session's campaign, whose loads are the only ones that find it.
+ */
+export type NewCheckpoint = {
+  campaignId: string;
+  sessionId: string;
+  label: string;
+  snapshot: unknown;
+};

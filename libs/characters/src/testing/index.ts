@@ -8,6 +8,8 @@ export { ModuleCharacterCreation } from './module-character-creation';
 export { closeCharacters, openCharacters, openCharactersSpec } from './characters-fixture';
 export type { CharactersFixture, CharactersInputs, CharactersSpec } from './characters-fixture';
 export type { CharactersPorts } from './characters-ports';
+export { seedEncounterEntity } from './seed-encounter-entity';
+export { SeededSessionEncounters } from './seeded-session-encounters';
 export {
   charactersSystem,
   StaticAdvancementProviders,
@@ -22,7 +24,7 @@ export { DerivedStateCompiler } from '../application/characters/derived-state-co
 export { NewCharacters } from '../application/characters/new-characters';
 export { CreationStepHasNoOptionsError } from '../domain/creation-step-has-no-options.error';
 export { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
-export { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
+export { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
 export { OwnedCollections } from '../application/owned-collections/owned-collections';
 export { derivedOutputDocumentSchema } from '../domain/advancement.types';
 export { readYamlFile } from '../infrastructure/character-files';

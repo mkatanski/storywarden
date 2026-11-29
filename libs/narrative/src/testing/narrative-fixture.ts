@@ -19,7 +19,7 @@ import {
   DrizzleCampaignRepository,
   DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
-import { CharacterRepository } from '@storywarden/characters';
+import { CharacterScope } from '@storywarden/characters';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { AdvanceNarrativeThreadHandler } from '../application/commands/advance-narrative-thread.handler';
 import { DiscardNarrativeInfluencesHandler } from '../application/commands/discard-narrative-influences.handler';
@@ -168,7 +168,7 @@ export async function openNarrative(definitions?: NarrativeDefinitionsDocument) 
       NarrativeStateTools,
       NarrativeInfluenceTools,
       { provide: CampaignRepository, useValue: campaigns },
-      { provide: CharacterRepository, useValue: characters },
+      { provide: CharacterScope, useValue: new CharacterScope(characters) },
       { provide: EventLogRepository, useValue: eventLog },
       { provide: ExplanationRepository, useValue: explanations },
       { provide: NarrativeRefRepository, useValue: narrativeRefs },

@@ -63,7 +63,7 @@ export class DrizzleOwnedCollectionRepository extends OwnedCollectionRepository 
     } else if (event instanceof PowerUnpreparedEvent) {
       this.preparedPowers.delete(event.owner, event.powerRef);
     } else if (event instanceof OwnedCollectionReconciledEvent) {
-      // Its moves and unpreparations are events of their own; it writes nothing.
+      // Its unpreparations are events of their own; it writes nothing.
     } else {
       // An event the collection applies says here what it writes, or this does not compile.
       const unwritten: never = event;

@@ -5,21 +5,20 @@ import { promiseTry } from '@storywarden/shared/util';
 import { RuntimeStateDefinitions } from '../../domain/runtime-state-definitions';
 import type { ResourceMutationResult } from '../../domain/runtime-subject-state.types';
 import { ReasonCode } from '../../domain/value-objects/reason-code';
-import { CharacterScope } from '../characters/character-scope';
+import { RuntimeSubjectScope } from '../runtime-subject-scope';
 import { CharactersSystemSource } from '../ports/characters-system-source.port';
 import { RuntimeSubjectStateRepository } from '../ports/runtime-subject-state.repository';
-import { assertScopedSubject } from '../runtime-subjects';
 import { appendResourceStateChangedEvent } from './append-runtime-state-events';
 import { SetResourceValueCommand } from './set-resource-value.command';
 
 /**
- * Sets the subject's resource, which must be in the campaign's scope and defined by its module, to
+ * Sets the subject's resource, which must be in the session's scope and defined by its module, to
  * the value, and logs the change, in one transaction; then publishes the state's events.
  */
 @CommandHandler(SetResourceValueCommand)
 export class SetResourceValueHandler implements ICommandHandler<SetResourceValueCommand> {
   constructor(
-    private readonly scope: CharacterScope,
+    private readonly scope: RuntimeSubjectScope,
     private readonly systems: CharactersSystemSource,
     private readonly states: RuntimeSubjectStateRepository,
     private readonly eventLog: EventLogRepository,
@@ -34,7 +33,7 @@ export class SetResourceValueHandler implements ICommandHandler<SetResourceValue
 
   private set({ session, request }: SetResourceValueCommand): ResourceMutationResult {
     const { state, result } = this.transactions.run(() => {
-      assertScopedSubject(this.scope, session, request.subject);
+      this.scope.require(session, request.subject);
 
       const reasonCode = ReasonCode.of(request.reasonCode);
 

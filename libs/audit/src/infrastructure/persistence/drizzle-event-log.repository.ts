@@ -143,6 +143,15 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     ).map(toAuditEventEntry);
   }
 
+  override includes(sessionId: string, eventId: number): boolean {
+    return selectExists(
+      this.db
+        .select({ found: sql`1` })
+        .from(eventLog)
+        .where(and(eq(eventLog.id, eventId), eq(eventLog.sessionId, sessionId)))
+    );
+  }
+
   override hasEvent(sessionId: string, kind: string): boolean {
     return selectExists(
       this.db

@@ -1,21 +1,27 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { CreateEncounterEntityInput } from '../../application/ports/encounter-entity.repository';
 import { DrizzleEncounterEntityRepository } from './drizzle-encounter-entity.repository';
 
 const LONG_AGO = '2000-01-01 00:00:00';
 
+const SESSION_ID = 'session_1';
+
+/** The repository on a database with the session `session_1`, whose entities it stores. */
 function seedRepository() {
   const db = createDatabase(':memory:');
   runMigrations(db);
+
+  seedSession(db, { campaignId: seedCampaign(db), id: SESSION_ID });
 
   return { db, entities: new DrizzleEncounterEntityRepository(drizzleDatabaseOn(db)) };
 }
 
 function goblin(overrides: Partial<CreateEncounterEntityInput> = {}): CreateEncounterEntityInput {
   return {
+    sessionId: SESSION_ID,
     encounterId: 'enc_1',
     blueprintRef: { kind: 'monster', id: 'goblin' },
     displayName: 'Goblin',
@@ -82,6 +88,19 @@ describe('DrizzleEncounterEntityRepository', () => {
     expect(removed?.createdAt).toBe(LONG_AGO);
     expect(removed?.updatedAt).not.toBe(LONG_AGO);
     expect(entities.markRemoved('missing')).toBeNull();
+  });
+
+  it('reads an entity only in the session that instantiated it, and refuses an unknown session', () => {
+    const { db, entities } = seedRepository();
+    const otherSessionId = seedSession(db, { campaignId: seedCampaign(db, { name: 'Emberfall' }) });
+    const boss = entities.create(goblin({ id: 'ent_1' }));
+
+    expect(entities.getInSession(SESSION_ID, 'ent_1')).toEqual(boss);
+    expect(entities.getInSession(otherSessionId, 'ent_1')).toBeNull();
+    expect(entities.getInSession(SESSION_ID, 'missing')).toBeNull();
+    expect(() => entities.create(goblin({ id: 'ent_2', sessionId: 'missing-session' }))).toThrow(
+      'FOREIGN KEY constraint failed'
+    );
   });
 
   it('keeps the driver error of a duplicate id', () => {

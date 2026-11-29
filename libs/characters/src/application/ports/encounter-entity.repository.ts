@@ -7,6 +7,7 @@ import type {
 /** Input of `EncounterEntityRepository.create`. */
 export type CreateEncounterEntityInput = {
   id?: string;
+  sessionId: string;
   encounterId: string;
   blueprintRef: EntityBlueprintRef;
   displayName: string;
@@ -17,8 +18,9 @@ export type CreateEncounterEntityInput = {
 };
 
 /**
- * The entities instantiated into encounters from compendium blueprints, active or removed: the
- * `EncounterEntity` aggregate it loads and saves, and the rows it reads.
+ * The entities instantiated into encounters from compendium blueprints, active or removed, each
+ * in the session that instantiated it: the `EncounterEntity` aggregate it loads and saves, and the
+ * rows it reads.
  */
 export abstract class EncounterEntityRepository {
   /** The entity, or `null` for an unknown id. */
@@ -28,6 +30,8 @@ export abstract class EncounterEntityRepository {
   /** Inserts the entity under `id`, or a new id, and returns the stored row. */
   abstract create(input: CreateEncounterEntityInput): InstantiatedEncounterEntity;
   abstract get(id: string): InstantiatedEncounterEntity | null;
+  /** The entity, or `null` when the session instantiated none under the id. */
+  abstract getInSession(sessionId: string, id: string): InstantiatedEncounterEntity | null;
   /** Oldest first, removed entities included. */
   abstract listByEncounter(encounterId: string): InstantiatedEncounterEntity[];
   /** Marks the entity removed and returns it, or `null` for an unknown id. */

@@ -207,7 +207,8 @@ A new edge is one tag in one constraint and must keep the graph acyclic;
 Spec files count: Nx builds the project graph from every file in a project, specs and `testing/`
 included, so a spec may not import a project its own project may not depend on. A spec in a
 library below campaigns that needs campaign and session rows writes them with core's
-`seedCampaign` and `seedSession` (9.2) instead of importing campaigns.
+`seedCampaign` and `seedSession` (9.2) instead of importing campaigns, and one below combat that
+needs an encounter row writes it with `seedEncounter`.
 
 ### 1.5 The shared kernel
 
@@ -341,11 +342,15 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   character: it has resources, effects and recovery, and checks read its sheet through
   `RuntimeSubjectSheets`. Combat only references it by `RuntimeSubjectRef`. Moving it to combat
   would add the edges `checks` → `combat` and `combat` → `rules` and split the runtime-subject
-  model in two. The cost is the `CombatantRemoval` port: removing an entity removes its combatants,
-  which are combat state, so characters owns the port and combat implements it (5.4).
+  model in two. The cost is two ports, which characters owns and combat implements (5.4):
+  `CombatantRemoval`, because removing an entity removes its combatants, which are combat state,
+  and `SessionEncounters`, because an entity may join only an encounter of its own session that has
+  not ended. An entity belongs to the session that instantiated it, not to combat: it may serve as
+  a check subject, a social NPC or a trap, and combat may start its encounter later or never.
 - **Checkpoint saving is `campaigns`'.** A checkpoint needs the session, the checkpoints, the event
   log and the campaign's party, and no live-session state, so `SaveCheckpointCommand` is a
-  campaigns command, which the scene tools and the session handle dispatch.
+  campaigns command, which the scene tools and the session handle dispatch. A checkpoint is saved
+  with its campaign and session and loaded only in its campaign (5.8).
 - **The campaign studio is split by layer.** Writing a draft into canon is `campaigns`
   (`WriteCampaignDraftCommand`); the draft agent, which calls the AI runtime, is `play`
   (`application/studio/`, run by `DraftCampaignHandler`), next to the GM agent. Agents live with
@@ -776,8 +781,8 @@ What a context value holds:
   turn, as the shared kernel's `CampaignContext` and `SessionContext`. No library extends them.
 - **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
   system definitions do (5.3) and the character rules lookups do (`CharacterRulesLookups`, whose
-  `advancementDerivedStateLookup(pin)` and `ownedRuntimeCollectionsLookup(pin)` serve the default
-  lookup of the pinned module's advancement provider).
+  `advancementDerivedStateLookup(pin)` serves the default lookup of the pinned module's advancement
+  provider).
 - **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
   `StartCharacterDraftCommand`, or the active policy version is a field of audit's
   `GetTurnExplanationQuery`.
@@ -867,9 +872,10 @@ ports live in `ContextPortsModule` (5.4).
 ### 5.4 Ports implemented by a context that depends on the consumer
 
 Some ports point "up" the dependency graph: the system ports above, `AdvancementProviders` (2.4)
-and `CharacterRulesLookups` are implemented by `game-systems`, and `CombatantRemoval` (owned by
-`characters`) by combat's `CombatantRemover`. A Nest module cannot import a module that imports it
-without `forwardRef`, and the TypeScript import would be a cycle anyway.
+and `CharacterRulesLookups` are implemented by `game-systems`, and `CombatantRemoval` and
+`SessionEncounters` (owned by `characters`) by combat's `CombatantRemover` and
+`CombatSessionEncounters`. A Nest module cannot import a module that imports it without
+`forwardRef`, and the TypeScript import would be a cycle anyway.
 
 Decision: **`ContextPortsModule`**, a `@Global()` module in `libs/play/src/context-ports.module.ts`
 that holds only bindings. `play` already depends on every context, and each context module stays
@@ -888,6 +894,7 @@ export class ContextPortsModule {
         // A class that serves one port extends it, so the alias hands out the same instance.
         { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
         { provide: CombatantRemoval, useExisting: CombatantRemover },
+        { provide: SessionEncounters, useExisting: CombatSessionEncounters },
         // The registry serves every system port, so each port gets its own delegating adapter.
         { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
         { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
@@ -901,6 +908,7 @@ export class ContextPortsModule {
       exports: [
         AdvancementProviders,
         CombatantRemoval,
+        SessionEncounters,
         CharactersSystemSource,
         CombatSystemSource,
         ChecksSystemSource,
@@ -913,9 +921,10 @@ export class ContextPortsModule {
 }
 ```
 
-`CombatModule` is a static module, one instance however often it is imported, so the alias hands
-characters the remover that `PlayModule`'s `CombatModule` provides; `play.module.spec.ts` checks
-that, and that the advancement port resolves to the one `BuiltInAdvancementProviders`.
+`CombatModule` is a static module, one instance however often it is imported, so the aliases hand
+characters the remover and the session encounters that `PlayModule`'s `CombatModule` provides;
+`play.module.spec.ts` checks that, and that the advancement port resolves to the one
+`BuiltInAdvancementProviders`.
 `GameSystemsModule` binds `AdvancementProviders` a second time for its own handlers, because a
 module cannot export a provider of a module it imports and module-check runs without
 `ContextPortsModule`.
@@ -942,8 +951,10 @@ Two rules decide where a contract between two contexts lives:
 A rule that spans two contexts belongs to the context whose state it changes, as a named class
 with its own tests. Removing an encounter entity also removes its combatants, which are combat
 state, so combat owns `CombatantRemover`; characters, which removes the entity and may not import
-combat, owns the port `CombatantRemoval`. A step that only calls two contexts in sequence and owns
-no state belongs to the play command that runs it. A rule never sits in play's wiring.
+combat, owns the port `CombatantRemoval`. Likewise characters asks combat, through its port
+`SessionEncounters`, which session started an encounter and whether it ended, before it brings an
+entity into it (5.8). A step that only calls two contexts in sequence and owns no
+state belongs to the play command that runs it. A rule never sits in play's wiring.
 
 A repository writes only its own context's tables. It may read other contexts' tables in SQL, for
 joins and reference checks, without an edge: audit's turn repository reads `sessions` and
@@ -1066,6 +1077,34 @@ The checklist for a new context library; a new app follows the steps that apply 
     (6.2).
 12. **Docs.** This document (1.2, 1.4, 2.1, 2.3), `CLAUDE.md` and the `storywarden-architecture`
     skill.
+
+### 5.8 Scope: what a tool call may reach
+
+The session value of a tool call is its scope: a handler that takes an id from the GM refuses an
+object of another campaign, and an object of another session where the object belongs to a
+session. It answers as it answers a missing id, with the same error or the same empty answer,
+except where a new id would collide with another session's (an encounter, travel or rest id, which
+is unique across sessions). The context value is trusted (the live session and the MCP server
+process build it from the campaign and session they checked); every id inside a request is not.
+
+| What a tool names                                  | Its scope                | Where the check lives                                                                                                                                                                             |
+| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a character                                        | the campaign and its pin | `CharacterScope` (characters): a character of another campaign or another module version is not found                                                                                             |
+| an owned item, or the owner of items and powers    | the campaign             | the owner through `CharacterScope` (`assertScopedCollectionOwner`); an item of another campaign is not found                                                                                      |
+| an encounter entity                                | the session              | `EncounterEntityScope` (characters): an entity belongs to the session that instantiated it (`instantiated_encounter_entities.session_id`)                                                         |
+| an encounter to instantiate an entity into         | the session              | `EncounterEntityScope.assertJoinable`, over characters' `SessionEncounters` port, which combat's `CombatSessionEncounters` implements: one no combat started yet, or an active one of the session |
+| a combatant's or a resting character's subject     | campaign or session      | `RuntimeSubjectScope` in `start_combat`, `add_combatant` and `start_rest`; an entity may join any encounter of its session                                                                        |
+| a runtime subject, or an effect by its id          | campaign or session      | `RuntimeSubjectScope` (characters), for the resource, effect, recovery and expiry handlers; checks find subjects through `RuntimeSubjectSheets` with the same scope                               |
+| an encounter, combatant, travel or rest            | the session              | combat's `CombatSession` aggregate, one per session; a travel or rest id of another session is refused (`StateOfAnotherSessionError`)                                                             |
+| a narrative ref, relationship, consequence, thread | the campaign             | `NarrativeRefResolver` (characters through `CharacterScope`) and `NarrativeStateStore`                                                                                                            |
+| the outcome event of a narrative influence         | the session              | `EventLogRepository.includes(sessionId, eventId)`                                                                                                                                                 |
+| a checkpoint                                       | the campaign             | saved with its campaign and session; `GetCheckpointQuery(campaign, id)` reads the campaign's only, and `load_checkpoint` answers `null` for another campaign's, as for a missing id               |
+| a rules section or compendium record               | the pinned module's pack | every rules handler takes the pack id from the pin (`pinnedRulesPackId`); a request cannot name another pack                                                                                      |
+
+The database backs the rule where a row can name its owner: `checkpoints` has `campaign_id` and
+`session_id`, and `instantiated_encounter_entities` has `session_id`. An effect, an item or an
+entity out of scope answers as a missing one and names no other object: `findScopedEffect` asks
+`RuntimeSubjectScope.includes` before it reads further.
 
 ---
 
@@ -1227,6 +1266,7 @@ libs/combat/src/
     queries/    get-combat-state.query.ts, get-combat-state.handler.ts
     ports/      combat-state.repository.ts, combat-session.repository.ts, combat-system-source.port.ts
     combatant-remover.ts                   implements characters' CombatantRemoval port
+    combat-session-encounters.ts           implements characters' SessionEncounters port
   domain/
     events/       combat-started.event.ts, ...
     read-models/  combat-snapshot.read-model.ts
@@ -1241,7 +1281,7 @@ libs/combat/src/
 - A collaborator that several handlers of one folder share sits in that folder, named for what it
   does (`combat-changes.ts`, checks' `append-resolution.ts`, combat's `queries/read-combat-snapshot.ts`).
   A service that handlers of several folders or another context share sits in `application/`
-  (`recovery-state.service.ts`, `runtime-subjects.ts`).
+  (`recovery-state.service.ts`, `runtime-subject-scope.ts`).
 - Commands extend `Command<TResult>` and queries `Query<TResult>` from `@nestjs/cqrs`, with readonly
   constructor fields. The first field is the `CampaignContext` or `SessionContext`.
 - Names: `<Verb><Noun>Command`, `<Verb><Noun>Handler`, `Get<Noun>Query` (or `List<Noun>Query`),
@@ -1469,7 +1509,8 @@ export class ResolveCheckCommand extends Command<CheckResolutionResult> {
 
 - A command or query that has no campaign or session yet takes its input alone
   (`CreateCampaignCommand`, `ListCampaignsQuery`, `WriteCampaignDraftCommand`), and one about a
-  record stored by id alone takes the id (`GetCheckpointQuery`, `GetSessionQuery`).
+  record stored by id alone takes the id (`GetSessionQuery`). A record of a campaign or session is
+  read with its context, which scopes the read (`GetCheckpointQuery(campaign, checkpointId)`, 5.8).
 - Data that one call needs is a field of that call (5.2): `GetTurnExplanationQuery` carries the
   campaign's active policy version, which audit cannot read; the export and reload commands carry
   `requestedBy` (`'player'` or `'gm'`).
@@ -1551,9 +1592,9 @@ Some aggregates and rules worth knowing:
   never need each other's invariants. Writing one statement per event keeps the statements and
   their order the old ones (a superseded effect leaves its slot before the new one takes it, which
   the unique index needs).
-- `OwnedCollection` takes the module's legality verdict as a callback from `OwnedCollectionLegality`,
-  and `OwnedCollections` runs each change of it inside the caller's transaction (the owned item and
-  power commands, a new character's seeding, a sheet reload).
+- `OwnedCollection` prepares only a granted power, and a sheet reload's reconciliation unprepares
+  the powers no longer granted; `OwnedCollections` runs each change of it inside the caller's
+  transaction (the owned item and power commands, a new character's seeding, a sheet reload).
 - A character's write runs, in one transaction, the write itself, its audit entry and the
   reconciliation's `character_state_reconciled` when there is a session, then publishes the
   character's, its collection's and its state's events (`NewCharacters`, `CampaignSheets`,
@@ -1890,11 +1931,14 @@ A schema change: change the schema file, then run `npx drizzle-kit generate --na
 the workspace root (`drizzle.config.ts`), which writes the next folder. Review its SQL before it
 lands. A rebuild of `encounter_states` or `combatant_slot_states` (`__new_<table>`) drops
 `DEFERRABLE`, and FTS5 tables are not in the schema, so those migrations are written by hand
-(`--custom`). The schema spec fails until the newest snapshot matches the schema, and the migration
+(`--custom`). A migration that moves data gets its data steps written into the generated file, as
+`scope_checkpoints_to_their_campaign` backfills each checkpoint's campaign and session from the
+event log. The schema spec fails until the newest snapshot matches the schema, and the migration
 runner's spec shows how to test a migration on a copy of the folder. `migrations.spec.ts` runs each
 migration after the baseline alone, on a database the migrations before it built with rows in it,
-and checks the rows it keeps; a later migration changes neither side. Specs that check a migrated database's history compare it with `migrationNames()`, so a
-new migration needs none of them changed.
+and checks the rows it keeps; a later migration changes neither side. Specs that check a migrated
+database's history compare it with `migrationNames()`, so a new migration needs none of them
+changed.
 
 ---
 
@@ -1945,8 +1989,11 @@ no top-level `tests/` folder.
   connection a spec opened, `openTracedDatabase` (a migrated in-memory database that records every
   statement it runs, transaction statements included), `migrateTheLegacyWay`, `migrationNames`
   (every migration of this version, the history of a database brought up to date), and
-  `seedCampaign` and `seedSession`, which write campaign and session rows for specs in libraries
-  that may not import campaigns (1.4).
+  `seedCampaign`, `seedSession` and `seedEncounter`, which write campaign, session and encounter
+  rows for specs in libraries that may not import campaigns or combat (1.4). Characters'
+  `testing/` adds `seedEncounterEntity`, an entity of a session, and `SeededSessionEncounters`, the
+  `SessionEncounters` adapter `CharactersPortsModule.forSpec` binds, which reads the encounter
+  rows.
 - **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`).
 - **Play:** `testing/play-application.ts` (`createPlayApplication`) creates an application context
   of `PlayModule` for specs; `createLiveSession` (a live session on a context of its own, closed by

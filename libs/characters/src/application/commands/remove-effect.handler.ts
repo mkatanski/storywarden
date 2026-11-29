@@ -5,7 +5,7 @@ import { promiseTry } from '@storywarden/shared/util';
 import { AppliedEffect } from '../../domain/applied-effect';
 import type { RemoveEffectResult } from '../../domain/runtime-subject-state.types';
 import { ReasonCode } from '../../domain/value-objects/reason-code';
-import { CharacterScope } from '../characters/character-scope';
+import { RuntimeSubjectScope } from '../runtime-subject-scope';
 import { RuntimeSubjectEffectRepository } from '../ports/runtime-subject-effect.repository';
 import { RuntimeSubjectStateRepository } from '../ports/runtime-subject-state.repository';
 import { appendEffectStateChangedEvent } from './append-runtime-state-events';
@@ -13,13 +13,13 @@ import { findScopedEffect } from './find-scoped-effect';
 import { RemoveEffectCommand } from './remove-effect.command';
 
 /**
- * Removes the active effect, whose subject must be in the campaign's scope, and logs it, in one
+ * Removes the active effect, whose subject must be in the session's scope, and logs it, in one
  * transaction; then publishes the state's events.
  */
 @CommandHandler(RemoveEffectCommand)
 export class RemoveEffectHandler implements ICommandHandler<RemoveEffectCommand> {
   constructor(
-    private readonly scope: CharacterScope,
+    private readonly scope: RuntimeSubjectScope,
     private readonly effects: RuntimeSubjectEffectRepository,
     private readonly states: RuntimeSubjectStateRepository,
     private readonly eventLog: EventLogRepository,

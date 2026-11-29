@@ -28,6 +28,25 @@ function openSession() {
 }
 
 describe('DrizzleEventLogRepository', () => {
+  it("includes only the session's own events", () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
+
+    const outsideATurn = { visibility: 'public', turn: undefined } as const;
+    const eventId = events.append('session_1', 'gm_response', { text: 'On.' }, outsideATurn);
+    const otherEventId = events.append(
+      'session_2',
+      'gm_response',
+      { text: 'Elsewhere.' },
+      outsideATurn
+    );
+
+    expect(events.includes('session_1', eventId)).toBe(true);
+    expect(events.includes('session_1', otherEventId)).toBe(false);
+    expect(events.includes('session_1', otherEventId + 1)).toBe(false);
+  });
+
   it('returns parsed recent events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

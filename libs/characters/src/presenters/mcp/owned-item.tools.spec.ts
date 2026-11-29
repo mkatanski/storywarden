@@ -211,6 +211,22 @@ describe('owned item tools', () => {
     ).rejects.toThrow('Owned item not found: missing');
   });
 
+  it("finds no item of another campaign's character, as for a missing id", async () => {
+    const { registry, ownedCollections } = await setupSeeded();
+    const { item } = ownedCollections.grantItem({
+      owner: { kind: 'character', id: 'pc_2' },
+      itemRef: { kind: 'item', id: 'rope' },
+      quantity: 1
+    });
+
+    await expect(
+      registry.execute('set_owned_item_location', {
+        itemInstanceId: item.id,
+        location: 'equipped'
+      })
+    ).rejects.toThrow(`Owned item not found: ${item.id}`);
+  });
+
   it('rejects a non-positive quantity before dispatching', async () => {
     const { registry, stubs } = await setupFake();
 

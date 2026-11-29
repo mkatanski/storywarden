@@ -5,6 +5,8 @@ import { AdvancementProviders } from '../application/ports/advancement-providers
 import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import { CharactersSystemSource } from '../application/ports/characters-system-source.port';
 import { CombatantRemoval } from '../application/ports/combatant-removal.port';
+import { SessionEncounters } from '../application/ports/session-encounters.port';
+import { SeededSessionEncounters } from './seeded-session-encounters';
 
 /** The ports other contexts implement, as a spec hands them to `CharactersModule`. */
 export type CharactersPorts = {
@@ -22,7 +24,8 @@ export type CharactersPorts = {
 
 /**
  * Binds the ports `CharactersModule` and the rules module it imports inject, as
- * `ContextPortsModule` does in the application.
+ * `ContextPortsModule` does in the application. `SessionEncounters` reads the encounters in the
+ * database (`SeededSessionEncounters`), as combat's adapter does.
  */
 @Global()
 @Module({})
@@ -35,6 +38,7 @@ export class CharactersPortsModule {
         { provide: AdvancementProviders, useValue: ports.advancementProviders },
         { provide: CharacterRulesLookups, useValue: ports.rulesLookups },
         { provide: CombatantRemoval, useValue: ports.combatantRemoval },
+        { provide: SessionEncounters, useClass: SeededSessionEncounters },
         {
           provide: RulesSystemSource,
           useValue: ports.rulesSystems ?? new StaticRulesSystemSource()
@@ -45,6 +49,7 @@ export class CharactersPortsModule {
         AdvancementProviders,
         CharacterRulesLookups,
         CombatantRemoval,
+        SessionEncounters,
         RulesSystemSource
       ]
     };

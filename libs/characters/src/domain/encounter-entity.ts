@@ -6,9 +6,10 @@ import { EncounterEntityRemovedEvent } from './events/encounter-entity-removed.e
 /** Every event `EncounterEntity` applies. */
 export type EncounterEntityEvent = EncounterEntityInstantiatedEvent | EncounterEntityRemovedEvent;
 
-/** What a new encounter entity is brought in as. */
+/** What a new encounter entity is brought in as, in the session that instantiates it. */
 export type NewEncounterEntity = {
   id: string;
+  sessionId: string;
   encounterId: string;
   blueprintRef: EntityBlueprintRef;
   displayName: string;
@@ -17,7 +18,11 @@ export type NewEncounterEntity = {
   moduleState: Record<string, unknown>;
 };
 
-type EncounterEntityState = NewEncounterEntity & { status: InstantiatedEncounterEntity['status'] };
+// The session is fixed at instantiation and scopes every lookup of the entity; no rule of the
+// entity reads it, so its state does not keep it.
+type EncounterEntityState = Omit<NewEncounterEntity, 'sessionId'> & {
+  status: InstantiatedEncounterEntity['status'];
+};
 
 /**
  * A creature brought into an encounter from a compendium blueprint: a runtime subject of its own,
@@ -34,12 +39,13 @@ export class EncounterEntity extends AggregateRoot<EncounterEntityEvent> {
   }
 
   /** A new active entity. */
-  static instantiate(input: NewEncounterEntity): EncounterEntity {
+  static instantiate({ sessionId, ...input }: NewEncounterEntity): EncounterEntity {
     const entity = new EncounterEntity({ ...input, status: 'active' });
 
     entity.apply(
       new EncounterEntityInstantiatedEvent(
         input.id,
+        sessionId,
         input.encounterId,
         input.blueprintRef,
         input.displayName,

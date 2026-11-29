@@ -4,6 +4,7 @@ import { EffectDurationChangedEvent } from '../../domain/events/effect-duration-
 import { EffectEndedEvent } from '../../domain/events/effect-ended.event';
 import { charactersSystem } from '../../testing/characters-systems';
 import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
+import { seedEncounterEntity } from '../../testing/seed-encounter-entity';
 import { ExpireEffectsCommand } from './expire-effects.command';
 import { ExpireEffectsHandler } from './expire-effects.handler';
 
@@ -13,7 +14,10 @@ const pc1 = { kind: 'character', id: 'pc_1' } as const;
 const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 const oneRound = { kind: 'step_count', counter: 'round', remaining: 1 } as const;
 
-/** A `guard` on `pc_1` and a hidden `guard` on the encounter entity `wolf_1`, two rounds each. */
+/**
+ * A `guard` on `pc_1` and a hidden `guard` on the session's encounter entity `wolf_1`, two rounds
+ * each.
+ */
 async function openSpec() {
   const spec = await openCharactersSpec(
     charactersSystem({
@@ -29,6 +33,11 @@ async function openSpec() {
       }
     })
   );
+
+  seedEncounterEntity(spec.db, {
+    sessionId: spec.session.sessionId,
+    id: wolf.id
+  });
 
   for (const [id, subject, visibility] of [
     ['fx_pc', pc1, 'public'],

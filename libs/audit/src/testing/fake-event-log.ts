@@ -12,8 +12,9 @@ type FakeEvent = {
 };
 
 /**
- * An event log that keeps its appends in `events`, so tests can read them back. It lists nothing:
- * a spec that reads the log uses the SQLite one.
+ * An event log that keeps its appends in `events`, so tests can read them back; an append's id is
+ * its position in `events`, from 1. It lists nothing: a spec that reads the log uses the SQLite
+ * one.
  */
 export class FakeEventLog extends EventLogRepository {
   readonly events: FakeEvent[] = [];
@@ -38,6 +39,10 @@ export class FakeEventLog extends EventLogRepository {
 
   override listOwnerAuditOfTurn(): AuditEventEntry[] {
     return notStubbed('FakeEventLog.listOwnerAuditOfTurn')();
+  }
+
+  override includes(sessionId: string, eventId: number): boolean {
+    return this.events[eventId - 1]?.sessionId === sessionId;
   }
 
   override hasEvent(): boolean {

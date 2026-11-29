@@ -12,7 +12,9 @@ import {
 } from '@storywarden/characters';
 import {
   DrizzleCharacterRepository,
-  DrizzleEncounterEntityRepository
+  DrizzleEncounterEntityRepository,
+  EncounterEntityScope,
+  SeededSessionEncounters
 } from '@storywarden/characters/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { CheckSubjects } from '../application/check-subjects';
@@ -23,9 +25,9 @@ import { ResolveSaveHandler } from '../application/commands/resolve-save.handler
 import { ChecksSystemSource } from '../application/ports/checks-system-source.port';
 import { GetCheckProfileHandler } from '../application/queries/get-check-profile.handler';
 import type { CheckProfile } from '../domain/check.types';
-import { checksCampaign, StaticChecksSystemSource } from './checks-systems';
+import { checksSession, StaticChecksSystemSource } from './checks-systems';
 
-/** The sheet of the subject a request names, or null when the spec's campaign has none. */
+/** The sheet of the subject a request names, or null when the spec's session has none. */
 export type FindSubjectSheet = (subject: RuntimeSubjectRef) => RuntimeSubjectSheet | null;
 
 /** The checks context of a spec, on an initialized testing module. */
@@ -43,8 +45,8 @@ const openModules: TestingModule[] = [];
 const openDatabases: GameDb[] = [];
 
 /**
- * The subject sheets of `checksCampaign`: built for real on an in-memory database, with `find`
- * answered by `findSubject` for that campaign, so a spec hands in sheets that stored characters and
+ * The subject sheets of `checksSession`: built for real on an in-memory database, with `find`
+ * answered by `findSubject` for that session, so a spec hands in sheets that stored characters and
  * entities could not hold.
  */
 function subjectSheetsOf(findSubject: FindSubjectSheet): RuntimeSubjectSheets {
@@ -55,19 +57,25 @@ function subjectSheetsOf(findSubject: FindSubjectSheet): RuntimeSubjectSheets {
   const drizzle = drizzleDatabaseOn(db);
   const subjectSheets = new RuntimeSubjectSheets(
     new CharacterScope(new DrizzleCharacterRepository(drizzle)),
-    new DrizzleEncounterEntityRepository(drizzle)
+    new EncounterEntityScope(
+      new DrizzleEncounterEntityRepository(drizzle),
+      new SeededSessionEncounters(drizzle)
+    )
   );
 
-  vi.spyOn(subjectSheets, 'find').mockImplementation((campaign, subject) =>
-    campaign.campaignId === checksCampaign.campaignId ? findSubject(subject) : null
+  vi.spyOn(subjectSheets, 'find').mockImplementation((session, subject) =>
+    session.campaignId === checksSession.campaignId && session.sessionId === checksSession.sessionId
+      ? findSubject(subject)
+      : null
   );
 
   return subjectSheets;
 }
 
 /**
- * The checks handlers on the buses of `CqrsModule`, for `checksCampaign` pinned to a module whose
- * resolution profiles are `profiles`, with the subjects `findSubject` hands out and a fake event
+ * The checks handlers on the buses of `CqrsModule`, for `checksSession`, whose campaign is pinned
+ * to a module whose resolution profiles are `profiles`, with the subjects `findSubject` hands out
+ * and a fake event
  * log. The module is initialized, so the buses know the handlers; `closeChecks` closes it.
  */
 export async function openChecks(

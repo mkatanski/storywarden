@@ -3,6 +3,7 @@ import type { CampaignContext } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
+import { CharacterScope } from '@storywarden/characters';
 import { DrizzleCharacterRepository } from '@storywarden/characters/testing';
 import { RegisteredNarrativeRef } from '../domain/registered-narrative-ref';
 import { TypedRef } from '../domain/value-objects/typed-ref';
@@ -40,6 +41,19 @@ function seedResolverHarness() {
     sheetVersion: 1,
     moduleSheet: {
       identity: { name: 'Nim' }
+    },
+    derivedCache: {}
+  });
+  // A character of the campaign pinned to another version of its module is out of its scope.
+  characters.upsert({
+    id: 'pc_other_version',
+    campaignId,
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '9.9.9',
+    kind: 'player',
+    sheetVersion: 1,
+    moduleSheet: {
+      identity: { name: 'Ash' }
     },
     derivedCache: {}
   });
@@ -96,7 +110,7 @@ function seedResolverHarness() {
     campaign,
     campaignId,
     otherCampaignId,
-    resolver: new NarrativeRefResolver(campaigns, characters, narrativeRefs)
+    resolver: new NarrativeRefResolver(campaigns, new CharacterScope(characters), narrativeRefs)
   };
 }
 
@@ -145,7 +159,7 @@ describe('NarrativeRefResolver', () => {
     });
   });
 
-  it('rejects out-of-campaign, missing, and retired refs', () => {
+  it('rejects out-of-campaign, out-of-scope, missing, and retired refs', () => {
     const { campaign, campaignId, otherCampaignId, resolver } = seedResolverHarness();
 
     expect(() =>
@@ -161,6 +175,13 @@ describe('NarrativeRefResolver', () => {
         id: 'pc_2'
       })
     ).toThrow('Narrative ref not found: character:pc_2');
+
+    expect(() =>
+      resolver.assertResolvable(campaign, {
+        kind: 'character',
+        id: 'pc_other_version'
+      })
+    ).toThrow('Narrative ref not found: character:pc_other_version');
 
     expect(() =>
       resolver.assertResolvable(campaign, {

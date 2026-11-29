@@ -14,7 +14,6 @@ import type { OwnedCollection } from '../../domain/owned-collection';
 import type { CharacterCollectionsReconciliation } from '../../domain/owned-collection.types';
 import { OwnedCollections } from '../owned-collections/owned-collections';
 import { CharacterRepository } from '../ports/character.repository';
-import { CharacterRulesLookups } from '../ports/character-rules-lookups.port';
 import { CharacterSchemas } from '../ports/character-schemas.port';
 import { CharacterSheetFiles } from '../ports/character-sheet-files.port';
 import { CharactersSystemSource } from '../ports/characters-system-source.port';
@@ -48,7 +47,6 @@ export class CampaignSheets {
     private readonly advancementDerivedStateService: AdvancementDerivedStateService,
     private readonly ownedCollections: OwnedCollections,
     private readonly systems: CharactersSystemSource,
-    private readonly rulesLookups: CharacterRulesLookups,
     private readonly schemas: CharacterSchemas,
     private readonly files: CharacterSheetFiles,
     private readonly derivedState: DerivedStateCompiler
@@ -106,15 +104,10 @@ export class CampaignSheets {
       }
 
       const owner = { kind: 'character' as const, id: characterId };
-      const lookup = this.rulesLookups.ownedRuntimeCollectionsLookup(campaign.system);
       const { reconciliation: collectionReconciliation, collection } =
         this.ownedCollections.reconcileCharacterCollections({
           owner,
-          grantedPowerRefs: this.ownedCollections.listGrantedPowerRefs(campaign, owner),
-          isItemAssignmentLegal: (item) =>
-            lookup?.isItemAssignmentLegal?.({ character: record, item }) ?? true,
-          isPreparationLegal: (powerRef) =>
-            lookup?.isPreparationLegal?.({ character: record, powerRef }) ?? true
+          grantedPowerRefs: this.ownedCollections.listGrantedPowerRefs(campaign, owner)
         });
       const { reconciliation, state } = this.projectionService.project(campaign, {
         character: record,

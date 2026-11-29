@@ -18,7 +18,8 @@ import {
   CharacterRulesLookups,
   CharacterStateProjectionService,
   CharactersSystemSource,
-  CombatantRemoval
+  CombatantRemoval,
+  SessionEncounters
 } from '@storywarden/characters';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import {
@@ -27,7 +28,12 @@ import {
   SaveCheckpointCommand
 } from '@storywarden/campaigns';
 import { ChecksSystemSource, ResolveCheckCommand } from '@storywarden/checks';
-import { CombatantRemover, CombatSystemSource, GetCombatStateQuery } from '@storywarden/combat';
+import {
+  CombatantRemover,
+  CombatSessionEncounters,
+  CombatSystemSource,
+  GetCombatStateQuery
+} from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   GameSystemRegistry,
@@ -171,7 +177,7 @@ describe('PlayModule', () => {
     expect(() => withoutEntry.get(McpServerEntry)).toThrow(McpServerEntry.name);
   });
 
-  it('provides the characters services, with their system source on the registry and their combatant removal on combat', async () => {
+  it('provides the characters services, with their system source on the registry and their combatant removal and session encounters on combat', async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const systems = app.get<CharactersSystemSource>(CharactersSystemSource);
@@ -189,6 +195,7 @@ describe('PlayModule', () => {
         { kind: 'character', id: 'pc' }
       )
     ).toEqual([]);
+    expect(app.get<SessionEncounters>(SessionEncounters)).toBe(app.get(CombatSessionEncounters));
     expect(app.get(CharacterStateProjectionService)).toBeInstanceOf(
       CharacterStateProjectionService
     );

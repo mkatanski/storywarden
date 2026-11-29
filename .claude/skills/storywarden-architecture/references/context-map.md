@@ -148,7 +148,8 @@ sessions, scene and recap, campaign drafts; the scene tools.
 - Commands: create and ensure a campaign, draft and activate a policy version, start, ensure
   and end a session, update the scene and the recap, save a checkpoint, write a campaign draft
   into canon. Queries: a campaign, the campaign listing, the active policy, a policy diff, a
-  session, the scene, a checkpoint.
+  session, the scene, a checkpoint. A checkpoint is saved with its campaign and session;
+  `GetCheckpointQuery(campaign, id)` finds only the campaign's.
 - `CampaignsModule` imports `AuditModule` and `CharactersModule` (a checkpoint holds the party).
   It binds and exports the five repository ports (`CampaignRepository`, `CanonRepository`,
   `SessionRepository`, `PolicyVersionRepository`, `CheckpointRepository`) and
@@ -175,20 +176,24 @@ tools.
   repair and reconciliation, `ListCharactersQuery`; spend, restore and set a resource, apply,
   remove and expire effects, apply a recovery, the runtime state and expiry queries; grant and
   move an item, prepare and unprepare a power, `ListOwnedItemsQuery`, `GetPowerStateQuery`;
-  instantiate and remove an encounter entity (the removal also removes its combatants through
-  the `CombatantRemoval` port and discards its runtime state).
+  instantiate an encounter entity of the session (into an encounter no combat started yet, or an
+  active one of the session), and remove one of the session's (the removal also removes its combatants through the `CombatantRemoval` port and
+  discards its runtime state).
 - Collaborators of the handlers, in `application/`: `characters/` (`NewCharacters`,
   `CampaignSheets`, `CharacterProjections`, `CharacterScope`), `owned-collections/`
   (`OwnedCollections`, which runs a collection change inside the caller's transaction),
   `state/` (`CharacterEffectExpiry`, `RecoveryStateService` and the other services combat calls
-  inside its own transaction), `advancement/`, `runtime-subjects.ts` (scope checks) and
-  `commands/collection-changes.ts`.
+  inside its own transaction), `advancement/`, `encounter-entities/` (`EncounterEntityScope`,
+  an entity belongs to the session that instantiated it, and `CompendiumBlueprints`),
+  `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
+  subject, which combat also uses) and `commands/collection-changes.ts`. Design doc 5.8 lists
+  every scope check.
 - `CharactersModule` imports `AuditModule` and `RulesModule` (encounter blueprints come from the
   compendium). It binds nine repository ports and the file ports `CharacterSchemas`,
   `CharacterCreationConfigs` and `CharacterSheetFiles`, provides the services, handlers and
-  seven tool classes, and injects four ports other libraries implement:
+  seven tool classes, and injects five ports other libraries implement:
   `CharactersSystemSource`, `AdvancementProviders` and `CharacterRulesLookups` (game-systems)
-  and `CombatantRemoval` (combat). The advancement provider contract the plugins implement is
+  and `CombatantRemoval` and `SessionEncounters` (combat). The advancement provider contract the plugins implement is
   in `application/ports/`.
 
 ## `combat`
@@ -209,8 +214,10 @@ the combat tools. The one event-sourced context (design doc 7.4).
 - `CombatModule` imports `AuditModule` and `CharactersModule`, binds `CombatStateRepository`,
   `ProgressionRepository` and `CombatSessionRepository`, provides the handlers, `CombatantRemover`
   (which serves characters' `CombatantRemoval` and records the removal as a `combatants_detached`
-  progression record) and `CombatTools`, exports the remover and the tools, and injects
-  `CombatSystemSource`.
+  progression record) and `CombatSessionEncounters` (which serves characters'
+  `SessionEncounters`) and `CombatTools`, exports those three, and injects `CombatSystemSource`.
+  `start_combat`, `add_combatant` and `start_rest` check their subjects through characters'
+  `RuntimeSubjectScope`.
 
 ## `checks`
 

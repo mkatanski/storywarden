@@ -147,7 +147,7 @@ describe('CampaignsModule', () => {
     expect(consumer.canon.listByCampaign(campaignId)).toEqual([
       expect.objectContaining({ id: drafted.canonEntryId, kind: 'campaign_draft' })
     ]);
-    expect(consumer.checkpoints.load(checkpointId)).toEqual(
+    expect(consumer.checkpoints.load(campaignId, checkpointId)).toEqual(
       expect.objectContaining({ party: [], recap: '' })
     );
     expect(
