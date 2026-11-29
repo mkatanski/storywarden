@@ -1,9 +1,6 @@
-import type { EnvInput } from '@storywarden/core/config';
+import { databaseFileIn, type EnvInput } from '@storywarden/core/config';
 import { LiveSessions } from '../application/live-session/live-sessions';
-import {
-  databaseFileIn,
-  resolveLiveSessionTarget
-} from '../application/live-session/live-session-target';
+import { resolveLiveSessionTarget } from '../application/live-session/live-session-target';
 import type {
   LiveSessionOptions,
   StandaloneLiveSession

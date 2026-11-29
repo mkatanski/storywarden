@@ -13,12 +13,11 @@ describe('loadConfig', () => {
     });
   });
 
-  it('uses stable defaults for model and data directory', () => {
+  it('uses stable defaults for model and reasoning effort', () => {
     const config = loadConfig({});
 
     expect(config.ai.model).toBe('gpt-6.2-sol');
     expect(config.ai.reasoningEffort).toBe('medium');
-    expect(config.dataDir).toBe('.codex-dm-data');
   });
 
   it('accepts every reasoning effort the Codex SDK supports', () => {
@@ -68,9 +67,5 @@ describe('loadConfig', () => {
     const config = loadConfig({ OPENAI_API_KEY: 'test-key' });
 
     expect(config.ai.auth).toEqual({ kind: 'subscription' });
-  });
-
-  it('reads the data directory independently of the AI provider', () => {
-    expect(loadConfig({ CODEX_DM_DATA_DIR: ' /tmp/data ' }).dataDir).toBe('/tmp/data');
   });
 });

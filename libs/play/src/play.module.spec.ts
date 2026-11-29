@@ -116,7 +116,7 @@ describe('PlayModule', () => {
     const dataDir = await createTempDir();
     const app = await create({ env: { CODEX_DM_DATA_DIR: dataDir, OPENAI_MODEL: 'gpt-test' } });
 
-    expect(app.get<AppConfig>(AppConfig).dataDir).toBe(dataDir);
+    expect(app.get<AppConfig>(AppConfig).ai.model).toBe('gpt-test');
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
       path.join(dataDir, 'codex-dm.sqlite')
     );
@@ -410,6 +410,36 @@ describe('PlayModule', () => {
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(dataFile);
     expect(fs.existsSync(dataFile)).toBe(true);
     expect(app.get<AgentRuntime>(AgentRuntime)).toBe(runtime);
+  });
+
+  it("opens the database in the data directory of the user's machine when nothing else names one", async () => {
+    const homeDir = await createTempDir();
+    const app = await create({ env: {}, machine: { platform: 'darwin', homeDir } });
+
+    expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
+      path.join(homeDir, 'Library/Application Support/Storywarden/codex-dm.sqlite')
+    );
+    expect(fs.existsSync(app.get<DatabaseOptions>(DatabaseOptions).file)).toBe(true);
+  });
+
+  it('prefers the data directory CODEX_DM_DATA_DIR names over the one of the machine', async () => {
+    const dataDir = await createTempDir();
+    const app = await create({
+      env: { CODEX_DM_DATA_DIR: dataDir },
+      machine: { platform: 'linux', homeDir: await createTempDir() }
+    });
+
+    expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
+      path.join(dataDir, 'codex-dm.sqlite')
+    );
+  });
+
+  it('fails when neither a data file, CODEX_DM_DATA_DIR nor a machine names the data directory', async () => {
+    await expect(
+      createPlayApplication({ env: {}, systemsRoot: REPO_SYSTEMS_ROOT })
+    ).rejects.toThrow(
+      'CODEX_DM_DATA_DIR is not set, and without the platform and home folder there is no default data directory'
+    );
   });
 
   it('fails with the configuration error and opens no database for an invalid environment', async () => {
