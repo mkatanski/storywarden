@@ -40,9 +40,38 @@ Not done:
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
+- everything under Direction below
 
 Do not describe the repo as having a finished D&D game. It has a finished platform and a first,
 narrow D&D slice. `docs/current-state.md` has the details.
+
+## Direction
+
+This is where the project is heading, and none of it is built yet. New work should move towards
+it:
+
+- **Two ways to play on one engine.**
+  - The MCP server becomes a complete way to play on its own. A player installs it in an MCP
+    client (Claude Desktop first, others later) and plays from the chat, with the client's model
+    as the GM: campaigns and characters, sessions, turns, the opening and the wrap-up, checkpoints,
+    rules, audit and policy.
+  - The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and
+    character creation, opening and wrap-up narration, and hidden rolls that stay hidden.
+  - A web client with its own local server may follow. It would run the GM the way the TUI does.
+- **One set of use cases.** The TUI, the MCP server and a later web client expose the same
+  commands and queries. Write a capability once in the libraries and expose it through each
+  client; never duplicate logic in a client. Flows that call our own GM in the middle (the GM
+  turn, the session opening and wrap-up, campaign drafts) are being split into operations that an
+  external GM can drive: a brief, then a command that records the result.
+- **API-key runtimes instead of Codex.** The Codex subprocess will be removed. The TUI's GM will
+  run on an OpenAI or Anthropic API key, chosen by the player, with its tools in process. Each
+  runtime keeps its session's conversation history itself. Do not add new Codex-specific code.
+- **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
+  one click. Both clients will share one user-level data directory, so a campaign can move between
+  them.
+- **MCP mode is tools only.** It does not rely on MCP prompts, resources or client-specific
+  features, so other clients stay possible. The client keeps the chat history and can show tool
+  results, so hidden rolls are hidden there only by convention; the TUI keeps them secret.
 
 ## Architecture
 
