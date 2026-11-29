@@ -209,7 +209,7 @@ does:
 ```ts
 const tools = createToolRegistry([moduleRef.get(SceneTools)], {
   turnContextAvailable: true
-}).forSession(session);
+}).bind(session);
 ```
 
 It checks outputs and errors, and the command each tool dispatched, by spying on the handler:

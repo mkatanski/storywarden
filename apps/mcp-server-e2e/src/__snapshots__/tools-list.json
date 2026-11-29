@@ -1424,12 +1424,34 @@
                       "type": "null"
                     }
                   ]
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "draftId",
                 "currentStepId",
-                "nextPrompt"
+                "nextPrompt",
+                "options"
               ],
               "additionalProperties": false
             },
@@ -2669,7 +2691,7 @@
   },
   {
     "name": "choose_campaign",
-    "description": "Choose the campaign to play (see list_campaigns), to work on its characters and open its session. Choosing another campaign leaves the open session.",
+    "description": "Choose the campaign to play (see list_campaigns), to work on its characters and open its session. It changes no stored data, only what this connection plays: a session open in another campaign stays open for when that one is chosen again.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -3505,7 +3527,7 @@
   },
   {
     "name": "create_campaign",
-    "description": "Create a campaign pinned to an installed system module (see list_systems) and choose it. Play modes: solo, kids, mixed. Then add a playable character and call open_session.",
+    "description": "Create a campaign pinned to an installed system module (see list_systems) and choose it; a session open in another campaign stays open for when that one is chosen again. Play modes: solo, kids, mixed. Then add a playable character and call open_session.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5792,12 +5814,34 @@
                       "type": "null"
                     }
                   ]
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "label": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "draftId",
                 "currentStepId",
-                "nextPrompt"
+                "nextPrompt",
+                "options"
               ],
               "additionalProperties": false
             },
@@ -7255,7 +7299,7 @@
   },
   {
     "name": "list_character_templates",
-    "description": "List the character templates the chosen campaign can import, by id.",
+    "description": "List the character templates the chosen campaign can import, by id, and any template file that does not read.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -7302,10 +7346,40 @@
             ],
             "additionalProperties": false
           }
+        },
+        "unreadable": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "bundled",
+                  "library"
+                ]
+              },
+              "error": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "source",
+              "error"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
-        "templates"
+        "templates",
+        "unreadable"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -14296,7 +14370,7 @@
   },
   {
     "name": "start_character_draft",
-    "description": "Start creating a new player character step by step, from the system module's creation steps. Answer each step with answer_character_draft.",
+    "description": "Start creating a new player character step by step, from the system module's creation steps. Answer each step with answer_character_draft, by one of the step's option ids.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -14331,12 +14405,34 @@
                   "type": "null"
                 }
               ]
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [
             "draftId",
             "currentStepId",
-            "nextPrompt"
+            "nextPrompt",
+            "options"
           ],
           "additionalProperties": false
         }

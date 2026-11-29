@@ -92,12 +92,14 @@ applyEffect(
 ## The decorator and the call contract
 
 - `@Tool` (`libs/core/src/mcp/tool.decorator.ts`) records the method on its class's prototype
-  when the class is defined. The method's second parameter is the call context `C`: the
-  `SessionContext` of the call for the contexts' tools, inferred from the method, so play's host
-  tools take a `HostConnection` instead. `createToolRegistry<C>(providers, options)` names the
-  context of its tools (`SessionContext` by default); an instance does not show it, so keep one
-  kind of context per list of tool classes. `toolsOf(instance)` binds the recorded methods to the instance and
-  lists them in declaration order, a base class's first.
+  when the class is defined, under the kind `SESSION_TOOLS`, whose `toolsOf(instance)` binds the
+  recorded methods to the instance and lists them in declaration order, a base class's first.
+- **Tool kinds.** A `ToolKind<C>` is one kind of tool: the context `C` its tools take and the
+  methods its decorator recorded. `toolDecorator(kind)` builds a kind's decorator, and
+  `createToolRegistryOf(kind, providers, options)` a registry of that kind; `@Tool` and
+  `createToolRegistry` are the session kind's. Play's host tools are the kind `HOST_TOOLS`
+  (`@HostTool`), which take a `HostConnection`. A registry refuses a class with no tools of its
+  kind, so a host tool class in `TOOL_PROVIDERS` fails the bootstrap.
 - `Tool<I, O>(options)` accepts only a method of type
   `(input: z.output<I>, session: SessionContext) => Promise<z.output<O>>` or one with fewer
   parameters. On any other method, or a `static` one, `tsc` reports TS1241 at the decorator;
@@ -164,7 +166,7 @@ costs at most an empty implicit turn and a permission prompt, never a change wit
   `TOOL_PROVIDERS` order, so each comes from its context's module.
 - `createToolRegistry(providers, options)` (`libs/core/src/mcp/tool-registry.ts`) takes
   tool-class instances only, refuses an object without `@Tool` methods, checks names are unique
-  across all tools, available or not, and keeps the available ones. `registry.forSession(session)`
+  across all tools, available or not, and keeps the available ones. `registry.bind(session)`
   binds every tool to one session, with an `invoke(rawInput)` contract.
 
 ## The two paths: in process and over stdio
@@ -172,7 +174,7 @@ costs at most an empty implicit turn and a permission prompt, never a change wit
 Both paths serve the same registry, so the tools, their order and their contract cannot drift:
 
 - **In process**: the live session builds its registry with `turnContextAvailable: true` and
-  hands `forSession(session)`'s tools to the agent runtime (`AgentToolAccess.tools`), the only
+  hands `bind(session)`'s tools to the agent runtime (`AgentToolAccess.tools`), the only
   way the internal GM reaches them; the scripted runtime in specs calls them the same way.
 - **Over stdio**: an MCP client starts `node apps/mcp-server/dist/main.js` with no required
   argument (`--data-file` and `--systems-root` are optional). `StdioServer` takes the tools of one
@@ -197,11 +199,15 @@ in `libs/play/src/presenters/mcp/`, with the use cases they expose.
 
 - Their classes (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`) are providers of
   `PlayModule`, listed in `HOST_TOOL_PROVIDERS` in registration order, never in `TOOL_PROVIDERS`.
-- A host tool takes `(input, connection: HostConnection)`. `HostConnection` is what one client
-  connection plays: the chosen campaign with its character handle (`CharacterHandles`, which keeps
-  the draft in progress) and the open session with its `ExternalGmToolRegistries` tools. Read it
-  with `requireCampaign()` and `requireSession()`, whose errors name the host tools to call first.
-  It is a value, never a provider.
+- A host tool is a `@HostTool` method (`host-tool.decorator.ts`) and takes
+  `(input, connection: HostConnection)`; TypeScript refuses another context. `HostConnection` is
+  what one client connection plays: the chosen campaign with its character handle
+  (`CharacterHandles`, which keeps the draft in progress) and its open session with that
+  session's `ExternalGmToolRegistries` tools, and every campaign it played before, so choosing one
+  again resumes its live session and turn. Read it with `requireCampaign()` and
+  `requireSession()`, whose errors name the host tools to call first, and run a character write
+  through `writeCharacters(tool, write)`, which runs it in a turn of an open session. It is a
+  value, never a provider.
 - `HostToolRegistries.connect()` (provided by a factory in `PlayModule`, which exports it) makes a
   connection and returns its tools: the host tools bound to it, then every session tool, which
   fails with `No session is open: call open_session first.` until the connection opened one. A
@@ -246,7 +252,7 @@ with; treat it as a product change, not a refactor.
 - A tool class's spec gets its class from the library's testing module, with its handlers on real
   buses over an in-memory database (`openCharacters(...)`, `openNarrative()`, `openChecks(...)`,
   `openCombat(...)`, `openRules(...)`, `openCampaigns(...)`), and calls the tools through
-  `createToolRegistry([tools], { turnContextAvailable: true }).forSession(session)`, the same
+  `createToolRegistry([tools], { turnContextAvailable: true }).bind(session)`, the same
   contract the GM gets. `testing.md` lists the helpers.
 - To fake one call, spy on the handler's `execute` with `vi.spyOn`, and stub any other method a
   tool could reach with `notStubbed(path)` (`@storywarden/shared/testing`).

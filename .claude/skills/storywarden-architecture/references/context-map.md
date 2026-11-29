@@ -122,7 +122,10 @@ slash syntax, and the root module of the runtime.
   `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
   context, and `GetOpeningKindQuery`, whether a session opens as new or resumes;
   `OpenExternalGmSessionCommand`, which opens a campaign's open or next session for an external
-  GM, such as an MCP client's model, once the campaign has a playable character. For an operation
+  GM, such as an MCP client's model, once the campaign has a playable character;
+  `SetUpCampaignCommand` (create a campaign on an installed module, under a name that is not
+  blank) and `GetCampaignToPlayQuery` (a campaign, once its pinned module loads), which the facade
+  and the MCP host tools both run. For an operation
   another context already has a command or query for, the facade dispatches that one.
   The campaign studio's `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` are the
   brief and the submission that any model writes a draft through; `DraftCampaignCommand` composes
@@ -152,9 +155,10 @@ slash syntax, and the root module of the runtime.
   or, for a tool that writes, an implicit turn opened for it).
 - `presenters/mcp/`: the MCP host tools for an MCP client (design doc 6.5).
   `HOST_TOOL_PROVIDERS` (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`, in
-  registration order), whose tools take a `HostConnection` (what one client connection plays: a
-  campaign with its character handle, and its open session with that session's external GM
-  tools) instead of a session; `HostToolRegistries.connect()`, which makes a connection and returns
+  registration order), whose `@HostTool` methods (`host-tool.decorator.ts`, the tool kind
+  `HOST_TOOLS`) take a `HostConnection` (what one client connection plays: a campaign with its
+  character handle, its open session with that session's external GM tools, and every campaign it
+  played before, so a session it comes back to resumes) instead of a session; `HostToolRegistries.connect()`, which makes a connection and returns
   its tools, the host tools then every session tool, a session tool failing with an error that
   names `open_session` while none is open; `dto/host.dto.ts`. They are not in `TOOL_PROVIDERS`, so
   the external GM's wrapper never runs one.
@@ -212,7 +216,8 @@ tools.
 - Commands and queries: import a template, start a creation draft, answer a creation step,
   create the character of a completed draft, export and reload its YAML sheet, the startup
   repair and reconciliation, `ListCharactersQuery`, `ListCharacterTemplatesQuery` (the bundled
-  and library templates a campaign can import); spend, restore and set a resource, apply,
+  and library templates a campaign can import, and apart the files that do not read; an unknown
+  id is `CharacterTemplateNotFoundError`, and a draft names its step's options); spend, restore and set a resource, apply,
   remove and expire effects, apply a recovery, the runtime state and expiry queries; grant and
   move an item, prepare and unprepare a power, `ListOwnedItemsQuery`, `GetPowerStateQuery`;
   instantiate an encounter entity of the session (into an encounter no combat started yet, or an

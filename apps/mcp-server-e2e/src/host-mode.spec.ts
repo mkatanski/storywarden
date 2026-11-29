@@ -13,8 +13,8 @@ import {
 } from './support/mcp-stdio';
 
 /**
- * The server as Claude Desktop starts it: no argument, a home folder with no data yet, and no
- * session. The client's model creates a campaign, imports a character, opens a session and runs a
+ * The server as Claude Desktop starts it: no argument, the folder `/`, a home folder with no data
+ * yet, and no session. The client's model creates a campaign, imports a character, opens a session and runs a
  * mechanic, all over stdio; the session's events, read back from the per-user database, carry the
  * implicit turn the server opened for the mechanic.
  */
@@ -30,12 +30,15 @@ const templateList = z.object({ templates: z.array(z.object({ id: z.string() }))
 const eventRows = z.array(z.object({ kind: z.string(), turnId: z.string().nullable() }));
 const turnRows = z.array(z.object({ id: z.string(), status: z.string() }));
 
-/** Starts the built server with no argument at all, in a home folder of its own. */
+/**
+ * Starts the built server as Claude Desktop does: with no argument at all, in the folder `/`, and
+ * here with a home folder of its own.
+ */
 async function startWithoutArguments() {
   const homeDir = await createTempDir('codex-dm-mcp-host-home-');
   const client = await connectMcpClient(
     { command: process.execPath, args: [BUILT_MCP_SERVER_ENTRY] },
-    { env: { HOME: homeDir } }
+    { cwd: '/', env: { HOME: homeDir } }
   );
 
   return { client, dataDir: resolveDataDir({}, { platform: process.platform, homeDir }) };

@@ -83,15 +83,18 @@ The repo is therefore in this state:
   Desktop does
 - give an MCP client's model play's host tools: list the installed systems and
   the campaigns, create a campaign (system, name, play mode) or choose one, list
-  its characters and the character templates it can import, import a template,
-  step through a character draft, open the campaign's session (its open one, or
-  its next one) and show what the connection plays
+  its characters and the character templates it can import (a template file that
+  does not read is listed apart, naming the file), import a template, step through
+  a character draft whose steps name their options, open the campaign's session
+  (its open one, or its next one) and show what the connection plays; a character
+  write in an open session runs in a turn too
 - list every session tool from the start; one called before a session is open
   fails with an error that names `open_session`
 - run the session tools on the open session as an external GM's calls: a tool
   that writes, called outside a turn, opens an implicit turn, so its events carry
   a turn, combat changes work and `record_narrative_influence` is listed
-- switch campaigns within one connection, and drop a session that ended,
+- switch campaigns within one connection, keeping each campaign's open session
+  and its turn for when it is chosen again, and drop a session that ended,
   telling the model to open the next one
 
 ### Campaign And Prompting
@@ -301,8 +304,8 @@ What is still missing:
   opening, the wrap-up or campaign drafts, and gives the model no standing GM instructions
   (SW-125), nor the owner's audit, turn explanations, policy or character export tools (SW-126);
   until then a session's writes over MCP share one implicit turn
-- character drafts over MCP show each step's prompt but not its options, so a model guesses the
-  option ids from the prompt
+- one campaign played from the TUI and an MCP client at once: the engine does not support one
+  session played from two processes (SW-140 tracks a guard)
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot

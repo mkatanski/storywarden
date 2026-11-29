@@ -1159,7 +1159,8 @@ takes an id, the campaign to play, and it may name any campaign of the data dire
 belong to the player; an unknown id answers `Campaign not found: <id>`. Every other host tool works
 on the campaign the connection chose (its characters, its templates, its session), and every
 session tool on the session the connection opened, so no id a host tool takes reaches another
-campaign. Choosing another campaign leaves the open session behind.
+campaign. Choosing another campaign switches the session tools to that campaign's session, if the
+connection opened one.
 
 ---
 
@@ -1216,17 +1217,20 @@ export class CombatTools {
   never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
   server lists the tool with `readOnlyHint: true` (6.3).
 - `@Tool` is a legacy method decorator (section 10). It records the method on its class's
-  prototype when the class is defined, and `toolsOf(instance)` binds the recorded methods to the
-  instance and lists them in declaration order, a base class's methods first. It accepts only a
-  method of type `(input: z.output<I>, context: C) => Promise<z.output<O>>`, or one with fewer
-  parameters; on any other method, and on a `static` one, `tsc` reports TS1241 at the `@Tool`
-  line (`tool.decorator.spec.ts` pins this with `@ts-expect-error` lines).
-- **The call context `C`** is the `SessionContext` of the call for every context's tools. The
-  decorator infers it from the method's second parameter, so play's host tools take the client
-  connection instead (`HostConnection`, 6.5). An instance does not show which context its methods
-  take, so `createToolRegistry<C>(providers, options)` names it, `SessionContext` by default; one
-  list of tool classes keeps to one kind of context, which is why play's host tools have a list and
-  a registry of their own.
+  prototype when the class is defined, and `SESSION_TOOLS.toolsOf(instance)` binds the recorded
+  methods to the instance and lists them in declaration order, a base class's methods first. It
+  accepts only a method of type `(input: z.output<I>, session: SessionContext) =>
+Promise<z.output<O>>`, or one with fewer parameters; on any other method, one whose second
+  parameter is not a session among them, and on a `static` one, `tsc` reports TS1241 at the
+  `@Tool` line (`tool.decorator.spec.ts` pins this with `@ts-expect-error` lines).
+- **Tool kinds.** A `ToolKind<C>` (`libs/core/src/mcp/tool.decorator.ts`) is one kind of tool: the
+  context `C` every tool of the kind takes, and the methods its decorator recorded.
+  `toolDecorator(kind)` builds the kind's decorator, which checks the context parameter as `@Tool`
+  does, and `createToolRegistryOf(kind, providers, options)` builds a registry of that kind only.
+  The contexts' tools are `SESSION_TOOLS` (`@Tool`, `createToolRegistry`); play's host tools are
+  `HOST_TOOLS` (`@HostTool`, whose tools take the client connection, 6.5). A registry refuses a
+  class without tools of its kind, so a host tool class put into `TOOL_PROVIDERS` fails the
+  bootstrap, and TypeScript refuses a tool whose context is not its kind's.
 
 ### 6.2 One list fixes the order
 
@@ -1282,12 +1286,12 @@ Adding a tool:
 The registry is the one source of the tools, their order and their contract (input parsing,
 output validation, error texts), for both paths:
 
-- `createToolRegistry(providers, options)` (`libs/core/src/mcp/tool-registry.ts`) takes tool-class
-  instances whose tools take one kind of call context, the session by default (6.1). It refuses an
-  object without `@Tool` methods, checks that names are unique across all the tools, available or
-  not, and keeps the tools available with `options` (6.4). Its `execute(name, input, session)`
-  knows no session of its own; `forSession(session)` binds every tool to one session with the
-  `invoke(rawInput)` contract.
+- `createToolRegistry(providers, options)` (`libs/core/src/mcp/tool-registry.ts`) takes the
+  contexts' tool-class instances (`createToolRegistryOf` does the same for another kind, 6.1). It
+  refuses an object without `@Tool` methods, checks that names are unique across all the tools,
+  available or not, and keeps the tools available with `options` (6.4). Its
+  `execute(name, input, context)` knows no session of its own; `bind(session)` binds every tool to
+  one session with the `invoke(rawInput)` contract.
 - A tool's `invoke` is `invokeTool` (`libs/core/src/mcp/tool-contract.ts`): it parses the input,
   awaits the method, and validates the result against the output schema. Its error texts match
   what the MCP SDK reports for the same failures, so in-process and MCP callers see the same
@@ -1305,7 +1309,7 @@ output validation, error texts), for both paths:
   it has the same contract as in process. Clients may call a read-only tool without asking the
   player. The other annotations are left at their defaults.
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
-  from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).forSession(session)`,
+  from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
   for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
 
 The MCP SDK is v1. Moving to SDK v2 changes `$schema` in every `tools/list` entry and the SDK's
@@ -1347,26 +1351,40 @@ export const HOST_TOOL_PROVIDERS = [
 ] as const;
 ```
 
-| Tool                       | Class                | Read-only | What it dispatches                                                                                           |
-| -------------------------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------ |
-| `list_systems`             | `HostCampaignTools`  | yes       | game-systems' `ListInstalledSystemsQuery`                                                                    |
-| `list_campaigns`           | `HostCampaignTools`  | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                       |
-| `create_campaign`          | `HostCampaignTools`  | no        | `GetSystemModuleQuery` (an installed module), then campaigns' `CreateCampaignCommand`; chooses the campaign  |
-| `choose_campaign`          | `HostCampaignTools`  | yes       | `GetCampaignQuery` and `GetSystemModuleQuery`; chooses the campaign                                          |
-| `list_campaign_characters` | `HostCharacterTools` | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                  |
-| `list_character_templates` | `HostCharacterTools` | yes       | characters' `ListCharacterTemplatesQuery`                                                                    |
-| `import_character`         | `HostCharacterTools` | no        | the character handle: `ImportCharacterCommand`                                                               |
-| `start_character_draft`    | `HostCharacterTools` | no        | the character handle: `StartCharacterDraftCommand`, the draft kept in the handle                             |
-| `answer_character_draft`   | `HostCharacterTools` | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step            |
-| `open_session`             | `HostSessionTools`   | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand` |
-| `get_play_status`          | `HostSessionTools`   | yes       | nothing: what the connection plays                                                                           |
+| Tool                       | Class                | Read-only | What it dispatches                                                                                            |
+| -------------------------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `list_systems`             | `HostCampaignTools`  | yes       | game-systems' `ListInstalledSystemsQuery`                                                                     |
+| `list_campaigns`           | `HostCampaignTools`  | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                        |
+| `create_campaign`          | `HostCampaignTools`  | no        | play's `SetUpCampaignCommand`, as the TUI's facade: an installed module and a name; chooses the campaign      |
+| `choose_campaign`          | `HostCampaignTools`  | yes       | play's `GetCampaignToPlayQuery`, as the facade's resume: the campaign, its module loaded; chooses it          |
+| `list_campaign_characters` | `HostCharacterTools` | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                   |
+| `list_character_templates` | `HostCharacterTools` | yes       | characters' `ListCharacterTemplatesQuery`; a file that does not read is listed apart, with an error naming it |
+| `import_character`         | `HostCharacterTools` | no        | the character handle: `ImportCharacterCommand`                                                                |
+| `start_character_draft`    | `HostCharacterTools` | no        | the character handle: `StartCharacterDraftCommand`; the draft, kept in the handle, names the step's options   |
+| `answer_character_draft`   | `HostCharacterTools` | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step             |
+| `open_session`             | `HostSessionTools`   | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand`  |
+| `get_play_status`          | `HostSessionTools`   | yes       | nothing: what the connection plays                                                                            |
 
-- **The call context is the connection.** A host tool takes a `HostConnection`
-  (`presenters/mcp/host-connection.ts`), not a session: what one client connection plays, at most
-  one campaign with its character handle (which keeps the draft in progress) and at most one open
-  session of it. It is a value, never a provider. Choosing another campaign leaves the open session
-  behind; choosing the one it plays keeps it. Its character handle records events in the open
-  session, and in none before one is open, as the TUI's onboarding does.
+- **The call context is the connection.** A host tool is a `@HostTool` method
+  (`presenters/mcp/host-tool.decorator.ts`, the kind `HOST_TOOLS`, 6.1) and takes a
+  `HostConnection` (`presenters/mcp/host-connection.ts`), not a session: what one client
+  connection plays, one campaign at a time with its character handle (which keeps the draft in
+  progress) and at most one open session of it. It is a value, never a provider.
+- **The connection keeps every campaign it played.** Choosing another campaign keeps the one it
+  played, with its live session and its draft, and choosing that campaign again resumes them: a
+  live session stays one live session, with its turn in progress, for as long as the connection
+  lasts, so switching away and back leaves no second turn behind. A turn still in progress when the
+  process ends is closed by the next process that opens the session (7.6). `choose_campaign` is
+  read-only: it changes no row and no file, only what this connection plays, and since a session
+  it leaves stays open and resumable, a client that calls it without asking the player loses
+  nothing.
+- **Character writes in an open session run in a turn.** `import_character`,
+  `start_character_draft` and `answer_character_draft` run their write through
+  `HostConnection.writeCharacters`: in an open session as an external GM's call of a tool that
+  writes, one turn change in the turn in progress or an implicit turn opened for it, so their
+  events carry a turn whatever the model called before. Their commands queue no turn change
+  themselves, so the queue cannot wait on them. Before the campaign's first session they log
+  nothing, as the TUI's onboarding.
 - **`HostToolRegistries.connect()`** makes a new connection and returns its tools: the host tools
   bound to it, then every session tool of `ToolRegistries`, bound to the session the connection
   opened. The caller holds the returned registry for as long as the connection lasts, the MCP
@@ -1375,26 +1393,32 @@ export const HOST_TOOL_PROVIDERS = [
   `tools/list_changed`). Called while the connection has no open session, one fails with
   `No session is open: call open_session first.`; a character or session host tool called before a
   campaign is chosen fails with `No campaign is chosen: call create_campaign or choose_campaign
-first.`
+first (see list_campaigns).` Errors name the listing tool that helps: `see list_systems` for a
+  system that is not installed, `see list_character_templates` for an unknown template.
 - **Session tools run as an external GM's.** `open_session` opens the session for an external GM,
   and the connection keeps the session's `ExternalGmToolRegistries.forSession(session)` tools: a
   session tool that writes, called outside a turn, runs in an implicit turn, a read-only one in
   none (7.6). So combat changes and `record_narrative_influence` work over MCP, and combat's
   no-turn refusal (`Cadence mutations require active turn metadata`, 3.2) cannot happen there; it
   stays for the internal GM's opening and wrap-up, which run in no turn. `open_session` called
-  again returns the session the connection has open, so its turn in progress stays.
+  again returns the session the connection has open, so its turn in progress stays, once it
+  checked that the session is still open; one that ended elsewhere is dropped and the campaign's
+  next session opens.
 - **Host tools never run through the external GM's wrapper.** Their commands queue turn changes of
   the session themselves (opening a session, and SW-125's turn, opening and wrap-up tools), which
   would wait forever for the queued call that sent them (7.6). They are not in `TOOL_PROVIDERS`,
-  which is all the wrapper serves, and take a connection, not a session; `tool-providers.spec.ts`
-  keeps the two lists apart, and `host-tool-registries.spec.ts` checks that no host tool call
-  queues a tool call's turn change.
+  which is all the wrapper serves, and they are another kind of tool: a registry of the contexts'
+  tools refuses them (`tool-providers.spec.ts`), and `host-tool-registries.spec.ts` checks that
+  no host tool call reaches the wrapper.
 - **A session that ended** refuses every external GM call. When a session tool fails and the
   session's row says it is closed, the connection drops the session and the tool answers
-  `Session <id> has ended: call open_session to open the campaign's next session.`
-- **A session the connection leaves** goes with its live session value, and its runtime with it; a
-  turn it had in progress stays in progress in the database until a later process opens the
-  session again.
+  `Session <id> has ended: call open_session to open the campaign's next session.` A status lookup
+  that fails itself leaves the tool's own error.
+- **Two connections on one session are not supported.** One application context may serve several
+  connections, but two that open the same session would each hold a live session of their own,
+  with a turn of their own, and their turn changes would not wait for each other; neither does one
+  session played from the TUI and an MCP client at once (7.6, SW-140 tracks a guard). Stdio carries
+  one connection per process.
 
 `host-tool-registries.spec.ts` pins the host tools' order and which of them are read-only; each
 class has its `host-<area>.tools.spec.ts`, on a `PlayModule` context with no AI provider and one
@@ -1752,9 +1776,9 @@ A read-only tool (6.1) opens none:
   same session, which would wait forever, without an error, for the call that queued them, and
   beginning a turn there would open an implicit turn only to end it at once. The wrapper serves
   everything `ToolRegistries` lists, which holds only the contexts' tool classes
-  (`TOOL_PROVIDERS`). Play's own tools have a registry of their own and take the client connection,
-  not a session (`HOST_TOOL_PROVIDERS`, 6.5), so none can reach the wrapper; the specs of both
-  lists pin that.
+  (`TOOL_PROVIDERS`). Play's own tools are another kind of tool (`HOST_TOOLS`, 6.1 and 6.5), with
+  a registry of their own, and take the client connection, not a session: a registry of the
+  contexts' tools refuses a host tool class, so none can reach the wrapper.
 - **After the session ends.** Audit starts no turn in a closed session, so every call of an
   external GM is refused once its session ended, read-only ones too: nothing plays in a session
   after it ends. A read-only call outside a turn opens no turn, so `TurnChanges` reads the

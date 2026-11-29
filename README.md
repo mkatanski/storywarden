@@ -107,7 +107,9 @@ In Claude Desktop's `claude_desktop_config.json`, for example:
 }
 ```
 
-It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules. The client's model lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft, and opens the campaign's session (`open_session`); every other tool works on that session. Every change it makes runs in a turn and lands in the session's audit, as in the TUI. The server has no tools for the GM's turns, the opening and the wrap-up yet, and a client can show the player any tool result, so hidden rolls are hidden there only by convention.
+It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules. The client's model lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft, and opens the campaign's session (`open_session`); every other tool works on that session. Once a session is open, every change runs in a turn and lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing. The server has no tools for the GM's turns, the opening and the wrap-up yet, and a client can show the player any tool result, so hidden rolls are hidden there only by convention.
+
+Don't play the same campaign in the TUI and an MCP client at the same time: one session played from two processes at once is not supported, and Claude Desktop keeps the server running for as long as it runs. Close one before you resume the campaign in the other.
 
 ## Environment
 
