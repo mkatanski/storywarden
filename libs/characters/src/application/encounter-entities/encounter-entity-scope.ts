@@ -8,8 +8,8 @@ import { SessionEncounters } from '../ports/session-encounters.port';
 
 /**
  * Every encounter entity lookup the runtime makes, in one session: an entity belongs to the
- * session whose encounter it was brought into, and so to that session's campaign. Entities of
- * other sessions are invisible, removed ones included.
+ * session whose encounter it was brought into, and so to that session's campaign. An entity of
+ * another session is invisible; the session's own entities stay visible once removed.
  */
 @Injectable()
 export class EncounterEntityScope {

@@ -1,6 +1,7 @@
 import { afterEach, describe, it } from 'vitest';
 import { RemoveEncounterEntityCommand } from '@storywarden/characters';
 import { combatCommandFor } from '@storywarden/combat';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import { closeLiveSessionContexts, openLiveSessionContext } from './testing/live-session-context';
@@ -12,8 +13,9 @@ type Row = Record<string, unknown>;
 /**
  * A live session of the default campaign (`example-fantasy@0.2.0`) whose encounter `enc_1` has a
  * wolf, an encounter entity with 11 hit points, as its only and active combatant, started in a
- * turn of the session. `turn` is that turn; the live session's own value has no turn, since no GM
- * turn runs. `records` and `combatantIds` read what combat stored.
+ * turn of the session. The wolf's row is written once the encounter exists, since an entity
+ * belongs to the session of its encounter. `turn` is that turn; the live session's own value has
+ * no turn, since no GM turn runs. `records` and `combatantIds` read what combat stored.
  */
 async function openSessionWithWolfInCombat() {
   const context = await openLiveSessionContext();
@@ -21,15 +23,7 @@ async function openSessionWithWolfInCombat() {
   const { campaignId, system, sessionId } = session;
   const started = storage.turns.start({ sessionId, policyVersionId: 1 });
   const turn: TurnMetadata = { turnId: started.id, policyVersionId: 1 };
-  const wolf = storage.characters.encounterEntities.create({
-    encounterId: 'enc_1',
-    blueprintRef: { kind: 'creature', id: 'wolf' },
-    displayName: 'Wolf',
-    summary: ['Beast'],
-    moduleState: {},
-    status: 'active'
-  });
-  const subject = { kind: 'encounter_entity', id: wolf.id } as const;
+  const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
   await commandBus.execute(
     combatCommandFor(
@@ -38,12 +32,23 @@ async function openSessionWithWolfInCombat() {
         kind: 'start_combat',
         encounterId: 'enc_1',
         counterKey: 'round',
-        combatants: [{ combatantId: wolf.id, displayName: 'Wolf', subject }],
-        initiativeOrder: [{ combatantId: wolf.id, rank: 1 }],
-        activeCombatantId: wolf.id
+        combatants: [{ combatantId: subject.id, displayName: 'Wolf', subject }],
+        initiativeOrder: [{ combatantId: subject.id, rank: 1 }],
+        activeCombatantId: subject.id
       }
     )
   );
+
+  const wolf = storage.characters.encounterEntities.create({
+    id: subject.id,
+    encounterId: 'enc_1',
+    blueprintRef: { kind: 'creature', id: 'wolf' },
+    displayName: 'Wolf',
+    summary: ['Beast'],
+    moduleState: {},
+    status: 'active'
+  });
+
   storage.characters.runtimeSubjectResources.upsert({
     subject,
     resourceId: 'hp',
@@ -124,5 +129,34 @@ describe('ContextPortsModule', () => {
     ).not.toContain('encounter_entity_removed');
     expect(records()).toEqual(recordsBefore);
     expect(combatantIds()).toEqual([wolf.id]);
+  });
+
+  it("refuses to remove another session's encounter entity, and leaves that session's combat as it was", async () => {
+    const { commandBus, storage, session, wolf, subject, records, combatantIds } =
+      await openSessionWithWolfInCombat();
+    const otherCampaignId = seedCampaign(storage.db, { name: 'Emberfall' });
+    const otherSessionId = seedSession(storage.db, { campaignId: otherCampaignId });
+    const otherTurn = storage.turns.start({ sessionId: otherSessionId, policyVersionId: 1 });
+    const otherSession: SessionContext = {
+      campaignId: otherCampaignId,
+      system: session.system,
+      sessionId: otherSessionId,
+      turn: { turnId: otherTurn.id, policyVersionId: 1 }
+    };
+    const recordsBefore = records();
+
+    await expect(
+      commandBus.execute(
+        new RemoveEncounterEntityCommand(otherSession, { entityId: wolf.id, reasonCode: 'fled' })
+      )
+    ).rejects.toThrow(`Encounter entity not found: ${wolf.id}`);
+
+    expect(storage.characters.encounterEntities.get(wolf.id)).toMatchObject({ status: 'active' });
+    expect(storage.characters.runtimeSubjectResources.listBySubject(subject)).toEqual([
+      expect.objectContaining({ resourceId: 'hp', currentValue: 11 })
+    ]);
+    expect(records()).toEqual(recordsBefore);
+    expect(combatantIds()).toEqual([wolf.id]);
+    expect(storage.eventLog.listRecent(otherSessionId, 10)).toEqual([]);
   });
 });
