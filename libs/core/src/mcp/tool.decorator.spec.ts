@@ -15,7 +15,10 @@ const session: SessionContext = {
   sessionId: 'session-1'
 };
 
-/** A tool class with one tool gated on the turn context, whose base value comes through the constructor. */
+/**
+ * A tool class with one read-only tool and one tool gated on the turn context, whose base value
+ * comes through the constructor.
+ */
 class CounterTools {
   constructor(private readonly base: number) {}
 
@@ -23,7 +26,8 @@ class CounterTools {
     name: 'add_seed',
     description: 'Adds the seed to the base.',
     input: rollInput,
-    output: totalOutput
+    output: totalOutput,
+    readOnly: true
   })
   addSeed(input: z.output<typeof rollInput>): Promise<z.output<typeof totalOutput>> {
     return Promise.resolve({ total: this.base + input.seed });
@@ -132,6 +136,13 @@ describe('@Tool', () => {
     expect(toolNamed(new CounterTools(0), 'bonus').isAvailable(withTurn)).toBe(true);
     expect(toolNamed(new CounterTools(0), 'bonus').isAvailable(withoutTurn)).toBe(false);
     expect(toolNamed(new CounterTools(0), 'add_seed').isAvailable(withoutTurn)).toBe(true);
+  });
+
+  it('marks a tool read-only only when it says so, so a tool that does not say writes', () => {
+    const tools = new CounterTools(0);
+
+    expect(toolNamed(tools, 'add_seed').readOnly).toBe(true);
+    expect(toolNamed(tools, 'bonus').readOnly).toBe(false);
   });
 
   it('runs the tool contract: input parsing and output validation', async () => {
