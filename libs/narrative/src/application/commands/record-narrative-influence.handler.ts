@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CommandHandler, EventBus, type ICommandHandler } from '@nestjs/cqrs';
+import { EventLogRepository } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
 import { mostRestrictiveVisibility } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
@@ -14,9 +15,9 @@ import { RecordNarrativeInfluenceCommand } from './record-narrative-influence.co
 
 /**
  * Records the influence in one transaction, with the most restrictive visibility of the states it
- * names, then publishes `NarrativeInfluenceRecordedEvent`. With an outcome event it persists the
- * explanation at once; without one it queues a pending influence, which the turn finalizes against
- * its GM response.
+ * names, which must be the campaign's, then publishes `NarrativeInfluenceRecordedEvent`. With an
+ * outcome event, which must be the session's, it persists the explanation at once; without one it
+ * queues a pending influence, which the turn finalizes against its GM response.
  */
 @CommandHandler(RecordNarrativeInfluenceCommand)
 export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNarrativeInfluenceCommand> {
@@ -24,6 +25,7 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
     private readonly states: NarrativeStateStore,
     private readonly pending: PendingNarrativeInfluenceRepository,
     private readonly influences: NarrativeInfluenceService,
+    private readonly eventLog: EventLogRepository,
     private readonly transactions: TransactionRunner,
     private readonly eventBus: EventBus
   ) {}
@@ -53,6 +55,13 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
           })
         );
         const explanationRef = randomUUID();
+
+        if (
+          outcomeEventId !== undefined &&
+          !this.eventLog.includes(session.sessionId, outcomeEventId)
+        ) {
+          throw NarrativeInfluenceError.outcomeNotFound(outcomeEventId);
+        }
 
         if (outcomeEventId === undefined) {
           const pendingRecord = this.pending.enqueue({

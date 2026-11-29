@@ -6,6 +6,19 @@ import { DrizzleTurnRepository } from './drizzle-turn.repository';
 import { DrizzleEventLogRepository } from './drizzle-event-log.repository';
 
 describe('DrizzleEventLogRepository', () => {
+  it("includes only the session's own events", () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
+
+    const eventId = events.append('session_1', 'gm_response', { text: 'On.' });
+    const otherEventId = events.append('session_2', 'gm_response', { text: 'Elsewhere.' });
+
+    expect(events.includes('session_1', eventId)).toBe(true);
+    expect(events.includes('session_1', otherEventId)).toBe(false);
+    expect(events.includes('session_1', otherEventId + 1)).toBe(false);
+  });
+
   it('returns parsed recent events', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
