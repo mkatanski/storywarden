@@ -1,61 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import { toCodexOutputSchema } from '@storywarden/core/ai';
-import { buildStudioPrompt, campaignDraftSchema, createDraftGenerator } from './draft-agent';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { campaignDraftSchema } from './campaign-draft';
+import { buildCampaignDraftBrief } from './campaign-draft-brief';
+import { generateCampaignDraft } from './draft-agent';
+import { NoCampaignDraftError } from './no-campaign-draft.error';
 
-describe('createDraftGenerator', () => {
-  it('generates a draft through the runtime with the studio prompt', async () => {
+const brief = buildCampaignDraftBrief({ theme: 'ruins', playMode: 'kids' });
+
+describe('generateCampaignDraft', () => {
+  it("generates the draft through the runtime with the brief's instructions", async () => {
     const scripted = createScriptedAgentRuntime();
     scripted.queueOutputs({
       title: 'The Bell of Tides',
       synopsis: 'A drowned bell rings beneath the harbour.'
     });
 
-    const draft = await createDraftGenerator(scripted.runtime)({
-      theme: 'ruins',
-      playMode: 'kids'
-    });
-
-    expect(draft).toEqual({
-      slug: 'the-bell-of-tides',
+    await expect(generateCampaignDraft(scripted.runtime, brief)).resolves.toEqual({
       title: 'The Bell of Tides',
       synopsis: 'A drowned bell rings beneath the harbour.'
     });
-    expect(scripted.generateRequests).toEqual([
-      { input: buildStudioPrompt({ theme: 'ruins', playMode: 'kids' }) }
-    ]);
-    expect(scripted.generateRequests[0]?.input).toContain('Theme: ruins');
-    expect(scripted.generateRequests[0]?.input).toContain('Match the requested play mode: kids');
+    expect(scripted.generateRequests).toEqual([{ input: brief.instructions }]);
   });
 
-  it('rejects a blank title', async () => {
-    const scripted = createScriptedAgentRuntime();
-    scripted.queueOutputs({ title: '  ', synopsis: 'x' });
+  it.each<{ reply: string; generate: () => unknown }>([
+    // A runtime parses the reply as JSON before it checks the schema.
+    { reply: 'a reply that is not JSON', generate: (): unknown => JSON.parse('The Bell of Tides') },
+    { reply: 'a reply without a synopsis', generate: () => ({ title: 'The Bell of Tides' }) },
+    { reply: 'an empty title', generate: () => ({ title: '', synopsis: 'x' }) },
+    { reply: 'a blank title', generate: () => ({ title: '  ', synopsis: 'x' }) }
+  ])('answers $reply with the no-draft error, not a parse error', async ({ generate }) => {
+    const scripted = createScriptedAgentRuntime({ generate });
+    const generated = generateCampaignDraft(scripted.runtime, brief);
 
-    await expect(
-      createDraftGenerator(scripted.runtime)({ theme: 'ruins', playMode: 'solo' })
-    ).rejects.toThrow('Campaign studio did not return a draft');
+    await expect(generated).rejects.toThrow(NoCampaignDraftError);
+    await expect(generated).rejects.toThrow(/^Campaign studio did not return a draft$/);
   });
 
-  it('rejects an empty title with the studio error, not a schema dump', async () => {
-    const scripted = createScriptedAgentRuntime();
-    scripted.queueOutputs({ title: '', synopsis: 'x' });
-
-    await expect(
-      createDraftGenerator(scripted.runtime)({ theme: 'ruins', playMode: 'solo' })
-    ).rejects.toThrow(/^Campaign studio did not return a draft$/);
-  });
-
-  it('passes errors other than an invalid draft through unchanged', async () => {
+  it('passes errors other than an unreadable reply through unchanged', async () => {
     const scripted = createScriptedAgentRuntime({
       generate: () => {
         throw new Error('Codex is not logged in');
       }
     });
 
-    await expect(
-      createDraftGenerator(scripted.runtime)({ theme: 'ruins', playMode: 'solo' })
-    ).rejects.toThrow('Codex is not logged in');
+    await expect(generateCampaignDraft(scripted.runtime, brief)).rejects.toThrow(
+      'Codex is not logged in'
+    );
   });
 
   it('sends the campaign draft schema to Codex as a strict JSON schema', () => {
