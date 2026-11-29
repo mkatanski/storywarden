@@ -45,13 +45,13 @@ function migrationsThrough(last: string): URL {
 /** Brings `db` up to the migration before `migration`, the database `migration` finds. */
 function migrateUpTo(db: GameDb, migration: string) {
   const names = migrationNames();
-  const previous = names[names.indexOf(migration) - 1];
+  const index = names.indexOf(migration);
 
-  if (previous === undefined) {
-    throw new Error(`There is no migration before ${migration}`);
+  if (index < 1) {
+    throw new Error(`${migration} is not a migration after the baseline`);
   }
 
-  runMigrations(db, migrationsThrough(previous));
+  runMigrations(db, migrationsThrough(names[index - 1]));
 }
 
 /** Runs `migration` on a database `migrateUpTo` prepared, and no migration after it. */
