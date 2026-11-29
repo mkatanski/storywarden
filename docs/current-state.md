@@ -84,7 +84,8 @@ The repo is therefore in this state:
 - expose GM-facing inventory and power-state reads from runtime-owned
   collections joined with pack-scoped compendium refs
 - instantiate authored blueprints into light encounter entities with stable
-  source refs, summaries, and auditable runtime mutations
+  source refs, summaries, and auditable runtime mutations, inside an encounter
+  the session has started; an entity belongs to that session
 - route shared mechanics hooks through explicit runtime subjects for:
   - characters
   - encounter entities
@@ -252,6 +253,9 @@ What is still missing:
 - manual live-play proof through the GM runtime
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
+- system legality rules for owned items and prepared powers, such as which slot
+  an item may take or the Cleric's prepared-spell limit; only "a prepared power
+  must be granted" is checked
 - full automated condition modifier behavior
 - vector retrieval
 - hybrid/plugin module execution

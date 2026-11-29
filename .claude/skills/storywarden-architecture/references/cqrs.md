@@ -111,7 +111,8 @@ export class ResolveCheckCommand extends Command<CheckResolutionResult> {
   query.
 - A command or query that has no campaign or session yet takes its input alone
   (`CreateCampaignCommand`, `EnsureCampaignCommand`, `ListCampaignsQuery`,
-  `WriteCampaignDraftCommand`); `GetSessionQuery` and `GetCheckpointQuery` take an id.
+  `WriteCampaignDraftCommand`); `GetSessionQuery` takes an id. A record of a campaign or session
+  is read with its context, which scopes the read: `GetCheckpointQuery(campaign, checkpointId)`.
 - A query may be generic when its answer's type follows from a field:
   `GetCheckProfileQuery<K extends CheckProfileKind>` extends `Query<CheckProfileOf<K>>`.
 - Commands carry the session and data, never callbacks: `DraftCampaignHandler` runs the draft agent

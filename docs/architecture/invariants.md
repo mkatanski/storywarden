@@ -10,6 +10,14 @@ These are the constraints that should not be broken casually.
 - System module roots must stay contained inside `systems/`.
 - System-specific code lives in `libs/plugins/<plugin>/` and is registered at wiring time: `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts` assembles the built-in advancement provider registry, `BuiltInAdvancementProviders`, a provider of `GameSystemsModule`: module loading and validation use it, and the derived-state service gets it through characters' `AdvancementProviders` port, which play's `ContextPortsModule` binds to it. Game-systems is the one library that imports a plugin; the other libraries receive the registry and never import a provider, so a module may name only a provider that the registry it is validated against has.
 
+## Campaign And Session Scope
+
+- Every id a tool takes from the GM stays inside the session of the call. A character, an owned item, a narrative ref or state, a checkpoint and a rules record belong to the campaign (and a character to its pinned module version too); an encounter entity, an encounter, a travel, a rest and an event belong to the session. A handler refuses an object outside that scope as it refuses a missing id. `docs/architecture/design.md` section 5.8 lists each check: `CharacterScope`, `EncounterEntityScope` and `RuntimeSubjectScope` in characters, the per-session `CombatSession` in combat, `NarrativeRefResolver` and `NarrativeStateStore` in narrative, `GetCheckpointQuery` in campaigns, `EventLogRepository.includes` for a narrative influence's outcome event, and the pinned pack in rules.
+- An encounter entity belongs to the session whose encounter it was brought into: `instantiate_encounter_entity` accepts only an encounter the session started (characters' `SessionEncounters` port, which combat implements), and `instantiated_encounter_entities.encounter_id` references `encounter_states`.
+- A checkpoint is saved with its `campaign_id` and `session_id`, and `load_checkpoint` finds only the campaign's checkpoints.
+- The scope specs try to reach an object of another campaign, and of another session where the object belongs to one, and expect the not-found answer: `libs/characters/src/application/runtime-subject-scope.spec.ts`, `encounter-entity-commands.spec.ts`, `effect-commands.spec.ts` and `presenters/mcp/effect.tools.spec.ts` in characters, `scene.tools.spec.ts` and `campaign-queries.spec.ts` in campaigns, `combat-commands.rejections.spec.ts` in combat, and `record-narrative-influence.handler.spec.ts` and `narrative-ref-resolver.spec.ts` in narrative.
+- Open gap: the combatant subjects of `start_combat` and `add_combatant` are not checked yet.
+
 ## Prompt And Policy Boundaries
 
 - Prompts are file-backed, not hardcoded as the primary source.

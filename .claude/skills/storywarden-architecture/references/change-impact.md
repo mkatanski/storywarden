@@ -63,6 +63,11 @@ Includes `CharactersModule`.
   resource, effect and recovery commands) and `libs/play/src/play.module.spec.ts`
 - the module specs of the libraries that import `CharactersModule`,
   `libs/{combat,checks,campaigns,narrative}/src/*.module.spec.ts`
+- For a scope check (`CharacterScope`, `EncounterEntityScope`, `RuntimeSubjectScope`,
+  `RuntimeSubjectSheets`): `libs/checks/src/**/*.spec.ts`,
+  `libs/combat/src/application/commands/combat-commands.rejections.spec.ts`,
+  `libs/narrative/src/application/narrative-ref-resolver.spec.ts`, and the scope table in design
+  doc 5.8 and `docs/architecture/invariants.md`
 
 ## A combat or checks command, query, handler, aggregate, port or adapter
 
@@ -73,6 +78,9 @@ Includes `CombatModule` and `ChecksModule`.
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - `libs/play/src/play.module.spec.ts`, `libs/play/src/application/tool-server/tool-registries.spec.ts`
   and `libs/play/src/application/live-session/*.spec.ts`
+- For `CombatSessionEncounters` or the encounter read model: the encounter entity specs in
+  `libs/characters/src/application/commands/encounter-entity-commands.spec.ts` and
+  `libs/play/src/application/live-session/runtime-state.spec.ts`
 - For combat's event store or read model: the replay specs in
   `libs/combat/src/infrastructure/persistence/` and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
@@ -133,8 +141,9 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 Includes the migration runner.
 
-- `libs/core/src/database/*.spec.ts` and `libs/core/src/database/schema/schema.spec.ts` (the
-  schema against the baseline and the newest snapshot)
+- `libs/core/src/database/*.spec.ts` (with `migrations.spec.ts`, each migration's data steps) and
+  `libs/core/src/database/schema/schema.spec.ts` (the schema against a migrated database and the
+  newest snapshot)
 - `libs/campaigns/src/infrastructure/persistence/migrations-and-schema.spec.ts`
 - `apps/mcp-server-e2e/src/legacy-database.spec.ts` and `golden-session.spec.ts`
 - Review every generated migration; write by hand one that rebuilds a table with a `DEFERRABLE`
