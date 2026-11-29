@@ -1,19 +1,23 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { promiseTry } from '@storywarden/shared/util';
 import type { TurnExplanationDossier } from '../../domain/audit.types';
-import { collectOwnerAuditEntries } from '../../domain/owner-audit';
 import { buildTurnExplanationDossier } from '../../domain/turn-explanation-dossier';
 import type { TurnRecord } from '../../domain/turn.types';
+import { EventLogRepository } from '../ports/event-log.repository';
 import { ExplanationRepository } from '../ports/explanation.repository';
 import { TurnRepository } from '../ports/turn.repository';
 import { GetTurnExplanationQuery } from './get-turn-explanation.query';
 
-/** Finds the turn, then builds its dossier from the turn's structured explanations. */
+/**
+ * Finds the turn, then builds its dossier from the turn's structured explanations and its
+ * non-public events.
+ */
 @QueryHandler(GetTurnExplanationQuery)
 export class GetTurnExplanationHandler implements IQueryHandler<GetTurnExplanationQuery> {
   constructor(
     private readonly turns: TurnRepository,
-    private readonly explanations: ExplanationRepository
+    private readonly explanations: ExplanationRepository,
+    private readonly eventLog: EventLogRepository
   ) {}
 
   execute({
@@ -31,7 +35,8 @@ export class GetTurnExplanationHandler implements IQueryHandler<GetTurnExplanati
       return buildTurnExplanationDossier({
         turn,
         currentActivePolicyVersion,
-        explanations: collectOwnerAuditEntries(this.explanations.listByTurn(turn.id))
+        explanations: this.explanations.listByTurn(turn.id),
+        hiddenEvents: this.eventLog.listOwnerAuditOfTurn(session.sessionId, turn.id)
       });
     });
   }

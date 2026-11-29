@@ -37,9 +37,9 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
     return promiseTry(() => {
       const { stateIds, outcomeEventId, summary } = request;
       const influence = this.transactions.run((): RecordedNarrativeInfluence => {
-        const metadata = session.turn;
+        const turn = session.turn;
 
-        if (!metadata) {
+        if (!turn) {
           throw NarrativeInfluenceError.withoutTurn();
         }
 
@@ -66,8 +66,8 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
         if (outcomeEventId === undefined) {
           const pendingRecord = this.pending.enqueue({
             explanationRef,
-            turnId: metadata.turnId,
-            policyVersionId: metadata.policyVersionId,
+            turnId: turn.turnId,
+            policyVersionId: turn.policyVersionId,
             stateIds,
             visibility,
             summary
@@ -80,8 +80,8 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
           session,
           {
             explanationRef,
-            turnId: metadata.turnId,
-            policyVersionId: metadata.policyVersionId,
+            turnId: turn.turnId,
+            policyVersionId: turn.policyVersionId,
             stateIds,
             visibility,
             decisionKind: 'narrative_influence',
@@ -89,7 +89,7 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
             createdAt: new Date().toISOString()
           },
           outcomeEventId,
-          metadata
+          turn
         );
 
         return { ...explanation, decisionKind: 'narrative_influence' };

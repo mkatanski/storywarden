@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { SessionContext } from '@storywarden/shared/domain';
+import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import {
   EventLogRepository,
   ExplanationRepository,
-  type EventMetadata,
   type OwnerAuditEntry
 } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
@@ -34,14 +33,14 @@ export class NarrativeInfluenceService {
   ) {}
 
   /**
-   * Appends `narrative_influence_recorded` to the session's event log, with the metadata of the
-   * turn the influence belongs to, and stores the owner-audit explanation for it.
+   * Appends `narrative_influence_recorded` to the session's event log, in the turn the influence
+   * belongs to, and stores the owner-audit explanation for it.
    */
   persist(
     session: SessionContext,
     record: PendingNarrativeInfluenceRow,
     outcomeEventId: number,
-    metadata: Required<EventMetadata>
+    turn: TurnMetadata
   ): OwnerAuditEntry {
     const eventId = this.eventLog.append(
       session.sessionId,
@@ -53,8 +52,7 @@ export class NarrativeInfluenceService {
         outcomeEventId,
         summary: record.summary
       },
-      record.visibility,
-      metadata
+      { visibility: record.visibility, turn }
     );
 
     return this.explanations.create({

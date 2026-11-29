@@ -57,7 +57,7 @@ describe('ResolveCheckHandler', () => {
         kind: 'resolution_resolved',
         payload: result,
         visibility: 'public',
-        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+        turn: { turnId: 'turn-1', policyVersionId: 1 }
       }
     ]);
     expect(published).toEqual([new CheckResolvedEvent('session-1', result)]);
@@ -77,7 +77,7 @@ describe('ResolveCheckHandler', () => {
         kind: 'resolution_resolved',
         payload: hiddenCheck,
         visibility: 'gm_hidden',
-        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+        turn: { turnId: 'turn-1', policyVersionId: 1 }
       }
     ]);
   });
@@ -90,7 +90,7 @@ describe('ResolveCheckHandler', () => {
       new ResolveCheckCommand(session, checkRequest({ source: 'rolled', seed: 7 }))
     );
 
-    expect(eventLog.events.map((event) => event.metadata)).toEqual([undefined]);
+    expect(eventLog.events.map((event) => event.turn)).toEqual([undefined]);
   });
 
   it('reads the turn only to log a resolved check, and publishes nothing when the log fails', async () => {

@@ -294,8 +294,9 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 
 - **`audit`**: the event log, turns, turn explanations and the owner audit. A turn starts, records
   the GM's response, completes and fails through its commands; its queries answer `/audit` and
-  `/explain-turn`. Its event log and explanation ports are shared: other contexts write them inside
-  their own transactions (2.2, 7.5).
+  `/explain-turn`, which list the same owner audit, of a session and of one turn: the structured
+  explanations and the hidden events no explanation covers. Its event log and explanation ports are
+  shared: other contexts write them inside their own transactions (2.2, 7.5).
 - **`rules`**: rules packs, the compendium and rules search, and the rules tools. Every lookup reads
   one pack, the campaign's pinned module's, whose id the repository port requires.
 - **`characters`**: runtime subjects. Characters (schema, creation, import and export, sheet
@@ -617,16 +618,19 @@ interfaces are erased, and the emitted parameter type is `Object`, which carries
 // libs/audit/src/application/ports/event-log.repository.ts
 /** The append-only log of everything that happened in a session, with each entry's visibility. */
 export abstract class EventLogRepository {
-  /** Appends one event and returns its id. A turn id must name a turn of the same session. */
+  /**
+   * Appends one event and returns its id. Its turn must be a turn of the same session, under the
+   * policy version the turn started with.
+   */
   abstract append(
     sessionId: string,
     kind: string,
     payload: unknown,
-    visibility?: Visibility,
-    metadata?: EventMetadata
+    options: AppendEventOptions // { visibility: Visibility; turn: TurnMetadata | undefined }
   ): number;
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+  abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
   abstract hasEvent(sessionId: string, kind: string): boolean;
 }
 
@@ -761,7 +765,9 @@ export interface SessionContext extends CampaignContext {
 - The pin travels with the campaign id, so a context resolves its definitions without reading the
   campaigns table (characters may not depend on campaigns).
 - The turn is `session.turn`, read at the call, so an event carries the turn current at the moment
-  of the append (5.5).
+  of the append (5.5). `EventLogRepository.append` requires it: its options hold the visibility and
+  the turn, both required, so a handler passes `session.turn` and an event that by its nature
+  belongs to no turn writes `turn: undefined` (7.5).
 - Repositories take plain ids.
 - `campaignContextOf(campaign)` and `sessionContextOf(campaign, sessionId, readTurn)` in
   `libs/play/src/application/play-contexts.ts` build the values; play's index exports both for the
@@ -1192,8 +1198,9 @@ Adding a tool:
    library's `index.ts`, and one entry in `TOOL_PROVIDERS` at its place.
 2. The method dispatches a command or query of its context (7.2); add them if they are new.
 3. Add the tool's name to the registration order in `tool-providers.spec.ts`, its input and output
-   fixture to `libs/play/src/testing/tool-fixtures/`, test it in its area's `<area>.tools.spec.ts`,
-   and regenerate the `tools/list` snapshot (`docs/codex-runtime-notes.md`).
+   fixture to `libs/play/src/testing/tool-fixtures/`, a call that succeeds to the GM turn of
+   `tool-providers.turn-events.spec.ts`, test it in its area's `<area>.tools.spec.ts`, and
+   regenerate the `tools/list` snapshot (`docs/codex-runtime-notes.md`).
 
 ### 6.3 One tool contract for both paths
 
@@ -1399,13 +1406,24 @@ The audit event log is a product feature (visibility, `/audit`, turn explanation
 bus. The rules:
 
 - **Audit appends are explicit, inside the command's transaction**, through audit's
-  `EventLogRepository`, with `session.turn` as their metadata, read at the append (5.5). Every
+  `EventLogRepository`, with `session.turn` as their turn, read at the append (5.5). Every
   context appends to it directly, and so do play's handlers (`player_input` and `gm_response` in
   the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`). Play
   reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
   and for whether a session's opening completed (`GetOpeningKindQuery`). A command dispatched to
   audit could not share the caller's transaction, so the event log is a shared port, not a
   command.
+- **Every append states its visibility and its turn.** `append` takes `{ visibility, turn }` as
+  one required options object, so a new handler cannot forget the turn: it passes
+  `session.turn`, which holds the turn in progress if there is one. Only an event that by its
+  nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which run
+  outside any GM turn, and the owner's policy changes and campaign drafts, made between turns.
+  `tool-providers.turn-events.spec.ts` in play calls every tool in one GM turn and checks that every
+  event they append carries that turn; a tool it does not call fails it.
+- **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
+  explanations with the non-public events that no explanation covers, newest first; the owner
+  audit applies it to a session, a turn's dossier to the turn's explanations and the turn's hidden
+  events (`EventLogRepository.listOwnerAuditOfTurn`), so a hidden roll shows in both.
 - **Turn explanations are a shared port too.** Narrative's influence service stores each
   explanation through `ExplanationRepository` in the transaction that appends its event and deletes
   the pending influence. Audit's own commands manage turns only.
@@ -1618,7 +1636,7 @@ the audit visibility).
 **Domain events and the audit log** (7.5, made concrete):
 
 - The audit append stays in the handler, through `EventLogRepository`, with `session.turn` as its
-  metadata, read at the append and not before: a request that fails never reads the turn, so a
+  turn, read at the append and not before: a request that fails never reads the turn, so a
   corrupt turn context file fails only the writes (5.5).
 - A domain event is named `<Noun><PastVerb>Event`, lives in `domain/events/`, and carries ids and
   plain data (`sessionId`, the result), never a `SessionContext`, whose `turn` may be a getter over
@@ -2019,14 +2037,15 @@ next to `test` (section 10), so these specs run on every pull request.
 
 ### 9.4 Regression guards
 
-| Guard                                                  | Where                                                                    |
-| ------------------------------------------------------ | ------------------------------------------------------------------------ |
-| golden session                                         | `apps/mcp-server-e2e/src/golden-session.spec.ts`                         |
-| MCP stdio and the `tools/list` snapshot                | `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`; the snapshot byte-identical |
-| tool order (57 with a turn context, 56 without)        | `libs/play/src/application/tool-server/tool-providers.spec.ts`           |
-| which tools read the turn, with a corrupt turn context | `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`         |
-| a database the runner before Drizzle migrated          | `apps/mcp-server-e2e/src/legacy-database.spec.ts`                        |
-| the bundled modules and their examples                 | `npm run module:check`, the `check-modules` target                       |
+| Guard                                                  | Where                                                                      |
+| ------------------------------------------------------ | -------------------------------------------------------------------------- |
+| golden session                                         | `apps/mcp-server-e2e/src/golden-session.spec.ts`                           |
+| MCP stdio and the `tools/list` snapshot                | `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`; the snapshot byte-identical   |
+| tool order (57 with a turn context, 56 without)        | `libs/play/src/application/tool-server/tool-providers.spec.ts`             |
+| which tools read the turn, with a corrupt turn context | `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`           |
+| every tool's events carry the GM turn they ran in      | `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` |
+| a database the runner before Drizzle migrated          | `apps/mcp-server-e2e/src/legacy-database.spec.ts`                          |
+| the bundled modules and their examples                 | `npm run module:check`, the `check-modules` target                         |
 
 Every pull request runs them, through `npm test` and CI. A change that has to edit a guard's
 assertion is wrong unless changing that behaviour is its purpose, and says so.

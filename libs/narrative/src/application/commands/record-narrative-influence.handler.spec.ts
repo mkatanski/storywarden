@@ -46,11 +46,7 @@ describe('RecordNarrativeInfluenceHandler', () => {
       sessionId,
       'gm_response',
       { text: 'On.' },
-      'public',
-      {
-        turnId: turn.id,
-        policyVersionId: turn.policyVersionId
-      }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
 
     const influence = await fixture.moduleRef.get(RecordNarrativeInfluenceHandler).execute(
@@ -125,9 +121,12 @@ describe('RecordNarrativeInfluenceHandler', () => {
     const fixture = await openWithThreads();
     const { db, session, turn } = fixture;
     const otherSessionId = seedSession(db, { campaignId: seedCampaign(db) });
-    const otherOutcomeEventId = fixture.eventLog.append(otherSessionId, 'gm_response', {
-      text: 'Elsewhere.'
-    });
+    const otherOutcomeEventId = fixture.eventLog.append(
+      otherSessionId,
+      'gm_response',
+      { text: 'Elsewhere.' },
+      { visibility: 'public', turn: undefined }
+    );
 
     await expect(
       fixture.commandBus.execute(

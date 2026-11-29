@@ -40,8 +40,7 @@ export class GrantOwnedItemHandler implements ICommandHandler<GrantOwnedItemComm
             itemRef: item.itemRef,
             quantity: item.quantity
           },
-          'public',
-          session.turn
+          { visibility: 'public', turn: session.turn }
         );
 
         return { result: item, collection, characterId: item.owner.id };

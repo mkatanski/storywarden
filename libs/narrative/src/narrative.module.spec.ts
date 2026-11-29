@@ -170,11 +170,7 @@ describe('NarrativeModule', () => {
       sessionId,
       'gm_response',
       { text: 'Onward.' },
-      'public',
-      {
-        turnId: turn.id,
-        policyVersionId: 1
-      }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     await expect(

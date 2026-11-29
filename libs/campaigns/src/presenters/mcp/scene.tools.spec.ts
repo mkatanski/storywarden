@@ -84,8 +84,8 @@ describe('scene tools', () => {
         sessionId: 'session-1',
         kind: 'scene_updated',
         payload: expected,
-        visibility: undefined,
-        metadata: undefined
+        visibility: 'public',
+        turn: undefined
       }
     ]);
   });

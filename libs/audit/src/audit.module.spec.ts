@@ -88,9 +88,12 @@ describe('AuditModule', () => {
       sessionId,
       policyVersionId: 1
     });
-    const eventId = eventLog.append(sessionId, 'dc_assigned', { dc: 15 }, 'owner_audit', {
-      turnId: turn.id
-    });
+    const eventId = eventLog.append(
+      sessionId,
+      'dc_assigned',
+      { dc: 15 },
+      { visibility: 'owner_audit', turn: { turnId: turn.id, policyVersionId: 1 } }
+    );
     explanations.create({
       explanationRef: 'exp-1',
       eventId,
@@ -123,22 +126,19 @@ describe('AuditModule', () => {
       session.sessionId,
       'player_input',
       { text: 'I listen.' },
-      'public',
-      metadata
+      { visibility: 'public', turn: metadata }
     );
     const hiddenEventId = eventLog.append(
       session.sessionId,
       'gm_roll',
       { total: 18 },
-      'gm_hidden',
-      metadata
+      { visibility: 'gm_hidden', turn: metadata }
     );
     const gmResponseEventId = eventLog.append(
       session.sessionId,
       'gm_response',
       { text: 'Silence.' },
-      'public',
-      metadata
+      { visibility: 'public', turn: metadata }
     );
     await commandBus.execute(
       new CompleteTurnCommand(session, { id: turn.id, playerInputEventId, gmResponseEventId })
@@ -156,7 +156,7 @@ describe('AuditModule', () => {
       currentActivePolicyVersion: 1,
       playerInputEventId,
       gmResponseEventId,
-      explanations: []
+      audit: [expect.objectContaining({ eventId: hiddenEventId, kind: 'gm_roll' })]
     });
   });
 });

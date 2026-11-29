@@ -47,7 +47,7 @@ export class RestoreResourceHandler implements ICommandHandler<RestoreResourceCo
       this.states.save(loaded);
       appendResourceStateChangedEvent({
         eventLog: this.eventLog,
-        metadata: session.turn,
+        turn: session.turn,
         result: change,
         sessionId: session.sessionId,
         source: 'runtime_tool'

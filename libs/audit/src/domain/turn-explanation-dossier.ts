@@ -1,5 +1,11 @@
-import type { OwnerAuditEntry, TurnExplanationDossier } from './audit.types';
+import type { AuditEventEntry, OwnerAuditEntry, TurnExplanationDossier } from './audit.types';
+import { ownerAuditOf } from './owner-audit';
 
+/**
+ * The dossier of one turn: the turn, the campaign's active policy version to compare it with, and
+ * the turn's owner audit, merged from its explanations and its hidden events as the session's
+ * owner audit is.
+ */
 export function buildTurnExplanationDossier(input: {
   turn: {
     id: string;
@@ -10,6 +16,7 @@ export function buildTurnExplanationDossier(input: {
   };
   currentActivePolicyVersion: number;
   explanations: OwnerAuditEntry[];
+  hiddenEvents: AuditEventEntry[];
 }): TurnExplanationDossier {
   return {
     turnId: input.turn.id,
@@ -18,6 +25,6 @@ export function buildTurnExplanationDossier(input: {
     currentActivePolicyVersion: input.currentActivePolicyVersion,
     playerInputEventId: input.turn.playerInputEventId,
     gmResponseEventId: input.turn.gmResponseEventId,
-    explanations: input.explanations
+    audit: ownerAuditOf(input.explanations, input.hiddenEvents)
   };
 }

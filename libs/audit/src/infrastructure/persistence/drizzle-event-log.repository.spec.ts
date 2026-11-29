@@ -5,14 +5,42 @@ import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/
 import { DrizzleTurnRepository } from './drizzle-turn.repository';
 import { DrizzleEventLogRepository } from './drizzle-event-log.repository';
 
+/** An event log and the turns of one seeded session on a fresh in-memory database. */
+function openSession() {
+  const db = createDatabase(':memory:');
+  runMigrations(db);
+  const database = drizzleDatabaseOn(db);
+  const campaignId = seedCampaign(db, {
+    name: 'Ashfall',
+    playMode: 'solo',
+    systemModuleId: 'example-fantasy',
+    systemModuleVersion: '0.2.0',
+    activePolicyVersion: 1
+  });
+  const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
+
+  return {
+    db,
+    events: new DrizzleEventLogRepository(database),
+    turns: new DrizzleTurnRepository(database),
+    sessionId
+  };
+}
+
 describe('DrizzleEventLogRepository', () => {
   it("includes only the session's own events", () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
-    const eventId = events.append('session_1', 'gm_response', { text: 'On.' });
-    const otherEventId = events.append('session_2', 'gm_response', { text: 'Elsewhere.' });
+    const outsideATurn = { visibility: 'public', turn: undefined } as const;
+    const eventId = events.append('session_1', 'gm_response', { text: 'On.' }, outsideATurn);
+    const otherEventId = events.append(
+      'session_2',
+      'gm_response',
+      { text: 'Elsewhere.' },
+      outsideATurn
+    );
 
     expect(events.includes('session_1', eventId)).toBe(true);
     expect(events.includes('session_1', otherEventId)).toBe(false);
@@ -24,11 +52,21 @@ describe('DrizzleEventLogRepository', () => {
     runMigrations(db);
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
-    events.append('session_1', 'scene:update', {
-      locationId: 'hall',
-      round: 2
-    });
-    events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
+    events.append(
+      'session_1',
+      'scene:update',
+      {
+        locationId: 'hall',
+        round: 2
+      },
+      { visibility: 'public', turn: undefined }
+    );
+    events.append(
+      'session_1',
+      'dialogue:add',
+      { speaker: 'Nim' },
+      { visibility: 'public', turn: undefined }
+    );
 
     expect(events.listRecent('session_1')).toEqual([
       expect.objectContaining({
@@ -57,9 +95,24 @@ describe('DrizzleEventLogRepository', () => {
     runMigrations(db);
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
-    events.append('session_1', 'gm_response', { text: 'Visible narration' });
-    events.append('session_1', 'dc_assigned', { dc: 15 }, 'owner_audit');
-    events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
+    events.append(
+      'session_1',
+      'gm_response',
+      { text: 'Visible narration' },
+      { visibility: 'public', turn: undefined }
+    );
+    events.append(
+      'session_1',
+      'dc_assigned',
+      { dc: 15 },
+      { visibility: 'owner_audit', turn: undefined }
+    );
+    events.append(
+      'session_1',
+      'gm_roll',
+      { total: 18 },
+      { visibility: 'gm_hidden', turn: undefined }
+    );
 
     expect(events.listOwnerAudit('session_1')).toEqual([
       expect.objectContaining({
@@ -75,37 +128,15 @@ describe('DrizzleEventLogRepository', () => {
     ]);
   });
 
-  it('auto-populates policy version id for turn-linked events', () => {
-    const db = createDatabase(':memory:');
-    runMigrations(db);
-    const database = drizzleDatabaseOn(db);
-    const turns = new DrizzleTurnRepository(database);
-    const events = new DrizzleEventLogRepository(database);
-
-    const campaignId = seedCampaign(db, {
-      name: 'Ashfall',
-      playMode: 'solo',
-      systemModuleId: 'example-fantasy',
-      systemModuleVersion: '0.2.0',
-      activePolicyVersion: 1
-    });
-
-    const sessionId = seedSession(db, {
-      campaignId,
-      title: 'Session 1'
-    });
-
-    const turn = turns.start({
-      sessionId,
-      policyVersionId: 1
-    });
+  it('stores the turn and policy version of a turn-linked event', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const turn = turns.start({ sessionId, policyVersionId: 1 });
 
     const eventId = events.append(
       sessionId,
       'gm_response',
-      { text: 'Auto linked policy metadata' },
-      'public',
-      { turnId: turn.id }
+      { text: 'Linked to its turn' },
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     expect(events.listRecent(sessionId)).toEqual([
@@ -115,6 +146,71 @@ describe('DrizzleEventLogRepository', () => {
         policyVersionId: 1
       })
     ]);
+    db.close();
+  });
+
+  it('refuses a turn of another session, a missing turn and another policy version, and appends nothing', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const otherSessionId = seedSession(db, {
+      campaignId: seedCampaign(db, { name: 'Emberfall' }),
+      title: 'Session 1'
+    });
+    const otherTurn = turns.start({ sessionId: otherSessionId, policyVersionId: 1 });
+    const turn = turns.start({ sessionId, policyVersionId: 1 });
+    const appendIn = (turnId: string, policyVersionId: number) => () =>
+      events.append(
+        sessionId,
+        'gm_roll',
+        { total: 18 },
+        { visibility: 'gm_hidden', turn: { turnId, policyVersionId } }
+      );
+
+    expect(appendIn(otherTurn.id, 1)).toThrow(
+      `Cannot append event for turn ${otherTurn.id} in another session`
+    );
+    expect(appendIn('missing-turn', 1)).toThrow(
+      'Cannot append event for missing turn missing-turn'
+    );
+    expect(appendIn(turn.id, 2)).toThrow(
+      `Cannot append event with policy version 2 for turn ${turn.id}`
+    );
+    expect(events.listRecent(sessionId)).toEqual([]);
+    db.close();
+  });
+
+  it("lists one turn's non-public events of the session in chronological order", () => {
+    const { db, events, turns, sessionId } = openSession();
+    const first = turns.start({ sessionId, policyVersionId: 1 });
+    const second = turns.start({ sessionId, policyVersionId: 1 });
+    const inFirst = { turnId: first.id, policyVersionId: 1 };
+
+    events.append(sessionId, 'gm_roll', { total: 3 }, { visibility: 'gm_hidden', turn: inFirst });
+    events.append(
+      sessionId,
+      'gm_response',
+      { text: 'Visible' },
+      { visibility: 'public', turn: inFirst }
+    );
+    events.append(
+      sessionId,
+      'dc_assigned',
+      { dc: 12 },
+      { visibility: 'owner_audit', turn: inFirst }
+    );
+    events.append(
+      sessionId,
+      'gm_roll',
+      { total: 9 },
+      { visibility: 'gm_hidden', turn: { turnId: second.id, policyVersionId: 1 } }
+    );
+    events.append(sessionId, 'policy_change', {}, { visibility: 'owner_audit', turn: undefined });
+
+    expect(events.listOwnerAuditOfTurn(sessionId, first.id)).toEqual([
+      expect.objectContaining({ kind: 'gm_roll', visibility: 'gm_hidden', turnId: first.id }),
+      expect.objectContaining({ kind: 'dc_assigned', visibility: 'owner_audit', turnId: first.id })
+    ]);
+    expect(events.listOwnerAuditOfTurn('other-session', first.id)).toEqual([]);
+    db.close();
   });
 
   it('tells whether a session logged an event of a kind, whatever its visibility', () => {
@@ -122,8 +218,18 @@ describe('DrizzleEventLogRepository', () => {
     runMigrations(db);
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
-    events.append('session_1', 'session_opening_completed', { text: 'Dawn.' });
-    events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
+    events.append(
+      'session_1',
+      'session_opening_completed',
+      { text: 'Dawn.' },
+      { visibility: 'public', turn: undefined }
+    );
+    events.append(
+      'session_1',
+      'gm_roll',
+      { total: 18 },
+      { visibility: 'gm_hidden', turn: undefined }
+    );
 
     expect(events.hasEvent('session_1', 'session_opening_completed')).toBe(true);
     expect(events.hasEvent('session_1', 'gm_roll')).toBe(true);
@@ -136,7 +242,12 @@ describe('DrizzleEventLogRepository', () => {
     runMigrations(db);
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
-    events.append('session_1', 'gm_roll', { total: 18 }, 'gm_hidden');
+    events.append(
+      'session_1',
+      'gm_roll',
+      { total: 18 },
+      { visibility: 'gm_hidden', turn: undefined }
+    );
     db.prepare(`UPDATE event_log SET visibility = 'secret' WHERE id = 1`).run();
 
     expect(() => events.listRecent('session_1')).toThrow(
@@ -152,7 +263,12 @@ describe('DrizzleEventLogRepository', () => {
     runMigrations(db);
     const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
 
-    events.append('session_1', 'dialogue:add', { speaker: 'Nim' });
+    events.append(
+      'session_1',
+      'dialogue:add',
+      { speaker: 'Nim' },
+      { visibility: 'public', turn: undefined }
+    );
     db.prepare(`UPDATE event_log SET payload_json = '{not json' WHERE id = 1`).run();
 
     expect(() => events.listRecent('session_1')).toThrow(/Invalid payload_json stored for event 1/);

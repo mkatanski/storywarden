@@ -15,5 +15,8 @@ export function appendPolicyChange(
   session: SessionContext,
   change: PolicyChange
 ): void {
-  eventLog.append(session.sessionId, 'policy_change', change, 'owner_audit');
+  eventLog.append(session.sessionId, 'policy_change', change, {
+    visibility: 'owner_audit',
+    turn: undefined
+  });
 }

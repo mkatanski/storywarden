@@ -163,8 +163,9 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
   matcher inside an expected object; `notStubbed(path)`, a method that throws until a spec replaces
   it.
 - `createFakeEventLog()` (`@storywarden/audit/testing`): a `FakeEventLog` that keeps every append in
-  `events`. `waitForFrame(lastFrame, check)` (`apps/tui/src/testing/`): poll an ink frame until a
-  check passes, after every render and key, never a fixed wait; add `afterEach(cleanup)`.
+  `events`, with its visibility and turn. `waitForFrame(lastFrame, check)`
+  (`apps/tui/src/testing/`): poll an ink frame until a check passes, after every render and key,
+  never a fixed wait; add `afterEach(cleanup)`.
 
 ## Fakes
 
@@ -241,6 +242,10 @@ behaviour; do it only on purpose, and say so in the pull request.
 - **Golden session and corrupt turn context:** `golden-session.spec.ts`, and
   `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`, which pins which tools read the
   turn and fail when its file is corrupt.
+- **Tool events in their turn:**
+  `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool in
+  one GM turn and checks that each event they append carries the turn; a tool it does not call
+  fails it.
 - **Module check:** `npm run module:check` over every module in `systems/`.
 - **Type-level checks:** each `@ts-expect-error` in `libs/core/src/mcp/tool.decorator.spec.ts`
   fails `npm run check` if TypeScript stops rejecting a tool whose types do not match its schemas.

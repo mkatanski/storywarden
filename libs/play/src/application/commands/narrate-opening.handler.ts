@@ -9,9 +9,9 @@ import { NarrateOpeningCommand, SESSION_OPENING_COMPLETED } from './narrate-open
 
 /**
  * Logs `session_opening_started`, has the GM narrate the opening from the session's lifecycle
- * context, without turn metadata, then logs `session_briefing_generated` and
- * `session_opening_completed` with the narration; a failed narration logs `session_opening_failed`
- * and is rethrown.
+ * context, then logs `session_briefing_generated` and `session_opening_completed` with the
+ * narration; a failed narration logs `session_opening_failed` and is rethrown. The opening runs
+ * outside any GM turn, so neither the narration nor its entries carry turn metadata.
  */
 @CommandHandler(NarrateOpeningCommand)
 export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningCommand> {
@@ -27,7 +27,12 @@ export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningComm
     const gm = this.runtimes.gmOf(session);
     const { recap } = await this.queryBus.execute(new GetSessionQuery(sessionId));
 
-    eventLog.append(sessionId, 'session_opening_started', { openingKind });
+    eventLog.append(
+      sessionId,
+      'session_opening_started',
+      { openingKind },
+      { visibility: 'public', turn: undefined }
+    );
 
     try {
       const prompt =
@@ -45,15 +50,27 @@ export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningComm
         )
       );
 
-      eventLog.append(sessionId, 'session_briefing_generated', { openingKind, text });
-      eventLog.append(sessionId, SESSION_OPENING_COMPLETED, { openingKind, text });
+      eventLog.append(
+        sessionId,
+        'session_briefing_generated',
+        { openingKind, text },
+        { visibility: 'public', turn: undefined }
+      );
+      eventLog.append(
+        sessionId,
+        SESSION_OPENING_COMPLETED,
+        { openingKind, text },
+        { visibility: 'public', turn: undefined }
+      );
 
       return { text };
     } catch (error) {
-      eventLog.append(sessionId, 'session_opening_failed', {
-        openingKind,
-        message: toErrorMessage(error)
-      });
+      eventLog.append(
+        sessionId,
+        'session_opening_failed',
+        { openingKind, message: toErrorMessage(error) },
+        { visibility: 'public', turn: undefined }
+      );
 
       throw error;
     }

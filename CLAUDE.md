@@ -95,7 +95,8 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
   belongs to one (design doc section 5.8).
 - Missing pinned policy files for existing campaigns are an error.
 - Filesystem-derived ids and locale segments are validated before path use.
-- Hidden mechanics are persisted with visibility metadata and remain available to `/audit`.
+- Hidden mechanics are persisted with visibility metadata and their turn, and remain available to
+  `/audit` and to `/explain-turn` for that turn.
 - `scene.openThreads` stay ephemeral scene framing; durable narrative state lives in the
   narrative tables.
 - Narrative state uses typed refs and semantic mutations, not arbitrary graph patches.
@@ -198,6 +199,8 @@ ports, commands and queries.
   `references/change-impact.md` and run the specs it lists. The guards that catch the most:
   - `libs/play/src/application/tool-server/tool-providers.spec.ts`: the order of all 57 tools,
     and the 56 without a turn context
+  - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`: every tool called
+    in one GM turn, and every event it appends carrying that turn
   - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`: the `tools/list` snapshot, every tool's schema
     (update with `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u` and review
     the diff)

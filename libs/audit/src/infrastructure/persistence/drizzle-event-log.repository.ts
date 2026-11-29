@@ -12,8 +12,8 @@ import {
   turns,
   type DrizzleDb
 } from '@storywarden/core/database';
-import type { AuditEventEntry, EventMetadata } from '../../domain/audit.types';
-import { visibilitySchema, type Visibility } from '@storywarden/shared/domain';
+import type { AppendEventOptions, AuditEventEntry } from '../../domain/audit.types';
+import { visibilitySchema, type TurnMetadata } from '@storywarden/shared/domain';
 import { EventLogRepository } from '../../application/ports/event-log.repository';
 
 const turnMetadataRow = {
@@ -83,18 +83,20 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     sessionId: string,
     kind: string,
     payload: unknown,
-    visibility: Visibility = 'public',
-    metadata: EventMetadata = {}
+    { visibility, turn }: AppendEventOptions
   ): number {
-    const linked = this.linkToTurn(sessionId, metadata);
+    if (turn) {
+      this.checkTurn(sessionId, turn);
+    }
+
     const result = runStatement(
       this.db.insert(eventLog).values({
         sessionId,
         kind,
         payloadJson: JSON.stringify(payload),
         visibility,
-        turnId: linked.turnId ?? null,
-        policyVersionId: linked.policyVersionId ?? null
+        turnId: turn?.turnId ?? null,
+        policyVersionId: turn?.policyVersionId ?? null
       })
     );
 
@@ -124,6 +126,23 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     ).map(toAuditEventEntry);
   }
 
+  override listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[] {
+    return selectRows(
+      this.db
+        .select(EVENT_COLUMNS)
+        .from(eventLog)
+        .where(
+          and(
+            eq(eventLog.sessionId, sessionId),
+            eq(eventLog.turnId, turnId),
+            ne(eventLog.visibility, 'public')
+          )
+        )
+        .orderBy(eventLog.id),
+      eventRow
+    ).map(toAuditEventEntry);
+  }
+
   override includes(sessionId: string, eventId: number): boolean {
     return selectExists(
       this.db
@@ -142,17 +161,9 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     );
   }
 
-  /** Checks that the turn belongs to the session and fills in the turn's policy version. */
-  private linkToTurn(sessionId: string, metadata: EventMetadata): EventMetadata {
-    if (metadata.turnId === undefined && metadata.policyVersionId !== undefined) {
-      throw new Error('Cannot append event with policyVersionId without turnId');
-    }
-
-    if (!metadata.turnId) {
-      return metadata;
-    }
-
-    const turn = selectRow(
+  /** Checks that the turn is a turn of the session, under the policy version it started with. */
+  private checkTurn(sessionId: string, turn: TurnMetadata): void {
+    const stored = selectRow(
       this.db
         .select({
           id: turns.id,
@@ -160,27 +171,22 @@ export class DrizzleEventLogRepository extends EventLogRepository {
           policyVersionId: turns.policyVersionId
         })
         .from(turns)
-        .where(eq(turns.id, metadata.turnId)),
+        .where(eq(turns.id, turn.turnId)),
       turnMetadataRow
     );
 
-    if (!turn) {
-      throw new Error(`Cannot append event for missing turn ${metadata.turnId}`);
+    if (!stored) {
+      throw new Error(`Cannot append event for missing turn ${turn.turnId}`);
     }
 
-    if (turn.sessionId !== sessionId) {
-      throw new Error(`Cannot append event for turn ${metadata.turnId} in another session`);
+    if (stored.sessionId !== sessionId) {
+      throw new Error(`Cannot append event for turn ${turn.turnId} in another session`);
     }
 
-    if (
-      metadata.policyVersionId !== undefined &&
-      metadata.policyVersionId !== turn.policyVersionId
-    ) {
+    if (stored.policyVersionId !== turn.policyVersionId) {
       throw new Error(
-        `Cannot append event with policy version ${metadata.policyVersionId} for turn ${metadata.turnId}`
+        `Cannot append event with policy version ${turn.policyVersionId} for turn ${turn.turnId}`
       );
     }
-
-    return { ...metadata, policyVersionId: turn.policyVersionId };
   }
 }

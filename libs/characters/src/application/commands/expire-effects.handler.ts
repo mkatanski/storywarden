@@ -103,12 +103,14 @@ export class ExpireEffectsHandler implements ICommandHandler<ExpireEffectsComman
             ...(effect.exclusiveSlotKey ? { exclusiveSlotKey: effect.exclusiveSlotKey } : {})
           }))
         },
-        mostRestrictiveVisibility(
-          distinct([...expiring, ...counted.map(({ effect }) => effect)]).map(
-            (effect) => effect.visibility
-          )
-        ),
-        session.turn
+        {
+          visibility: mostRestrictiveVisibility(
+            distinct([...expiring, ...counted.map(({ effect }) => effect)]).map(
+              (effect) => effect.visibility
+            )
+          ),
+          turn: session.turn
+        }
       );
 
       return expiry;

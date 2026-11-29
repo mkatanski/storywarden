@@ -13,11 +13,8 @@ export function appendResolution(
   session: SessionContext,
   result: CheckResult
 ): void {
-  eventLog.append(
-    session.sessionId,
-    'resolution_resolved',
-    result,
-    CheckVisibility.ofEvent(result.rollVisibility, result.target.visibility),
-    session.turn
-  );
+  eventLog.append(session.sessionId, 'resolution_resolved', result, {
+    visibility: CheckVisibility.ofEvent(result.rollVisibility, result.target.visibility),
+    turn: session.turn
+  });
 }

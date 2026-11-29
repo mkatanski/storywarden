@@ -1,6 +1,8 @@
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
-import type { SessionContext } from '@storywarden/shared/domain';
+import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
+import { DrizzleTurnRepository } from '@storywarden/audit/testing';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { CheckpointSavedEvent } from '../../domain/events/checkpoint-saved.event';
 import { closeCampaigns, openCampaigns } from '../../testing/campaigns-fixture';
 import { SaveCheckpointCommand } from './save-checkpoint.command';
@@ -21,8 +23,21 @@ async function openCheckpointFixture() {
   });
   fixture.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
   const session = (sessionId: string): SessionContext => ({ campaignId, system, sessionId });
+  /** The session, whose turn comes from `readTurn` at each access and counts its reads. */
+  const sessionReadingTurn = (readTurn: () => TurnMetadata | undefined) => {
+    const reads = { count: 0 };
+    const context: SessionContext = {
+      ...session(SESSION_ID),
+      get turn() {
+        reads.count += 1;
+        return readTurn();
+      }
+    };
 
-  return { ...fixture, campaignId, session };
+    return { session: context, reads };
+  };
+
+  return { ...fixture, campaignId, session, sessionReadingTurn };
 }
 
 describe('SaveCheckpointHandler', () => {
@@ -46,8 +61,18 @@ describe('SaveCheckpointHandler', () => {
     const { commandBus, checkpoints, eventLog, sessions, published, campaignId, session } =
       await openCheckpointFixture();
     sessions.updateRecap(SESSION_ID, 'They rested.');
-    eventLog.append(SESSION_ID, 'player_input', { text: 'We wait.' });
-    eventLog.append(SESSION_ID, 'gm_response', { text: 'Dawn breaks.' });
+    eventLog.append(
+      SESSION_ID,
+      'player_input',
+      { text: 'We wait.' },
+      { visibility: 'public', turn: undefined }
+    );
+    eventLog.append(
+      SESSION_ID,
+      'gm_response',
+      { text: 'Dawn breaks.' },
+      { visibility: 'public', turn: undefined }
+    );
 
     const checkpointId = await commandBus.execute(
       new SaveCheckpointCommand(session(SESSION_ID), 'dawn')
@@ -60,6 +85,26 @@ describe('SaveCheckpointHandler', () => {
       scene: expect.objectContaining({ locationId: 'camp', title: 'At Camp' })
     });
     expect(published).toEqual([new CheckpointSavedEvent(SESSION_ID, checkpointId, 'dawn')]);
+  });
+
+  it('logs checkpoint_saved in the turn in progress', async () => {
+    const { commandBus, db, eventLog, sessionReadingTurn } = await openCheckpointFixture();
+    const started = new DrizzleTurnRepository(drizzleDatabaseOn(db)).start({
+      sessionId: SESSION_ID,
+      policyVersionId: 1
+    });
+    const { session } = sessionReadingTurn(() => ({ turnId: started.id, policyVersionId: 1 }));
+
+    const checkpointId = await commandBus.execute(new SaveCheckpointCommand(session, 'camp'));
+
+    expect(eventLog.listRecent(SESSION_ID)).toEqual([
+      expect.objectContaining({
+        kind: 'checkpoint_saved',
+        payload: { checkpointId, label: 'camp' },
+        turnId: started.id,
+        policyVersionId: 1
+      })
+    ]);
   });
 
   it('rolls the checkpoint back, and publishes nothing, when checkpoint_saved cannot be logged', async () => {
@@ -81,6 +126,22 @@ describe('SaveCheckpointHandler', () => {
     await expect(
       commandBus.execute(new SaveCheckpointCommand(session('missing-session'), 'camp'))
     ).rejects.toThrow('Missing session: missing-session');
+    expect(published).toEqual([]);
+  });
+
+  it('rolls the checkpoint back when the turn cannot be read', async () => {
+    const { commandBus, db, eventLog, published, sessionReadingTurn } =
+      await openCheckpointFixture();
+    const { session, reads } = sessionReadingTurn(() => {
+      throw new SyntaxError('Unexpected token');
+    });
+
+    await expect(commandBus.execute(new SaveCheckpointCommand(session, 'camp'))).rejects.toThrow(
+      SyntaxError
+    );
+    expect(reads.count).toBe(1);
+    expect(db.prepare('SELECT id FROM checkpoints').all()).toEqual([]);
+    expect(eventLog.listRecent(SESSION_ID)).toEqual([]);
     expect(published).toEqual([]);
   });
 });

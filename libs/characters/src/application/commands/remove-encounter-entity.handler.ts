@@ -71,8 +71,7 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
         session.sessionId,
         'encounter_entity_removed',
         { ...result, reasonCode },
-        'public',
-        turn
+        { visibility: 'public', turn }
       );
 
       return { entity: loaded, state: discarded, removal: result };

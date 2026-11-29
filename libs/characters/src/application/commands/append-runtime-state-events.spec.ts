@@ -7,9 +7,11 @@ describe('appendResourceStateChangedEvent', () => {
   it('logs resource_state_changed for an encounter-entity subject with the same payload shape', () => {
     const eventLog = createFakeEventLog();
     const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
+    const turn = { turnId: 'turn-1', policyVersionId: 1 };
 
     appendResourceStateChangedEvent({
       eventLog,
+      turn,
       sessionId: 'session-1',
       source: 'runtime_tool',
       result: {
@@ -28,6 +30,8 @@ describe('appendResourceStateChangedEvent', () => {
     expect(event).toEqual(
       expect.objectContaining({
         kind: 'resource_state_changed',
+        visibility: 'public',
+        turn,
         payload: expect.objectContaining({
           subject,
           resourceId: 'stamina',

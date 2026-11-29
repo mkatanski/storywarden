@@ -83,11 +83,11 @@ export abstract class EventLogRepository {
     sessionId: string,
     kind: string,
     payload: unknown,
-    visibility?: Visibility,
-    metadata?: EventMetadata
+    options: AppendEventOptions // { visibility: Visibility; turn: TurnMetadata | undefined }
   ): number;
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+  abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
   abstract hasEvent(sessionId: string, kind: string): boolean;
 }
 ```
@@ -151,7 +151,9 @@ export interface SessionContext extends CampaignContext {
   server process reads the turn context file. A tool that ignores the turn never reads the file,
   so with a corrupt turn context file the tools that need no turn still answer
   (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`), and each event carries the
-  turn current at its append.
+  turn current at its append. `EventLogRepository.append` requires the turn next to the
+  visibility, so every append names `session.turn` or, for an event that belongs to no turn,
+  `turn: undefined` (`cqrs.md`).
 - **A live session's commands carry the exact session value `OpenLiveSessionCommand` returned.**
   `LiveSessionRuntimes` keys the session's GM and turn in progress by that object; a copy of it
   is not a live session.

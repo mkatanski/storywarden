@@ -134,7 +134,12 @@ describe('PlayModule', () => {
     const eventLog = app.get<EventLogRepository>(EventLogRepository);
     const rules = app.get<RulesRepository>(RulesRepository);
 
-    eventLog.append(sessionId, 'rules_lookup', { query: 'stealth' }, 'public', { turnId: turn.id });
+    eventLog.append(
+      sessionId,
+      'rules_lookup',
+      { query: 'stealth' },
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
+    );
     rules.indexPack({
       id: 'demo@0.1.0',
       system: 'demo',
