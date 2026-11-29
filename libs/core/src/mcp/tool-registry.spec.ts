@@ -18,7 +18,10 @@ const session: SessionContext = {
   sessionId: 'session-1'
 };
 
-/** A tool class with one tool per name; `echo` is read-only, `gated` needs a turn context. */
+/**
+ * A tool class with one tool per name; `echo` is read-only and hides an echo of `secret`, `gated`
+ * needs a turn context.
+ */
 class EchoTools {
   constructor(private readonly prefix: string) {}
 
@@ -27,7 +30,8 @@ class EchoTools {
     description: 'Echo text.',
     input: textInput,
     output: textOutput,
-    readOnly: true
+    readOnly: true,
+    hidesResult: ({ text }) => text.endsWith(':secret')
   })
   echo({ text }: z.output<typeof textInput>): Promise<z.output<typeof textOutput>> {
     return Promise.resolve({ text: `${this.prefix}:${text}` });
@@ -203,12 +207,13 @@ describe('createToolRegistry', () => {
     );
   });
 
-  it('lists the six fields of each tool, with invoke bound', async () => {
+  it('lists the seven fields of each tool, with invoke bound', async () => {
     const registry = createToolRegistry([new EchoTools('class')], withTurn);
     const echo = defined(registry.tools[0]);
 
     expect(Object.keys(echo).sort()).toEqual([
       'description',
+      'hidesResult',
       'input',
       'invoke',
       'name',
@@ -234,6 +239,18 @@ describe('createToolRegistry', () => {
 
     expect(readOnly(registry.tools)).toEqual(expected);
     expect(readOnly(registry.bind(session).tools)).toEqual(expected);
+  });
+
+  it('keeps whether a result of each tool is hidden, in the registry and bound to a session', () => {
+    const registry = createToolRegistry([new EchoTools('class')], withTurn);
+
+    for (const tools of [registry.tools, registry.bind(session).tools]) {
+      const echo = defined(tools[0]);
+
+      expect(echo.hidesResult({ text: 'class:secret' })).toBe(true);
+      expect(echo.hidesResult({ text: 'class:open' })).toBe(false);
+      expect(defined(tools[1]).hidesResult({ text: 'class:secret' })).toBe(false);
+    }
   });
 
   it('hands each call the session it names', async () => {

@@ -26,6 +26,13 @@ export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject> = {
    * An external GM's read-only call opens no implicit turn, and MCP clients see `readOnlyHint`.
    */
   readOnly?: boolean;
+  /**
+   * Whether one result of the tool is hidden from the players, such as the result of a hidden
+   * roll. The MCP server marks the text of such a result for the model only
+   * (`annotations.audience`), which a client may use to keep it from the player. Defaults to
+   * never.
+   */
+  hidesResult?: (output: z.output<O>) => boolean;
 };
 
 /**
@@ -151,6 +158,7 @@ export function toolDecorator<C>(kind: ToolKind<C>) {
           input: options.input,
           output: options.output,
           readOnly: options.readOnly ?? false,
+          hidesResult: (result) => options.hidesResult?.(options.output.parse(result)) ?? false,
           isAvailable: (registryOptions) => options.isAvailable?.(registryOptions) ?? true,
           invoke: (rawInput, context) =>
             invokeTool(options, rawInput, (input) => method.call(instance, input, context))

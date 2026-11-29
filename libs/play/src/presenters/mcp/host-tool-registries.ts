@@ -27,6 +27,7 @@ function bindTool(
     input: contract.input,
     output: contract.output,
     readOnly: contract.readOnly,
+    hidesResult: contract.hidesResult,
     invoke
   };
 }

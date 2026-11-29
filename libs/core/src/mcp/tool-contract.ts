@@ -2,8 +2,9 @@ import type * as z from 'zod';
 import { formatParseError } from './parse-error-message';
 
 /**
- * What a tool shows its callers: its name, its description, its zod input and output schemas, and
- * whether it is read-only (`ToolOptions.readOnly`).
+ * What a tool shows its callers: its name, its description, its zod input and output schemas,
+ * whether it is read-only (`ToolOptions.readOnly`), and whether one of its results is hidden from
+ * the players (`ToolOptions.hidesResult`, asked with a result its output schema accepted).
  */
 export type ToolContract = {
   readonly name: string;
@@ -11,6 +12,7 @@ export type ToolContract = {
   readonly input: z.ZodObject;
   readonly output: z.ZodObject;
   readonly readOnly: boolean;
+  readonly hidesResult: (result: Record<string, unknown>) => boolean;
 };
 
 /** The parts of one tool's contract that `invokeTool` checks against. */
