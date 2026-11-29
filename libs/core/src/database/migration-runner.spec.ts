@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seedCampaign, seedSession } from '../testing/game-db-seeds';
 import { migrateTheLegacyWay } from '../testing/legacy-databases';
+import { migrationNames } from '../testing/migration-names';
 import { createDatabase, type GameDb } from './database';
 import { runMigrations } from './migration-runner';
 
@@ -100,12 +101,12 @@ afterEach(() => {
 });
 
 describe('runMigrations', () => {
-  it('creates a new database from the baseline and records it in the Drizzle history', () => {
+  it('creates a new database from every migration and records them in the Drizzle history', () => {
     const db = openDatabase();
 
     runMigrations(db);
 
-    expect(appliedMigrations(db)).toEqual([BASELINE]);
+    expect(appliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).toEqual(
       expect.arrayContaining(['campaigns', 'sessions', 'turns', 'event_log', 'rules_sections_fts'])
     );
@@ -135,7 +136,8 @@ describe('runMigrations', () => {
 
     runMigrations(db);
 
-    expect(appliedMigrations(db)).toEqual([BASELINE]);
+    // The baseline is recorded as applied, and the migrations after it run.
+    expect(appliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).not.toContain('schema_migrations');
     expect(dumpRows(db)).toEqual(rows);
     expect(foreignKeysEnabled(db)).toBe(1);
@@ -157,14 +159,14 @@ describe('runMigrations', () => {
     expect(readSchema(adopted)).toEqual(readSchema(fresh));
   });
 
-  it('runs the baseline on a legacy database whose history is still empty', () => {
+  it('runs every migration on a legacy database whose history is still empty', () => {
     const db = openDatabase();
 
     db.exec('CREATE TABLE schema_migrations (name TEXT PRIMARY KEY)');
 
     runMigrations(db);
 
-    expect(appliedMigrations(db)).toEqual([BASELINE]);
+    expect(appliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).toEqual(expect.arrayContaining(['campaigns', 'turns']));
     expect(listTables(db)).not.toContain('schema_migrations');
   });

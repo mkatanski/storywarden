@@ -4,6 +4,7 @@ import path from 'node:path';
 import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { seedCampaign } from '../testing/game-db-seeds';
+import { migrationNames } from '../testing/migration-names';
 import type { GameDb } from './database';
 import { DatabaseModule } from './database.module';
 import { DatabaseOptions } from './database-options';
@@ -64,9 +65,9 @@ describe('DatabaseModule', () => {
       expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(file);
       expect(openedConnections).toEqual([connection]);
       expect(db.$client).toBe(connection);
-      expect(connection.prepare('SELECT name FROM __drizzle_migrations').all()).toEqual([
-        { name: '20261128124509_baseline' }
-      ]);
+      expect(
+        connection.prepare('SELECT name FROM __drizzle_migrations ORDER BY id').pluck().all()
+      ).toEqual(migrationNames());
       expect(() =>
         transactions.run(() => {
           seedCampaign(connection);

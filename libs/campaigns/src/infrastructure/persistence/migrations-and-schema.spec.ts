@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, migrationNames } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -43,18 +43,18 @@ afterEach(async () => {
 });
 
 describe('migrations and the schema', () => {
-  it('creates a new database from the single baseline migration', () => {
+  it('creates a new database from every migration', () => {
     const db = createDatabase(':memory:');
 
     runMigrations(db);
 
-    expect(listAppliedMigrations(db)).toEqual(['20261128124509_baseline']);
+    expect(listAppliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).toEqual(
       expect.arrayContaining(['campaigns', 'sessions', 'turns', 'event_log', 'runtime_characters'])
     );
   });
 
-  it('does nothing when the baseline is already applied', () => {
+  it('does nothing when every migration is already applied', () => {
     const db = createDatabase(':memory:');
 
     runMigrations(db);
@@ -63,7 +63,7 @@ describe('migrations and the schema', () => {
     expect(() => {
       runMigrations(db);
     }).not.toThrow();
-    expect(listAppliedMigrations(db)).toEqual(['20261128124509_baseline']);
+    expect(listAppliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).toEqual(tablesAfterFirstRun);
   });
 
