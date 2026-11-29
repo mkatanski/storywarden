@@ -1,8 +1,9 @@
 import type { AgentRuntime, AgentToolAccess } from '@storywarden/core/ai';
+import type { TurnMetadata } from '@storywarden/shared/domain';
 import type { TurnContextFiles } from '../../ports/turn-context-files.port';
-import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input';
+import type { GmBrief } from './gm-brief';
+import { renderGmInput } from './gm-input';
 import { GM_SESSION_INSTRUCTIONS } from './instructions';
-import type { GmLifecycleContext, GmRunContext } from './gm.types';
 
 export type GmSessionDeps = {
   runtime: AgentRuntime;
@@ -12,10 +13,10 @@ export type GmSessionDeps = {
   turnContextFile: string;
 };
 
-/** The GM of one live session: free-text turns and the lifecycle narration. */
+/** The internal GM of one live session: it narrates turns and the lifecycle from their briefs. */
 export type GmSession = {
-  runTurn(input: string, context: GmRunContext): Promise<string>;
-  runLifecycle(input: string, context: GmLifecycleContext): Promise<string>;
+  runTurn(brief: GmBrief, turn: TurnMetadata): Promise<string>;
+  runLifecycle(brief: GmBrief): Promise<string>;
 };
 
 /**
@@ -31,13 +32,10 @@ export function createGmSession(deps: GmSessionDeps): GmSession {
   });
 
   return {
-    async runTurn(input, context) {
-      await deps.turnContextFiles.write(
-        deps.turnContextFile,
-        context.turnId ? { turnId: context.turnId, policyVersionId: context.policyVersionId } : null
-      );
+    async runTurn(brief, { turnId, policyVersionId }) {
+      await deps.turnContextFiles.write(deps.turnContextFile, { turnId, policyVersionId });
 
-      const reply = await session.run(buildGmTurnInput(input, context));
+      const reply = await session.run(renderGmInput(brief));
 
       if (reply.trim() === '') {
         throw new Error('GM run completed without a text response');
@@ -45,10 +43,10 @@ export function createGmSession(deps: GmSessionDeps): GmSession {
 
       return reply;
     },
-    async runLifecycle(input, context) {
+    async runLifecycle(brief) {
       await deps.turnContextFiles.write(deps.turnContextFile, null);
 
-      const reply = await session.run(buildGmLifecycleInput(input, context));
+      const reply = await session.run(renderGmInput(brief));
 
       if (reply.trim() === '') {
         throw new Error('GM lifecycle run completed without a text response');

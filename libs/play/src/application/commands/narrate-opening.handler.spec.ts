@@ -1,9 +1,10 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
+import { GetLifecycleContextHandler } from '../queries/get-lifecycle-context.handler';
 import { NarrateOpeningCommand } from './narrate-opening.command';
 
 afterEach(closeLiveSessionContexts);
@@ -57,5 +58,29 @@ describe('NarrateOpeningHandler', () => {
         payload: { openingKind: 'resume', message: 'The GM is silent.' }
       }
     ]);
+  });
+
+  it('logs a failed opening and rethrows when the brief cannot be built, without narrating', async () => {
+    const { app, commandBus, storage, session, scripted } = await openLiveSessionContext();
+    vi.spyOn(app.get(GetLifecycleContextHandler), 'execute').mockRejectedValueOnce(
+      new Error('The prompt file is gone.')
+    );
+
+    await expect(
+      commandBus.execute(new NarrateOpeningCommand(session, 'new_session'))
+    ).rejects.toThrow('The prompt file is gone.');
+    expect(
+      storage.eventLog
+        .listRecent(session.sessionId, 10)
+        .reverse()
+        .map(({ kind, payload }) => ({ kind, payload }))
+    ).toEqual([
+      { kind: 'session_opening_started', payload: { openingKind: 'new_session' } },
+      {
+        kind: 'session_opening_failed',
+        payload: { openingKind: 'new_session', message: 'The prompt file is gone.' }
+      }
+    ]);
+    expect(scripted.inputs).toEqual([]);
   });
 });

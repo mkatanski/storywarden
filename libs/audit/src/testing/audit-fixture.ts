@@ -19,6 +19,8 @@ import { DrizzleTurnRepository } from '../infrastructure/persistence/drizzle-tur
 /** The audit context of a spec, on an initialized testing module. */
 export type AuditFixture = {
   moduleRef: TestingModule;
+  /** The in-memory database, for a spec that changes a row the handlers read. */
+  db: GameDb;
   commandBus: CommandBus;
   queryBus: QueryBus;
   /** The repositories the handlers read and write, on one in-memory database of their own. */
@@ -79,6 +81,7 @@ export async function openAudit(): Promise<AuditFixture> {
 
   return {
     moduleRef,
+    db,
     commandBus: moduleRef.get(CommandBus),
     queryBus: moduleRef.get(QueryBus),
     eventLog,

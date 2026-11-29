@@ -3,13 +3,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentToolAccess } from '@storywarden/core/ai';
-import { buildGmLifecycleInput, buildGmTurnInput } from './gm-input';
+import { buildGmLifecycleBrief, buildGmTurnBrief } from './gm-brief';
+import { renderGmInput } from './gm-input';
 import { createGmSession } from './gm-session';
 import { buildGmContract, GM_SESSION_INSTRUCTIONS } from './instructions';
 import { gmSessionPaths } from './paths';
 import { baseGmLifecycleContext, baseGmRunContext } from '../../../testing/gm-contexts';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { FileSystemTurnContextFiles } from '../../../infrastructure/file-system-turn-context-files';
+
+const turnBrief = buildGmTurnBrief(baseGmRunContext, 'I step onto the bridge.');
+const lifecycleBrief = buildGmLifecycleBrief(baseGmLifecycleContext);
+const turn = { turnId: 'turn-1', policyVersionId: 2 };
 
 const toolAccess: AgentToolAccess = {
   tools: [],
@@ -52,21 +57,14 @@ describe('createGmSession', () => {
     const { paths, scripted, gm } = await setUp();
     scripted.queueRuns({ reply: 'The bridge holds.' }, { reply: 'The watch begins.' });
 
-    await expect(gm.runTurn('I step onto the bridge.', baseGmRunContext)).resolves.toBe(
-      'The bridge holds.'
-    );
-    await expect(gm.runLifecycle('Open the session.', baseGmLifecycleContext)).resolves.toBe(
-      'The watch begins.'
-    );
+    await expect(gm.runTurn(turnBrief, turn)).resolves.toBe('The bridge holds.');
+    await expect(gm.runLifecycle(lifecycleBrief)).resolves.toBe('The watch begins.');
 
     expect(scripted.sessions).toHaveLength(1);
     expect(scripted.sessions[0]?.instructions).toBe(GM_SESSION_INSTRUCTIONS);
     expect(scripted.sessions[0]?.toolAccess).toBe(toolAccess);
     expect(scripted.sessions[0]?.workDir).toBe(paths.workDir);
-    expect(scripted.inputs).toEqual([
-      buildGmTurnInput('I step onto the bridge.', baseGmRunContext),
-      buildGmLifecycleInput('Open the session.', baseGmLifecycleContext)
-    ]);
+    expect(scripted.inputs).toEqual([renderGmInput(turnBrief), renderGmInput(lifecycleBrief)]);
   });
 
   it('writes the turn context before a turn and clears it before a lifecycle run', async () => {
@@ -78,8 +76,8 @@ describe('createGmSession', () => {
     };
     scripted.queueRuns(recordTurnContext, recordTurnContext);
 
-    await gm.runTurn('I step onto the bridge.', baseGmRunContext);
-    await gm.runLifecycle('Open the session.', baseGmLifecycleContext);
+    await gm.runTurn(turnBrief, turn);
+    await gm.runLifecycle(lifecycleBrief);
 
     expect(seen).toEqual(['{"turnId":"turn-1","policyVersionId":2}', '{}']);
   });
@@ -88,7 +86,7 @@ describe('createGmSession', () => {
     const { scripted, gm } = await setUp();
     scripted.queueRuns({ reply: '  \n' });
 
-    await expect(gm.runTurn('I wait.', baseGmRunContext)).rejects.toThrow(
+    await expect(gm.runTurn(buildGmTurnBrief(baseGmRunContext, 'I wait.'), turn)).rejects.toThrow(
       'GM run completed without a text response'
     );
   });
@@ -97,7 +95,7 @@ describe('createGmSession', () => {
     const { scripted, gm } = await setUp();
     scripted.queueRuns({ reply: '' });
 
-    await expect(gm.runLifecycle('Open the session.', baseGmLifecycleContext)).rejects.toThrow(
+    await expect(gm.runLifecycle(lifecycleBrief)).rejects.toThrow(
       'GM lifecycle run completed without a text response'
     );
   });

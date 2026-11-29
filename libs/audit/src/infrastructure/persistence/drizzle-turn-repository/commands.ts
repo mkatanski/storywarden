@@ -24,7 +24,7 @@ type TurnChange = 'complete' | 'update' | 'fail';
 
 const turnSessionRow = {
   label: 'turn session',
-  row: z.object({ sessionId: z.string(), campaignId: z.string() })
+  row: z.object({ sessionId: z.string(), campaignId: z.string(), status: z.string() })
 };
 
 const nextSequenceRow = {
@@ -84,7 +84,11 @@ export class TurnCommands {
   start(input: StartTurnInput): StartedTurn {
     const session = selectRow(
       this.db
-        .select({ sessionId: sessions.id, campaignId: sessions.campaignId })
+        .select({
+          sessionId: sessions.id,
+          campaignId: sessions.campaignId,
+          status: sessions.status
+        })
         .from(sessions)
         .where(eq(sessions.id, input.sessionId)),
       turnSessionRow
@@ -92,6 +96,11 @@ export class TurnCommands {
 
     if (!session) {
       throw new Error(`Cannot start turn for missing session ${input.sessionId}`);
+    }
+
+    // A session ends once, and nothing plays in it after that.
+    if (session.status === 'closed') {
+      throw new Error(`Cannot start turn for session ${input.sessionId}: the session has ended`);
     }
 
     const policyVersionActive = selectExists(
@@ -149,7 +158,9 @@ export class TurnCommands {
     const turn = this.requireTurnInProgress(input.id, 'complete');
 
     for (const eventId of [input.playerInputEventId, input.gmResponseEventId]) {
-      this.requireLinkedEvent(turn, eventId, 'complete');
+      if (eventId !== undefined) {
+        this.requireLinkedEvent(turn, eventId, 'complete');
+      }
     }
 
     runStatement(
@@ -157,8 +168,8 @@ export class TurnCommands {
         .update(turns)
         .set({
           status: 'completed',
-          playerInputEventId: input.playerInputEventId,
-          gmResponseEventId: input.gmResponseEventId,
+          playerInputEventId: input.playerInputEventId ?? null,
+          gmResponseEventId: input.gmResponseEventId ?? null,
           completedAt: sql`CURRENT_TIMESTAMP`
         })
         .where(eq(turns.id, input.id))

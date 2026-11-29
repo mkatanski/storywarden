@@ -49,16 +49,27 @@ import { NarrativeSystemSource, RegisterNarrativeRefCommand } from '@storywarden
 import { RulesSystemSource } from '@storywarden/rules';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { CharacterHandles } from './application/characters/campaign-characters';
+import { BeginGmTurnHandler } from './application/commands/begin-gm-turn.handler';
+import { BeginSessionOpeningHandler } from './application/commands/begin-session-opening.handler';
+import { BeginSessionWrapUpHandler } from './application/commands/begin-session-wrap-up.handler';
+import { CompleteGmTurnHandler } from './application/commands/complete-gm-turn.handler';
 import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
+import { FailGmTurnHandler } from './application/commands/fail-gm-turn.handler';
+import { FailSessionOpeningHandler } from './application/commands/fail-session-opening.handler';
+import { FailSessionWrapUpHandler } from './application/commands/fail-session-wrap-up.handler';
 import { SubmitCampaignDraftHandler } from './application/commands/submit-campaign-draft.handler';
 import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
+import { OpenImplicitTurnHandler } from './application/commands/open-implicit-turn.handler';
 import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
+import { RecordSessionOpeningHandler } from './application/commands/record-session-opening.handler';
+import { RecordSessionWrapUpHandler } from './application/commands/record-session-wrap-up.handler';
 import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
 import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
 import { LiveSessions } from './application/live-session/live-sessions';
 import { SessionHandles } from './application/live-session/session-handle';
 import { SessionStartup } from './application/live-session/session-startup';
+import { TurnChanges } from './application/live-session/turn-changes';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
@@ -68,6 +79,7 @@ import { GetOpeningKindHandler } from './application/queries/get-opening-kind.ha
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
+import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
 import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
@@ -323,6 +335,18 @@ describe('PlayModule', () => {
       GetTurnContextHandler,
       GetLifecycleContextHandler,
       GetOpeningKindHandler,
+      TurnChanges,
+      BeginGmTurnHandler,
+      CompleteGmTurnHandler,
+      FailGmTurnHandler,
+      OpenImplicitTurnHandler,
+      BeginSessionOpeningHandler,
+      RecordSessionOpeningHandler,
+      FailSessionOpeningHandler,
+      BeginSessionWrapUpHandler,
+      RecordSessionWrapUpHandler,
+      FailSessionWrapUpHandler,
+      ExternalGmToolRegistries,
       GetCampaignDraftBriefHandler
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);

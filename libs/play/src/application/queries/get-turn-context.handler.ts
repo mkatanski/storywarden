@@ -33,8 +33,6 @@ export class GetTurnContextHandler implements IQueryHandler<GetTurnContextQuery>
 
     return {
       sessionId: session.sessionId,
-      turnId: input.turnId,
-      policyVersionId: input.policyVersionId,
       playMode: sections.playMode,
       checkpointLabels: sections.checkpointLabels,
       contextPacket: buildContextPacket({

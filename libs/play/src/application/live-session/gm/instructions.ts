@@ -18,54 +18,64 @@ Keep kid-safe tone when the current play mode requires it.
 `.trim();
 }
 
-/** The instructions of the GM session: the contract and how to reply. */
+/** The instructions of the internal GM's agent session: the contract and how to reply. */
 export const GM_SESSION_INSTRUCTIONS = `${buildGmContract()}\n\nRespond to the player in immersive plain text.`;
 
-export function buildGmInstructions(context: GmRunContext) {
-  const promptSections = [
-    context.promptBundle.gm_contract,
-    context.promptBundle.gm_narration,
-    context.promptBundle.rules_rulings
-  ].filter((value): value is string => typeof value === 'string' && value.length > 0);
+/** The campaign's and the module's contract, narration and rulings fragments. */
+function gmPrompts({ promptBundle }: Pick<GmRunContext, 'promptBundle'>) {
+  return [promptBundle.gm_contract, promptBundle.gm_narration, promptBundle.rules_rulings];
+}
+
+/** The prompt fragments that are set, then the engine policy and the policy summary. */
+function promptAndPolicySections(
+  context: Pick<GmRunContext, 'enginePolicy' | 'policySummary'>,
+  prompts: (string | undefined)[]
+) {
+  const promptSections = prompts.filter(
+    (value): value is string => typeof value === 'string' && value.length > 0
+  );
   const enginePolicySection = `Runtime engine policy:\n${JSON.stringify(context.enginePolicy, null, 2)}`;
   const policySection = `Policy summary:\n${JSON.stringify(context.policySummary, null, 2)}`;
-  const playModeSection = `Session play mode: ${context.playMode}`;
+
+  return `${promptSections.join('\n\n')}
+${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySection}`;
+}
+
+/**
+ * The standing instructions of a turn: the contract, the play mode, the campaign's and the module's
+ * contract, narration and rulings fragments, the engine policy and the policy summary.
+ */
+export function buildGmTurnInstructions(context: GmRunContext) {
+  const sections = promptAndPolicySections(context, gmPrompts(context));
 
   return `
 ${buildGmContract()}
 
-${playModeSection}
+Session play mode: ${context.playMode}
 
-${promptSections.join('\n\n')}
-${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySection}\n\nCurrent session packet:
-${JSON.stringify(context.contextPacket, null, 2)}
+${sections}
 `.trim();
 }
 
+/**
+ * The standing instructions of the session's opening or wrap-up: those of a turn, with the
+ * lifecycle kind, the opening kind, and the fragment of the lifecycle step after the others.
+ */
 export function buildGmLifecycleInstructions(context: GmLifecycleContext) {
+  const { promptBundle } = context;
   const lifecyclePrompt =
     context.lifecycleKind === 'session_opening'
-      ? context.promptBundle.session_opening
-      : context.promptBundle.session_wrap_up;
-  const promptSections = [
-    context.promptBundle.gm_contract,
-    context.promptBundle.gm_narration,
-    context.promptBundle.rules_rulings,
-    lifecyclePrompt
-  ].filter((value): value is string => typeof value === 'string' && value.length > 0);
-  const enginePolicySection = `Runtime engine policy:\n${JSON.stringify(context.enginePolicy, null, 2)}`;
-  const policySection = `Policy summary:\n${JSON.stringify(context.policySummary, null, 2)}`;
-  const playModeSection = `Session play mode: ${context.playMode}`;
-  const openingKindSection = context.openingKind ? `Opening kind: ${context.openingKind}` : null;
+      ? promptBundle.session_opening
+      : promptBundle.session_wrap_up;
+  const openingKindLine = context.openingKind ? `Opening kind: ${context.openingKind}\n` : '';
+  const sections = promptAndPolicySections(context, [...gmPrompts(context), lifecyclePrompt]);
 
   return `
 ${buildGmContract()}
 
 Lifecycle kind: ${context.lifecycleKind}
-${openingKindSection ? `${openingKindSection}\n` : ''}${playModeSection}
+${openingKindLine}Session play mode: ${context.playMode}
 
-${promptSections.join('\n\n')}
-${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySection}\n\nCurrent session packet:
-${JSON.stringify(context.contextPacket, null, 2)}
+${sections}
 `.trim();
 }

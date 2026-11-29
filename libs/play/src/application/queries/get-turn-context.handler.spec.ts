@@ -15,9 +15,7 @@ async function turnContextFor(prompt: string) {
   return queryBus.execute(
     new GetTurnContextQuery(session, {
       prompt,
-      recap: 'Player: Hello.\nGM: Welcome.',
-      turnId: 'turn-1',
-      policyVersionId: 1
+      recap: 'Player: Hello.\nGM: Welcome.'
     })
   );
 }
@@ -27,8 +25,6 @@ describe('GetTurnContextHandler', () => {
     const context = await turnContextFor('roll initiative');
 
     expect(context).toMatchObject({
-      turnId: 'turn-1',
-      policyVersionId: 1,
       playMode: 'mixed',
       contextPacket: { recap: 'Player: Hello.\nGM: Welcome.' }
     });

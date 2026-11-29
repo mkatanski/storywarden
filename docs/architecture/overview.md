@@ -7,9 +7,9 @@ The product uses one authoritative GM runtime for narration and pacing, with det
 High-level loop:
 
 1. terminal input arrives at the TUI (`apps/tui/src/`); its controller parses slash commands (`commands/`) and calls typed operations on the `Storywarden` facade or a `SessionHandle` (`libs/play/`); free text becomes a GM turn
-2. opening the live session (`OpenLiveSessionCommand`, `libs/play/src/application/commands/open-live-session.handler.ts`) loads the campaign, its pinned system module, policy and prompt bundle, and opens the GM; each turn is `PlayTurnCommand` (`play-turn.handler.ts`), the GM turn flow
-3. `GetTurnContextQuery` (`libs/play/src/application/queries/get-turn-context.handler.ts`) assembles a context packet
-4. Codex GM runs with prompt fragments plus live context
+2. opening the live session (`OpenLiveSessionCommand`, `libs/play/src/application/commands/open-live-session.handler.ts`) loads the campaign, its pinned system module, policy and prompt bundle, and opens the GM; each turn is `PlayTurnCommand` (`play-turn.handler.ts`), the internal GM's turn: it begins the turn (`BeginGmTurnCommand`), runs the GM on the turn's brief and completes the turn with the narration (`CompleteGmTurnCommand`); the opening and the wrap-up go the same way
+3. `GetTurnContextQuery` (`libs/play/src/application/queries/get-turn-context.handler.ts`) assembles a context packet, and `gm/gm-brief.ts` makes it the GM brief: the standing instructions, the packet and the player's input
+4. Codex GM runs with the brief rendered as its input
 5. Codex calls deterministic MCP tools when mechanics or durable state are involved
 6. tool results persist to SQLite
 7. the use case returns typed results; the TUI presenters turn them into player-facing text
@@ -21,13 +21,13 @@ The workspace layout is in `docs/architecture/design.md`, section 1. Which proje
 ### Use Cases
 
 - `libs/play/src/index.ts` (public API) and `libs/play/src/application/storywarden/` (`StorywardenService`, whose `open()` hands out the `Storywarden` facade on the application context the app created)
-- `libs/play/src/application/commands/` and `queries/` (play's commands and queries: opening a live session, its opening narration, the GM turn flow, the wrap-up, campaign drafts, the turn explanation and the GM's context), `libs/play/src/application/live-session/` (`LiveSessions`, the session handles, the live sessions' runtimes, the startup step and the GM agent), and `libs/play/src/testing/live-session.ts` (`createLiveSession`, a live session in an application context of its own, for specs)
+- `libs/play/src/application/commands/` and `queries/` (play's commands and queries: opening a live session; the GM turn, the opening and the wrap-up as operations any GM drives, a brief and then a command that records the narration, with the internal GM's compositions around them; campaign drafts, the turn explanation and the GM's context), `libs/play/src/domain/` (the rules of a live session's turn in progress), `libs/play/src/application/live-session/` (`LiveSessions`, the session handles, the live sessions' runtimes with their turns in progress, the startup step and the GM agent with its brief builder), and `libs/play/src/testing/live-session.ts` (`createLiveSession`, a live session in an application context of its own, for specs)
 - `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules, every context module, the context port bindings and play's own providers); the apps import it into their own root modules, and specs create its application context with `createPlayApplication` (`libs/play/src/testing/play-application.ts`)
 - `libs/play/src/application/play-contexts.ts` (the campaign and session context values the services and tools take)
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
 - `libs/play/src/application/studio/` (the campaign studio: the draft's schema and check, its brief, and the draft agent; `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` let any model write a draft, and `DraftCampaignCommand` runs them with the draft agent)
 - `libs/play/src/application/api/` (contract types)
-- `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS` and `ToolRegistries`) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
+- `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS`, `ToolRegistries`, and `ExternalGmToolRegistries`, the tools of a session an external GM drives, where a call outside any turn opens an implicit turn) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
 
 Responsibilities:
@@ -210,3 +210,5 @@ Every event log entry carries a visibility tag:
 `/audit` should surface durable non-public entries for the current session.
 
 `/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.
+
+In a session an external GM drives, a tool called outside any turn opens an implicit turn, so its events still carry a turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).
