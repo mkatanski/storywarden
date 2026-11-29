@@ -349,7 +349,7 @@ describe('OpenAiRuntime generate', () => {
       })
     ).resolves.toEqual({ title: 'T' });
     expect(client.requests()[0]?.text?.format).toMatchObject({
-      schema: toJsonSchema(optionalSchema),
+      schema: toJsonSchema(optionalSchema, 'output'),
       strict: false
     });
   });

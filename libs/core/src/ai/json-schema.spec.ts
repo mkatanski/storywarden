@@ -8,8 +8,8 @@ const draftSchema = z.object({
 });
 
 describe('toJsonSchema', () => {
-  it("returns zod's JSON Schema without the $schema key", () => {
-    const jsonSchema = toJsonSchema(draftSchema);
+  it("describes what parsing returns with io output, without zod's $schema key", () => {
+    const jsonSchema = toJsonSchema(draftSchema, 'output');
 
     expect(jsonSchema).not.toHaveProperty('$schema');
     expect(jsonSchema).toEqual({
@@ -29,5 +29,14 @@ describe('toJsonSchema', () => {
     expect(jsonSchema).not.toHaveProperty('$schema');
     expect(jsonSchema.required).toEqual(['title']);
     expect(jsonSchema).not.toHaveProperty('additionalProperties');
+  });
+
+  it('describes a transform only with io input, as tool arguments need', () => {
+    const idSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
+
+    expect(toJsonSchema(idSchema, 'input')).toMatchObject({
+      properties: { id: { anyOf: [{ type: 'string' }, { type: 'number' }] } }
+    });
+    expect(() => toJsonSchema(idSchema, 'output')).toThrow();
   });
 });
