@@ -322,8 +322,9 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   contexts; it owns no state of its own.
 - **`core`**: the technical base. `/config` (the environment, `ConfigModule`), `/database` (the
   connection, the Drizzle client, the transaction runner, the schema of every table, the query
-  helpers and the migrations), `/ai` (the provider-neutral `AgentRuntime` port and the Codex and
-  Claude adapters), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
+  helpers and the migrations), `/ai` (the provider-neutral `AgentRuntime` port, its
+  `StructuredOutputError` and `parseStructuredOutput`, and the Codex and Claude adapters),
+  `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
   contract, the schemas every tool area shares) and `/testing`.
 - **`shared`**: the shared kernel and the domain bases (`/domain`, 1.5), errors, JSON Schema and
   JSON pointer helpers (`/util`), and spec helpers (`/testing`).
@@ -352,9 +353,10 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   campaigns command, which the scene tools and the session handle dispatch. A checkpoint is saved
   with its campaign and session and loaded only in its campaign (5.8).
 - **The campaign studio is split by layer.** Writing a draft into canon is `campaigns`
-  (`WriteCampaignDraftCommand`); the draft agent, which calls the AI runtime, is `play`
-  (`application/studio/`, run by `DraftCampaignHandler`), next to the GM agent. Agents live with
-  the use case that runs them.
+  (`WriteCampaignDraftCommand`). The draft's brief and its submission
+  (`GetCampaignDraftBriefQuery`, `SubmitCampaignDraftCommand`) and the draft agent, which calls the
+  AI runtime, are `play` (`application/studio/`, run by `DraftCampaignHandler`), next to the GM
+  agent. Agents live with the use case that runs them; 7.8 describes the brief and the submission.
 - **The tool server is `play`.** It assembles the tools of one session from every context, so only
   `play` may own it: `TOOL_PROVIDERS` and `ToolRegistries` (`application/tool-server/`), the launch
   of the MCP server process and its arguments (`application/tool-server/launch.ts`), and the turn
@@ -1624,6 +1626,8 @@ Some aggregates and rules worth knowing:
   context has the command or query, the facade dispatches that one; resuming a campaign stays the
   facade's composition of dispatches, because its result is a handle. Play publishes no domain
   events.
+- The campaign studio adds `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand`, which
+  `DraftCampaignCommand` composes with the draft agent (7.8).
 
 **Value objects** extend `ValueObject` and carry a rule each: `DiceExpression` parses notation and
 rolls from a seed, `Modifier` refuses a term that reads no number, `ResourcePool` keeps a spend
@@ -1688,6 +1692,47 @@ module exports only what other modules inject: the tool classes and the ports.
 - The module spec imports `CqrsModule.forRoot()` next to the module, calls `init()`, and dispatches a
   command on the real adapters. A module spec that compiles a module importing `CharactersModule`
   imports `CqrsModule.forRoot()` too, for characters' handlers.
+
+### 7.8 Generated content: a brief, then a submission
+
+Content a model writes for the engine, such as a campaign draft, is asked for with a query and
+taken back with a command, so any model can write it: the studio's own agent on the configured
+`AgentRuntime`, or the model of an MCP client, which has no runtime of ours behind it. Both go
+through the same checks and the same writes. Campaign drafts work this way
+(`libs/play/src/application/studio/`); new generated content, such as character suggestions,
+follows the same shape.
+
+- **One zod schema is the contract.** Its JSON Schema is what every model sees; checks that JSON
+  Schema cannot express (a blank title) are refinements on the same schema, with a message, which
+  `z.toJSONSchema` leaves out and `safeParse` applies. A campaign draft's schema is a constant
+  (`campaignDraftSchema`). Content that depends on the campaign, such as a character suggestion
+  whose fields come from the pinned module's character schema and whose step must be one of the
+  module's creation steps, gets its schema from one function of the campaign that the brief's
+  handler and the submission's handler both call. The submission's handler always builds the
+  schema itself from its own campaign and never takes one from the client.
+- **The brief is a query** (`GetCampaignDraftBriefQuery`): the instructions, built from the
+  request and the campaign (its play mode), and the JSON Schema of the content
+  (`z.toJSONSchema(schema, { target: 'draft-07' })`, the dialect the MCP server lists its tool
+  schemas in). It refuses a blank request (a blank theme), writes nothing and calls no model.
+- **The submission is a command** (`SubmitCampaignDraftCommand`) that takes the content as
+  `unknown`, because it comes from a model. Its handler refuses a blank request as the brief
+  does, checks the content against the schema, derives what the engine needs (the slug), writes
+  it and appends the audit entry. A submission that fails the check writes nothing and fails with
+  one error, `NoCampaignDraftError`, whose message the owner reads; the zod error is its `cause`.
+- **The internal path composes the two** (`DraftCampaignHandler`): the brief, then
+  `AgentRuntime.generate` with the brief's instructions as its input and the same zod schema as
+  its output, then the submission. `generate` rejects with `StructuredOutputError` when the model
+  replied without a usable output (not JSON, not the content, a refusal); any other rejection is
+  the runtime's own failure. The composing command decides what a generation without usable
+  output means: for a campaign draft it is the same `NoCampaignDraftError`, and the runtime's own
+  failures pass through; for a character suggestion it is a fallback to an unsuggested draft and a
+  note to the player.
+- **Clients expose the query and the command**, never their own checks: the TUI through the
+  facade's `draftCampaign`, which dispatches `DraftCampaignCommand`. MCP tools that dispatch the
+  query and the command for a client's model are not built yet, and their input shape is theirs
+  to choose. Whatever it is, a client's model needs the reason its submission failed to correct
+  it: the tool returns the cause's issues (as `formatParseError(error.cause)` formats them for the
+  tool registry), while the owner keeps the one message.
 
 ---
 

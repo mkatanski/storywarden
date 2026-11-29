@@ -9,3 +9,4 @@ export { AgentRuntime } from './agent-runtime.port';
 export type { AgentSessionSpec, AgentToolAccess, McpStdioServer } from './agent-runtime.port';
 export { AiModule } from './ai.module';
 export type { AiModuleOptions } from './ai.module';
+export { parseStructuredOutput, StructuredOutputError } from './structured-output';

@@ -62,7 +62,9 @@ The repo is therefore in this state:
   - campaign override
   - module locale
   - module default locale
-- draft a local campaign from a theme and promote it into canon
+- draft a local campaign from a theme and promote it into canon. The draft is a brief (the
+  instructions and the draft's JSON Schema) and a submission that checks and promotes it, so a
+  model outside Storywarden can write one too; no MCP tool exposes them yet
 - keep prompt, policy, and locale decisions outside hardcoded TypeScript
 
 ### Character Runtime
