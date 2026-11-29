@@ -122,10 +122,13 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
 - `createLiveSession(options)`: a live session in a context of its own; `close()` closes both.
 - `openStorywarden(options)`: the facade the TUI takes from `TuiModule`, on a context of its own;
   `dispose()` closes it, twice is safe.
-- `openLiveSessionContext({ request, runtime })`: a context with a scripted runtime and a live
-  session opened through `OpenLiveSessionCommand`, for the specs of play's handlers, which dispatch
-  on its buses with its `session`; `storage` reads what they wrote. `request: { gm: 'external' }`
-  opens a session an external GM drives, where tool calls may open implicit turns.
+- `openLiveSessionContext({ request, runtime, dataDir })`: a context with a scripted runtime and a
+  live session opened through `OpenLiveSessionCommand`, for the specs of play's handlers, which
+  dispatch on its buses with its `session`; `storage` reads what they wrote.
+  `request: { gm: 'external' }` opens a session an external GM drives, where tool calls may open
+  implicit turns. `dataDir` (an earlier context's `dataDir`) opens the session again in a new
+  context on the same database, as a process started again does: what the earlier context left in
+  progress is closed then (`close-abandoned-progress.handler.spec.ts`).
   `session-records.ts` reads its events (`sessionEvents`) and queues a pending influence of a turn
   (`queueInfluence`).
 - `createSessionFixture()`: a campaign, a session and a started turn, for the session use cases and
