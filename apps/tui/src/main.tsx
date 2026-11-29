@@ -1,3 +1,4 @@
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { INestApplicationContext } from '@nestjs/common';
@@ -6,7 +7,12 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface';
 import { NestFactory } from '@nestjs/core';
 import { render, type Instance } from 'ink';
-import { StorywardenService, type AppPaths } from '@storywarden/play';
+import {
+  bundledSystemsRoot,
+  StorywardenService,
+  type AppPaths,
+  type UserMachine
+} from '@storywarden/play';
 import { toErrorMessage } from '@storywarden/shared/util';
 import { App } from './app';
 import { createTuiController } from './controller/create-controller';
@@ -26,9 +32,12 @@ const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGHUP', 'SIGINT'];
 // does in the source tree.
 const workspaceRoot = new URL('../../../', import.meta.url);
 
-/** The workspace's system modules, and the MCP server bundle that the TUI's build builds first. */
+/**
+ * The system modules installed with the TUI, and the MCP server bundle that the TUI's build builds
+ * first.
+ */
 const appPaths: AppPaths = {
-  systemsRoot: fileURLToPath(new URL('systems/', workspaceRoot)),
+  systemsRoot: bundledSystemsRoot(import.meta.url),
   mcpServerEntry: fileURLToPath(new URL('apps/mcp-server/dist/main.js', workspaceRoot))
 };
 
@@ -70,8 +79,11 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
     return;
   }
 
+  // The default data directory depends on the machine, which the MCP server reads the same way, so
+  // both open the same database.
+  const machine: UserMachine = { platform: process.platform, homeDir: os.homedir() };
   const app = await NestFactory.createApplicationContext(
-    TuiModule.forRoot(env, appPaths),
+    TuiModule.forRoot(env, appPaths, machine),
     contextOptions()
   );
   // Nest closes the context on these signals, then raises the signal again to end the process;

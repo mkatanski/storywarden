@@ -10,10 +10,7 @@ export type { EnvInput } from './env-input';
  * error that names the variable.
  */
 export function loadConfig(env: EnvInput): AppConfig {
-  const { dataDir, ai } = appConfigSchema.parse({
-    ai: loadAiConfig(env),
-    dataDir: env.CODEX_DM_DATA_DIR?.trim() || '.codex-dm-data'
-  });
+  const { ai } = appConfigSchema.parse({ ai: loadAiConfig(env) });
 
-  return new AppConfig(dataDir, ai);
+  return new AppConfig(ai);
 }

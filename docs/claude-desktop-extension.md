@@ -41,7 +41,7 @@ The facts about Claude Desktop come from three sources: its public docs, a read-
 - refuses to start Node itself as a child process (`process.execPath` or `child_process.fork`), with an error that tells the player to turn the setting off;
 - is forked with Electron's `allowLoadingUnsignedLibraries: true`, which is what lets an unsigned native addon, such as `better-sqlite3`'s prebuild, load into Anthropic's signed helper on macOS.
 
-**The working directory** is `/`: Desktop passes `/` to a system Node, and a macOS app started from Finder runs in `/`, which its utility processes inherit. A relative path such as today's default data folder, `.codex-dm-data`, would resolve under `/`. [SW-121](https://linear.app/indust-software/issue/SW-121/one-user-level-data-directory-and-bundled-system-modules-for-every-app) replaces it with an absolute per-OS folder.
+**The working directory** is `/`: Desktop passes `/` to a system Node, and a macOS app started from Finder runs in `/`, which its utility processes inherit. A relative path such as the old default data folder, `.codex-dm-data`, would resolve under `/`. [SW-121](https://linear.app/indust-software/issue/SW-121/one-user-level-data-directory-and-bundled-system-modules-for-every-app) replaced it with an absolute per-OS folder.
 
 **Logs.** `~/Library/Logs/Claude/mcp.log` records which runtime Desktop chose for each server ("Using built-in Node.js for MCP server: …") and its connections. `~/Library/Logs/Claude/mcp-server-<name>.log` holds each server's own log, including its stderr.
 

@@ -10,8 +10,11 @@ deterministic mechanics, persistent state and auditable tool use. It is written 
 NestJS and Nx, stores its state in SQLite through Drizzle, runs the GM through the Codex SDK or
 directly on the OpenAI API, and serves the GM's deterministic tools from a local MCP server.
 
-The npm package, the MCP server name and the default data folder (`.codex-dm-data`) keep the
-project's earlier name, `codex-dm`.
+The npm package, the MCP server name, the environment variables (`CODEX_DM_*`) and the database
+file (`codex-dm.sqlite`) keep the project's earlier name, `codex-dm`. The per-user data directory
+is already named `Storywarden` (`~/Library/Application Support/Storywarden` on macOS,
+`$XDG_DATA_HOME/Storywarden` on Linux, `%APPDATA%\Storywarden` on Windows); development sets
+`CODEX_DM_DATA_DIR=.codex-dm-data` in `.env`.
 
 ## Current Status
 
@@ -31,6 +34,9 @@ Done:
 - resources, effects, recovery, combat, initiative, time, travel and rest
 - narrative refs, relationships, consequences, threads and narrative influence audit
 - module validation for authors (`npm run module:check`) and the module example harness
+- one user-level data directory that the TUI and the MCP server share, so a campaign can move
+  between them, and the system modules found from each app's bundle in the install's `systems/`
+  (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `dnd5e-basic`, a focused,
   SRD-backed D&D slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
@@ -70,8 +76,7 @@ move towards it:
   runtime keeps its session's conversation history itself. The OpenAI one exists
   (`libs/core/src/ai/adapters/openai/`). Do not add new Codex-specific code.
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
-  one click. Both clients will share one user-level data directory, so a campaign can move between
-  them.
+  one click.
 - **MCP mode is tools only.** It does not rely on MCP prompts, resources or client-specific
   features, so other clients stay possible. The client keeps the chat history and can show tool
   results, so hidden rolls are hidden there only by convention; the TUI keeps them secret.
