@@ -11,7 +11,6 @@ import type { AgentSessionSpec } from '../../agent-runtime.port';
 
 const config: CodexAiConfig = {
   provider: 'codex',
-  auth: { kind: 'subscription' },
   model: 'gpt-6.2-sol',
   reasoningEffort: 'medium'
 };

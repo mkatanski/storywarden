@@ -7,7 +7,6 @@ describe('loadConfig', () => {
 
     expect(config.ai).toEqual({
       provider: 'codex',
-      auth: { kind: 'subscription' },
       model: 'gpt-6.2-sol',
       reasoningEffort: 'medium'
     });
@@ -54,20 +53,37 @@ describe('loadConfig', () => {
     );
   });
 
-  it('accepts OPENAI_API_KEY for the explicit API provider', () => {
+  it('hands the explicit API provider to the OpenAI adapter with OPENAI_API_KEY', () => {
     const config = loadConfig({
       CODEX_DM_PROVIDER: 'openai_api',
       OPENAI_API_KEY: 'test-key'
     });
 
-    expect(config.ai.provider).toBe('codex');
-    expect(config.ai.auth).toEqual({ kind: 'api_key', apiKey: 'test-key' });
+    expect(config.ai).toEqual({
+      provider: 'openai',
+      apiKey: 'test-key',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'medium'
+    });
+  });
+
+  it("checks the reasoning effort against the OpenAI API's levels for the explicit API provider", () => {
+    const env = { CODEX_DM_PROVIDER: 'openai_api', OPENAI_API_KEY: 'test-key' };
+
+    expect(loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'none' }).ai.reasoningEffort).toBe('none');
+    expect(() => loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'persistent' })).toThrow(
+      'OPENAI_REASONING_EFFORT must be one of none, minimal, low, medium, high, xhigh, max; got "persistent"'
+    );
   });
 
   it('ignores OPENAI_API_KEY in subscription mode', () => {
     const config = loadConfig({ OPENAI_API_KEY: 'test-key' });
 
-    expect(config.ai.auth).toEqual({ kind: 'subscription' });
+    expect(config.ai).toEqual({
+      provider: 'codex',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'medium'
+    });
   });
 
   it('reads the data directory independently of the AI provider', () => {

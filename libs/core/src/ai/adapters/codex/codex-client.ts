@@ -7,38 +7,6 @@ type CodexLike = {
 };
 
 type CodexFactory = (options?: CodexOptions) => CodexLike;
-type CodexConfigOverrides = NonNullable<CodexOptions['config']>;
-
-function mergeConfig(
-  base: CodexConfigOverrides | undefined,
-  overrides: CodexConfigOverrides | undefined
-): CodexConfigOverrides | undefined {
-  if (!base) {
-    return overrides;
-  }
-
-  if (!overrides) {
-    return base;
-  }
-
-  return {
-    ...base,
-    ...overrides
-  };
-}
-
-export function buildCodexClientOptions(
-  config: CodexAiConfig,
-  overrides: Partial<CodexOptions> = {}
-): CodexOptions {
-  const base: CodexOptions = config.auth.kind === 'api_key' ? { apiKey: config.auth.apiKey } : {};
-
-  return {
-    ...base,
-    ...overrides,
-    config: mergeConfig(base.config, overrides.config)
-  };
-}
 
 function buildCodexThreadOptions(
   config: CodexAiConfig,
@@ -59,7 +27,8 @@ export function createCodexClient(
 ) {
   const overrides = typeof overridesOrFactory === 'function' ? {} : overridesOrFactory;
   const makeCodex = typeof overridesOrFactory === 'function' ? overridesOrFactory : maybeFactory;
-  const codex = makeCodex(buildCodexClientOptions(config, overrides));
+  // Codex runs on the stored Codex or ChatGPT login, so the client takes only the overrides.
+  const codex = makeCodex(overrides);
 
   return {
     resumeThread(id: string, options: Partial<ThreadOptions> = {}) {
