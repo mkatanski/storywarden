@@ -2,7 +2,7 @@
 
 Storywarden is a local, terminal-first AI game master. One GM voice, run through the Codex SDK, narrates and paces the game, while deterministic local tools own the mechanics: dice, checks, resources, combat, time and narrative state. Every durable change goes through a tool, persists in SQLite and stays auditable, including the rolls the players do not see.
 
-The npm package, the MCP server name (`codex_dm`) and the default data folder (`.codex-dm-data`) still carry the project's earlier name, `codex-dm`, as do the environment variables (`CODEX_DM_*`) and the database file (`codex-dm.sqlite`).
+The npm package and the MCP server name (`codex_dm`) still carry the project's earlier name, `codex-dm`, as do the environment variables (`CODEX_DM_*`) and the database file (`codex-dm.sqlite`). The per-user data folder is already called `Storywarden`.
 
 ## Status
 
@@ -94,11 +94,19 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 - `OPENAI_API_KEY` is only required when `CODEX_DM_PROVIDER=openai_api`
 - `OPENAI_MODEL` defaults to `gpt-6.2-sol`
 - `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`), but each model supports only some of them
-- `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
+- `CODEX_DM_DATA_DIR` names the data directory; without it, the apps use the per-user one (see Local database)
 
 `.env.example` lists them. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
 
 ### Local database
+
+The TUI and the MCP server keep their data in one data directory per user, so a campaign started in one can be played in the other:
+
+- macOS: `~/Library/Application Support/Storywarden`
+- Linux: `$XDG_DATA_HOME/Storywarden`, by default `~/.local/share/Storywarden`
+- Windows: `%APPDATA%\Storywarden`
+
+`CODEX_DM_DATA_DIR` names another folder instead, and a relative path is resolved against the folder the app starts in. `.env.example` sets it to `.codex-dm-data`, so a development checkout keeps its data in the repository. Without that variable, a `.codex-dm-data` folder in the working directory is not picked up: point `CODEX_DM_DATA_DIR` at it, or move its contents into the per-user folder. The MCP server finds the data directory the same way, and the system modules next to its bundle; its `--data-file` and `--systems-root` arguments override them.
 
 Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and the MCP server process the GM's tools run in write to it at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/20261128124509_baseline/migration.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
 

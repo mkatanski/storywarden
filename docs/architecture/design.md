@@ -568,13 +568,14 @@ Root modules:
 - **`PlayModule`** (`libs/play/src/play.module.ts`) is the root of the runtime: the core modules,
   `CqrsModule.forRoot()`, every context module, `GameSystemsModule.forRoot({ systemsRoot })`,
   `ContextPortsModule` and play's own providers. `PlayModule.forRoot` takes the environment, an
-  optional database file, the paths the app resolves (`systemsRoot`, and `mcpServerEntry`, which it
-  provides as `McpServerEntry`), and two replacements only specs pass: `agentRuntime` and
+  optional database file, the user's machine for the default data directory (`machine`), the
+  paths the app resolves (`systemsRoot`, and `mcpServerEntry`, which it provides as
+  `McpServerEntry`), and two replacements only specs pass: `agentRuntime` and
   `characterRulesLookups`. It exports what the MCP server's root module injects: its
   `GameSystemsModule` (so the registry stays the instance the context ports use), `ToolRegistries`,
   `SessionStartup` and `TurnContextFiles`.
-- **Each app** has one root module next to its `main.ts`: `TuiModule.forRoot(env, paths)` imports
-  `PlayModule.forRoot`; `McpServerModule.forSession(args)` imports `PlayModule.forRoot` on the
+- **Each app** has one root module next to its `main.ts`: `TuiModule.forRoot(env, paths, machine)`
+  imports `PlayModule.forRoot`; `McpServerModule.forSession(args)` imports `PlayModule.forRoot` on the
   session's database file (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
   `GameSystemsModule.forRoot` and, because it does not import `PlayModule`, `CqrsModule.forRoot()`
   for the queries it dispatches.
@@ -607,8 +608,18 @@ Bootstrap and shutdown:
   the app handles, and the TUI closes its context on exit and on the forced exit too.
 - **Configuration.** `ConfigModule.forRoot(env)` provides `AppConfig`, a class built by
   `loadConfig(env)` from the environment it is given. Only the TUI's entry passes `process.env`;
-  the MCP server process passes an empty environment (its data file comes from its arguments, and
-  it runs no agent), and specs pass their own.
+  the MCP server process passes an empty environment (its data file comes from its arguments or
+  its entry, and it runs no agent), and specs pass their own.
+- **Data directory.** One data directory per user holds the database and the campaign files, so
+  the TUI and the MCP server open the same database by default. `resolveDataDir(env, machine)` in
+  core's `/config` finds it: the folder `CODEX_DM_DATA_DIR` names, or else `Storywarden` in the
+  platform's data folder (`~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
+  `$XDG_DATA_HOME` or `~/.local/share` elsewhere). It is not part of `AppConfig`, because it also
+  depends on the machine (`UserMachine`: `platform` and `homeDir`), which only an app's entry reads
+  from the process; specs pass their own values. `PlayModule` opens
+  `resolveDatabaseFile(env, machine)` unless it is given a `dataFile`; without the variable and a
+  machine there is no default, and the bootstrap fails. A `.codex-dm-data` folder in the working
+  directory is not picked up; development names it in `.env`.
 
 ### 4.2 Ports are abstract classes
 
@@ -1001,7 +1012,9 @@ The process serves exactly one session. Codex launches it for each live session 
 the campaign, its pin, the session and, during a turn, the turn context file.
 
 - **`main.ts`** parses the arguments with play's `parseMcpServerArgs` and calls `startMcpServer`
-  (`server.ts`). Once the server serves, it calls
+  (`server.ts`). `--data-file` and `--systems-root` are optional: without them the server opens
+  `resolveDatabaseFile(process.env, machine)` and the modules next to its bundle
+  (`bundledSystemsRoot(import.meta.url)`), as every app finds them. Once the server serves, it calls
   `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and closes the context when Codex closes
   stdin. Nest shares one shutdown between a signal and an explicit `close()`, then raises the
   signal again.
@@ -2023,13 +2036,14 @@ no top-level `tests/` folder.
 The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
 
-| Spec                                            | Covers                                                                                                |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `src/golden-session.spec.ts`                    | a session played through the live session and the built MCP server, with the scripted Codex runtime   |
-| `src/mcp-stdio.spec.ts`                         | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                   |
-| `src/shutdown.spec.ts`                          | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT |
-| `src/legacy-database.spec.ts`                   | a turn played on a database the runner before Drizzle migrated, whose rows stay                       |
-| `src/support/mcp-stdio.ts`, `scripted-codex.ts` | the helpers                                                                                           |
+| Spec                                            | Covers                                                                                                           |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `src/golden-session.spec.ts`                    | a session played through the live session and the built MCP server, with the scripted Codex runtime              |
+| `src/mcp-stdio.spec.ts`                         | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                              |
+| `src/shutdown.spec.ts`                          | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT            |
+| `src/default-paths.spec.ts`                     | that the process, without path arguments, opens the database in the data directory and loads the bundled modules |
+| `src/legacy-database.spec.ts`                   | a turn played on a database the runner before Drizzle migrated, whose rows stay                                  |
+| `src/support/mcp-stdio.ts`, `scripted-codex.ts` | the helpers                                                                                                      |
 
 They launch the real MCP server process from the launch config the Codex adapter gets, which is
 what makes them end-to-end; the golden session needs no TUI, so there is no `tui-e2e`. The `e2e`
@@ -2125,9 +2139,10 @@ each item names the spike's section.
   in the metadata. Guards in 4.3.
 - **Paths an app resolves** (1, 5): bundling breaks paths computed from a source file's
   `import.meta.url`, so no library computes one:
-  - the **systems root** is configuration that each app resolves from its own location
-    (`apps/<app>/dist/` and `apps/<app>/src/` both sit three folders below the workspace root) and
-    passes to `PlayModule.forRoot` or `GameSystemsModule.forRoot`; specs take it from
+  - the **systems root** is configuration that each app resolves from its own location with
+    `bundledSystemsRoot(import.meta.url)` from core's `/config` (`apps/<app>/dist/` and
+    `apps/<app>/src/` both sit three folders below the workspace root) and passes to
+    `PlayModule.forRoot` or `GameSystemsModule.forRoot`; specs take it from
     `@storywarden/game-systems/testing`;
   - the **migrations folder** is copied next to each bundle (`dist/migrations/`), so
     `new URL('./migrations/', import.meta.url)` in the migration runner holds both in the bundle

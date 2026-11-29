@@ -226,6 +226,9 @@ the launch config the Codex adapter hands to Codex:
 - `legacy-database.spec.ts`: a turn on a database the runner before Drizzle created.
 - `shutdown.spec.ts`: the process closes its database when stdin closes and on SIGTERM, SIGHUP and
   SIGINT.
+- `default-paths.spec.ts`: started without `--data-file` and `--systems-root`, under a temporary
+  home folder, the process opens the database in the data directory `CODEX_DM_DATA_DIR` names, or
+  else in the per-user one, and loads the pinned module from the systems folder of its install.
 
 Call `releaseStdioResources` (`support/mcp-stdio.ts`) in `afterEach`.
 

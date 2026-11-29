@@ -76,8 +76,10 @@ references, inferred targets) are in the `nx` skill.
    `tools/build/app-bundle.ts`.
 2. A root module next to `src/main.ts`, `<app>.module.ts`, that imports what the app runs
    (`PlayModule.forRoot(...)` for the runtime), and a spec that creates its application context.
-3. `main.ts` resolves the paths the app needs from its own location (never `process.cwd()`),
-   creates the context, and closes it on exit and on the signals it should honour
+3. `main.ts` resolves the paths the app needs from its own location (never `process.cwd()`):
+   the system modules with `bundledSystemsRoot(import.meta.url)` and the data directory with
+   `resolveDataDir` or `resolveDatabaseFile` from `@storywarden/core/config` (or play's
+   `machine` option), so every app opens the same database. It creates the context, and closes it on exit and on the signals it should honour
    (`enableShutdownHooks`).
 4. A constraint for `scope:<app>` in `eslint.config.mjs` that lists only what the app needs (the
    TUI imports play and shared, module-check game-systems and the kernels, the MCP server any
