@@ -125,7 +125,7 @@ describe('CombatModule', () => {
         activeCombatantId: 'pc_1'
       })
     );
-    const removed = combatantRemover.removeSubjectCombatants('enc_1', {
+    const removed = combatantRemover.removeSubjectCombatants(session, 'enc_1', {
       kind: 'encounter_entity',
       id: 'wolf_1'
     });

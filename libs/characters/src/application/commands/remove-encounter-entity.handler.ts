@@ -42,6 +42,7 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
       }
 
       const removedCombatantIds = this.combatants.removeSubjectCombatants(
+        session,
         loaded.encounterId,
         loaded.subject
       );

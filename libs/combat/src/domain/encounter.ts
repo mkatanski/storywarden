@@ -1,4 +1,4 @@
-import { Entity } from '@storywarden/shared/domain';
+import { Entity, type RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { Combatant } from './combatant';
 import { DuplicateCombatantError } from './duplicate-combatant.error';
 import { EncounterCombatantNotFoundError } from './encounter-combatant-not-found.error';
@@ -51,6 +51,13 @@ export class Encounter extends Entity {
 
   combatant(combatantId: string): Combatant | undefined {
     return this.roster.get(combatantId);
+  }
+
+  /** The combatants that stand for the subject, removed and defeated ones included. */
+  combatantsOf(subject: RuntimeSubjectRef): Combatant[] {
+    return this.combatants.filter(
+      (combatant) => combatant.subject.kind === subject.kind && combatant.subject.id === subject.id
+    );
   }
 
   /** The combatant `combatantId`, when it is in the roster and still takes part. */

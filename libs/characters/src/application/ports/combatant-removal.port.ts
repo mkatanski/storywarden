@@ -1,4 +1,4 @@
-import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
 
 /**
  * Removes a subject's combatants from an encounter, for an encounter entity that leaves it.
@@ -6,6 +6,13 @@ import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
  * combat's `CombatantRemover` implements it.
  */
 export abstract class CombatantRemoval {
-  /** Removes the subject's combatants from the encounter and returns their ids. */
-  abstract removeSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[];
+  /**
+   * Removes the subject's combatants from the encounter of the call's session, as a change of the
+   * turn in progress, and returns their ids. It writes inside the caller's transaction.
+   */
+  abstract removeSubjectCombatants(
+    session: SessionContext,
+    encounterId: string,
+    subject: RuntimeSubjectRef
+  ): string[];
 }

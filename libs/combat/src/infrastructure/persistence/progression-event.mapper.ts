@@ -8,6 +8,7 @@ import { CombatTurnEndedEvent } from '../../domain/events/combat-turn-ended.even
 import { CombatTurnStartedEvent } from '../../domain/events/combat-turn-started.event';
 import { CombatantAddedEvent } from '../../domain/events/combatant-added.event';
 import { CombatantRemovedEvent } from '../../domain/events/combatant-removed.event';
+import { CombatantsDetachedEvent } from '../../domain/events/combatants-detached.event';
 import { InitiativeOrderSetEvent } from '../../domain/events/initiative-order-set.event';
 import { RestCompletedEvent } from '../../domain/events/rest-completed.event';
 import { RestInterruptedEvent } from '../../domain/events/rest-interrupted.event';
@@ -32,6 +33,7 @@ export type ProgressionEvent =
   | CombatEndedEvent
   | CombatantAddedEvent
   | CombatantRemovedEvent
+  | CombatantsDetachedEvent
   | InitiativeOrderSetEvent
   | RoundAdvancedEvent
   | CombatTurnStartedEvent
@@ -57,6 +59,13 @@ const eventOfRecord: EventOfRecord = {
     new CombatantAddedEvent(record.sessionId, record.scopeId, record.payload),
   combatant_removed: (record) =>
     new CombatantRemovedEvent(record.sessionId, record.scopeId, record.payload.combatantId),
+  combatants_detached: ({ sessionId, scopeId, payload }) =>
+    new CombatantsDetachedEvent(
+      sessionId,
+      scopeId,
+      payload.combatantIds,
+      payload.activeCombatantCleared
+    ),
   initiative_order_set: (record) =>
     new InitiativeOrderSetEvent(record.sessionId, record.scopeId, record.payload.order),
   round_advanced: ({ sessionId, scopeId, payload }) =>
@@ -124,6 +133,16 @@ function encounterScopedDraft(event: IEvent): ProgressionRecordDraft | undefined
       scopeId: encounterId,
       kind: 'combatant_removed',
       payload: { combatantId }
+    };
+  }
+
+  if (event instanceof CombatantsDetachedEvent) {
+    const { encounterId, combatantIds, activeCombatantCleared } = event;
+    return {
+      scopeType: 'encounter',
+      scopeId: encounterId,
+      kind: 'combatants_detached',
+      payload: { combatantIds: [...combatantIds], activeCombatantCleared }
     };
   }
 

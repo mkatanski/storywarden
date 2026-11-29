@@ -8,6 +8,7 @@ import { CombatStartedEvent } from '../../../domain/events/combat-started.event'
 import { CombatTurnStartedEvent } from '../../../domain/events/combat-turn-started.event';
 import { CombatantAddedEvent } from '../../../domain/events/combatant-added.event';
 import { CombatantRemovedEvent } from '../../../domain/events/combatant-removed.event';
+import { CombatantsDetachedEvent } from '../../../domain/events/combatants-detached.event';
 import { InitiativeOrderSetEvent } from '../../../domain/events/initiative-order-set.event';
 import { RestCompletedEvent } from '../../../domain/events/rest-completed.event';
 import { RestInterruptedEvent } from '../../../domain/events/rest-interrupted.event';
@@ -46,11 +47,12 @@ class EncounterKeys {
 
 /**
  * The rows of the projected state that a batch of new events changes: only those, so a roster
- * change touches only the combatants it changes, and the rows that characters' removal of an
- * encounter entity deleted stay deleted.
+ * change touches only the combatants it changes. A detachment is the exception: it rewrites its
+ * encounter's whole roster, which deletes the detached combatants' rows with their action slots.
  */
 class ReadModelChanges {
   readonly encounters = new Set<string>();
+  readonly rosters = new Set<string>();
   readonly combatants = new EncounterKeys();
   readonly slots = new EncounterKeys();
   readonly counters = new EncounterKeys();
@@ -77,6 +79,9 @@ class ReadModelChanges {
       this.encounters.add(event.encounterId);
       this.combatants.add(event.encounterId, event.combatantId);
       this.slots.add(event.encounterId, event.combatantId);
+    } else if (event instanceof CombatantsDetachedEvent) {
+      this.encounters.add(event.encounterId);
+      this.rosters.add(event.encounterId);
     } else if (event instanceof InitiativeOrderSetEvent) {
       // A new order places every combatant of the roster, ranked or not.
       this.encounters.add(event.encounterId);
@@ -118,6 +123,13 @@ export function writeReadModelChanges(
     const encounter = session.encounter(encounterId);
     if (encounter) {
       state.upsertEncounter(encounterRow(session, encounter));
+    }
+  }
+
+  for (const encounterId of changes.rosters) {
+    const encounter = session.encounter(encounterId);
+    if (encounter) {
+      state.replaceCombatants(encounterId, encounter.combatants.map(combatantRow));
     }
   }
 
