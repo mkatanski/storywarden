@@ -1,5 +1,11 @@
 import type { GmLifecycleContext, GmRunContext } from './gm.types';
 
+/** What the standing instructions are built from: the play mode, the prompts and the policy. */
+export type GmStandingContext = Pick<
+  GmRunContext,
+  'playMode' | 'promptBundle' | 'enginePolicy' | 'policySummary'
+>;
+
 /**
  * The GM's standing rules. They name no AI provider: what only a coding agent with a workspace
  * needs to hear lives in that runtime's adapter.
@@ -45,7 +51,7 @@ ${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySect
  * The standing instructions of a turn: the contract, the play mode, the campaign's and the module's
  * contract, narration and rulings fragments, the engine policy and the policy summary.
  */
-export function buildGmTurnInstructions(context: GmRunContext) {
+export function buildGmTurnInstructions(context: GmStandingContext) {
   const sections = promptAndPolicySections(context, gmPrompts(context));
 
   return `

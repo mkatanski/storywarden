@@ -43,6 +43,14 @@ export type GmContextSections = {
 };
 
 /**
+ * The player's inputs and the GM's responses among the session's latest events, oldest first, as
+ * every GM context and the session brief show them.
+ */
+export function readRecentDialogue(eventLog: EventLogRepository, sessionId: string): string[] {
+  return listRecentDialogue(eventLog, sessionId, DIALOGUE_EVENT_LIMIT);
+}
+
+/**
  * Reads the sections of a GM context for `session`: the campaign's runtime resources first, so a
  * module or policy file that fails to load fails the context, then its play mode, the scene, the
  * party, the combat state and the narrative state around them, then the checkpoint labels and the
@@ -76,6 +84,6 @@ export async function readGmContextSections(
     cadence,
     narrative,
     checkpointLabels: listCheckpointLabels(eventLog, sessionId, CHECKPOINT_LABEL_EVENT_LIMIT),
-    dialogue: listRecentDialogue(eventLog, sessionId, DIALOGUE_EVENT_LIMIT)
+    dialogue: readRecentDialogue(eventLog, sessionId)
   };
 }
