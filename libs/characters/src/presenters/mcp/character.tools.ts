@@ -49,7 +49,8 @@ export class CharacterTools {
     name: 'list_characters',
     description: 'List character summaries for the active campaign.',
     input: listCharactersInput,
-    output: listCharactersOutput
+    output: listCharactersOutput,
+    readOnly: true
   })
   async listCharacters(
     _input: z.output<typeof listCharactersInput>,

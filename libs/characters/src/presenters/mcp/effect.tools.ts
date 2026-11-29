@@ -186,7 +186,8 @@ export class EffectTools {
     name: 'evaluate_effect_expiry',
     description: 'Evaluate which active effects should expire for a progression context.',
     input: evaluateEffectExpiryInput,
-    output: evaluateEffectExpiryOutput
+    output: evaluateEffectExpiryOutput,
+    readOnly: true
   })
   evaluateEffectExpiry(
     { characterId, context }: z.output<typeof evaluateEffectExpiryInput>,

@@ -64,7 +64,8 @@ export class OwnedItemTools {
     name: 'list_owned_items',
     description: 'List canonical owned item instances for one runtime subject.',
     input: listOwnedItemsInput,
-    output: listOwnedItemsOutput
+    output: listOwnedItemsOutput,
+    readOnly: true
   })
   async listOwnedItems(
     { owner }: z.output<typeof listOwnedItemsInput>,

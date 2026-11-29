@@ -59,7 +59,8 @@ export class PowerTools {
     name: 'list_power_state',
     description: 'List granted and prepared power state for one runtime subject.',
     input: listPowerStateInput,
-    output: listPowerStateOutput
+    output: listPowerStateOutput,
+    readOnly: true
   })
   listPowerState(
     { owner }: z.output<typeof listPowerStateInput>,

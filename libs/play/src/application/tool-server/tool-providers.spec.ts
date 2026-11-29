@@ -77,6 +77,30 @@ const registrationOrder = [
   'resolve_contest'
 ];
 
+/**
+ * The read-only tools, in registration order: they change no state, so an external GM's call of
+ * one outside a turn opens no implicit turn, and MCP clients see `readOnlyHint`. Every other tool
+ * writes. `tool-providers.turn-events.spec.ts` calls each of them and checks that it changes
+ * nothing but the event log, where only `lookup_rules` logs.
+ */
+const readOnlyTools = [
+  'roll_dice',
+  'lookup_rules',
+  'get_compendium_entry',
+  'search_compendium',
+  'get_related_compendium',
+  'build_play_rules_bundle',
+  'list_characters',
+  'get_scene_state',
+  'load_checkpoint',
+  'list_owned_items',
+  'list_power_state',
+  'get_character_runtime_state',
+  'evaluate_effect_expiry',
+  'list_narrative_state',
+  'get_cadence_state'
+];
+
 afterAll(closeSessionFixtures);
 
 function fixtureFor(name: string) {
@@ -100,6 +124,12 @@ describe('tool table contract', () => {
       registrationOrder.filter((name) => name !== 'record_narrative_influence')
     );
     expect(toolTableWithoutTurnContext).toHaveLength(56);
+  });
+
+  it('marks exactly the pinned tools read-only', () => {
+    expect(toolTable.filter((tool) => tool.readOnly).map((tool) => tool.name)).toEqual(
+      readOnlyTools
+    );
   });
 
   it('has unique tool names', () => {

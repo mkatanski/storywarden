@@ -248,7 +248,7 @@ What was verified without Claude Desktop:
 - The built-in Node is 24 while the repo moves on with Node 26. A Node-26-only API in code the server runs would break the extension only at run time, which is why CI runs the end-to-end specs on Node 24.15.0.
 - `node:sqlite` is a release candidate, not stable, in Node 24 and 26.
 - Hidden rolls are visible to a player who unfolds the tool call.
-- Desktop may ask the player to approve each of the 56 tools on first use, which would interrupt play. The MCP tool annotations (`readOnlyHint`, `destructiveHint`) may change that; the owner's check records the behaviour.
+- Desktop may ask the player to approve each of the 56 tools on first use, which would interrupt play. Since SW-139 the server lists its 15 read-only tools with the MCP annotation `readOnlyHint: true`: `roll_dice`, `lookup_rules`, `get_compendium_entry`, `search_compendium`, `get_related_compendium`, `build_play_rules_bundle`, `list_characters`, `get_scene_state`, `load_checkpoint`, `list_owned_items`, `list_power_state`, `get_character_runtime_state`, `evaluate_effect_expiry`, `list_narrative_state` and `get_cadence_state`. The other 41 tools write and carry no annotations, so the defaults stand (`readOnlyHint: false`); `destructiveHint` is not set on any tool. Whether Desktop skips its prompt for the read-only tools is what the owner's check records (step 6).
 - A Team or Enterprise organisation can turn extensions off.
 - Desktop stops the server without letting it close the database.
 
@@ -257,26 +257,26 @@ What was verified without Claude Desktop:
 - Nothing ran inside Claude Desktop: no install, no chat, no look at how tool calls show. The owner's check below covers it.
 - Windows, and Intel Macs.
 - How Desktop handles `instructions`, `tools/list_changed` and long results comes from public reports and from the app's code, not from a run.
-- Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; today's server sets none.
+- Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; today's server sets no content annotations (its only tool annotation is `readOnlyHint`).
 
 ## Owner's Check in Claude Desktop
 
 Agents cannot click through Claude Desktop, so the owner runs this check on macOS (SW-122, "Decided"). Its result belongs to SW-122, or to SW-127 if it is still open when SW-122 closes.
 
-The file: `/private/tmp/claude-502/-Users-michalkatanski-projects-mkatanski-ttrpg/09fa058b-0a69-4247-852c-06f1d947029c/scratchpad/sw-122-extension/storywarden-spike.mcpb` (9.2 MB, unsigned), in the spike session's scratchpad. A reboot can clear the scratchpad, so copy the file to `~/Downloads/` first, or build it again with the steps above.
+The file: `/private/tmp/claude-502/-Users-michalkatanski-projects-mkatanski-ttrpg/09fa058b-0a69-4247-852c-06f1d947029c/scratchpad/sw-122-extension/storywarden-spike.mcpb` (9.2 MB, unsigned), in the spike session's scratchpad. A reboot can clear the scratchpad, so copy the file to `~/Downloads/` first, or build it again with the steps above. That file predates SW-139 and lists no tool annotations, so for the permission comparison in step 6 build it again from a commit that includes SW-139.
 
 1. Open Claude Desktop, signed in. In Settings > Extensions > Advanced settings, note whether "Use built-in Node.js for MCP" is on (the default) and which Node versions the page shows; the built-in one should be 24.22.x.
 2. Double-click `storywarden-spike.mcpb`, or drag it onto Settings > Extensions. The preview should show "Storywarden (SW-122 spike)" 0.0.1 by Storywarden. Note any warning about the unsigned bundle. Install and confirm; there are no settings to fill in.
 3. In Settings > Extensions the extension is listed and enabled, with no error.
 4. In Terminal, `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` should show "Using UtilityProcess for extension …" and "Using built-in Node.js for MCP server: …" (or "Using system Node.js …" with the setting off), and no error. `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log; it should contain `codex-dm MCP server running on stdio` and no stack trace.
 5. In a new chat, open the "+" menu, then Connectors: the extension is there, with 56 tools (`roll_dice`, `lookup_rules`, …).
-6. Ask: "Use the Storywarden roll_dice tool with notation 1d20 and seed 7, then tell me the total." The total is 13. Note whether Desktop asks for permission first (and whether "Always allow" covers later calls), whether the call shows folded or open, and whether, unfolded, it shows the arguments and the raw result `{"notation":"1d20","rolls":[13],"modifier":0,"total":13}`. A player would see a hidden roll the same way. Take a screenshot.
+6. Ask: "Use the Storywarden roll_dice tool with notation 1d20 and seed 7, then tell me the total." The total is 13. Note whether Desktop asks for permission first (and whether "Always allow" covers later calls), whether the call shows folded or open, and whether, unfolded, it shows the arguments and the raw result `{"notation":"1d20","rolls":[13],"modifier":0,"total":13}`. A player would see a hidden roll the same way. Take a screenshot. Then ask: "Use the Storywarden save_checkpoint tool with the label camp." It answers with a checkpoint id. `roll_dice` is read-only and carries `readOnlyHint: true`; `save_checkpoint` writes and carries no annotation. Note whether Desktop asks for permission before each, which shows whether the hint changes the prompt.
 7. Ask: "Call get_scene_state." The scene is "At Camp".
 8. Ask: "Call search_compendium with kind spell and tell me how many spells came back." The answer is 23, from a 24,761-character result. Note whether Desktop shows the result whole, cuts it, or stores it elsewhere.
 9. Quit Claude Desktop fully and open it again: the extension starts again, and `mcp.log` shows a new start.
 10. Optional: turn "Use built-in Node.js for MCP" off and repeat steps 3 to 6. Desktop should log "Using system Node.js 26.x" and the server should start the same way. Turn the setting back on afterwards.
 11. Uninstall the extension in Settings > Extensions. That deletes its folder, the seeded database with it.
-12. Report each step as passed or failed, the Node versions from step 1, the permission behaviour and the screenshot from step 6, and what step 8 showed. If the server did not start, attach the Storywarden lines of `mcp.log` and the server's own log.
+12. Report each step as passed or failed, the Node versions from step 1, the permission behaviour for both calls and the screenshot from step 6, and what step 8 showed. If the server did not start, attach the Storywarden lines of `mcp.log` and the server's own log.
 
 ## Sources
 

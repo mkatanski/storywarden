@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BegunTurn, ImplicitTurn } from './active-turn';
 import type { LifecycleStep } from './lifecycle-step';
+import { SessionEndedError } from './session-ended.error';
 import { assertSessionOpen, implicitTurnToEnd, stepToEnd } from './session-progress';
 
 const begun: BegunTurn = {
@@ -65,5 +66,8 @@ describe('assertSessionOpen', () => {
     expect(() => {
       assertSessionOpen('closed', 'session-1');
     }).toThrow('Session session-1 has ended');
+    expect(() => {
+      assertSessionOpen('closed', 'session-1');
+    }).toThrow(SessionEndedError);
   });
 });

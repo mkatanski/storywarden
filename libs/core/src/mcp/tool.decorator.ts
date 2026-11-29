@@ -19,6 +19,13 @@ export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject> = {
    * built. Defaults to always available.
    */
   isAvailable?: (options: ToolRegistryOptions) => boolean;
+  /**
+   * Whether the tool changes nothing: it reads state, or computes its answer from its input alone.
+   * It may log that it was called, as `lookup_rules` logs `rules_lookup`, but it changes no other
+   * row and no file. Defaults to false, so a tool that does not say so counts as one that writes.
+   * An external GM's read-only call opens no implicit turn, and MCP clients see `readOnlyHint`.
+   */
+  readOnly?: boolean;
 };
 
 /**
@@ -90,6 +97,7 @@ export function Tool<I extends z.ZodObject, O extends z.ZodObject>(options: Tool
         description: options.description,
         input: options.input,
         output: options.output,
+        readOnly: options.readOnly ?? false,
         isAvailable: (registryOptions) => options.isAvailable?.(registryOptions) ?? true,
         invoke: (rawInput, session) =>
           invokeTool(options, rawInput, (input) => method.call(instance, input, session))

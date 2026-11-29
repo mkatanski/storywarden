@@ -77,7 +77,8 @@ export class SceneTools {
     name: 'get_scene_state',
     description: 'Load the current persisted scene state.',
     input: getSceneStateInput,
-    output: sceneStateSchema
+    output: sceneStateSchema,
+    readOnly: true
   })
   getSceneState(
     _input: z.output<typeof getSceneStateInput>,
@@ -120,7 +121,8 @@ export class SceneTools {
     name: 'load_checkpoint',
     description: 'Load a previously saved checkpoint by identifier.',
     input: loadCheckpointInput,
-    output: loadCheckpointOutput
+    output: loadCheckpointOutput,
+    readOnly: true
   })
   async loadCheckpoint(
     { checkpointId }: z.output<typeof loadCheckpointInput>,
