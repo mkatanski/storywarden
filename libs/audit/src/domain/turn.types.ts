@@ -21,3 +21,9 @@ export type TurnRecord = z.infer<typeof turnRecordSchema>;
 export type StartedTurn = Pick<TurnRecord, 'id' | 'sessionId' | 'sequence' | 'policyVersionId'> & {
   status: 'in_progress';
 };
+
+/**
+ * A turn abandoned while in progress: its id, and the GM response it recorded before its process
+ * stopped, if it got that far.
+ */
+export type AbandonedTurn = Pick<TurnRecord, 'id' | 'gmResponseEventId'>;

@@ -27,6 +27,7 @@ import { SessionStartup } from '../live-session/session-startup';
 import { campaignContextOf, sessionContextOf } from '../play-contexts';
 import { GetRuntimeResourcesQuery } from '../queries/get-runtime-resources.query';
 import { ToolRegistries } from '../tool-server/tool-registries';
+import { CloseAbandonedProgressCommand } from './close-abandoned-progress.command';
 import {
   OpenLiveSessionCommand,
   type OpenedLiveSession,
@@ -37,9 +38,10 @@ import {
  * Opens a live session, in this order: checks the campaign and session ids as path segments,
  * ensures the campaign (a new one is pinned to the default module and gets its default policy
  * file; an existing one keeps its pin and its policy files), loads its runtime resources and checks
- * that the rules lookups serve its module, ensures the session, drains the pending influences, runs
- * the startup step, and opens the internal GM on the context's agent runtime with the session's
- * tools in process. A session an external GM drives gets no internal GM; its runtime holds only its
+ * that the rules lookups serve its module, ensures the session, closes what earlier processes left
+ * in progress in it (once per application context), drains the pending influences, runs the
+ * startup step, and opens the internal GM on the context's agent runtime with the session's tools
+ * in process. A session an external GM drives gets no internal GM; its runtime holds only its
  * turn in progress. Each write is a command of its own, in that command's transaction: opening a
  * session adds none around them.
  */
@@ -78,6 +80,7 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
       new EnsureSessionCommand(campaign, sessionId, request.sessionTitle ?? DEFAULT_SESSION_TITLE)
     );
     const { title } = await this.queryBus.execute(new GetSessionQuery(sessionId));
+    await this.commandBus.execute(new CloseAbandonedProgressCommand(session));
     await this.commandBus.execute(new DrainNarrativeInfluencesCommand(session));
     await this.startup.run(session);
 

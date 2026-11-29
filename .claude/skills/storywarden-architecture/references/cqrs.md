@@ -347,6 +347,16 @@ turn to its last write (a read-only call outside a turn opens no turn, but still
 set the turn or the step outside a turn change, and never queue a turn change from inside one:
 both would wait forever.
 
+What a process leaves in progress when it stops stays in the database: a turn `in_progress`, a
+`session_opening_started` or `session_wrap_up_started` with no end. `OpenLiveSessionCommand`
+dispatches `CloseAbandonedProgressCommand`, which closes them at a session's first open in the
+application context (`LiveSessionRuntimes.closeAbandonedProgressOnce`): audit's
+`AbandonTurnsInProgressCommand` fails each turn and logs `turn_abandoned` in it, the turns without
+a GM response discard their pending influences, and play logs `session_opening_abandoned` or
+`session_wrap_up_abandoned` for a step the log leaves begun, which keeps the session open. A later
+open in the same context closes nothing, so it never ends what a live session of that context has
+in progress (design doc 7.6).
+
 The campaign studio's brief and submission, `GetCampaignDraftBriefQuery` and
 `SubmitCampaignDraftCommand`, are play's too; `DraftCampaignCommand` composes them with the draft
 agent (next section).

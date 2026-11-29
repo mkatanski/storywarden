@@ -459,6 +459,55 @@ describe('createLiveSession', () => {
     ]);
   });
 
+  it('shows a turn the GM was still running when its process stopped as abandoned in getAudit and explainTurn', async () => {
+    const dataDir = await createTempDir();
+    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+    const stalled = createScriptedAgentRuntime();
+    let markRunning: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => {
+      markRunning = resolve;
+    });
+    stalled.queueRuns(() => {
+      markRunning();
+      // The process stops while the GM runs, so the run never answers.
+      return new Promise<string>(() => undefined);
+    });
+    const stopped = await createLiveSession(env, {
+      ...testAppPaths,
+      agentRuntime: stalled.runtime
+    });
+    void stopped.runGmTurn('I open the vault.');
+    await running;
+
+    // The TUI starts again, and its new process opens the session.
+    const restarted = await createLiveSession(env, {
+      ...testAppPaths,
+      agentRuntime: createEchoGm().runtime
+    });
+    const abandoned = expect.objectContaining({
+      kind: 'turn_abandoned',
+      payload: {
+        sequence: 1,
+        message: expect.stringContaining('stopped before the turn was completed')
+      },
+      visibility: 'owner_audit'
+    });
+
+    await expect(restarted.getAudit()).resolves.toEqual([abandoned]);
+    await expect(restarted.explainTurn('latest')).resolves.toEqual({
+      turnId: expect.any(String),
+      sequence: 1,
+      policyVersionId: 1,
+      currentActivePolicyVersion: 1,
+      playerInputEventId: expect.any(Number),
+      gmResponseEventId: null,
+      audit: [abandoned]
+    });
+    await expect(restarted.runGmTurn('I open the vault again.')).resolves.toEqual({
+      text: 'Narrated: I open the vault again.'
+    });
+  });
+
   it('lists a hidden check the GM rolled during the turn in the turn explanation', async () => {
     const dataDir = await createTempDir();
     let hiddenCheck: unknown;

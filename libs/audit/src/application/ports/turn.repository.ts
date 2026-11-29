@@ -32,4 +32,6 @@ export abstract class TurnRepository {
   abstract fail(input: string | FailTurnInput): void;
   abstract get(id: string): TurnRecord | null;
   abstract getLatestForSession(sessionId: string): TurnRecord | null;
+  /** The session's turns still in progress, in the order they started. */
+  abstract listInProgress(sessionId: string): TurnRecord[];
 }

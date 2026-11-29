@@ -111,7 +111,9 @@ slash syntax, and the root module of the runtime.
   with its `CampaignOnboarding` and `SessionHandle` handles; every operation dispatches a
   command or query of play or another context.
 - `application/commands/` and `queries/`: play's own flows across the contexts.
-  `OpenLiveSessionCommand` (`gm: 'external'` opens a session without an internal GM); the GM's
+  `OpenLiveSessionCommand` (`gm: 'external'` opens a session without an internal GM), which
+  dispatches `CloseAbandonedProgressCommand` (the turns and the begun step an earlier process
+  left in progress, closed at a session's first open in the context); the GM's
   operations (design doc 7.6) `BeginGmTurnCommand`, `CompleteGmTurnCommand`,
   `FailGmTurnCommand`, `OpenImplicitTurnCommand` (an implicit turn for an external GM's call
   of a tool that writes), `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`,
@@ -126,12 +128,14 @@ slash syntax, and the root module of the runtime.
   them with the draft agent.
 - `domain/`: the rules of what a live session has in progress (`session-progress.ts`): its turn
   (`active-turn.ts`: a begun or an implicit turn) and the begun step of its opening or wrap-up
-  (`lifecycle-step.ts`), with `GmTurnError`, `LifecycleStepError` and `SessionEndedError`.
+  (`lifecycle-step.ts`), with `GmTurnError`, `LifecycleStepError` and `SessionEndedError`; and
+  `abandoned-step.ts`, the log entries of each step and when the log leaves one begun.
 - `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
 - `application/live-session/`: `LiveSessions` (dispatches `OpenLiveSessionCommand`, then builds
   the handle with `SessionHandles`), `LiveSessionRuntimes` (the in-memory part of each live
   session, its internal GM if it has one, its turn in progress, its begun step and the queue of
-  its turn changes, keyed by the exact session value its commands carry), `TurnChanges` (runs
+  its turn changes, keyed by the exact session value its commands carry, and which sessions have
+  closed what earlier processes left in progress), `TurnChanges` (runs
   each change of what a session has in progress as one queued turn change), `SessionStartup`
   (indexes the pinned rules pack, then repairs and reconciles the session's characters). `gm/` is
   the GM agent: contract and instructions, the GM brief (`gm-brief.ts`, one builder for every GM),
@@ -299,7 +303,8 @@ the packet projection for the GM, and narrative influences; the narrative tools.
 `libs/audit/` (`scope:audit`): the event log, turns, turn explanations and the owner audit.
 
 - `StartTurnCommand`, `RecordGmResponseCommand`, `CompleteTurnCommand` and `FailTurnCommand`
-  (play's GM turn); `GetOwnerAuditQuery` and `GetTurnExplanationQuery` (`/audit`,
+  (play's GM turn); `AbandonTurnsInProgressCommand` (play's open of a session: each turn a stopped
+  process left in progress fails and logs `turn_abandoned` in itself); `GetOwnerAuditQuery` and `GetTurnExplanationQuery` (`/audit`,
   `/explain-turn`), which list one owner audit (`ownerAuditOf`), of the session and of one turn:
   the structured explanations and the hidden events no explanation covers.
 - `AuditModule` binds `EventLogRepository`, `TurnRepository` and `ExplanationRepository`,

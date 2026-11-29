@@ -64,6 +64,15 @@ The repo is therefore in this state:
   external GM drives, a tool that writes, called outside any turn, opens an
   implicit turn, so every change still carries a turn, and a read-only tool
   opens none. No MCP tool exposes these operations yet
+- close what a stopped process left in progress when a session opens again,
+  with the internal GM or an external one: a turn still in progress is marked
+  failed and logs `turn_abandoned` for `/audit` and `/explain-turn`, its
+  pending influences are discarded unless it recorded its response, and a
+  begun opening or wrap-up gets a `session_opening_abandoned` or
+  `session_wrap_up_abandoned` entry, which leaves the session open. Only the
+  session's first open in a process closes anything, so opening it again in
+  the same process never ends what is in progress there; two processes that
+  play one session at once are not supported
 
 ### Campaign And Prompting
 

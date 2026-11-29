@@ -293,7 +293,8 @@ The contexts, in the order of the dependency chain (1.4), then the libraries tha
 contexts, then the apps. Each context's commands, queries and aggregates are in 7.7.
 
 - **`audit`**: the event log, turns, turn explanations and the owner audit. A turn starts, records
-  the GM's response, completes and fails through its commands; its queries answer `/audit` and
+  the GM's response, completes and fails through its commands, and the turns a stopped process
+  left in progress are abandoned through one too (7.6); its queries answer `/audit` and
   `/explain-turn`, which list the same owner audit, of a session and of one turn: the structured
   explanations and the hidden events no explanation covers. Its event log and explanation ports are
   shared: other contexts write them inside their own transactions (2.2, 7.5).
@@ -1470,14 +1471,16 @@ bus. The rules:
   context appends to it directly, and so do play's handlers (`player_input` and `gm_response` in
   the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`). Play
   reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
-  and for whether a session's opening completed (`GetOpeningKindQuery`). A command dispatched to
+  for whether a session's opening completed (`GetOpeningKindQuery`), and for a step an earlier
+  process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
   audit could not share the caller's transaction, so the event log is a shared port, not a
   command.
 - **Every append states its visibility and its turn.** `append` takes `{ visibility, turn }` as
   one required options object, so a new handler cannot forget the turn: it passes
   `session.turn`, which holds the turn in progress if there is one. Only an event that by its
   nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which run
-  outside any GM turn, and the owner's policy changes and campaign drafts, made between turns. In
+  outside any GM turn, with the entries that close one an earlier process left begun, and the
+  owner's policy changes and campaign drafts, made between turns. In
   a session an external GM drives, a call of a tool that writes outside any turn opens an implicit
   turn first, so no event of such a tool lacks one. A read-only tool opens none (7.6): the one
   entry a read-only tool logs, `rules_lookup`, records a read and changes nothing, so outside a
@@ -1592,7 +1595,8 @@ session value's `turn` reads the turn. Play's domain holds the rules, with the e
 - a begun wrap-up always ends its session: a turn cannot begin while it is begun, and both its
   record and its failure end the session. A way back, for an external GM whose player is not done
   yet, would be a command of its own that ends the step and keeps the session, not a change to the
-  failure;
+  failure. The one exception is a wrap-up an earlier process left begun: opening the session again
+  closes it with `session_wrap_up_abandoned`, and the session stays open (below);
 - completing needs a begun turn, because the narration answers the player's input
   (`No turn was begun with the player's input: begin a turn first`);
 - failing needs a turn in progress, begun or implicit (`No turn is in progress`), and only the
@@ -1664,8 +1668,51 @@ A read-only tool (6.1) opens none:
   come from `ToolRegistries` directly, so it never opens one. Its opening and wrap-up runs have no
   turn: a combat change there is refused, as before.
 
-A turn still in progress when the process stops stays `in_progress` in the database, as a TUI
-turn does when the process dies mid-turn.
+**What an earlier process left in progress.** What a live session has in progress lives in
+memory, so a process that stops mid-turn (the player closes Claude Desktop, the TUI dies, the
+client's model never completes the turn) leaves the turn `in_progress` in the database, and a step
+it began leaves its `session_opening_started` or `session_wrap_up_started` without a record or a
+failure. Opening the session closes them: `OpenLiveSessionCommand`, for the internal GM and for an
+external one alike, dispatches play's `CloseAbandonedProgressCommand` after it ensures the session
+and before it drains the pending influences.
+
+- **Turns.** Audit's `AbandonTurnsInProgressCommand` abandons every turn of the session still in
+  progress, in one transaction: each is marked `failed`, linking the `player_input` it logged if it
+  was begun, and logs `turn_abandoned`, `{ sequence, message }`, in itself with visibility
+  `owner_audit`.
+  `/audit` lists that entry, and `/explain-turn` of the turn lists it in its audit, next to the
+  turn's hidden events. A turn that recorded no GM response then discards its pending influences;
+  one that recorded it keeps them, and the drain that follows finalizes them, as for a completion
+  that fails after its response.
+- **Steps.** A begun step lives only in the session's runtime, so nothing of it survives but its
+  log entries. For each step whose newest entry in the log is the one that begins it, play logs
+  `session_opening_abandoned` or `session_wrap_up_abandoned`, `{ startedEventId, message }`, with
+  visibility `owner_audit` and no turn, in one transaction. An abandoned wrap-up, unlike a failed
+  one, leaves the session open: the player who opens the session again came back to play it, and
+  can wrap it up again.
+- **Why failed, not a status of its own.** An abandoned turn is a turn that ended without
+  completing, which `failed` already means to every reader; the `turn_abandoned` entry says why.
+  A status `abandoned` would rebuild the `turns` table for its check constraint and add nothing
+  the owner audit does not show.
+- **Only turns of earlier processes.** Only the first open of a session in an application context
+  closes anything (`LiveSessionRuntimes.closeAbandonedProgressOnce`); a later open waits for that
+  run and closes nothing. Only a live session begins a turn or a step, so when the first one opens,
+  whatever the session has in progress was left by another process; and opening the session again
+  in the same context, as the TUI does when an opening fails or a second connection of the MCP
+  host may, never ends what a live session of that context has in progress. A live session dropped
+  mid-turn in a running context leaves its turn for the next process to close. A close that fails
+  fails the open, and the next open runs it again; what the failed run committed stays. A turn it
+  abandoned is not abandoned again, so if discarding that turn's influences failed, they stay
+  pending, which does no harm: the drain finalizes only the influences of a turn with a GM
+  response, and nothing else reads them.
+- **Two processes on one session.** The engine cannot tell a live session of another process from
+  one whose process stopped. A second process that opens a session the first one is playing (the
+  TUI and the MCP host on one data directory) abandons the first one's turn in progress and closes
+  its begun step. The first one's completion of that turn then fails, because audit no longer has
+  the turn in progress; its next turn works. Its record or failure of the begun step still
+  succeeds, because a step is checked in memory only, so the log reads `*_started`, `*_abandoned`,
+  then `*_completed` or `*_failed`. Playing one session from two processes at once is not
+  supported.
 
 ### 7.7 Commands, queries and the domain model
 
@@ -1828,7 +1875,8 @@ Some aggregates and rules worth knowing:
   publishes nothing. `Session` applies the recap rule (the last twelve lines) through the `Recap`
   value object.
 - Play has no aggregate. Its commands are the flows it orchestrates: `OpenLiveSessionCommand`
-  (ensure the campaign and the session, drain the pending influences, run the startup step, open
+  (ensure the campaign and the session, close what earlier processes left in progress
+  (`CloseAbandonedProgressCommand`, 7.6), drain the pending influences, run the startup step, open
   the internal GM or, for an external GM, none), the GM's operations `BeginGmTurnCommand`,
   `CompleteGmTurnCommand`, `FailGmTurnCommand`, `OpenImplicitTurnCommand`,
   `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`, `FailSessionOpeningCommand`,
@@ -2030,7 +2078,8 @@ writes of a command in one transaction (7.7, step 2), themselves or through the 
 holds it (`CombatChanges`, `CollectionChanges`, `NarrativeInfluenceService`). Checks and rules make
 one write per command (an audit entry, or the indexing of a pack, which the rules repository runs
 in one transaction), and each of audit's turn commands is one repository call that runs its own
-transaction. Play's flows are not one transaction: each command they dispatch is (7.6).
+transaction, except `AbandonTurnsInProgressCommand`, which fails each turn and logs its
+`turn_abandoned` in one. Play's flows are not one transaction: each command they dispatch is (7.6).
 
 The campaigns commands, one transaction each:
 

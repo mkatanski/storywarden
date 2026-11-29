@@ -78,4 +78,56 @@ describe('LiveSessionRuntimes', () => {
 
     await expect(change).rejects.toThrow('No live session is open for session session-1');
   });
+
+  it('closes what earlier processes left in a session once, when its first live session opens', async () => {
+    const runtimes = new LiveSessionRuntimes();
+    const closed: string[] = [];
+    let finishFirst: () => void = () => undefined;
+    const firstHeld = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const first = runtimes.closeAbandonedProgressOnce('session-1', async () => {
+      await firstHeld;
+      closed.push('session-1');
+    });
+    let secondSettled = false;
+    const second = runtimes
+      .closeAbandonedProgressOnce('session-1', () => {
+        closed.push('session-1 again');
+        return Promise.resolve();
+      })
+      .then(() => {
+        secondSettled = true;
+      });
+    const other = runtimes.closeAbandonedProgressOnce('session-2', () => {
+      closed.push('session-2');
+      return Promise.resolve();
+    });
+
+    await other;
+    // A later open of the session waits for the first one's run instead of running its own.
+    expect(secondSettled).toBe(false);
+    finishFirst();
+    await Promise.all([first, second]);
+    await runtimes.closeAbandonedProgressOnce('session-1', () => {
+      closed.push('session-1 later');
+      return Promise.resolve();
+    });
+
+    expect(closed).toEqual(['session-2', 'session-1']);
+  });
+
+  it('runs the close again at the next open when it failed', async () => {
+    const runtimes = new LiveSessionRuntimes();
+    const failing = runtimes.closeAbandonedProgressOnce('session-1', () =>
+      Promise.reject(new Error('The close failed.'))
+    );
+    const waiting = runtimes.closeAbandonedProgressOnce('session-1', () => Promise.resolve());
+
+    await expect(failing).rejects.toThrow('The close failed.');
+    await expect(waiting).rejects.toThrow('The close failed.');
+    await expect(
+      runtimes.closeAbandonedProgressOnce('session-1', () => Promise.resolve())
+    ).resolves.toBeUndefined();
+  });
 });

@@ -23,11 +23,14 @@ type LiveSessionRuntime = {
  * The runtime of every live session open in the application context, keyed by the session value
  * the session was opened with, which every command of the live session carries. Each live session
  * has a session value of its own, so two handles of one session keep their own GM and turn, and a
- * runtime goes when no handle holds its session value any more.
+ * runtime goes when no handle holds its session value any more. It also remembers, by session id,
+ * which sessions have closed what earlier processes left in progress.
  */
 @Injectable()
 export class LiveSessionRuntimes {
   private readonly runtimes = new WeakMap<SessionContext, LiveSessionRuntime>();
+  /** The run that closed, or is closing, what earlier processes left in each session's progress. */
+  private readonly abandonedProgressClosings = new Map<string, Promise<void>>();
 
   /**
    * Keeps the runtime of the live session that `session` opened, with nothing in progress: `gm` is
@@ -91,6 +94,31 @@ export class LiveSessionRuntimes {
     );
 
     return await result;
+  }
+
+  /**
+   * Runs `close`, which closes what earlier processes left in progress in the session `sessionId`,
+   * when the first live session of it opens in the application context, and hands every later open
+   * of it that run to wait for. Only a live session begins a turn or a step, so when the first one
+   * opens, whatever the session has in progress was left by another process; a later open closes
+   * nothing, so it never ends what a live session of this context has in progress. A run that
+   * fails is forgotten, so the next open runs `close` again.
+   */
+  closeAbandonedProgressOnce(sessionId: string, close: () => Promise<void>): Promise<void> {
+    const running = this.abandonedProgressClosings.get(sessionId);
+
+    if (running) {
+      return running;
+    }
+
+    const closing = close().catch((error: unknown) => {
+      this.abandonedProgressClosings.delete(sessionId);
+      throw error;
+    });
+
+    this.abandonedProgressClosings.set(sessionId, closing);
+
+    return closing;
   }
 
   private runtimeOf(session: SessionContext): LiveSessionRuntime {

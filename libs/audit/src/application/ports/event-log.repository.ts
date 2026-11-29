@@ -1,5 +1,11 @@
 import type { AppendEventOptions, AuditEventEntry } from '../../domain/audit.types';
 
+/** Which events `findLatest` looks among: those of `kinds`, and only those of one turn if named. */
+export type FindLatestEventInput = {
+  readonly kinds: readonly string[];
+  readonly turnId?: string;
+};
+
 /** The append-only log of everything that happened in a session, with each entry's visibility. */
 export abstract class EventLogRepository {
   /**
@@ -22,4 +28,9 @@ export abstract class EventLogRepository {
   abstract includes(sessionId: string, eventId: number): boolean;
   /** Whether the session logged at least one event of `kind`, whatever its visibility. */
   abstract hasEvent(sessionId: string, kind: string): boolean;
+  /**
+   * The session's newest event of one of the kinds `input` names, whatever its visibility, among
+   * the events of its turn if it names one; null when there is none.
+   */
+  abstract findLatest(sessionId: string, input: FindLatestEventInput): AuditEventEntry | null;
 }
