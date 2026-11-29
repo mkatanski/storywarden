@@ -1,8 +1,8 @@
-import type { BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
+import type { NodeSQLiteDatabase } from 'drizzle-orm/node-sqlite';
 import type { GameDb } from './database';
 
 /** The Drizzle client on the game database's connection, as `drizzle({ client })` returns it. */
-export type DrizzleDb = BetterSQLite3Database & { readonly $client: GameDb };
+export type DrizzleDb = NodeSQLiteDatabase & { readonly $client: GameDb };
 
 /**
  * The Drizzle client on the process's one connection to the game database, the one `GameDatabase`

@@ -139,7 +139,7 @@ its context's ports, and the ports or exported services of the contexts it reads
 
 Why step 2 holds no `await`: the MCP SDK starts every request of a stdin chunk without waiting for
 the one before, so at each `await` another tool call can run. A handler that loads an aggregate,
-awaits, then saves would overwrite what another call saved in between. better-sqlite3 runs a
+awaits, then saves would overwrite what another call saved in between. node:sqlite runs a
 synchronous segment to its end, transaction included, so nothing interleaves it.
 
 - A handler that awaits nothing is not `async`: it returns `promiseTry(() => ...)` from

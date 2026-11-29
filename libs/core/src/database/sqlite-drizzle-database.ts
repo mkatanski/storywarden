@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { drizzle } from 'drizzle-orm/node-sqlite';
 import { DrizzleDatabase, type DrizzleDb } from './drizzle-database';
 import { GameDatabase } from './game-database';
 

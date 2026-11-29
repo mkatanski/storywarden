@@ -134,7 +134,7 @@ describe('PlayModule', () => {
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
       path.join(dataDir, 'codex-dm.sqlite')
     );
-    expect(app.get<GameDatabase>(GameDatabase).connection.open).toBe(true);
+    expect(app.get<GameDatabase>(GameDatabase).connection.isOpen).toBe(true);
     expect(app.get<TransactionRunner>(TransactionRunner).run(() => 'done')).toBe('done');
     expect(app.get<AgentRuntime>(AgentRuntime)).toBeInstanceOf(CodexRuntime);
     expect(app.get<AgentRuntime>(AgentRuntime).description.model).toBe('gpt-test');
@@ -426,7 +426,7 @@ describe('PlayModule', () => {
 
     await app.close();
 
-    expect(connection.open).toBe(false);
+    expect(connection.isOpen).toBe(false);
     await expect(app.close()).resolves.toBeUndefined();
   });
 

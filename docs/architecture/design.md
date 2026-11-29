@@ -560,8 +560,8 @@ Global modules: `ConfigModule` and `DatabaseModule` (core), `CqrsModule.forRoot(
 design, imported once per application context, 7.7) and `ContextPortsModule` (5.4). Nothing else
 is global.
 
-The database: better-sqlite3's connection type is only a TypeScript type, so it cannot be a token.
-`DatabaseModule` exports the connection as the abstract class `GameDatabase`
+The database: the connection is node:sqlite's `DatabaseSync` (`GameDb`), and nothing injects the
+driver's class. `DatabaseModule` exports the connection as the abstract class `GameDatabase`
 (`libs/core/src/database/game-database.ts`), the Drizzle client on it as the abstract class
 `DrizzleDatabase` (`db: DrizzleDb`), and the `TransactionRunner` (section 8). A repository
 injects `DrizzleDatabase`; only core's own migration runner and transaction runner touch the raw
@@ -1024,13 +1024,15 @@ The process serves exactly one session. Codex launches it for each live session 
 (`libs/play/src/application/tool-server/launch.ts`) builds: the database file, the systems root,
 the campaign, its pin, the session and, during a turn, the turn context file.
 
-- **`main.ts`** parses the arguments with play's `parseMcpServerArgs` and calls `startMcpServer`
-  (`server.ts`). `--data-file` and `--systems-root` are optional: for a path its arguments leave
-  out, and only then, the server resolves `resolveDatabaseFile(process.env, machine)` or the modules
-  of its install (`bundledSystemsRoot(import.meta.url)`, section 10), as every app finds them. Once
-  the server serves, it calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and closes the
-  context when Codex closes stdin. Nest shares one shutdown between a signal and an explicit
-  `close()`, then raises the signal again.
+- **`main.ts`** checks that the Node it runs on is 24.15 or newer and has `node:sqlite`
+  (`node-runtime-check.ts`, section 10), then imports `launch.ts`, which parses the arguments with
+  play's `parseMcpServerArgs` and calls `startMcpServer` (`server.ts`). `--data-file` and
+  `--systems-root` are optional: for a path its arguments leave out, and only then, the server
+  resolves `resolveDatabaseFile(process.env, machine)` or the modules of its install
+  (`bundledSystemsRoot` of the entry's `import.meta.url`, section 10), as every app finds them.
+  Once the server serves, it calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and
+  closes the context when Codex closes stdin. Nest shares one shutdown between a signal and an
+  explicit `close()`, then raises the signal again.
 - **`createMcpServer`** checks the ids that name folders before anything opens, then creates the
   application context of `McpServerModule.forSession(args)` with `StderrLogger`: Nest's console
   logger with every level on stderr, at `fatal`, `error` and `warn` and without colours, because
@@ -1713,8 +1715,8 @@ Why step 2 holds no `await`: in a handler, every `await` lets another tool call 
 MCP SDK starts every request of a stdin chunk without waiting for the one before
 (`StdioServerTransport` loops over the buffered messages, and each request runs on its own promise
 chain). A handler that loads an aggregate, awaits, and then saves it could overwrite a change
-another call saved in between. A synchronous segment cannot be interleaved: better-sqlite3 runs it
-to its end, transaction included. Combat pins this with a spec that starts two tool calls on one
+another call saved in between. A synchronous segment cannot be interleaved: node:sqlite runs it to
+its end, transaction included. Combat pins this with a spec that starts two tool calls on one
 encounter before awaiting either.
 
 A handler keeps the order in which its checks refuse a request: an error that wins over a missing
@@ -1909,8 +1911,9 @@ follows the same shape.
 Decision, from the spike: **an own synchronous `TransactionRunner` port. No
 `@nestjs-cls/transactional`.**
 
-Why: Drizzle on better-sqlite3 runs synchronous transactions and turns a nested transaction into a
-savepoint. `@nestjs-cls/transactional` assumes asynchronous work: with the synchronous driver, a
+Why: the driver, node:sqlite, is synchronous, so a transaction runs synchronously and a nested one
+becomes a savepoint (the spike checked this on better-sqlite3, the driver before node:sqlite).
+`@nestjs-cls/transactional` assumes asynchronous work: with the synchronous driver, a
 `@Transactional()` method returns a promise while its type stays synchronous,
 `TransactionHost.withTransaction` takes an async callback (the case that breaks: writes after the
 first `await` land outside the transaction), and three of its propagation modes crash on a
@@ -1926,8 +1929,9 @@ export type SyncWork<T> = () => T extends PromiseLike<unknown> ? never : T;
 /**
  * Runs work in one transaction on the game database and returns its result; a nested run becomes
  * a savepoint, and a failure rolls back only the innermost level. The work must be synchronous:
- * better-sqlite3 commits when the work returns, so writes after an `await` would land outside the
- * transaction.
+ * the transaction commits when the work returns, so writes after an `await` would land outside it.
+ * A run that is not nested takes the write lock when it begins, so work that reads before it writes
+ * waits for another process's write instead of failing.
  */
 export abstract class TransactionRunner {
   abstract run<T>(work: SyncWork<T>): T;
@@ -1935,17 +1939,30 @@ export abstract class TransactionRunner {
 ```
 
 - `DatabaseModule` provides it as `DrizzleTransactionRunner`, which `extends` the port like every
-  adapter (4.2), runs the work through `runInTransaction` on the Drizzle client's connection
-  (better-sqlite3's `db.transaction(work)()`), and rolls back and throws when work forced through a
-  cast returns a promise.
+  adapter (4.2) and runs the work through `runInTransaction` on the Drizzle client's connection.
+  node:sqlite has no transaction helper, so `runInTransaction`
+  (`libs/core/src/database/database.ts`) writes the statements itself: `BEGIN IMMEDIATE` (or
+  `BEGIN DEFERRED` when asked), `COMMIT`, and `ROLLBACK` when the work or the commit fails;
+  inside an open transaction (`isTransaction`) a `SAVEPOINT`, `RELEASE`, and `ROLLBACK TO` with
+  `RELEASE` on failure. Its `work` is a `SyncWork`, like the runner's; it rolls back and throws when
+  work forced through a cast returns a thenable (a promise, or a Drizzle query without `.run()`,
+  `.all()` or `.get()`), and undoes nothing when SQLite already ended the transaction itself.
+- Every transaction that `runInTransaction` begins is `IMMEDIATE` unless the caller asks for
+  `'deferred'`: the runner's, and a repository's own when it runs outside a command (audit's turn
+  commands, for one). The TUI and the MCP server can write one file, and a transaction reads
+  before it writes: a deferred transaction whose read came before the other process's commit
+  fails at its first write with "database is locked" at once, because SQLite does not wait the
+  busy timeout for an outdated snapshot. An immediate one waits up to the 5 s busy timeout for the
+  write lock when it begins (`database.concurrency.spec.ts`). A nested call stays a savepoint.
+  Only the migration runner's plan, which only reads and must not wait for a writer, asks for
+  `'deferred'` (8.3).
 - A handler or service that writes through several repositories injects `TransactionRunner` and
   calls `this.transactions.run(() => …)`. A repository that runs several statements for one call
   wraps them in `runInTransaction(this.db, () => …)` from `@storywarden/core/database`, on its
   Drizzle client; nested in a handler's transaction, it becomes a savepoint. Not Drizzle's
   `db.transaction`, whose statements must go through the `tx` handle it passes, and no `tx` handle
-  passed around: on the one connection every statement runs inside the open transaction. Never call
-  better-sqlite3's `db.transaction(work)` directly: it only builds a wrapper, and a forgotten
-  trailing `()` does nothing.
+  passed around: on the one connection every statement runs inside the open transaction. Never
+  write `BEGIN` or `SAVEPOINT` by hand.
 - The contract: synchronous, nested calls become savepoints, a failure rolls back only the
   innermost level. An async callback does not compile.
 - No `@Transactional` decorator: it would need the database on `this`, it wraps whole methods while
@@ -1953,9 +1970,15 @@ export abstract class TransactionRunner {
 - Specs pass `transactionRunnerOn(db)` for a connection they opened, or a
   `PassThroughTransactionRunner` when the writes go to fakes (`@storywarden/core/testing`).
 
-The connection: `DatabaseModule` opens one per application context, in WAL journal mode, because
-the MCP server process writes to the same file as the app, with a busy timeout of 5 s and foreign
-keys on, and migrates it before any provider reads it (8.3).
+The connection: `DatabaseModule` opens one per application context with `createDatabase`, a
+`DatabaseSync` of Node's built-in `node:sqlite`, so no app carries a native module. It runs in WAL
+journal mode, because the MCP server process writes to the same file as the app, with a busy
+timeout of 5 s (node:sqlite waits for none by default) and foreign keys on, and is migrated before
+any provider reads it (8.3). Raw statements on the connection read integers as numbers and return
+each row as an object without a prototype; node:sqlite throws a failed statement's error with the
+code `ERR_SQLITE_ERROR` and SQLite's result code, as a number, in `errcode`
+(`SQLITE_CONSTRAINT_FOREIGNKEY` is 787), and refuses to bind `undefined` in Node 24, so a raw
+statement binds `null` for a missing value.
 
 Multi-row writes: the handlers of characters, combat, narrative and campaigns run the database
 writes of a command in one transaction (7.7, step 2), themselves or through the collaborator that
@@ -2093,8 +2116,8 @@ rules need. The row reads the queries use stay on the same port.
 - Inside the query builder, for what it has no operator for: `COALESCE(MAX(…), 0) + 1`,
   `CURRENT_TIMESTAMP`, a constant in an existence check (``select({ found: sql`1` })``),
   `COLLATE NOCASE`, a `json_each` join, and FTS5's `MATCH` and `rank`.
-- A raw `sql` field of a select comes back as a `bigint`: better-sqlite3 runs a mapped select with
-  safe integers, and only columns decode them. Map it:
+- A raw `sql` field of a select comes back as a `bigint`: Drizzle's node:sqlite driver reads a
+  mapped select's integers as `bigint` (`setReadBigInts`), and only columns decode them. Map it:
   ``sql`COALESCE(MAX(${turns.sequence}), 0) + 1`.mapWith(Number)``.
 - The FTS5 tables have no Drizzle table. Select from them with ``.from(sql`rules_sections_fts`)``
   and raw fields, with the pack as a bound condition, so every search stays pack-scoped. A whole
@@ -2299,12 +2322,15 @@ each item names the spike's section.
 
 ### Versions and format
 
-- **Versions** (all): Node 26 and npm workspaces; `nx` and every `@nx/*` plugin 24.1, upgraded
-  together with `nx migrate`; TypeScript `~6.0.3` (typescript-eslint and `@nx/js/typescript` need
-  its API); Nest 12.6 and `reflect-metadata` 0.2; rolldown 1.3; Vitest 5.1 on Vite 8.4; MCP SDK v1;
-  `drizzle-orm` and `drizzle-kit` `1.0.0-rc.6`, pinned exactly. The Nx plugins are `@nx/js`,
-  `@nx/rolldown`, `@nx/vitest`, `@nx/eslint` and `@nx/eslint-plugin`; not `@nx/nest`, whose
-  generators write a CommonJS webpack app.
+- **Versions** (all): Node 26 for development and CI (`.nvmrc`), and Node 24.15 or newer for the
+  apps (`engines`): Claude Desktop runs the MCP server on the Node 24 of its Electron, and
+  node:sqlite is a release candidate from 24.15 on, so CI also runs the end-to-end specs on Node
+  24.15.0 (`docs/claude-desktop-extension.md`); npm workspaces; `nx` and every `@nx/*` plugin
+  24.1, upgraded together with `nx migrate`; TypeScript `~6.0.3` (typescript-eslint and
+  `@nx/js/typescript` need its API); Nest 12.6 and `reflect-metadata` 0.2; rolldown 1.3; Vitest
+  5.1 on Vite 8.4; MCP SDK v1; `drizzle-orm` and `drizzle-kit` `1.0.0-rc.6`, pinned exactly. The
+  Nx plugins are `@nx/js`, `@nx/rolldown`, `@nx/vitest`, `@nx/eslint` and `@nx/eslint-plugin`; not
+  `@nx/nest`, whose generators write a CommonJS webpack app.
 - **Module format** (1): ESM everywhere, because ink cannot be loaded from CommonJS.
 - **Imports without `.js`** (2): `"module": "preserve"` (bundler resolution) in
   `tsconfig.base.json`.
@@ -2330,8 +2356,15 @@ each item names the spike's section.
   infers). Oxc emits the decorator metadata from `tsconfig.app.json`, and `keepNames: true` keeps
   class names, which Nest reports and CQRS looks event handlers up by. Libraries are not buildable.
   `tui` and `module-check` keep third-party packages external, Nest, rxjs and `drizzle-orm`
-  included; `mcp-server` bundles them for a fast start, except better-sqlite3 (a native addon),
-  `@openai/codex-sdk` (it locates its own binary) and the optional packages Nest loads on demand.
+  included; `mcp-server` bundles them for a fast start, except `@openai/codex-sdk` (it locates its
+  own binary) and the optional packages Nest loads on demand. The database driver is Node's own
+  `node:sqlite`, so no bundle needs a native module. The MCP server's entry, `main.ts`, only checks
+  that the Node it runs on is 24.15 or newer and has `node:sqlite`, then imports the server
+  (`launch.ts`), which the bundle keeps in a chunk next to `main.js`. A Node without `node:sqlite`
+  would fail to load the server's code with a bare "No such built-in module", and Node 22.13 to
+  23.x, whose `node:sqlite` lacks `setReturnArrays` and `isTransaction`, at the first query; the
+  check prints which Node it found and Claude Desktop's "Use built-in Node.js for MCP" setting
+  instead.
   Workspace libraries are always bundled from source, never external.
 - **Decorators** (6): `experimentalDecorators` and `emitDecoratorMetadata` in every project; TC39
   and legacy decorators cannot share a TypeScript project. `@Tool` is a legacy method decorator

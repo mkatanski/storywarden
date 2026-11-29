@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator';
 import { z } from 'zod';
-import type { GameDb } from './database';
+import { runInTransaction, type GameDb } from './database';
 import type { RowShape } from './drizzle-queries';
 import { parseQueryResult } from './row-parsing';
 
@@ -31,6 +31,10 @@ const attachedDatabaseRow = {
 const foreignKeyViolationRow = {
   label: 'foreign key violation',
   row: z.object({ table: z.string(), parent: z.string() })
+};
+const foreignKeysRow = {
+  label: 'foreign keys setting',
+  row: z.object({ foreign_keys: z.number() })
 };
 
 type MigrationPlan = {
@@ -66,6 +70,10 @@ function readNames(db: GameDb, table: string): Set<string> {
   );
 
   return new Set(rows.map((row) => row.name));
+}
+
+function foreignKeysEnabled(db: GameDb): boolean {
+  return readRows(db, 'PRAGMA foreign_keys', foreignKeysRow).at(0)?.foreign_keys === 1;
 }
 
 /** The absolute path SQLite resolved for the main database; empty for an in-memory database. */
@@ -222,20 +230,24 @@ export function runMigrations(db: GameDb, folder: URL = MIGRATIONS_FOLDER): void
   // A database that is up to date takes no write lock, so a process that starts while another
   // one writes does not wait. The deferred transaction only reads, so the history comes from one
   // snapshot even if another process migrates in the meantime.
-  if (isEmpty(db.transaction(() => planMigrations(db, migrations)).deferred())) {
+  if (isEmpty(runInTransaction(db, () => planMigrations(db, migrations), 'deferred'))) {
     return;
   }
 
-  const foreignKeys = db.pragma('foreign_keys', { simple: true });
+  const foreignKeys = foreignKeysEnabled(db);
 
   db.exec('PRAGMA foreign_keys = OFF');
 
   try {
-    db.transaction(() => {
-      // Planned again under the write lock: another process may have migrated in the meantime.
-      applyPlan(db, planMigrations(db, migrations));
-    }).immediate();
+    runInTransaction(
+      db,
+      () => {
+        // Planned again under the write lock: another process may have migrated in the meantime.
+        applyPlan(db, planMigrations(db, migrations));
+      },
+      'immediate'
+    );
   } finally {
-    db.exec(`PRAGMA foreign_keys = ${foreignKeys === 1 ? 'ON' : 'OFF'}`);
+    db.exec(`PRAGMA foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}`);
   }
 }

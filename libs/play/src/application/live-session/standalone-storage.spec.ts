@@ -57,8 +57,8 @@ describe('createLiveSession', () => {
 
     await session.close();
 
-    expect(openedDatabases()[0]?.db.open).toBe(false);
-    expect(() => session.listEvents()).toThrow('The database connection is not open');
+    expect(openedDatabases()[0]?.db.isOpen).toBe(false);
+    expect(() => session.listEvents()).toThrow('database is not open');
     await expect(session.close()).resolves.toBeUndefined();
   });
 
@@ -89,7 +89,7 @@ describe('createLiveSession', () => {
       })
     ).rejects.toThrow(/policy\.v1\.yaml/);
     expect(openedDatabases()).toHaveLength(2);
-    expect(openedDatabases()[1]?.db.open).toBe(false);
+    expect(openedDatabases()[1]?.db.isOpen).toBe(false);
   });
 
   it('checks the session id before it opens anything', async () => {

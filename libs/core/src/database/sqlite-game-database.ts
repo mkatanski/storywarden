@@ -32,7 +32,7 @@ export class SqliteGameDatabase extends GameDatabase implements OnModuleDestroy 
 
   /** Closes the connection. A closed one stays closed, so closing the context twice is safe. */
   onModuleDestroy(): void {
-    if (this.connection.open) {
+    if (this.connection.isOpen) {
       this.connection.close();
     }
   }

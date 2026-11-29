@@ -40,14 +40,15 @@ function facetValueRows(facet: PackFacet): FacetValueColumns[] {
 }
 
 /**
- * The `VALUES` clause of a raw insert, each value bound the way better-sqlite3 binds a parameter.
- * `undefined` becomes NULL, which `INSERT OR REPLACE` turns into the column's default, so a
- * section built in code without `source` stores `[]`; a bare `${undefined}` in a `sql` template
+ * The `VALUES` clause of a raw insert, each value a bound parameter. `undefined` is bound as NULL,
+ * which `INSERT OR REPLACE` turns into the column's default, so a section built in code without
+ * `source` (`JSON.stringify(undefined)` is `undefined`) stores `[]`. It is mapped here because
+ * node:sqlite refuses to bind `undefined` in Node 24, and a bare `${undefined}` in a `sql` template
  * would leave a gap in the statement instead.
  */
 function valuesOf(values: unknown[]): SQL {
   return sql`VALUES (${sql.join(
-    values.map((value) => sql.param(value)),
+    values.map((value) => sql.param(value ?? null)),
     sql`, `
   )})`;
 }

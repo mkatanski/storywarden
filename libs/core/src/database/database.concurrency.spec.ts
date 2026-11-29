@@ -1,20 +1,21 @@
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BUSY_TIMEOUT_MS, createDatabase, type GameDb } from './database';
+import { drizzleDatabaseOn } from '../testing/game-databases';
+import { transactionRunnerOn } from '../testing/transaction-runners';
+import { BUSY_TIMEOUT_MS, createDatabase, runInTransaction, type GameDb } from './database';
 
 // A second connection in another thread: it takes the write lock, reports it, and holds it until
-// the main thread signals, then for `holdAfterSignalMs` more, and commits. better-sqlite3 blocks
-// its thread while it waits for a lock, so the other connection has to live in another thread for
-// the two to overlap, and the signal is a shared flag rather than a message.
+// the main thread signals, then for `holdAfterSignalMs` more, and commits. node:sqlite blocks its
+// thread while it waits for a lock, so the other connection has to live in another thread for the
+// two to overlap, and the signal is a shared flag rather than a message.
 const LOCK_HOLDER = `
 const { parentPort, workerData } = require('node:worker_threads');
-const Database = require(workerData.driver);
-const db = new Database(workerData.file);
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(workerData.file);
 const signal = new Int32Array(workerData.signal);
 db.exec('BEGIN IMMEDIATE');
 db.prepare("INSERT INTO notes (text) VALUES ('worker')").run();
@@ -50,7 +51,6 @@ async function holdWriteLock(file: string, holdAfterSignalMs: number) {
   const worker = new Worker(LOCK_HOLDER, {
     eval: true,
     workerData: {
-      driver: createRequire(import.meta.url).resolve('better-sqlite3'),
       file,
       signal: signal.buffer,
       holdAfterSignalMs
@@ -129,5 +129,69 @@ describe('createDatabase', () => {
       lock.signal();
     }
     await lock.released;
+  });
+});
+
+// The TUI and the MCP server can write one file. A command, or a repository on its own, reads and
+// then writes in one transaction; these show why a transaction begins immediate unless asked not to.
+describe('a transaction that reads before it writes, while another connection holds the write lock', () => {
+  /** Reads the notes, runs `between`, then adds a note, and returns what it read. */
+  function readThenWrite(db: GameDb, between: () => void = () => undefined) {
+    const read = db.prepare('SELECT text FROM notes ORDER BY rowid').all();
+    between();
+    db.prepare("INSERT INTO notes (text) VALUES ('main')").run();
+
+    return read;
+  }
+
+  it.each([
+    [
+      "the transaction runner's",
+      (db: GameDb) => transactionRunnerOn(db).run(() => readThenWrite(db))
+    ],
+    [
+      // As a repository runs its own transaction: on its Drizzle client, with the default behaviour.
+      "a repository's own",
+      (db: GameDb) => runInTransaction(drizzleDatabaseOn(db).db, () => readThenWrite(db))
+    ]
+  ])(
+    'waits for the lock in %s transaction, which begins immediate, and reads what the other committed',
+    async (_name, readThenWriteIn) => {
+      const { db, file } = await createNotesDatabase();
+      const lock = await holdWriteLock(file, 100);
+
+      // The holder commits 100 ms after this signal, while BEGIN IMMEDIATE waits for its lock.
+      lock.signal();
+      const read = readThenWriteIn(db);
+      await lock.released;
+
+      expect(read).toEqual([{ text: 'worker' }]);
+      expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([
+        { text: 'worker' },
+        { text: 'main' }
+      ]);
+    }
+  );
+
+  it('fails at once at its first write when it began deferred and read before the other committed', async () => {
+    const { db, file } = await createNotesDatabase();
+    const lock = await holdWriteLock(file, 100);
+
+    // The read takes a snapshot without the holder's row. The holder commits after the signal,
+    // which outdates that snapshot, and SQLite refuses the write without waiting the busy timeout.
+    expect(() =>
+      runInTransaction(
+        db,
+        () =>
+          readThenWrite(db, () => {
+            lock.signal();
+          }),
+        'deferred'
+      )
+    ).toThrow('database is locked');
+    await lock.released;
+
+    expect(db.isTransaction).toBe(false);
+    expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([{ text: 'worker' }]);
   });
 });

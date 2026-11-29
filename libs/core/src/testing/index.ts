@@ -7,6 +7,7 @@ export { migrateTheLegacyWay } from './legacy-databases';
 export { migrationNames } from './migration-names';
 export type { ScriptedGenerateRequest } from './scripted-agent-runtime';
 export { createScriptedAgentRuntime, rawReply } from './scripted-agent-runtime';
+export { sqliteError } from './sqlite-errors';
 export type { TracedDatabase } from './traced-databases';
 export { openTracedDatabase } from './traced-databases';
 export { PassThroughTransactionRunner, transactionRunnerOn } from './transaction-runners';
