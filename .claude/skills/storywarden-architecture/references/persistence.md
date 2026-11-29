@@ -203,6 +203,10 @@ ADD`; rewrite it as a rebuild. Data steps (a backfill, dropping rows the new con
    test checks the rows it kept.
 5. Run `npx nx test @storywarden/core -- src/database`; the schema spec fails until the newest
    snapshot matches the schema.
+6. If `main` gains a migration while your branch is open, merge `main`, delete your migration
+   folder and run `drizzle-kit generate` again. Each snapshot names the snapshot it follows, so two
+   migrations generated from the same parent cannot both stand. Then put your hand-written steps
+   back into the new file and run its test again.
 
 `runMigrations(db, folder?)` applies them, not Drizzle's `migrate()`: SQLite ignores
 `PRAGMA foreign_keys = OFF` inside a transaction, so a migration that rebuilds a table would cascade
