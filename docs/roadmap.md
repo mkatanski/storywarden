@@ -30,6 +30,25 @@ what it leaves out.
 Prove the `dnd5e-basic` slice in live play through the GM runtime, then grow its
 content.
 
+## Platform Direction
+
+In parallel with the slice, the platform moves towards two ways to play on one
+engine (README, "Direction"). In order:
+
+1. Claude and OpenAI API runtimes for the TUI's GM, the GM turn and the session
+   opening and wrap-up as operations an external GM can drive, campaign drafts
+   as a brief and a submission, one user-level data directory, and a spike on
+   packaging the MCP server as a Claude Desktop extension. These run in
+   parallel.
+2. The Codex runtime is removed. GM tools run in the TUI process, and the turn
+   context file goes away.
+3. The MCP server gets a host mode: one long-lived server that lists, creates
+   and opens campaigns and sessions itself.
+4. MCP tools let the client's model play a whole session as GM, and expose the
+   owner commands (audit, turn explanations, policy).
+5. The MCP server ships as a one-click Claude Desktop extension, with a player
+   guide.
+
 ## Immediate Next Steps
 
 ### 1. Validate The Slice End To End

@@ -16,6 +16,17 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 - `reference-adventure@0.1.0`: a reference pack that shows practical authoring patterns, with authoring-only `examples/`
 - `dnd5e-basic@1.0.0`: the focused SRD-backed D&D slice (`systems/dnd5e-basic/1.0.0/README.md`)
 
+## Direction
+
+Storywarden is moving towards two ways to play on one engine. None of this is built yet; today the app runs as described in the rest of this README.
+
+- **Play from an MCP client.** The MCP server will become a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions. The client's model is the GM. Installing it should take one click, so players who never open a terminal can use it.
+- **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
+- **Your own API key.** The Codex subprocess will be replaced by runtimes that call the OpenAI or Anthropic API directly, with a key the player provides.
+- **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
+
+`docs/roadmap.md` places this next to the work on the D&D slice.
+
 ## Requirements
 
 - Node.js 26 or newer. `.nvmrc` pins the version that development and CI use, so `nvm use` picks it up, and `package.json` declares it in `engines`.
