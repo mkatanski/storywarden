@@ -7,13 +7,12 @@ import {
   type LiveSessionContext
 } from '../../testing/live-session-context';
 import { queueInfluence, sessionEvents } from '../../testing/session-records';
-import type { LiveSessionGm } from './open-live-session.command';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { BeginSessionOpeningCommand } from './begin-session-opening.command';
 import { BeginSessionWrapUpCommand } from './begin-session-wrap-up.command';
 import { CompleteGmTurnCommand } from './complete-gm-turn.command';
 import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
-import { OpenLiveSessionCommand } from './open-live-session.command';
+import { OpenLiveSessionCommand, type LiveSessionGm } from './open-live-session.command';
 
 afterEach(closeLiveSessionContexts);
 
