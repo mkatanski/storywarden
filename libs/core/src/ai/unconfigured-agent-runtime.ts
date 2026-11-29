@@ -3,9 +3,9 @@ import { AI_PROVIDER_NOT_SET } from './ai-config';
 import { AgentRuntime, type AgentSession } from './agent-runtime.port';
 
 /**
- * The runtime of an application context whose environment names no AI provider and that may start
- * without one: the MCP server's, which runs no GM, and specs that run none. A session opens, and
- * every run and every generation rejects with the error that says how to choose a provider.
+ * The runtime of an application context that runs no GM: the MCP server's, whose client's model is
+ * the GM, and the specs' that pass no scripted runtime. It needs no provider SDK. A session opens,
+ * and every run and every generation rejects with the error that says how to choose a provider.
  */
 export class UnconfiguredAgentRuntime extends AgentRuntime {
   readonly description = { provider: 'none', model: 'none' };

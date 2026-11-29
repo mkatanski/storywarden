@@ -4,8 +4,8 @@ import {
   type AgentSession,
   type AgentSessionSpec,
   type StructuredRequest
-} from '../../agent-runtime.port';
-import { parseStructuredOutput } from '../../structured-output';
+} from '../../../ai/agent-runtime.port';
+import { parseStructuredOutput } from '../../../ai/structured-output';
 import {
   createClaudeClient,
   sendMessage,

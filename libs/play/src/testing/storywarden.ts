@@ -3,8 +3,7 @@ import type { AppPaths } from '../application/api/app-paths.types';
 import type { Storywarden } from '../application/api/handles.types';
 import { StorywardenService } from '../application/storywarden/storywarden.service';
 import type { StorywardenOptions } from '../application/storywarden/storywarden.types';
-import { createPlayApplication } from './play-application';
-import type { PlayModuleOptions } from '../play.module';
+import { createPlayApplication, type PlayApplicationOptions } from './play-application';
 
 /**
  * What a spec opens the facade with: the app's paths, its injections into the facade, and the
@@ -12,7 +11,7 @@ import type { PlayModuleOptions } from '../play.module';
  */
 export type OpenStorywardenOptions = AppPaths &
   StorywardenOptions &
-  Pick<PlayModuleOptions, 'agentRuntime' | 'characterRulesLookups'>;
+  Pick<PlayApplicationOptions, 'agentRuntime' | 'characterRulesLookups'>;
 
 /** The facade on an application context of its own, which `dispose()` closes. */
 export type DisposableStorywarden = Storywarden & {

@@ -1,6 +1,7 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
+import { AgentRuntime, UnconfiguredAgentRuntime } from '@storywarden/core/ai';
 import { DatabaseOptions } from '@storywarden/core/database';
 import { HostToolRegistries } from '@storywarden/play';
 import type { McpServerPaths } from './mcp-server-args';
@@ -34,6 +35,12 @@ describe('McpServerModule', () => {
     expect(moduleRef.get(StdioServer)).toBeInstanceOf(StdioServer);
     expect(moduleRef.get(HostToolRegistries)).toBeInstanceOf(HostToolRegistries);
     expect(moduleRef.get(DatabaseOptions).file).toBe(paths.dataFile);
+  });
+
+  it("runs play on no AI provider's runtime, since the client's model is the GM", async () => {
+    const moduleRef = await compile(await createServerPaths());
+
+    expect(moduleRef.get(AgentRuntime)).toBeInstanceOf(UnconfiguredAgentRuntime);
   });
 
   it("serves play's host tools and every session tool to each connection", async () => {
