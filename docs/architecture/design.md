@@ -624,6 +624,7 @@ export abstract class EventLogRepository {
   ): number;
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+  abstract hasEvent(sessionId: string, kind: string): boolean;
 }
 
 // libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.ts
@@ -1353,9 +1354,10 @@ bus. The rules:
   `EventLogRepository`, with `session.turn` as their metadata, read at the append (5.5). Every
   context appends to it directly, and so do play's handlers (`player_input` and `gm_response` in
   the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`). Play
-  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context. A
-  command dispatched to audit could not share the caller's transaction, so the event log is a
-  shared port, not a command.
+  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
+  and for whether a session's opening completed (`GetOpeningKindQuery`). A command dispatched to
+  audit could not share the caller's transaction, so the event log is a shared port, not a
+  command.
 - **Turn explanations are a shared port too.** Narrative's influence service stores each
   explanation through `ExplanationRepository` in the transaction that appends its event and deletes
   the pending influence. Audit's own commands manage turns only.
@@ -1537,9 +1539,10 @@ Some aggregates and rules worth knowing:
   (ensure the campaign and the session, drain the pending influences, run the startup step, open
   the GM), `NarrateOpeningCommand`, `PlayTurnCommand` (7.6), `WrapUpSessionCommand` and
   `DraftCampaignCommand`; its queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`,
-  `GetTurnContextQuery` and `GetLifecycleContextQuery`. Where another context has the command or
-  query, the facade dispatches that one; resuming a campaign stays the facade's composition of
-  dispatches, because its result is a handle. Play publishes no domain events.
+  `GetTurnContextQuery`, `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Where another
+  context has the command or query, the facade dispatches that one; resuming a campaign stays the
+  facade's composition of dispatches, because its result is a handle. Play publishes no domain
+  events.
 
 **Value objects** extend `ValueObject` and carry a rule each: `DiceExpression` parses notation and
 rolls from a seed, `Modifier` refuses a term that reads no number, `ResourcePool` keeps a spend

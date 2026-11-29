@@ -56,6 +56,7 @@ import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
+import { GetOpeningKindHandler } from './application/queries/get-opening-kind.handler';
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
@@ -300,7 +301,8 @@ describe('PlayModule', () => {
       ExplainTurnHandler,
       GetRuntimeResourcesHandler,
       GetTurnContextHandler,
-      GetLifecycleContextHandler
+      GetLifecycleContextHandler,
+      GetOpeningKindHandler
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);
     }

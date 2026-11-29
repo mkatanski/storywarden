@@ -157,9 +157,9 @@ async function dismissPopup({ stdin, lastFrame }: RenderedApp): Promise<void> {
 afterEach(cleanup);
 
 describe('App', () => {
-  it('renders the welcome message on mount', async () => {
+  it('renders the welcome message on mount, as a system message', async () => {
     const { lastFrame } = await renderApp(makeIdleController());
-    expect(lastFrame() ?? '').toContain(WELCOME);
+    expect(lastFrame() ?? '').toContain(`sys ▸ ${WELCOME}`);
   });
 
   it('shows the slash popup filtered by prefix when input starts with /ca', async () => {

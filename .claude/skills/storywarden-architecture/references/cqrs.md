@@ -292,10 +292,10 @@ the caller to commit.
 Play owns no state, so it has no aggregate and publishes no events. Its commands are the flows it
 orchestrates across the contexts: `OpenLiveSessionCommand`, `NarrateOpeningCommand`,
 `PlayTurnCommand`, `WrapUpSessionCommand` and `DraftCampaignCommand`; its queries are
-`ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and
-`GetLifecycleContextQuery`. Where play would only forward, the facade dispatches the context's own
-command or query (`CreateCampaignCommand`, `StartSessionCommand`, `ListCampaignsQuery`,
-`ListInstalledSystemsQuery`, `GetOwnerAuditQuery`).
+`ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery`,
+`GetLifecycleContextQuery` and `GetOpeningKindQuery`. Where play would only forward, the facade
+dispatches the context's own command or query (`CreateCampaignCommand`, `StartSessionCommand`,
+`ListCampaignsQuery`, `ListInstalledSystemsQuery`, `GetOwnerAuditQuery`).
 
 `PlayTurnHandler` is the GM turn, one handler and not a saga, because its steps run in order and a
 failure must mark the turn failed and reach the caller: the session's recap (`GetSessionQuery`),

@@ -331,15 +331,41 @@ describe('character onboarding', () => {
     expect(controller.getView().phase).toBe('idle');
   });
 
-  it('starts no session while the draft is still in progress', async () => {
-    const characters = createFakeCharacters({ draftPrompts: ['Scout or Hedge Mage?', 'Origin?'] });
+  it('starts the session only after an action that added a character', async () => {
+    // The campaign already has a playable character, so only the action decides: a usage line, an
+    // error, a started draft or a draft step starts nothing.
+    const characters = createFakeCharacters({
+      characters: [{ id: 'char-1', kind: 'pc', displayName: 'Mira', summary: ['Scout'] }],
+      draftPrompts: ['Scout or Hedge Mage?', 'Origin?']
+    });
     const { controller, onboarding } = await onboardingController(characters);
 
-    await controller.submit('/character create sharp-eyed traveler');
+    await expect(controller.submit('/character import')).resolves.toEqual([
+      system('Usage: /character import <template-id>')
+    ]);
+    await expect(controller.submit('/character create')).resolves.toEqual([
+      system('Usage: /character create <prompt>')
+    ]);
+    await expect(controller.submit('/character choose scout')).resolves.toEqual([
+      system('No active character draft.')
+    ]);
+    await expect(controller.submit('/character create sharp-eyed traveler')).resolves.toEqual([
+      system('Scout or Hedge Mage?')
+    ]);
+    await expect(controller.submit('/character choose')).resolves.toEqual([
+      system('Usage: /character choose <option-id>')
+    ]);
     await expect(controller.submit('/character choose scout')).resolves.toEqual([
       system('Origin?')
     ]);
     expect(onboarding.startSession).not.toHaveBeenCalled();
     expect(controller.getView().phase).toBe('campaign_create:character');
+
+    await expect(controller.submit('/character choose Moss-road caravan child')).resolves.toEqual([
+      system('Character draft completed: char-2'),
+      gm('GM opening: The road waits.')
+    ]);
+    expect(onboarding.startSession).toHaveBeenCalledTimes(1);
+    expect(controller.getView().phase).toBe('session');
   });
 });

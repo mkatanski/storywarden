@@ -63,11 +63,11 @@ const POLICY_ACTIONS: ReadonlyMap<string, PolicyAction> = new Map<string, Policy
 ]);
 
 /** `/character <action> ...` with the full set of a live session. */
-function character(session: SessionHandle, args: string[]): string | Promise<string> {
+async function character(session: SessionHandle, args: string[]): Promise<string> {
   const [action, ...rest] = args;
   const runAction = SESSION_CHARACTER_ACTIONS.get(action);
 
-  return runAction ? runAction(session.characters, rest) : SESSION_CHARACTER_USAGE;
+  return runAction ? (await runAction(session.characters, rest)).text : SESSION_CHARACTER_USAGE;
 }
 
 /** `/rules <query>` */
