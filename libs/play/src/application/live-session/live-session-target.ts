@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { loadConfig, type EnvInput } from '@storywarden/core/config';
+import { resolveDataDir, type EnvInput } from '@storywarden/core/config';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { DEFAULT_CAMPAIGN_ID } from './defaults';
 import { gmSessionPaths } from './gm/paths';
@@ -7,11 +7,6 @@ import type { LiveSessionOptions } from './live-session.types';
 
 function defaultSessionIdForCampaign(campaignId: string) {
   return `${campaignId}-session`;
-}
-
-/** The database file in a data directory; one process opens one connection to it. */
-export function databaseFileIn(dataDir: string) {
-  return path.join(dataDir, 'codex-dm.sqlite');
 }
 
 /**
@@ -30,12 +25,13 @@ export function liveSessionTargetIn(
 }
 
 /**
- * What a live session plays and where: the data directory (the option's, or the configured one),
- * the campaign and session ids, and the GM's paths. Checks both ids as path segments; opens and
- * writes nothing, so a caller that creates an application context for the session runs it first.
+ * What a live session plays and where: the data directory (the option's, or the one
+ * `CODEX_DM_DATA_DIR` names), the campaign and session ids, and the GM's paths. Checks both ids as
+ * path segments; opens and writes nothing, so a caller that creates an application context for the
+ * session runs it first.
  */
 export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
-  return liveSessionTargetIn(path.resolve(options.dataDir ?? loadConfig(env).dataDir), options);
+  return liveSessionTargetIn(path.resolve(options.dataDir ?? resolveDataDir(env)), options);
 }
 
 export type LiveSessionTarget = ReturnType<typeof liveSessionTargetIn>;

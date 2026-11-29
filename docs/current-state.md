@@ -3,8 +3,9 @@
 ## Summary
 
 Storywarden has a completed platform layer and a focused first
-`dnd5e-basic` module slice. (The npm package, the MCP server name and the
-default data folder still carry the earlier name, `codex-dm`.)
+`dnd5e-basic` module slice. (The npm package, the MCP server name, the
+environment variables and the database file still carry the earlier name,
+`codex-dm`.)
 
 The platform-readiness epics are done. The first real D&D system module now
 exists as a narrow SRD-backed slice rather than a broad D&D implementation.
@@ -41,7 +42,9 @@ The repo is therefore in this state:
 
 - run a persistent live GM session through Codex SDK
 - work in either `codex_subscription` or `openai_api` mode
-- keep durable campaign and session state in SQLite
+- keep durable campaign and session state in SQLite, in one data directory per
+  user that the TUI and the MCP server share (`Storywarden` in the operating
+  system's data folder, or the folder `CODEX_DM_DATA_DIR` names)
 - recover recap, scene state, checkpoints, event history, and audit state after restart
 - build a bounded GM context packet with:
   - rules
