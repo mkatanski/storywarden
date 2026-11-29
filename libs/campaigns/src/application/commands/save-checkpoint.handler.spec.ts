@@ -22,12 +22,12 @@ async function openCheckpointFixture() {
   fixture.sessions.ensure({ id: SESSION_ID, campaignId, title: 'Session' });
   const session = (sessionId: string): SessionContext => ({ campaignId, system, sessionId });
 
-  return { ...fixture, session };
+  return { ...fixture, campaignId, session };
 }
 
 describe('SaveCheckpointHandler', () => {
-  it('saves a checkpoint for the session', async () => {
-    const { moduleRef, eventLog, session } = await openCheckpointFixture();
+  it('saves a checkpoint in the session and its campaign', async () => {
+    const { moduleRef, db, eventLog, campaignId, session } = await openCheckpointFixture();
 
     const checkpointId = await moduleRef
       .get(SaveCheckpointHandler)
@@ -37,10 +37,13 @@ describe('SaveCheckpointHandler', () => {
     expect(checkpointId).toEqual(expect.any(String));
     expect(latest.kind).toBe('checkpoint_saved');
     expect(latest.payload).toEqual({ checkpointId, label: 'camp' });
+    expect(
+      db.prepare('SELECT campaign_id AS campaignId, session_id AS sessionId FROM checkpoints').all()
+    ).toEqual([{ campaignId, sessionId: SESSION_ID }]);
   });
 
   it('snapshots the party, the recap, the recent dialogue and the scene, and publishes the save', async () => {
-    const { commandBus, checkpoints, eventLog, sessions, published, session } =
+    const { commandBus, checkpoints, eventLog, sessions, published, campaignId, session } =
       await openCheckpointFixture();
     sessions.updateRecap(SESSION_ID, 'They rested.');
     eventLog.append(SESSION_ID, 'player_input', { text: 'We wait.' });
@@ -50,7 +53,7 @@ describe('SaveCheckpointHandler', () => {
       new SaveCheckpointCommand(session(SESSION_ID), 'dawn')
     );
 
-    expect(checkpoints.load(checkpointId)).toEqual({
+    expect(checkpoints.load(campaignId, checkpointId)).toEqual({
       party: [],
       recap: 'They rested.',
       recentDialogue: ['Player: We wait.', 'GM: Dawn breaks.'],

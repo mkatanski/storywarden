@@ -94,8 +94,16 @@ export const canonEntries = sqliteTable('canon_entries', {
     .default(sql`CURRENT_TIMESTAMP`)
 });
 
+// A checkpoint names the session it was saved in and that session's campaign, so a load reads only
+// the active campaign's checkpoints.
 export const checkpoints = sqliteTable('checkpoints', {
   id: text('id').primaryKey(),
+  campaignId: text('campaign_id')
+    .notNull()
+    .references(() => campaigns.id),
+  sessionId: text('session_id')
+    .notNull()
+    .references(() => sessions.id, { onDelete: 'cascade' }),
   label: text('label').notNull(),
   snapshotJson: text('snapshot_json').notNull(),
   createdAt: text('created_at')

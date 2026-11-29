@@ -133,7 +133,12 @@ describe('scene tools', () => {
       recentDialogue: ['GM> Dawn.'],
       scene: ruins
     };
-    const checkpointId = checkpoints.save('before-battle', snapshot);
+    const checkpointId = checkpoints.save({
+      campaignId: session.campaignId,
+      sessionId: session.sessionId,
+      label: 'before-battle',
+      snapshot
+    });
 
     await expect(registry.execute('load_checkpoint', { checkpointId })).resolves.toEqual({
       checkpoint: snapshot
@@ -141,6 +146,21 @@ describe('scene tools', () => {
     await expect(registry.execute('load_checkpoint', { checkpointId: 'missing' })).resolves.toEqual(
       { checkpoint: null }
     );
+  });
+
+  it('finds no checkpoint of another campaign, as for an id without one', async () => {
+    const { db, checkpoints, registry } = await setup();
+    const otherCampaignId = seedCampaign(db, { name: 'Emberfall' });
+    const checkpointId = checkpoints.save({
+      campaignId: otherCampaignId,
+      sessionId: seedSession(db, { campaignId: otherCampaignId }),
+      label: 'their camp',
+      snapshot: { party: [], recap: 'Theirs.', recentDialogue: [], scene: ruins }
+    });
+
+    await expect(registry.execute('load_checkpoint', { checkpointId })).resolves.toEqual({
+      checkpoint: null
+    });
   });
 
   it('rejects a stored checkpoint that does not match the snapshot schema', async () => {

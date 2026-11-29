@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seedCampaign, seedSession } from '../testing/game-db-seeds';
 import { migrateTheLegacyWay } from '../testing/legacy-databases';
+import { shippedMigrationNames } from '../testing/migration-history';
 import { createDatabase, type GameDb } from './database';
 import { runMigrations } from './migration-runner';
 
@@ -100,12 +101,13 @@ afterEach(() => {
 });
 
 describe('runMigrations', () => {
-  it('creates a new database from the baseline and records it in the Drizzle history', () => {
+  it('creates a new database from every migration and records them in the Drizzle history', () => {
     const db = openDatabase();
 
     runMigrations(db);
 
-    expect(appliedMigrations(db)).toEqual([BASELINE]);
+    expect(appliedMigrations(db)).toEqual(shippedMigrationNames());
+    expect(appliedMigrations(db)[0]).toBe(BASELINE);
     expect(listTables(db)).toEqual(
       expect.arrayContaining(['campaigns', 'sessions', 'turns', 'event_log', 'rules_sections_fts'])
     );
@@ -135,7 +137,8 @@ describe('runMigrations', () => {
 
     runMigrations(db);
 
-    expect(appliedMigrations(db)).toEqual([BASELINE]);
+    // The baseline is recorded, not run again; the migrations after it run.
+    expect(appliedMigrations(db)).toEqual(shippedMigrationNames());
     expect(listTables(db)).not.toContain('schema_migrations');
     expect(dumpRows(db)).toEqual(rows);
     expect(foreignKeysEnabled(db)).toBe(1);
@@ -164,7 +167,7 @@ describe('runMigrations', () => {
 
     runMigrations(db);
 
-    expect(appliedMigrations(db)).toEqual([BASELINE]);
+    expect(appliedMigrations(db)).toEqual(shippedMigrationNames());
     expect(listTables(db)).toEqual(expect.arrayContaining(['campaigns', 'turns']));
     expect(listTables(db)).not.toContain('schema_migrations');
   });

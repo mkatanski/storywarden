@@ -63,7 +63,8 @@ const loadCheckpointOutput = z.object({
 
 /**
  * The tools for the session's scene, whose updates the session's event log records, and its
- * checkpoints. Each dispatches a command or a query of the campaigns context.
+ * checkpoints, of which a load finds only the campaign's. Each dispatches a command or a query of
+ * the campaigns context.
  */
 @Injectable()
 export class SceneTools {
@@ -121,10 +122,11 @@ export class SceneTools {
     input: loadCheckpointInput,
     output: loadCheckpointOutput
   })
-  async loadCheckpoint({
-    checkpointId
-  }: z.output<typeof loadCheckpointInput>): Promise<z.output<typeof loadCheckpointOutput>> {
-    const checkpoint = await this.queryBus.execute(new GetCheckpointQuery(checkpointId));
+  async loadCheckpoint(
+    { checkpointId }: z.output<typeof loadCheckpointInput>,
+    session: SessionContext
+  ): Promise<z.output<typeof loadCheckpointOutput>> {
+    const checkpoint = await this.queryBus.execute(new GetCheckpointQuery(session, checkpointId));
 
     if (checkpoint !== null && !matchesSchema(checkpointSnapshotSchema, checkpoint)) {
       throw new Error(`Invalid checkpoint snapshot: ${checkpointId}`);
