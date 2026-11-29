@@ -1,6 +1,6 @@
-import type { Visibility, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import type { RuntimeSubjectRef, TurnMetadata, Visibility } from '@storywarden/shared/domain';
 import type { ResourceMutationResult } from '../../domain/runtime-subject-state.types';
-import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
+import type { EventLogRepository } from '@storywarden/audit';
 
 // The two runtime-state events the command handlers log: `resource_state_changed` (the resource
 // and recovery commands) and `effect_state_changed` (the effect and recovery commands). `source`
@@ -9,7 +9,7 @@ import type { EventLogRepository, EventMetadata } from '@storywarden/audit';
 /** Appends `resource_state_changed` for one resource mutation, with the mutation's visibility. */
 export function appendResourceStateChangedEvent(input: {
   eventLog: Pick<EventLogRepository, 'append'>;
-  metadata?: EventMetadata;
+  metadata: TurnMetadata | undefined;
   result: ResourceMutationResult;
   sessionId: string;
   source: 'runtime_tool' | 'recovery';
@@ -26,15 +26,14 @@ export function appendResourceStateChangedEvent(input: {
       reasonCode: input.result.reasonCode,
       source: input.source
     },
-    input.result.visibility,
-    input.metadata
+    { visibility: input.result.visibility, turn: input.metadata }
   );
 }
 
 /** Appends `effect_state_changed` for one effect state change. */
 export function appendEffectStateChangedEvent(input: {
   eventLog: Pick<EventLogRepository, 'append'>;
-  metadata?: EventMetadata;
+  metadata: TurnMetadata | undefined;
   sessionId: string;
   effectStateId: string;
   subject: RuntimeSubjectRef;
@@ -69,7 +68,6 @@ export function appendEffectStateChangedEvent(input: {
         ? { replacedByEffectStateId: input.replacedByEffectStateId }
         : {})
     },
-    input.visibility,
-    input.metadata
+    { visibility: input.visibility, turn: input.metadata }
   );
 }

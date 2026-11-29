@@ -93,9 +93,6 @@ describe('SessionTools with a corrupt turn context file', () => {
     await expect(registry.execute('update_scene_state', { title: ' ' })).rejects.toThrow(
       /^Input validation error: Invalid arguments for tool update_scene_state: /
     );
-    await expect(registry.execute('save_checkpoint', { label: 'camp' })).resolves.toEqual({
-      checkpointId: expect.any(String)
-    });
     await expect(registry.execute('list_narrative_state', {})).resolves.toEqual({
       relationships: [],
       consequences: [],
@@ -176,6 +173,14 @@ describe('SessionTools with a corrupt turn context file', () => {
     });
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'scene_updated'`).get()
+    ).toEqual({ count: 0 });
+    // A checkpoint logs itself in the turn, so it fails before it saves the snapshot.
+    await expect(registry.execute('save_checkpoint', { label: 'camp' })).rejects.toThrow(
+      SyntaxError
+    );
+    expect(db.prepare(`SELECT COUNT(*) AS count FROM checkpoints`).get()).toEqual({ count: 0 });
+    expect(
+      db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'checkpoint_saved'`).get()
     ).toEqual({ count: 0 });
     // An effect that applies logs it in the turn, so it fails at the append and writes nothing.
     await expect(

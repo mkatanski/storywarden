@@ -60,6 +60,6 @@ export function appendNarrativeAudit(
   for (const event of events) {
     const { kind, visibility } = auditEntryOf(event);
 
-    eventLog.append(session.sessionId, kind, event.payload, visibility, session.turn);
+    eventLog.append(session.sessionId, kind, event.payload, { visibility, turn: session.turn });
   }
 }

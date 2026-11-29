@@ -29,7 +29,12 @@ export class LookUpRulesHandler implements ICommandHandler<LookUpRulesCommand> {
         .search({ packId: pinnedRulesPackId(this.systems, session), term: query })
         .slice(0, MAX_HITS);
 
-      this.eventLog.append(session.sessionId, 'rules_lookup', { query }, 'public', session.turn);
+      this.eventLog.append(
+        session.sessionId,
+        'rules_lookup',
+        { query },
+        { visibility: 'public', turn: session.turn }
+      );
 
       return hits;
     });

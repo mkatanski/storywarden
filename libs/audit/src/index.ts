@@ -24,8 +24,8 @@ export { GetOwnerAuditQuery } from './application/queries/get-owner-audit.query'
 export { GetTurnExplanationQuery } from './application/queries/get-turn-explanation.query';
 export type { StartedTurn, TurnRecord } from './domain/turn.types';
 export type {
+  AppendEventOptions,
   AuditEventEntry,
-  EventMetadata,
   OwnerAuditEntry,
   OwnerAuditItem,
   TurnExplanationDossier

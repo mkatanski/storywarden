@@ -177,6 +177,32 @@ describe('character commands', () => {
     ]);
   });
 
+  it("logs a player's export and reload in the turn in progress", async () => {
+    const { commandBus, db, campaign, session } = await openCharacterCommands();
+    const { characterId } = await commandBus.execute(
+      new ImportCharacterCommand(campaign, null, 'apprentice-scout')
+    );
+    db.prepare(
+      `INSERT INTO turns (id, session_id, sequence, policy_version_id, status)
+       VALUES ('turn_1', ?, 1, 1, 'in_progress')`
+    ).run(session.sessionId);
+    const inTurn = charactersSession(campaign, session.sessionId, {
+      turnId: 'turn_1',
+      policyVersionId: 1
+    });
+
+    await commandBus.execute(new ExportCharacterCommand(campaign, inTurn, characterId, 'player'));
+    await commandBus.execute(new ReloadCharacterCommand(campaign, inTurn, characterId, 'player'));
+
+    expect(
+      db.prepare('SELECT kind, turn_id, policy_version_id FROM event_log ORDER BY id').all()
+    ).toEqual([
+      { kind: 'character_exported', turn_id: 'turn_1', policy_version_id: 1 },
+      { kind: 'character_reloaded', turn_id: 'turn_1', policy_version_id: 1 },
+      { kind: 'character_state_reconciled', turn_id: 'turn_1', policy_version_id: 1 }
+    ]);
+  });
+
   it('refuses a character outside the campaign, and writes and publishes nothing', async () => {
     const { commandBus, session, events, published } = await openCharacterCommands();
 

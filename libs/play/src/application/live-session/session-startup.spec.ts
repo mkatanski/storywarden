@@ -68,10 +68,12 @@ describe('SessionStartup', () => {
     // A GM response makes the influence finalizable, so a drain at startup would remove it.
     const gmResponseEventId = app
       .get<EventLogRepository>(EventLogRepository)
-      .append(SESSION_ID, 'gm_response', { text: 'The door creaks open.' }, 'public', {
-        turnId: turn.id,
-        policyVersionId: 1
-      });
+      .append(
+        SESSION_ID,
+        'gm_response',
+        { text: 'The door creaks open.' },
+        { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
+      );
 
     app.get<TurnRepository>(TurnRepository).recordGmResponseEventId({
       id: turn.id,

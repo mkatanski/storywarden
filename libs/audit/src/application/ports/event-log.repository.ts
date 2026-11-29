@@ -1,18 +1,21 @@
-import type { Visibility } from '@storywarden/shared/domain';
-import type { AuditEventEntry, EventMetadata } from '../../domain/audit.types';
+import type { AppendEventOptions, AuditEventEntry } from '../../domain/audit.types';
 
 /** The append-only log of everything that happened in a session, with each entry's visibility. */
 export abstract class EventLogRepository {
-  /** Appends one event and returns its id. A turn id must name a turn of the same session. */
+  /**
+   * Appends one event and returns its id. Its turn must be a turn of the same session, under the
+   * policy version the turn started with.
+   */
   abstract append(
     sessionId: string,
     kind: string,
     payload: unknown,
-    visibility?: Visibility,
-    metadata?: EventMetadata
+    options: AppendEventOptions
   ): number;
   /** The newest `limit` events of the session, newest first. */
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   /** Every non-public event of the session, oldest first. */
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+  /** Every non-public event of one turn of the session, oldest first. */
+  abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
 }

@@ -128,8 +128,7 @@ export class CombatChanges {
       session.sessionId,
       'progression_committed',
       { committedRecords, derivedContexts },
-      'public',
-      turn
+      { visibility: 'public', turn }
     );
 
     return {

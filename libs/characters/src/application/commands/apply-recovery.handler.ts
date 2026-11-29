@@ -72,11 +72,13 @@ export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryComman
         session.sessionId,
         'recovery_applied',
         { ...recovery.result, context: request.context },
-        mostRestrictiveVisibility([
-          ...recovery.result.resourceChanges.map((change) => change.visibility),
-          ...recovery.result.effectChanges.map((change) => change.visibility)
-        ]),
-        metadata
+        {
+          visibility: mostRestrictiveVisibility([
+            ...recovery.result.resourceChanges.map((change) => change.visibility),
+            ...recovery.result.effectChanges.map((change) => change.visibility)
+          ]),
+          turn: metadata
+        }
       );
 
       return recovery;

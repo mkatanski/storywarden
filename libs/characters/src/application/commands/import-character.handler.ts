@@ -33,10 +33,12 @@ export class ImportCharacterHandler implements ICommandHandler<ImportCharacterCo
         const written = this.newCharacters.fromTemplate(campaign, templateId);
 
         if (session) {
-          this.eventLog.append(session.sessionId, 'character_imported', {
-            characterId: written.characterId,
-            templateId
-          });
+          this.eventLog.append(
+            session.sessionId,
+            'character_imported',
+            { characterId: written.characterId, templateId },
+            { visibility: 'public', turn: session.turn }
+          );
           this.recorder.record(session, {
             characterId: written.characterId,
             reconciliation: written.reconciliation

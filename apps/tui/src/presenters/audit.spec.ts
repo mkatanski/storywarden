@@ -62,7 +62,7 @@ describe('presentTurnExplanation', () => {
     currentActivePolicyVersion: 2,
     playerInputEventId: 3,
     gmResponseEventId: 4,
-    explanations: []
+    audit: []
   };
 
   it('reports a missing turn', () => {
@@ -79,25 +79,45 @@ describe('presentTurnExplanation', () => {
     );
   });
 
-  it('prints the dossier with its explanations', () => {
-    const full = {
-      ...dossier,
-      explanations: [
-        {
-          explanationRef: 'exp-1',
-          eventId: 10,
-          turnId: 't1',
-          policyVersionId: 1,
-          stateIds: [],
-          visibility: 'owner_audit' as const,
-          decisionKind: 'policy_change',
-          summary: 'Activated policy v2.',
-          outcomeEventId: null,
-          createdAt: '2026-04-19T10:00:00.000Z'
-        }
-      ]
+  it('prints the turn audit as /audit prints entries: explanations whole, events reduced', () => {
+    const explanation = {
+      explanationRef: 'exp-1',
+      eventId: 10,
+      turnId: 't1',
+      policyVersionId: 1,
+      stateIds: [],
+      visibility: 'owner_audit' as const,
+      decisionKind: 'narrative_influence',
+      summary: 'The omen redirects the party.',
+      outcomeEventId: 4,
+      createdAt: '2026-04-19T10:00:00.000Z'
+    };
+    const hiddenCheck = {
+      eventId: 9,
+      kind: 'resolution_resolved',
+      payload: { total: 7, classification: 'failure' },
+      visibility: 'gm_hidden' as const,
+      turnId: 't1',
+      policyVersionId: 1,
+      createdAt: '2026-04-19T09:59:00.000Z'
     };
 
-    expect(presentTurnExplanation(full)).toBe(`Explain turn: ${JSON.stringify(full, null, 2)}`);
+    expect(presentTurnExplanation({ ...dossier, audit: [explanation, hiddenCheck] })).toBe(
+      `Explain turn: ${JSON.stringify(
+        {
+          ...dossier,
+          audit: [
+            explanation,
+            {
+              kind: 'resolution_resolved',
+              payload: { total: 7, classification: 'failure' },
+              visibility: 'gm_hidden'
+            }
+          ]
+        },
+        null,
+        2
+      )}`
+    );
   });
 });

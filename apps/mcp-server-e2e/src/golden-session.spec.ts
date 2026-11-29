@@ -149,5 +149,18 @@ describe('golden session', () => {
     await expect(readOwnerAudit(session)).resolves.toEqual([
       { kind: 'resolution_resolved', payload: hiddenCheck.result, visibility: 'gm_hidden' }
     ]);
+    // The hidden check carries the turn it was rolled in, so that turn's explanation lists it.
+    await expect(session.explainTurn('latest')).resolves.toEqual(
+      expect.objectContaining({
+        turnId: playerInput?.turnId,
+        audit: [
+          expect.objectContaining({
+            kind: 'resolution_resolved',
+            payload: hiddenCheck.result,
+            visibility: 'gm_hidden'
+          })
+        ]
+      })
+    );
   });
 });

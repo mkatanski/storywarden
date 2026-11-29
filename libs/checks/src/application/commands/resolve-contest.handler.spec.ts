@@ -53,7 +53,7 @@ describe('ResolveContestHandler', () => {
         kind: 'resolution_resolved',
         payload: result,
         visibility: 'gm_hidden',
-        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+        turn: { turnId: 'turn-1', policyVersionId: 1 }
       }
     ]);
     expect(published).toEqual([new ContestResolvedEvent('session-1', result)]);

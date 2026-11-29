@@ -40,10 +40,12 @@ export class StartCharacterDraftHandler implements ICommandHandler<StartCharacte
     const draft = creation.start(randomUUID(), suggestion);
 
     if (session) {
-      this.eventLog.append(session.sessionId, 'character_creation_started', {
-        currentStepId: draft.currentStepId,
-        draftId: draft.draftId
-      });
+      this.eventLog.append(
+        session.sessionId,
+        'character_creation_started',
+        { currentStepId: draft.currentStepId, draftId: draft.draftId },
+        { visibility: 'public', turn: session.turn }
+      );
     }
 
     return draft;

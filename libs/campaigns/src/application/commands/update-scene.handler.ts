@@ -34,7 +34,7 @@ export class UpdateSceneHandler implements ICommandHandler<UpdateSceneCommand> {
       const turn = context.turn;
 
       this.sessions.setSceneState(sessionId, scene);
-      this.eventLog.append(sessionId, 'scene_updated', scene, undefined, turn);
+      this.eventLog.append(sessionId, 'scene_updated', scene, { visibility: 'public', turn });
       session.commit();
 
       return scene;

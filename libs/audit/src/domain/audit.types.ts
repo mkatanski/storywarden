@@ -1,7 +1,15 @@
-import type { Visibility } from '@storywarden/shared/domain';
+import type { TurnMetadata, Visibility } from '@storywarden/shared/domain';
 
-/** The turn an appended event belongs to. A policy version needs a turn id. */
-export type EventMetadata = { turnId?: string; policyVersionId?: number };
+/**
+ * How an appended event is stored: who may see it, and the GM turn it belongs to. Both are
+ * required, so a caller cannot leave the turn out by accident: a handler passes `session.turn`,
+ * the turn in progress if there is one, and an event that by its nature belongs to no turn says so
+ * with `turn: undefined`.
+ */
+export type AppendEventOptions = {
+  readonly visibility: Visibility;
+  readonly turn: TurnMetadata | undefined;
+};
 
 export type AuditEventEntry = {
   eventId: number;
@@ -36,5 +44,9 @@ export type TurnExplanationDossier = {
   currentActivePolicyVersion: number;
   playerInputEventId: number | null;
   gmResponseEventId: number | null;
-  explanations: OwnerAuditEntry[];
+  /**
+   * The turn's owner audit, as `/audit` lists a session's: its structured explanations and the
+   * hidden events that no explanation covers, newest first.
+   */
+  audit: OwnerAuditItem[];
 };

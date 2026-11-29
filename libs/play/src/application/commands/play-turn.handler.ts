@@ -62,8 +62,7 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
         sessionId,
         'player_input',
         { text: input },
-        'public',
-        metadata
+        { visibility: 'public', turn: metadata }
       );
       this.runtimes.beginTurn(session, metadata);
       const context = await this.queryBus.execute(
@@ -75,7 +74,12 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
       );
       const text = await gm.runTurn(input, context);
 
-      gmResponseEventId = eventLog.append(sessionId, 'gm_response', { text }, 'public', metadata);
+      gmResponseEventId = eventLog.append(
+        sessionId,
+        'gm_response',
+        { text },
+        { visibility: 'public', turn: metadata }
+      );
       await commandBus.execute(
         new RecordGmResponseCommand(session, { id: turn.id, gmResponseEventId })
       );

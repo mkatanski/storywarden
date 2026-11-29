@@ -11,9 +11,10 @@ import { SaveCheckpointCommand } from './save-checkpoint.command';
 
 /**
  * Snapshots the session: the campaign's party, the session's recap, recent dialogue and scene.
- * Saves the snapshot under the label, records `checkpoint_saved` and publishes
- * `CheckpointSavedEvent`. A checkpoint is written once and never changes, so it is a record, not an
- * aggregate. The `save_checkpoint` tool and the live session's command save through it.
+ * Saves the snapshot under the label, records `checkpoint_saved` with the turn in progress and
+ * publishes `CheckpointSavedEvent`. A checkpoint is written once and never changes, so it is a
+ * record, not an aggregate. The `save_checkpoint` tool and the live session's command save through
+ * it.
  */
 @CommandHandler(SaveCheckpointCommand)
 export class SaveCheckpointHandler implements ICommandHandler<SaveCheckpointCommand> {
@@ -41,12 +42,17 @@ export class SaveCheckpointHandler implements ICommandHandler<SaveCheckpointComm
         sessionId,
         events: this.eventLog
       });
+      // Read before the first write, so a turn that cannot be read fails the command with nothing
+      // saved.
+      const turn = context.turn;
       const checkpointId = this.checkpoints.save(label, snapshot);
 
-      this.eventLog.append(sessionId, 'checkpoint_saved', {
-        checkpointId,
-        label
-      });
+      this.eventLog.append(
+        sessionId,
+        'checkpoint_saved',
+        { checkpointId, label },
+        { visibility: 'public', turn }
+      );
       this.eventBus.publish(new CheckpointSavedEvent(sessionId, checkpointId, label));
 
       return checkpointId;

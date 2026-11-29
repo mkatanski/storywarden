@@ -221,11 +221,7 @@ describe('SessionTools', () => {
       sessionId,
       'gm_response',
       { text: 'The omen changes the party route.' },
-      'public',
-      {
-        turnId: turn.id,
-        policyVersionId: turn.policyVersionId
-      }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
 
     const influence = await registry.execute('record_narrative_influence', {

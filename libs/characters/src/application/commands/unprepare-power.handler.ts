@@ -34,8 +34,7 @@ export class UnpreparePowerHandler implements ICommandHandler<UnpreparePowerComm
           session.sessionId,
           'power_unprepared',
           { owner, powerRef: request.powerRef },
-          'public',
-          session.turn
+          { visibility: 'public', turn: session.turn }
         );
 
         return { result: undefined, collection, characterId: owner.id };
