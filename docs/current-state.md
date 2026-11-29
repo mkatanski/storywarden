@@ -60,8 +60,9 @@ The repo is therefore in this state:
 - run the GM turn, the session opening and the wrap-up as engine operations
   that an external GM can drive: a brief (the standing instructions and the
   context packet), then a command that records the narration; in a session an
-  external GM drives, a tool called outside any turn opens an implicit turn, so
-  every event still carries a turn. No MCP tool exposes these operations yet
+  external GM drives, a tool that writes, called outside any turn, opens an
+  implicit turn, so every change still carries a turn, and a read-only tool
+  opens none. No MCP tool exposes these operations yet
 
 ### Campaign And Prompting
 

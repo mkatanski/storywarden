@@ -11,6 +11,7 @@ what Codex sees and how it launches the server.
 - Writing a tool
 - The decorator and the call contract
 - Availability
+- Read-only tools
 - Order and the registry
 - The two paths: in process and over stdio
 - Adding a tool
@@ -71,7 +72,7 @@ applyEffect(
 ```
 
 - One method per tool, with `@Tool({ name, description, input, output })`, plus `isAvailable`
-  when gated. Its parameters are the parsed input and the call's `SessionContext`. A tool that
+  when gated and `readOnly: true` when it changes nothing (below). Its parameters are the parsed input and the call's `SessionContext`. A tool that
   reads no input names the parameter `_input`; a tool that needs no session leaves the second
   parameter out.
 - The input and output schemas are module-level zod constants, because the method's types name
@@ -117,6 +118,37 @@ A gated tool passes `isAvailable`, a predicate over the registry's options
 })
 ```
 
+## Read-only tools
+
+A tool that changes nothing says `readOnly: true`. It reads state, or computes its answer from its
+input alone (`roll_dice`). It may log that it was called, as `lookup_rules` logs `rules_lookup`,
+but it changes no other row and no file: `export_character_yaml`, a command that only writes the
+sheet's YAML file, writes, and so does every tool that dispatches a command with any other write.
+Read the handler before you mark a tool. The default is "writes", so a tool that forgets the flag
+costs at most an empty implicit turn and a permission prompt, never a change without a turn.
+
+```ts
+@Tool({
+  name: 'get_scene_state',
+  description: 'Load the current persisted scene state.',
+  input: getSceneStateInput,
+  output: sceneStateSchema,
+  readOnly: true
+})
+```
+
+- The registry keeps the flag on every tool (`RegisteredTool.readOnly`, `SessionTool.readOnly`).
+- An external GM's read-only call outside a turn opens no implicit turn (design doc 7.6). It still
+  runs as a queued turn change, after the calls sent before it; a session that ended refuses it
+  with `Session <id> has ended`. Outside a turn, the `rules_lookup` entry carries no turn: that is
+  the one tool event allowed to lack one, and only because the tool is read-only.
+- The MCP server lists a read-only tool with `annotations: { readOnlyHint: true }`, so a client
+  may call it without asking the player. The other annotations stay at their defaults.
+- `tool-providers.spec.ts` pins the read-only tools (`readOnlyTools`, 15 of them).
+  `tool-providers.turn-events.spec.ts` calls each of them outside a turn and checks that no row
+  changed but the event log, where only `rules_lookup` is logged, with no turn; a read-only tool
+  it does not call fails it.
+
 ## Order and the registry
 
 - `TOOL_PROVIDERS` (`libs/play/src/application/tool-server/tool-providers.ts`) lists every tool
@@ -139,8 +171,8 @@ Both paths serve the same registry, so the tools, their order and their contract
 - **Over stdio**: Codex launches `node apps/mcp-server/dist/main.js` with the campaign, pin,
   session and paths as arguments. `SessionTools` builds the registry (with a turn context only
   when the arguments name a turn context file), and `StdioServer` registers each tool in order
-  on the MCP SDK's server and connects the stdio transport. Its logger writes to stderr, because
-  stdout carries the protocol.
+  on the MCP SDK's server, a read-only one with `readOnlyHint: true`, and connects the stdio
+  transport. Its logger writes to stderr, because stdout carries the protocol.
 
 The repo keeps its own decorator and registry instead of `@nestjs/mcp`, which registers tools by
 module scanning (no explicit order, no availability filter) and turns domain errors into
@@ -159,7 +191,9 @@ module scanning (no explicit order, no availability filter) and turns domain err
    and output fixture to `libs/play/src/testing/tool-fixtures/` (narrative outputs go to
    `libs/narrative/src/testing/narrative-tool-outputs.ts`).
    Add a call that succeeds to the GM turn of `tool-providers.turn-events.spec.ts` next to it,
-   which fails until every tool is called and checks that each event carries the turn.
+   which fails until every tool is called and checks that each event carries the turn. A
+   read-only tool also joins `readOnlyTools` in `tool-providers.spec.ts` and the read-only
+   scenario of `tool-providers.turn-events.spec.ts`.
 4. Test it in its area's `<area>.tools.spec.ts`.
 5. Update the `tools/list` snapshot and review the diff:
    `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u`.

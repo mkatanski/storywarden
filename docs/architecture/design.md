@@ -998,8 +998,8 @@ Decision: **explicit values everywhere, no async-local context.**
     runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session's
     value, whose `turn` reads the turn in progress;
   - the tools of a session an external GM drives (`ExternalGmToolRegistries`) run each call on the
-    live session's value, as one turn change, in the turn in progress or in an implicit turn
-    opened for it (7.6).
+    live session's value, as one turn change, in the turn in progress or, for a tool that writes,
+    in an implicit turn opened for it (7.6).
 
 - **The turn is lazy.** `sessionContextOf` builds `turn` as a getter over `readTurn`, read at each
   access, not when the session value is built. A tool or handler reads `session.turn` only where it
@@ -1180,6 +1180,12 @@ export class CombatTools {
   written out.
 - A tool that reads no input names the parameter `_input`; a tool that needs no session
   (`roll_dice`) leaves the second parameter out. A method without `@Tool` is not a tool.
+- A tool that changes nothing says so with `readOnly: true`: it reads state, or computes its
+  answer from its input alone. It may log that it was called (`lookup_rules` logs `rules_lookup`),
+  but it changes no other row and no file; `export_character_yaml`, which writes the sheet's
+  file, writes. A tool that does not say so writes, so a forgotten flag costs an implicit turn,
+  never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
+  server lists the tool with `readOnlyHint: true` (6.3).
 - `@Tool` is a legacy method decorator (section 10). It records the method on its class's
   prototype when the class is defined, and `toolsOf(instance)` binds the recorded methods to the
   instance and lists them in declaration order, a base class's methods first. It accepts only a
@@ -1216,7 +1222,9 @@ export const TOOL_PROVIDERS = [
 Within a class, tools register in method declaration order. `PlayModule` provides `ToolRegistries`
 with a factory whose `inject` is that list, so a tool class that no module provides fails the
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
-context, 56 without. The `tools/list` snapshot (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`)
+context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
+calls each of those outside a turn and checks that no row changed but the event log, where only
+the rules lookup logs. The `tools/list` snapshot (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`)
 sorts the tools by name and pins their contracts byte for byte.
 
 Adding a tool:
@@ -1246,7 +1254,9 @@ output validation, error texts), for both paths:
   what the MCP SDK reports for the same failures, so in-process and MCP callers see the same
   errors, and a domain error reaches the GM with its own message.
 - **MCP path:** `StdioServer` in `apps/mcp-server` registers each tool of the session's registry
-  in order with its zod schemas on an SDK `McpServer` and connects the stdio transport (5.6).
+  in order with its zod schemas on an SDK `McpServer`, a read-only tool with the annotation
+  `readOnlyHint: true`, and connects the stdio transport (5.6). Clients may call such a tool
+  without asking the player. The other annotations are left at their defaults.
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
   from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).forSession(session)`,
   for in-process runtimes and the scripted runtime in specs.
@@ -1447,10 +1457,14 @@ bus. The rules:
   `session.turn`, which holds the turn in progress if there is one. Only an event that by its
   nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which run
   outside any GM turn, and the owner's policy changes and campaign drafts, made between turns. In
-  a session an external GM drives, a tool call outside any turn opens an implicit turn first, so
-  no tool event lacks one (7.6).
+  a session an external GM drives, a call of a tool that writes outside any turn opens an implicit
+  turn first, so no event of such a tool lacks one. A read-only tool opens none (7.6): the one
+  entry a read-only tool logs, `rules_lookup`, records a read and changes nothing, so outside a
+  turn it carries no turn. No other tool event may lack a turn that way.
   `tool-providers.turn-events.spec.ts` in play calls every tool in one GM turn and checks that every
-  event they append carries that turn; a tool it does not call fails it.
+  event they append carries that turn; a tool it does not call fails it. Its second scenario calls
+  every read-only tool outside a turn: only `rules_lookup` is logged, with no turn, and no other
+  row changes.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
   explanations with the non-public events that no explanation covers, newest first; the owner
   audit applies it to a session, a turn's dossier to the turn's explanations and the turn's hidden
@@ -1545,14 +1559,15 @@ does not have (`OpenLiveSessionCommand` with `gm: 'external'`). It is a `Session
 **begun turn** (which holds the player's input and its event id for its completion) or an
 **implicit turn**, and the **begun step** of the opening or the wrap-up (`LifecycleStep`). The
 session value's `turn` reads the turn. Play's domain holds the rules, with the errors in
-`GmTurnError` and `LifecycleStepError`:
+`GmTurnError`, `LifecycleStepError` and `SessionEndedError`:
 
 - a begun turn or a begun step refuses beginning a turn, the opening or the wrap-up: the GM ends
   it first (`Turn <id> is still in progress: complete or fail it first`,
   `The session's opening is in progress: record or fail it first`);
 - recording or failing a step needs that step begun
   (`The session's wrap-up was not begun: begin it first`), and a begun turn refuses it;
-- recording a wrap-up needs the session still open (`Session <id> has ended`);
+- recording a wrap-up, and an external GM's read-only call outside a turn, need the session still
+  open (`Session <id> has ended`);
 - a begun wrap-up always ends its session: a turn cannot begin while it is begun, and both its
   record and its failure end the session. A way back, for an external GM whose player is not done
   yet, would be a command of its own that ends the step and keeps the session, not a change to the
@@ -1576,16 +1591,25 @@ fails does not hold up the next, and a session value no live session opened reje
 rather than one synchronous segment, because the turn row is written through audit's commands,
 which the bus awaits.
 
-**Implicit turns.** In a session an external GM drives, a tool called while no turn is in progress
-opens an implicit turn, so every event carries a turn and the audit stays complete:
+**Implicit turns.** In a session an external GM drives, a tool that writes, called while no turn is
+in progress, opens an implicit turn, so every change carries a turn and the audit stays complete.
+A read-only tool (6.1) opens none:
 
 - **Start.** `ExternalGmToolRegistries.forSession(session)` serves every tool of the contexts' tool
   classes, with the turn context available. It runs each call as one turn change
-  (`TurnChanges.runToolCall`): with no turn in progress it dispatches `OpenImplicitTurnCommand`
-  first, which starts a turn under the active policy version and logs `implicit_turn_opened`,
+  (`TurnChanges.runToolCall`): with no turn in progress, a call of a tool that writes dispatches
+  `OpenImplicitTurnCommand` first, which starts a turn under the active policy version and logs `implicit_turn_opened`,
   `{ tool }`, with visibility `owner_audit`, in it; then it runs the call on the live session's
   value. It records no player input: the GM acted without one. Consecutive calls share the
   implicit turn.
+- **Read-only calls.** A read-only tool called with no turn in progress runs in no turn: it
+  changes nothing a turn would hold, and in MCP mode most player messages start with a read, which
+  would otherwise leave an empty implicit turn each. The rules lookup's `rules_lookup` entry then
+  carries no turn (7.5). Inside a turn, begun or implicit, a read-only call runs in it like any
+  other. It is still a turn change, so it waits for the changes queued before it: the calls run in
+  the order they came, a read sent together with a write runs after it, in the implicit turn the
+  write opened, and no turn begins or ends while it runs. The queue holds no model call, only the
+  engine's own writes, so the wait costs next to nothing.
 - **One call at a time.** Because a call is a turn change, no turn begins or ends while a call
   writes: a turn begun, completed or failed meanwhile waits for the call, and two calls at once
   open one implicit turn. One session's calls therefore run one after another, which a session with
@@ -1600,8 +1624,8 @@ opens an implicit turn, so every event carries a turn and the audit stays comple
   ran mechanics outside a begun turn.
 - **Opened before the call.** It opens before the call runs, not at the call's first append: an
   append runs inside the handler's transaction, which a refused request rolls back, so a turn
-  started there could vanish while the session still named it. A call that appends nothing opens
-  one too.
+  started there could vanish while the session still named it. A call of a tool that writes opens
+  one even when it then appends nothing.
 - **What the wrapper must not wrap.** Only the tools of the contexts' tool classes run through
   `ExternalGmToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, and
   tools that list, open or choose sessions, must not: their commands queue turn changes of the
@@ -1612,7 +1636,9 @@ opens an implicit turn, so every event carries a turn and the audit stays comple
   registry of its own, with a spec that no play tool is served through it.
 - **After the session ends.** Audit starts no turn in a closed session, so every call of an
   external GM is refused once its session ended, read-only ones too: nothing plays in a session
-  after it ends.
+  after it ends. A read-only call outside a turn opens no turn, so `TurnChanges` reads the
+  session's status itself and refuses it with `Session <id> has ended` (`SessionEndedError`, the
+  error a wrap-up recorded after the end gets).
 - **Not for the internal GM.** The internal GM runs each turn inside a begun turn, and its tools
   come from `ToolRegistries` directly, so it never opens one. Its opening and wrap-up runs have no
   turn: a combat change there is refused, as before.
@@ -1791,7 +1817,7 @@ Some aggregates and rules worth knowing:
   queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery`,
   `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Its `domain/` holds the rules of what a
   live session has in progress (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`,
-  `GmTurnError`, `LifecycleStepError`), which lives in memory, not in an aggregate. Where another context has the command or query, the facade dispatches that one;
+  `GmTurnError`, `LifecycleStepError`, `SessionEndedError`), which lives in memory, not in an aggregate. Where another context has the command or query, the facade dispatches that one;
   resuming a campaign stays the facade's composition of dispatches, because its result is a
   handle. Play publishes no domain events.
 - The campaign studio adds `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand`, which
@@ -2261,7 +2287,8 @@ next to `test` (section 10), so these specs run on every pull request.
 | tool order (57 with a turn context, 56 without)             | `libs/play/src/application/tool-server/tool-providers.spec.ts`              |
 | which tools read the turn, with a corrupt turn context      | `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`            |
 | every tool's events carry the GM turn they ran in           | `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`  |
-| an external GM's tool calls run in a begun or implicit turn | `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` |
+| an external GM's writes run in a turn, a read opens no turn | `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` |
+| which tools are read-only, and that they change nothing     | `tool-providers.spec.ts` and `tool-providers.turn-events.spec.ts` in play   |
 | a database the runner before Drizzle migrated               | `apps/mcp-server-e2e/src/legacy-database.spec.ts`                           |
 | the bundled modules and their examples                      | `npm run module:check`, the `check-modules` target                          |
 
