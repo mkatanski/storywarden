@@ -1,41 +1,48 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import Database from 'better-sqlite3';
+import { DatabaseSync, type StatementResultingChanges } from 'node:sqlite';
 import type { DrizzleDb } from './drizzle-database';
 
 /**
- * A connection to the game database: better-sqlite3's `Database`. An interface rather than a type
- * alias, so that the declarations of other projects can name it: the typings keep `Database` in a
- * namespace they do not export, and an alias of it would be printed as that namespace's member.
+ * A connection to the game database: a `DatabaseSync` of Node's built-in `node:sqlite`, so the
+ * apps carry no native module.
  */
-export interface GameDb extends Database.Database {
-  /** False once the connection is closed. Only the driver changes it. */
-  readonly open: boolean;
-}
+export type GameDb = DatabaseSync;
 
-/** What better-sqlite3's `Statement#run` returns. */
-export type RunResult = Database.RunResult;
+/** What a statement's `run` returns: how many rows it changed and the last inserted rowid. */
+export type RunResult = StatementResultingChanges;
 
 /**
- * How long a statement waits for another connection's lock before it fails as busy. It equals
- * better-sqlite3's default; the connection sets it anyway, so the wait does not depend on the
- * driver's.
+ * How a transaction that is not nested takes the write lock: `deferred` at its first write,
+ * `immediate` when it begins.
+ */
+export type TransactionBehavior = 'deferred' | 'immediate';
+
+/**
+ * How long a statement waits for another connection's lock before it fails as busy. node:sqlite
+ * waits for none by default, so the connection sets it.
  */
 export const BUSY_TIMEOUT_MS = 5000;
+
+/**
+ * The savepoint a nested transaction runs in. SQLite resolves a savepoint name to the newest
+ * savepoint of that name, so every level shares this one.
+ */
+const NESTED_SAVEPOINT = 'storywarden_nested';
 
 /**
  * Opens a connection to the database at `filename` (`:memory:` for an in-memory one), creating
  * its folder. The MCP server process writes to the same file as the app, so the file uses
  * write-ahead logging, which lets one connection read while the other writes, and a write waits up
  * to `BUSY_TIMEOUT_MS` for the other one's lock instead of failing at once. An in-memory database
- * keeps its own journal mode. Foreign keys are enforced.
+ * keeps its own journal mode. Foreign keys are enforced, whatever the driver's default.
  */
 export function createDatabase(filename: string): GameDb {
   if (filename !== ':memory:') {
     fs.mkdirSync(path.dirname(filename), { recursive: true });
   }
 
-  const db = new Database(filename);
+  const db = new DatabaseSync(filename);
 
   // The busy timeout comes first, so switching the journal mode waits for a lock too.
   db.exec(`PRAGMA busy_timeout = ${String(BUSY_TIMEOUT_MS)}`);
@@ -46,15 +53,49 @@ export function createDatabase(filename: string): GameDb {
 }
 
 /**
- * Runs `work` in a transaction on `db` and returns its result. A call inside another transaction
- * becomes a savepoint. `db` is the connection or the Drizzle client on it (`DrizzleDb`): every
- * statement on the one connection runs inside the open transaction, whichever of the two sends it.
- * Repositories call this instead of `db.transaction(work)`, which only builds the wrapper and does
- * nothing until the wrapper is called; classes that run no SQL themselves inject the
- * `TransactionRunner`, which runs on this.
+ * Runs `work` in a transaction on `db` and returns its result: it commits when the work returns
+ * and rolls back when the work throws. A call inside another transaction becomes a savepoint, and a
+ * failure rolls back only that savepoint. `db` is the connection or the Drizzle client on it
+ * (`DrizzleDb`): every statement on the one connection runs inside the open transaction, whichever
+ * of the two sends it. Classes that run no SQL themselves inject the `TransactionRunner`, which
+ * runs on this.
+ *
+ * The work must be synchronous: the transaction commits when the work returns, so writes after an
+ * `await` would land outside it. Work that returns a promise is rolled back and fails.
+ * `behavior` decides when a transaction that is not nested takes the write lock; a nested one
+ * already runs under its parent's.
  */
-export function runInTransaction<T>(db: GameDb | DrizzleDb, work: () => T): T {
+export function runInTransaction<T>(
+  db: GameDb | DrizzleDb,
+  work: () => T,
+  behavior: TransactionBehavior = 'deferred'
+): T {
   const connection = '$client' in db ? db.$client : db;
+  const nested = connection.isTransaction;
 
-  return connection.transaction(work)();
+  connection.exec(nested ? `SAVEPOINT ${NESTED_SAVEPOINT}` : `BEGIN ${behavior.toUpperCase()}`);
+
+  try {
+    const result = work();
+
+    if (result instanceof Promise) {
+      throw new TypeError('Transaction work must be synchronous');
+    }
+
+    connection.exec(nested ? `RELEASE ${NESTED_SAVEPOINT}` : 'COMMIT');
+
+    return result;
+  } catch (error) {
+    // Some failures end the whole transaction in SQLite itself; then there is nothing to undo.
+    if (connection.isTransaction) {
+      if (nested) {
+        connection.exec(`ROLLBACK TO ${NESTED_SAVEPOINT}`);
+        connection.exec(`RELEASE ${NESTED_SAVEPOINT}`);
+      } else {
+        connection.exec('ROLLBACK');
+      }
+    }
+
+    throw error;
+  }
 }

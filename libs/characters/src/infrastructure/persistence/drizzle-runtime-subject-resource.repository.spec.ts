@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, sqliteError } from '@storywarden/core/testing';
 import { DrizzleRuntimeSubjectResourceRepository } from './drizzle-runtime-subject-resource.repository';
 
 const LONG_AGO = '2000-01-01 00:00:00';
@@ -97,7 +97,7 @@ describe('DrizzleRuntimeSubjectResourceRepository', () => {
       expect.objectContaining({
         message:
           "CHECK constraint failed: typeof(current_value) = 'integer' AND current_value >= 0",
-        code: 'SQLITE_CONSTRAINT_CHECK'
+        ...sqliteError('SQLITE_CONSTRAINT_CHECK')
       })
     );
   });

@@ -254,7 +254,12 @@ describe(SCOPE_CHECKPOINTS, () => {
 
     runMigration(db, SCOPE_CHECKPOINTS);
 
-    expect(db.prepare('SELECT id FROM checkpoints').pluck().all()).toEqual(['cp_kept']);
+    expect(
+      db
+        .prepare('SELECT id FROM checkpoints')
+        .all()
+        .map((row) => row.id)
+    ).toEqual(['cp_kept']);
   });
 
   it('refuses a checkpoint without its campaign and session from then on', () => {
@@ -381,9 +386,12 @@ describe(SCOPE_ENTITIES, () => {
 
     runMigration(db, SCOPE_ENTITIES);
 
-    expect(db.prepare('SELECT id FROM instantiated_encounter_entities').pluck().all()).toEqual([
-      'wolf_kept'
-    ]);
+    expect(
+      db
+        .prepare('SELECT id FROM instantiated_encounter_entities')
+        .all()
+        .map((row) => row.id)
+    ).toEqual(['wolf_kept']);
     expect(readSubjects(db, 'runtime_subject_resource_states')).toEqual([
       { subject_kind: 'character', subject_id: 'wolf_never_logged' },
       { subject_kind: 'encounter_entity', subject_id: 'wolf_kept' }

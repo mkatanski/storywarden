@@ -1,6 +1,5 @@
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
@@ -8,13 +7,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BUSY_TIMEOUT_MS, createDatabase, type GameDb } from './database';
 
 // A second connection in another thread: it takes the write lock, reports it, and holds it until
-// the main thread signals, then for `holdAfterSignalMs` more, and commits. better-sqlite3 blocks
-// its thread while it waits for a lock, so the other connection has to live in another thread for
-// the two to overlap, and the signal is a shared flag rather than a message.
+// the main thread signals, then for `holdAfterSignalMs` more, and commits. node:sqlite blocks its
+// thread while it waits for a lock, so the other connection has to live in another thread for the
+// two to overlap, and the signal is a shared flag rather than a message.
 const LOCK_HOLDER = `
 const { parentPort, workerData } = require('node:worker_threads');
-const Database = require(workerData.driver);
-const db = new Database(workerData.file);
+const { DatabaseSync } = require('node:sqlite');
+const db = new DatabaseSync(workerData.file);
 const signal = new Int32Array(workerData.signal);
 db.exec('BEGIN IMMEDIATE');
 db.prepare("INSERT INTO notes (text) VALUES ('worker')").run();
@@ -50,7 +49,6 @@ async function holdWriteLock(file: string, holdAfterSignalMs: number) {
   const worker = new Worker(LOCK_HOLDER, {
     eval: true,
     workerData: {
-      driver: createRequire(import.meta.url).resolve('better-sqlite3'),
       file,
       signal: signal.buffer,
       holdAfterSignalMs

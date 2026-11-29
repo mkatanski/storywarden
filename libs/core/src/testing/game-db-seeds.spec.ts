@@ -66,7 +66,7 @@ describe('game database seeds', () => {
 
     expect(seedEncounter(db, { sessionId, id: 'enc_1', status: 'ended' })).toBe('enc_1');
     expect(
-      db.prepare('SELECT status FROM encounter_states WHERE encounter_id = ?').pluck().get('enc_1')
+      db.prepare('SELECT status FROM encounter_states WHERE encounter_id = ?').get('enc_1')?.status
     ).toBe('ended');
     expect(
       db

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import type { GameDb } from '../database/database';
+import { runInTransaction, type GameDb } from '../database/database';
 
 /** The baseline, which the runner before Drizzle applied as `0001_baseline.sql`. */
 const BASELINE_SQL = new URL(
@@ -15,8 +15,8 @@ const BASELINE_SQL = new URL(
  */
 export function migrateTheLegacyWay(db: GameDb): void {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)');
-  db.transaction(() => {
+  runInTransaction(db, () => {
     db.exec(fs.readFileSync(BASELINE_SQL, 'utf8'));
     db.prepare('INSERT INTO schema_migrations (name) VALUES (?)').run('0001_baseline.sql');
-  })();
+  });
 }

@@ -40,11 +40,11 @@ describe('the MCP server application context', () => {
     ).resolves.toEqual({
       characters: []
     });
-    expect((await onlyConnection()).open).toBe(true);
+    expect((await onlyConnection()).isOpen).toBe(true);
 
     await app.close();
 
-    expect((await onlyConnection()).open).toBe(false);
+    expect((await onlyConnection()).isOpen).toBe(false);
     await expect(app.close()).resolves.toBeUndefined();
   });
 
@@ -54,7 +54,7 @@ describe('the MCP server application context', () => {
     await expect(startMcpServer({ ...options, sessionId: 'missing-session' })).rejects.toThrow(
       'Missing session: missing-session'
     );
-    expect((await onlyConnection()).open).toBe(false);
+    expect((await onlyConnection()).isOpen).toBe(false);
   });
 
   it('closes its context before rethrowing when the campaign is missing', async () => {
@@ -63,6 +63,6 @@ describe('the MCP server application context', () => {
     await expect(startMcpServer({ ...options, campaignId: 'missing-campaign' })).rejects.toThrow(
       'Missing campaign: missing-campaign'
     );
-    expect((await onlyConnection()).open).toBe(false);
+    expect((await onlyConnection()).isOpen).toBe(false);
   });
 });

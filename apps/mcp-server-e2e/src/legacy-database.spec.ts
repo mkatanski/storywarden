@@ -110,7 +110,10 @@ describe('a database from before the Drizzle migrations', () => {
     try {
       expect(readEarlierSession(adopted)).toEqual(earlier);
       expect(
-        adopted.prepare('SELECT name FROM __drizzle_migrations ORDER BY id').pluck().all()
+        adopted
+          .prepare('SELECT name FROM __drizzle_migrations ORDER BY id')
+          .all()
+          .map((row) => row.name)
       ).toEqual(migrationNames());
       expect(
         adopted.prepare("SELECT name FROM sqlite_master WHERE name = 'schema_migrations'").all()

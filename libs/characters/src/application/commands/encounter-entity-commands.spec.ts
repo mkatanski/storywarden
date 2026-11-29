@@ -218,7 +218,7 @@ describe('encounter entity commands', () => {
   ])('refuses to instantiate into %s, and writes nothing', async (encounterId, message) => {
     const { commandBus, db, session, sessionId, eventLog, published } = await setup();
     const countEntities = () =>
-      db.prepare('SELECT COUNT(*) FROM instantiated_encounter_entities').pluck().get();
+      db.prepare('SELECT COUNT(*) AS count FROM instantiated_encounter_entities').get()?.count;
     const entitiesBefore = countEntities();
 
     await expect(
