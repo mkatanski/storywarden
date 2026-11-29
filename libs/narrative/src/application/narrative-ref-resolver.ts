@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { CampaignContext } from '@storywarden/shared/domain';
-import { CharacterRepository } from '@storywarden/characters';
+import { CharacterScope } from '@storywarden/characters';
 import { CampaignRepository } from '@storywarden/campaigns';
 import { NarrativeRefRepository } from './ports/narrative-ref.repository';
 import type { NarrativeRef } from '../domain/narrative.types';
@@ -9,13 +9,13 @@ import { TypedRef } from '../domain/value-objects/typed-ref';
 
 /**
  * Checks that a typed narrative ref points at something in a campaign: the campaign itself, one
- * of its characters, or one of its active NPC or location refs.
+ * of the characters in its character scope, or one of its active NPC or location refs.
  */
 @Injectable()
 export class NarrativeRefResolver {
   constructor(
     private readonly campaigns: CampaignRepository,
-    private readonly characters: CharacterRepository,
+    private readonly characters: CharacterScope,
     private readonly narrativeRefs: NarrativeRefRepository
   ) {}
 
@@ -32,9 +32,7 @@ export class NarrativeRefResolver {
     }
 
     if (ref.kind === 'character') {
-      const character = this.characters.get(ref.id);
-
-      if (!character || character.campaignId !== campaignId) {
+      if (!this.characters.find(campaign, ref.id)) {
         throw new NarrativeRefNotFoundError(ref.kind, ref.id);
       }
 
