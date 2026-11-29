@@ -237,7 +237,8 @@ rests are records inside the root.
   `CombatStartedEvent`; `turn_started` is `CombatTurnStartedEvent`, because a bare "turn" is the
   GM's turn). The `progression_records` table is the event store: same kinds, payloads, validation
   and sequence. `infrastructure/persistence/progression-event.mapper.ts` maps records to events
-  and back.
+  and back. The records are the whole truth of combat: nothing changes combat without one, and
+  loading never reads the read model.
 - **Load and save.** `DrizzleCombatSessionRepository.load(sessionId)` replays the records.
   `save(combat, turn)` appends the new events through `ProgressionRepository.appendBatch` with
   `afterSequence` set to the version, and updates the projected state tables, the read model, in
@@ -250,12 +251,13 @@ rests are records inside the root.
   calls characters), appends `progression_committed` and reads the snapshot; the events are
   published after the commit. A change outside a GM turn is refused. Side effects are not a saga:
   sagas run asynchronously and cannot share the transaction.
-- **Known exception.** Removing an encounter entity (characters' `RemoveEncounterEntityCommand`,
-  through combat's `CombatantRemover`) deletes its combatants from the projected state and writes
-  no record. So `load` compares the replayed session with the stored state and replays one
-  `CombatantsDetachedEvent` per changed encounter, last
-  (`drizzle-combat-session-repository/detached-combatants.ts`). Giving the removal a record of its
-  own is open.
+- **Removing an encounter entity.** Characters' `RemoveEncounterEntityCommand` takes the entity's
+  combatants out through its `CombatantRemoval` port, which combat's `CombatantRemover` serves
+  inside characters' transaction: it loads the call's session, calls
+  `CombatSession.detachSubjectCombatants` and saves the `CombatantsDetachedEvent` as one
+  `combatants_detached` record of the turn in progress (the combatant ids, and whether the active
+  place was emptied). It needs a turn only when it detaches someone, appends no
+  `progression_committed` entry (characters logs `encounter_entity_removed`) and publishes nothing.
 
 ## The model of each context
 
