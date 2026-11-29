@@ -3,16 +3,23 @@ import path from 'node:path';
 import YAML from 'yaml';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 
+/** The data library's folder of a system's character templates. */
+export function buildLibraryCharactersRoot(root: string, systemModuleId: string) {
+  return path.join(
+    root,
+    'characters',
+    'library',
+    assertSafePathSegment(systemModuleId, 'systemModuleId')
+  );
+}
+
 export function buildLibraryCharacterPath(
   root: string,
   systemModuleId: string,
   templateId: string
 ) {
   return path.join(
-    root,
-    'characters',
-    'library',
-    assertSafePathSegment(systemModuleId, 'systemModuleId'),
+    buildLibraryCharactersRoot(root, systemModuleId),
     `${assertSafePathSegment(templateId, 'templateId')}.yaml`
   );
 }

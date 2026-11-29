@@ -47,6 +47,7 @@ import { RuntimeSubjectStateRepository } from './application/ports/runtime-subje
 import { EvaluateEffectExpiryHandler } from './application/queries/evaluate-effect-expiry.handler';
 import { GetRuntimeStateHandler } from './application/queries/get-runtime-state.handler';
 import { GetPowerStateHandler } from './application/queries/get-power-state.handler';
+import { ListCharacterTemplatesHandler } from './application/queries/list-character-templates.handler';
 import { ListCharactersHandler } from './application/queries/list-characters.handler';
 import { ListOwnedItemsHandler } from './application/queries/list-owned-items.handler';
 import { EncounterEntityScope } from './application/encounter-entities/encounter-entity-scope';
@@ -134,6 +135,7 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     CampaignSheets,
     CharacterProjections,
     ListCharactersHandler,
+    ListCharacterTemplatesHandler,
     ImportCharacterHandler,
     CreateCharacterHandler,
     ExportCharacterHandler,

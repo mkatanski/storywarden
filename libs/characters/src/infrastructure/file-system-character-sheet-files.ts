@@ -2,17 +2,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DatabaseOptions } from '@storywarden/core/database';
+import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import {
   CharacterSheetFiles,
-  type CharacterTemplateLocation
+  type CharacterTemplateFile,
+  type CharacterTemplateLocation,
+  type CharacterTemplatesLocation
 } from '../application/ports/character-sheet-files.port';
 import {
   buildBundledTemplateCharacterPath,
   buildCampaignCharacterPath,
   buildLibraryCharacterPath,
+  buildLibraryCharactersRoot,
   readYamlFile,
   writeYamlFile
 } from './character-files';
+
+const TEMPLATE_EXTENSION = '.yaml';
 
 function isReadableFile(filePath: string) {
   try {
@@ -20,6 +26,45 @@ function isReadableFile(filePath: string) {
   } catch {
     return false;
   }
+}
+
+/** Whether `templateId` can name a template file, which `readTemplate` checks as well. */
+function isTemplateId(templateId: string) {
+  try {
+    assertSafePathSegment(templateId, 'templateId');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The templates in `folder`, ordered by id: its readable `.yaml` files whose name is an id a
+ * template can be imported by. A missing folder has none.
+ */
+function readTemplatesIn(
+  folder: string,
+  source: CharacterTemplateFile['source']
+): CharacterTemplateFile[] {
+  if (!fs.existsSync(folder)) {
+    return [];
+  }
+
+  return fs
+    .readdirSync(folder)
+    .filter((name) => name.endsWith(TEMPLATE_EXTENSION))
+    .map((name) => name.slice(0, -TEMPLATE_EXTENSION.length))
+    .filter(
+      (templateId) =>
+        isTemplateId(templateId) &&
+        isReadableFile(path.join(folder, `${templateId}${TEMPLATE_EXTENSION}`))
+    )
+    .sort()
+    .map((templateId) => ({
+      templateId,
+      source,
+      sheet: readYamlFile(path.join(folder, `${templateId}${TEMPLATE_EXTENSION}`))
+    }));
 }
 
 /**
@@ -38,6 +83,19 @@ export class FileSystemCharacterSheetFiles extends CharacterSheetFiles {
 
   override readTemplate(location: CharacterTemplateLocation): Record<string, unknown> {
     return readYamlFile(this.resolveTemplatePath(location));
+  }
+
+  override listTemplates({
+    charactersRoot,
+    systemModuleId
+  }: CharacterTemplatesLocation): CharacterTemplateFile[] {
+    const bundled = charactersRoot ? readTemplatesIn(charactersRoot, 'bundled') : [];
+    const library = readTemplatesIn(
+      buildLibraryCharactersRoot(this.dataDir, systemModuleId),
+      'library'
+    ).filter(({ templateId }) => !bundled.some((template) => template.templateId === templateId));
+
+    return [...bundled, ...library];
   }
 
   override writeCampaignSheet(

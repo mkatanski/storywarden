@@ -80,6 +80,7 @@ export type { SheetRequester } from './application/commands/sheet-requester';
 export { StartCharacterDraftCommand } from './application/commands/start-character-draft.command';
 export type { SuggestCharacterCreation } from './application/commands/start-character-draft.command';
 export { ListCharactersQuery } from './application/queries/list-characters.query';
+export { ListCharacterTemplatesQuery } from './application/queries/list-character-templates.query';
 export { creationConfigSchema } from './domain/character-creation.types';
 export type { CharacterCreationDraft, CreationConfig } from './domain/character-creation.types';
 export type { CharacterCreationSuggestion } from './domain/character-creation';
@@ -91,6 +92,7 @@ export type { ScopeCoordinates } from './domain/scope-coordinates';
 export type {
   CharacterIdRow,
   CharacterSummary,
+  CharacterTemplateSummary,
   RuntimeCharacterRecord,
   StoredRuntimeCharacter
 } from './domain/character.types';

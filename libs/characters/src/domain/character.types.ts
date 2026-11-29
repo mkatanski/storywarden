@@ -23,6 +23,17 @@ export type CharacterSummary = {
 };
 
 /**
+ * A character template a campaign can import, named as the module names a character: from the
+ * system module's bundled templates, or from the data library.
+ */
+export type CharacterTemplateSummary = {
+  id: string;
+  source: 'bundled' | 'library';
+  displayName: string;
+  summary: string[];
+};
+
+/**
  * A runtime character as the repository stores it: its sheets parsed into `moduleSheet` and
  * `derivedCache`, next to the serialized columns they were read from.
  */
