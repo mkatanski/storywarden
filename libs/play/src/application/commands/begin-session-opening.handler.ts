@@ -2,29 +2,39 @@ import { CommandHandler, QueryBus, type ICommandHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { GetSessionQuery } from '@storywarden/campaigns';
 import { buildGmLifecycleBrief, type GmBrief } from '../live-session/gm/gm-brief';
+import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
+import { TurnChanges } from '../live-session/turn-changes';
 import { GetLifecycleContextQuery } from '../queries/get-lifecycle-context.query';
 import { BeginSessionOpeningCommand } from './begin-session-opening.command';
-import { logOpeningFailed } from './lifecycle-entries';
-import { TurnChanges } from './turn-changes';
 
 /**
- * Begins the opening as a turn change outside any turn: reads the session's recap, logs
- * `session_opening_started`, then builds the opening's GM context and its brief. A brief that
- * cannot be built logs `session_opening_failed` and is rethrown. The opening runs outside any turn,
- * so its entries carry none.
+ * Begins the opening as a turn change: reads the session's recap and builds the opening's GM
+ * context and its brief, then logs `session_opening_started` and keeps the opening, of its kind, as
+ * the session's begun step. A brief that cannot be built rejects with nothing logged or begun. The
+ * opening runs outside any turn, so its entry carries none.
  */
 @CommandHandler(BeginSessionOpeningCommand)
 export class BeginSessionOpeningHandler implements ICommandHandler<BeginSessionOpeningCommand> {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly eventLog: EventLogRepository,
+    private readonly runtimes: LiveSessionRuntimes,
     private readonly turnChanges: TurnChanges
   ) {}
 
   execute({ session, openingKind }: BeginSessionOpeningCommand): Promise<GmBrief> {
-    return this.turnChanges.outsideTurns(session, async () => {
+    return this.turnChanges.beginning(session, async () => {
       const { sessionId } = session;
       const { recap } = await this.queryBus.execute(new GetSessionQuery(sessionId));
+      const brief = buildGmLifecycleBrief(
+        await this.queryBus.execute(
+          new GetLifecycleContextQuery(session, {
+            recap,
+            lifecycleKind: 'session_opening',
+            openingKind
+          })
+        )
+      );
 
       this.eventLog.append(
         sessionId,
@@ -32,21 +42,9 @@ export class BeginSessionOpeningHandler implements ICommandHandler<BeginSessionO
         { openingKind },
         { visibility: 'public', turn: undefined }
       );
+      this.runtimes.setLifecycleStep(session, { kind: 'session_opening', openingKind });
 
-      try {
-        return buildGmLifecycleBrief(
-          await this.queryBus.execute(
-            new GetLifecycleContextQuery(session, {
-              recap,
-              lifecycleKind: 'session_opening',
-              openingKind
-            })
-          )
-        );
-      } catch (error) {
-        logOpeningFailed(this.eventLog, sessionId, openingKind, error);
-        throw error;
-      }
+      return brief;
     });
   }
 }

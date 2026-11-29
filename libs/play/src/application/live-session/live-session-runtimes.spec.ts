@@ -22,13 +22,13 @@ describe('LiveSessionRuntimes', () => {
     const steps: string[] = [];
     const turn = { turnId: 'turn-1', policyVersionId: 1 };
 
-    const first = runtimes.changeTurn(session, async (active) => {
+    const first = runtimes.changeTurn(session, async ({ turn: active }) => {
       steps.push(`first sees ${active?.turn.turnId ?? 'none'}`);
       await Promise.resolve();
       runtimes.setActiveTurn(session, { kind: 'implicit', turn });
       steps.push('first done');
     });
-    const second = runtimes.changeTurn(session, (active) => {
+    const second = runtimes.changeTurn(session, ({ turn: active }) => {
       steps.push(`second sees ${active?.turn.turnId ?? 'none'}`);
       return Promise.resolve(active?.turn);
     });
@@ -56,13 +56,26 @@ describe('LiveSessionRuntimes', () => {
     );
   });
 
-  it('knows no turn of a session value it holds no runtime for, and refuses to change one', () => {
+  it('hands each change the begun step too', async () => {
+    const { runtimes, session } = openExternalSession();
+    runtimes.setLifecycleStep(session, { kind: 'session_opening', openingKind: 'resume' });
+
+    await expect(
+      runtimes.changeTurn(session, (progress) => Promise.resolve(progress))
+    ).resolves.toEqual({
+      turn: undefined,
+      step: { kind: 'session_opening', openingKind: 'resume' }
+    });
+  });
+
+  it('knows no turn of a session value it holds no runtime for, and rejects a change of one', async () => {
     const { runtimes, session } = openExternalSession();
     const copy = { ...session };
 
     expect(runtimes.turnOf(copy)).toBeUndefined();
-    expect(() => runtimes.changeTurn(copy, () => Promise.resolve())).toThrow(
-      'No live session is open for session session-1'
-    );
+    // A rejection, not a throw: the bus hands every handler's failure back as its promise.
+    const change = runtimes.changeTurn(copy, () => Promise.resolve());
+
+    await expect(change).rejects.toThrow('No live session is open for session session-1');
   });
 });

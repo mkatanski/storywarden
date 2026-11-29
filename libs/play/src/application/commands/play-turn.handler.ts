@@ -32,7 +32,7 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
       narration = await gm.runTurn(brief, turn);
     } catch (error) {
       return await rethrowAfterCleanup(error, () =>
-        commandBus.execute(new FailGmTurnCommand(session))
+        commandBus.execute(new FailGmTurnCommand(session, turn.turnId))
       );
     }
 

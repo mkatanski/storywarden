@@ -11,10 +11,8 @@ type BaseGmContext = {
   promptBundle: Record<string, string>;
 };
 
-export type GmRunContext = BaseGmContext & {
-  turnId: string;
-  policyVersionId: number;
-};
+/** The GM context of a free-text turn. */
+export type GmRunContext = BaseGmContext;
 
 export type GmLifecycleContext = BaseGmContext & {
   lifecycleKind: 'session_opening' | 'session_wrap_up';

@@ -7,8 +7,10 @@ import {
 } from '../../testing/live-session-context';
 import { queueInfluence, sessionEvents } from '../../testing/session-records';
 import { GetTurnContextHandler } from '../queries/get-turn-context.handler';
+import { EndSessionCommand } from '@storywarden/campaigns';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
-import { EnsureTurnCommand } from './ensure-turn.command';
+import { BeginSessionOpeningCommand } from './begin-session-opening.command';
+import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
 
 afterEach(closeLiveSessionContexts);
 
@@ -50,11 +52,32 @@ describe('BeginGmTurnHandler', () => {
     expect(session.turn).toEqual(turn);
   });
 
+  it('refuses while the opening is begun, until the GM records or fails it', async () => {
+    const { commandBus, storage, session } = await openLiveSessionContext();
+    await commandBus.execute(new BeginSessionOpeningCommand(session, 'new_session'));
+
+    await expect(commandBus.execute(new BeginGmTurnCommand(session, 'I listen.'))).rejects.toThrow(
+      "The session's opening is in progress: record or fail it first"
+    );
+    expect(storage.turns.getLatestForSession(session.sessionId)).toBeNull();
+  });
+
+  it('begins no turn in a session that ended', async () => {
+    const { commandBus, storage, session } = await openLiveSessionContext();
+    await commandBus.execute(new EndSessionCommand(session));
+
+    await expect(commandBus.execute(new BeginGmTurnCommand(session, 'I listen.'))).rejects.toThrow(
+      `Cannot start turn for session ${session.sessionId}: the session has ended`
+    );
+    expect(storage.turns.getLatestForSession(session.sessionId)).toBeNull();
+    expect(sessionEvents(storage, session.sessionId)).toEqual([]);
+  });
+
   it('ends an implicit turn in progress, then begins the new turn', async () => {
     const { commandBus, storage, session } = await openLiveSessionContext({
       request: { gm: 'external' }
     });
-    const implicit = await commandBus.execute(new EnsureTurnCommand(session, 'roll_dice'));
+    const implicit = await commandBus.execute(new OpenImplicitTurnCommand(session, 'roll_dice'));
     queueInfluence(storage, implicit);
 
     const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'I listen.'));

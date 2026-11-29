@@ -14,9 +14,9 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import { requireBegunTurn, type BegunTurn } from '../../domain/active-turn';
 import type { Narration } from '../api/views.types';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
+import { TurnChanges } from '../live-session/turn-changes';
 import { CompleteGmTurnCommand } from './complete-gm-turn.command';
 import { rethrowAfterCleanup } from './rethrow-after-cleanup';
-import { TurnChanges } from './turn-changes';
 
 /**
  * Completes the begun turn as a turn change. The turn stops being the session's turn first, so a
@@ -39,8 +39,8 @@ export class CompleteGmTurnHandler implements ICommandHandler<CompleteGmTurnComm
   ) {}
 
   execute({ session, narration }: CompleteGmTurnCommand): Promise<Narration> {
-    return this.turnChanges.run(session, (active) =>
-      this.complete(session, requireBegunTurn(active), narration)
+    return this.turnChanges.run(session, ({ turn }) =>
+      this.complete(session, requireBegunTurn(turn), narration)
     );
   }
 

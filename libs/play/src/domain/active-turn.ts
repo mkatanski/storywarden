@@ -15,7 +15,7 @@ export type BegunTurn = {
 /**
  * A turn a tool call opened because no turn was in progress in a session an external GM drives, so
  * the call's events carry a turn. It has no player input and no narration; it ends when the GM next
- * begins a turn, narrates the opening or wraps the session up, or fails it.
+ * begins a turn, begins, records or fails a step of the opening or wrap-up, or fails the turn.
  */
 export type ImplicitTurn = {
   readonly kind: 'implicit';
@@ -24,19 +24,6 @@ export type ImplicitTurn = {
 
 /** The turn in progress of a live session, which every event its tools append carries. */
 export type ActiveTurn = BegunTurn | ImplicitTurn;
-
-/**
- * The implicit turn that a step outside any turn ends before it runs: beginning a turn, or the
- * session's opening or wrap-up. A begun turn in progress refuses the step, because the GM must
- * complete or fail it first.
- */
-export function implicitTurnToEnd(active: ActiveTurn | undefined): ImplicitTurn | undefined {
-  if (active?.kind === 'begun') {
-    throw GmTurnError.inProgress(active.turn.turnId);
-  }
-
-  return active;
-}
 
 /** The begun turn that completing records the narration on; an implicit turn has no input. */
 export function requireBegunTurn(active: ActiveTurn | undefined): BegunTurn {
@@ -47,10 +34,20 @@ export function requireBegunTurn(active: ActiveTurn | undefined): BegunTurn {
   return active;
 }
 
-/** The turn that failing ends, begun or implicit. */
-export function requireTurnInProgress(active: ActiveTurn | undefined): ActiveTurn {
+/**
+ * The turn that failing ends, begun or implicit. With `expectedTurnId`, only that turn: a caller
+ * that cleans up the turn it began never fails a turn that came after it.
+ */
+export function requireTurnInProgress(
+  active: ActiveTurn | undefined,
+  expectedTurnId?: string
+): ActiveTurn {
   if (!active) {
     throw GmTurnError.noneInProgress();
+  }
+
+  if (expectedTurnId !== undefined && active.turn.turnId !== expectedTurnId) {
+    throw GmTurnError.notInProgress(expectedTurnId);
   }
 
   return active;

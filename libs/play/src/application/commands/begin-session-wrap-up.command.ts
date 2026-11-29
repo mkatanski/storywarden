@@ -6,9 +6,10 @@ import type { GmBrief } from '../live-session/gm/gm-brief';
 export type BegunSessionWrapUp = { kind: 'already_ended' } | { kind: 'begun'; brief: GmBrief };
 
 /**
- * Begin the wrap-up of the live session's session: log that it started and return its GM brief.
- * A closed session ends once: for it, nothing is written. The wrap-up runs outside any turn, so a
- * begun turn in progress refuses it and an implicit one ends first.
+ * Begin the wrap-up of the live session's session: return its GM brief, log that it started and
+ * keep it as the session's begun step, which its record or failure ends. A closed session ends
+ * once: for it, nothing is written. A begun turn or another begun step refuses it; an implicit turn
+ * in progress ends first.
  */
 export class BeginSessionWrapUpCommand extends Command<BegunSessionWrapUp> {
   constructor(readonly session: SessionContext) {

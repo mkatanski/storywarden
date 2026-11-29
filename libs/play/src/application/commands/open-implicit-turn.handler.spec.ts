@@ -1,4 +1,5 @@
 import { afterEach, describe, it } from 'vitest';
+import { EndSessionCommand } from '@storywarden/campaigns';
 import { defined, expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
@@ -6,17 +7,17 @@ import {
 } from '../../testing/live-session-context';
 import { sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
-import { EnsureTurnCommand } from './ensure-turn.command';
+import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
 
 afterEach(closeLiveSessionContexts);
 
-describe('EnsureTurnHandler', () => {
+describe('OpenImplicitTurnHandler', () => {
   it("opens an implicit turn, without player input, for the owner's audit", async () => {
     const { commandBus, storage, session } = await openLiveSessionContext({
       request: { gm: 'external' }
     });
 
-    const turn = await commandBus.execute(new EnsureTurnCommand(session, 'resolve_check'));
+    const turn = await commandBus.execute(new OpenImplicitTurnCommand(session, 'resolve_check'));
 
     const stored = defined(storage.turns.getLatestForSession(session.sessionId), 'turn');
     expect(turn).toEqual({ turnId: stored.id, policyVersionId: stored.policyVersionId });
@@ -32,40 +33,30 @@ describe('EnsureTurnHandler', () => {
     ]);
   });
 
-  it('answers the turn in progress, begun or implicit, and writes nothing', async () => {
+  it('refuses while a turn is in progress, and writes nothing', async () => {
     const { commandBus, storage, session } = await openLiveSessionContext({
       request: { gm: 'external' }
     });
-    const implicit = await commandBus.execute(new EnsureTurnCommand(session, 'roll_dice'));
-
-    await expect(
-      commandBus.execute(new EnsureTurnCommand(session, 'lookup_rules'))
-    ).resolves.toEqual(implicit);
-
     const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'I listen.'));
-    const eventsInTurn = sessionEvents(storage, session.sessionId).length;
 
     await expect(
-      commandBus.execute(new EnsureTurnCommand(session, 'lookup_rules'))
-    ).resolves.toEqual(turn);
-    expect(sessionEvents(storage, session.sessionId)).toHaveLength(eventsInTurn);
+      commandBus.execute(new OpenImplicitTurnCommand(session, 'roll_dice'))
+    ).rejects.toThrow(`Turn ${turn.turnId} is still in progress: complete or fail it first`);
+    expect(sessionEvents(storage, session.sessionId).map(({ kind }) => kind)).toEqual([
+      'player_input'
+    ]);
   });
 
-  it('opens one implicit turn for tool calls made at once', async () => {
+  it('opens no turn in a session that ended', async () => {
     const { commandBus, storage, session } = await openLiveSessionContext({
       request: { gm: 'external' }
     });
+    await commandBus.execute(new EndSessionCommand(session));
 
-    const turns = await Promise.all([
-      commandBus.execute(new EnsureTurnCommand(session, 'resolve_check')),
-      commandBus.execute(new EnsureTurnCommand(session, 'update_scene_state'))
-    ]);
-
-    expect(turns[1]).toEqual(turns[0]);
-    expect(
-      storage.db
-        .prepare('SELECT COUNT(*) AS count FROM turns WHERE session_id = ?')
-        .get(session.sessionId)
-    ).toEqual({ count: 1 });
+    await expect(
+      commandBus.execute(new OpenImplicitTurnCommand(session, 'roll_dice'))
+    ).rejects.toThrow(`Cannot start turn for session ${session.sessionId}: the session has ended`);
+    expect(storage.turns.getLatestForSession(session.sessionId)).toBeNull();
+    expect(session.turn).toBeUndefined();
   });
 });

@@ -1,6 +1,6 @@
 /**
- * A GM turn cannot change as asked: a begun turn is still in progress, no turn was begun, or no
- * turn is in progress at all. The message says what the GM does next.
+ * A GM turn cannot change as asked: a begun turn is still in progress, no turn was begun, no turn
+ * is in progress at all, or not the one named. The message says what the GM does next.
  */
 export class GmTurnError extends Error {
   override readonly name = 'GmTurnError';
@@ -22,5 +22,10 @@ export class GmTurnError extends Error {
   /** Failing needs a turn in progress, begun or implicit. */
   static noneInProgress(): GmTurnError {
     return new GmTurnError('No turn is in progress');
+  }
+
+  /** Failing a named turn needs that turn in progress, not one that came after it. */
+  static notInProgress(turnId: string): GmTurnError {
+    return new GmTurnError(`Turn ${turnId} is not in progress`);
   }
 }

@@ -4,22 +4,23 @@ import { GetSessionQuery } from '@storywarden/campaigns';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { buildGmTurnBrief } from '../live-session/gm/gm-brief';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
+import { TurnChanges } from '../live-session/turn-changes';
 import { GetRuntimeResourcesQuery } from '../queries/get-runtime-resources.query';
 import { GetTurnContextQuery } from '../queries/get-turn-context.query';
 import { BeginGmTurnCommand, type BegunGmTurn } from './begin-gm-turn.command';
 import { FailGmTurnCommand } from './fail-gm-turn.command';
 import { rethrowAfterCleanup } from './rethrow-after-cleanup';
-import { TurnChanges } from './turn-changes';
 
 /** A turn just started, and the session's recap from before it, which its brief carries. */
 type StartedGmTurn = { turn: TurnMetadata; recap: string };
 
 /**
- * Begins the turn as a turn change outside any turn, so a begun turn in progress refuses it and an
- * implicit one ends first: reads the session's recap and its runtime resources, starts the turn
- * under the campaign's active policy version, logs the player's input in it and makes it the
- * session's turn in progress. Then builds the turn's GM context and its brief. An input that cannot
- * be logged, or a brief that cannot be built, fails the turn.
+ * Begins the turn as a turn change, so a begun turn or a begun step of the opening or wrap-up
+ * refuses it and an implicit turn ends first: reads the session's recap and its runtime resources,
+ * starts the turn under the campaign's active policy version (audit refuses a session that ended),
+ * logs the player's input in it and makes it the session's turn in progress. Then builds the turn's
+ * GM context and its brief. An input that cannot be logged, or a brief that cannot be built, fails
+ * the turn it began.
  */
 @CommandHandler(BeginGmTurnCommand)
 export class BeginGmTurnHandler implements ICommandHandler<BeginGmTurnCommand> {
@@ -32,19 +33,19 @@ export class BeginGmTurnHandler implements ICommandHandler<BeginGmTurnCommand> {
   ) {}
 
   async execute({ session, input }: BeginGmTurnCommand): Promise<BegunGmTurn> {
-    const { turn, recap } = await this.turnChanges.outsideTurns(session, () =>
+    const { turn, recap } = await this.turnChanges.beginning(session, () =>
       this.startTurn(session, input)
     );
 
     try {
       const context = await this.queryBus.execute(
-        new GetTurnContextQuery(session, { prompt: input, recap, ...turn })
+        new GetTurnContextQuery(session, { prompt: input, recap })
       );
 
       return { turn, brief: buildGmTurnBrief(context, input) };
     } catch (error) {
       return await rethrowAfterCleanup(error, () =>
-        this.commandBus.execute(new FailGmTurnCommand(session))
+        this.commandBus.execute(new FailGmTurnCommand(session, turn.turnId))
       );
     }
   }

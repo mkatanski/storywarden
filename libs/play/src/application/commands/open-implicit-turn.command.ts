@@ -2,11 +2,12 @@ import { Command } from '@nestjs/cqrs';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 
 /**
- * Make sure the live session has a turn in progress for a call of the tool `tool`: the turn in
- * progress, or, when none is, an implicit turn opened for the call, so every event the call appends
- * carries a turn.
+ * Open an implicit turn in the live session for a call of the tool `tool`, so every event the call
+ * appends carries a turn. A turn in progress refuses it. It runs inside the turn change that runs
+ * the call (`TurnChanges.runToolCall`), which reads that no turn is in progress and keeps any
+ * other change out until the call settled.
  */
-export class EnsureTurnCommand extends Command<TurnMetadata> {
+export class OpenImplicitTurnCommand extends Command<TurnMetadata> {
   constructor(
     readonly session: SessionContext,
     readonly tool: string

@@ -6,7 +6,7 @@ import {
 } from '../../testing/live-session-context';
 import { queueInfluence, sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
-import { EnsureTurnCommand } from './ensure-turn.command';
+import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
 import { FailGmTurnCommand } from './fail-gm-turn.command';
 
 afterEach(closeLiveSessionContexts);
@@ -32,7 +32,7 @@ describe('FailGmTurnHandler', () => {
     const { commandBus, storage, session } = await openLiveSessionContext({
       request: { gm: 'external' }
     });
-    const implicit = await commandBus.execute(new EnsureTurnCommand(session, 'roll_dice'));
+    const implicit = await commandBus.execute(new OpenImplicitTurnCommand(session, 'roll_dice'));
 
     await commandBus.execute(new FailGmTurnCommand(session));
 
@@ -41,6 +41,21 @@ describe('FailGmTurnHandler', () => {
       playerInputEventId: null
     });
     expect(session.turn).toBeUndefined();
+  });
+
+  it('fails only the turn it names, and refuses while another one is in progress', async () => {
+    const { commandBus, storage, session } = await openLiveSessionContext();
+    const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'Hello?'));
+
+    await expect(commandBus.execute(new FailGmTurnCommand(session, 'turn-gone'))).rejects.toThrow(
+      'Turn turn-gone is not in progress'
+    );
+    expect(storage.turns.get(turn.turnId)?.status).toBe('in_progress');
+    expect(session.turn).toEqual(turn);
+
+    await commandBus.execute(new FailGmTurnCommand(session, turn.turnId));
+
+    expect(storage.turns.get(turn.turnId)?.status).toBe('failed');
   });
 
   it('refuses when no turn is in progress', async () => {

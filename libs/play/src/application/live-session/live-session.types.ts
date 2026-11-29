@@ -5,8 +5,9 @@ import type { PlayMode } from '@storywarden/campaigns';
 import type { AppPaths } from '../api/app-paths.types';
 import type { SessionHandle } from '../api/handles.types';
 import type { Narration } from '../api/views.types';
+import type { OpeningKind } from '../../domain/lifecycle-step';
 
-export type OpeningKind = 'new_session' | 'resume';
+export type { OpeningKind };
 
 /** What `LiveSessions.open` returns: the session handle plus what the facade and tests use. */
 export type LiveSession = SessionHandle & {

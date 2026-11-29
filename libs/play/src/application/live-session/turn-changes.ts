@@ -3,14 +3,18 @@ import { CommandBus } from '@nestjs/cqrs';
 import { CompleteTurnCommand } from '@storywarden/audit';
 import { DiscardNarrativeInfluencesCommand } from '@storywarden/narrative';
 import type { SessionContext } from '@storywarden/shared/domain';
-import { implicitTurnToEnd, type ActiveTurn, type ImplicitTurn } from '../../domain/active-turn';
-import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
+import type { ImplicitTurn } from '../../domain/active-turn';
+import type { LifecycleStep, LifecycleStepOf } from '../../domain/lifecycle-step';
+import { implicitTurnToEnd, stepToEnd, type SessionProgress } from '../../domain/session-progress';
+import { OpenImplicitTurnCommand } from '../commands/open-implicit-turn.command';
+import { LiveSessionRuntimes } from './live-session-runtimes';
 
 /**
- * The changes of a live session's turn in progress, which play's turn and lifecycle commands make.
- * Each runs as a turn change of the session's runtime, after the changes queued before it, so a turn
- * begun while a tool call opens an implicit one, or two tool calls at once, leave one turn in
- * progress, never a turn that no one ends.
+ * The changes of what a live session has in progress, its turn and the begun step of its opening
+ * or wrap-up, which play's turn and lifecycle commands and an external GM's tool calls make. Each
+ * runs as one turn change of the session's runtime, after the changes queued before it, so no two
+ * interleave across their awaits: a turn never ends while a tool call still writes into it, and two
+ * calls at once open one implicit turn, never two.
  */
 @Injectable()
 export class TurnChanges {
@@ -19,27 +23,56 @@ export class TurnChanges {
     private readonly runtimes: LiveSessionRuntimes
   ) {}
 
-  /** Runs `change` with the turn in progress once the session's earlier turn changes settled. */
-  run<T>(
-    session: SessionContext,
-    change: (active: ActiveTurn | undefined) => Promise<T>
-  ): Promise<T> {
+  /** Runs `change` with what is in progress once the session's earlier turn changes settled. */
+  run<T>(session: SessionContext, change: (progress: SessionProgress) => Promise<T>): Promise<T> {
     return this.runtimes.changeTurn(session, change);
   }
 
   /**
-   * Runs `step` outside any turn: beginning a turn, or the session's opening or wrap-up. A begun turn
-   * in progress refuses it; an implicit turn in progress ends first.
+   * Runs `begin`, which begins a turn or a step of the opening or wrap-up: a begun turn or a begun
+   * step refuses it, and an implicit turn in progress ends first.
    */
-  outsideTurns<T>(session: SessionContext, step: () => Promise<T>): Promise<T> {
-    return this.run(session, async (active) => {
-      const implicit = implicitTurnToEnd(active);
+  beginning<T>(session: SessionContext, begin: () => Promise<T>): Promise<T> {
+    return this.run(session, async (progress) => {
+      await this.endImplicitTurn(session, implicitTurnToEnd(progress));
 
-      if (implicit) {
-        await this.endImplicitTurn(session, implicit);
+      return await begin();
+    });
+  }
+
+  /**
+   * Runs `end`, which records or fails the begun step of `kind`, with that step: a begun turn
+   * refuses it, and so does a session that did not begin that step. An implicit turn in progress,
+   * which the GM's tool calls during the step opened, ends first.
+   */
+  endingStep<K extends LifecycleStep['kind'], T>(
+    session: SessionContext,
+    kind: K,
+    end: (step: LifecycleStepOf<K>) => Promise<T>
+  ): Promise<T> {
+    return this.run(session, async (progress) => {
+      const { step, implicitTurn } = stepToEnd(progress, kind);
+
+      await this.endImplicitTurn(session, implicitTurn);
+
+      return await end(step);
+    });
+  }
+
+  /**
+   * Runs `call`, a tool call of an external GM on the live session's value, as one turn change: with
+   * no turn in progress it opens an implicit turn for `tool` first. The call writes into the turn
+   * in progress, which nothing can end until the call settled. Nothing the call runs may queue a
+   * turn change of the same session, or both wait forever: play's turn and lifecycle commands are
+   * never such calls.
+   */
+  runToolCall<T>(session: SessionContext, tool: string, call: () => Promise<T>): Promise<T> {
+    return this.run(session, async ({ turn }) => {
+      if (!turn) {
+        await this.commandBus.execute(new OpenImplicitTurnCommand(session, tool));
       }
 
-      return await step();
+      return await call();
     });
   }
 
@@ -47,13 +80,22 @@ export class TurnChanges {
    * Ends an implicit turn: it stops being the session's turn, completes with neither input nor
    * response, and the influences it left pending go, as for any turn that ends without a response.
    */
-  private async endImplicitTurn(session: SessionContext, { turn }: ImplicitTurn): Promise<void> {
+  private async endImplicitTurn(
+    session: SessionContext,
+    implicitTurn: ImplicitTurn | undefined
+  ): Promise<void> {
+    if (!implicitTurn) {
+      return;
+    }
+
+    const id = implicitTurn.turn.turnId;
+
     this.runtimes.setActiveTurn(session, undefined);
 
     try {
-      await this.commandBus.execute(new CompleteTurnCommand(session, { id: turn.turnId }));
+      await this.commandBus.execute(new CompleteTurnCommand(session, { id }));
     } finally {
-      await this.commandBus.execute(new DiscardNarrativeInfluencesCommand(session, turn.turnId));
+      await this.commandBus.execute(new DiscardNarrativeInfluencesCommand(session, id));
     }
   }
 }

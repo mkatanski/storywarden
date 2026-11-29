@@ -19,21 +19,23 @@ import { BeginSessionOpeningHandler } from './application/commands/begin-session
 import { BeginSessionWrapUpHandler } from './application/commands/begin-session-wrap-up.handler';
 import { CompleteGmTurnHandler } from './application/commands/complete-gm-turn.handler';
 import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
-import { EnsureTurnHandler } from './application/commands/ensure-turn.handler';
 import { FailGmTurnHandler } from './application/commands/fail-gm-turn.handler';
+import { FailSessionOpeningHandler } from './application/commands/fail-session-opening.handler';
+import { FailSessionWrapUpHandler } from './application/commands/fail-session-wrap-up.handler';
 import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
+import { OpenImplicitTurnHandler } from './application/commands/open-implicit-turn.handler';
 import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
 import { RecordSessionOpeningHandler } from './application/commands/record-session-opening.handler';
 import { RecordSessionWrapUpHandler } from './application/commands/record-session-wrap-up.handler';
 import { SubmitCampaignDraftHandler } from './application/commands/submit-campaign-draft.handler';
-import { TurnChanges } from './application/commands/turn-changes';
 import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
 import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
 import { databaseFileIn } from './application/live-session/live-session-target';
 import { LiveSessions } from './application/live-session/live-sessions';
 import { SessionHandles } from './application/live-session/session-handle';
 import { SessionStartup } from './application/live-session/session-startup';
+import { TurnChanges } from './application/live-session/turn-changes';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
@@ -89,8 +91,8 @@ export type PlayModuleOptions = {
  * session startup and the tool registries. The apps' root modules import it (the TUI's `TuiModule`,
  * the MCP server's `McpServerModule`), and play's `testing/` creates an application context of it
  * for specs (`createPlayApplication`). It exports what the MCP server needs to serve the tools of
- * one session: the game system registry, the tool registries, the session startup, the turn context
- * files, and the tool registries of sessions an external GM drives.
+ * one session: the game system registry, the tool registries, the session startup and the turn
+ * context files.
  */
 @Module({})
 export class PlayModule {
@@ -165,21 +167,17 @@ export class PlayModule {
         BeginGmTurnHandler,
         CompleteGmTurnHandler,
         FailGmTurnHandler,
-        EnsureTurnHandler,
+        OpenImplicitTurnHandler,
         BeginSessionOpeningHandler,
         RecordSessionOpeningHandler,
+        FailSessionOpeningHandler,
         BeginSessionWrapUpHandler,
         RecordSessionWrapUpHandler,
+        FailSessionWrapUpHandler,
         ExternalGmToolRegistries,
         GetCampaignDraftBriefHandler
       ],
-      exports: [
-        gameSystems,
-        ToolRegistries,
-        SessionStartup,
-        TurnContextFiles,
-        ExternalGmToolRegistries
-      ]
+      exports: [gameSystems, ToolRegistries, SessionStartup, TurnContextFiles]
     };
   }
 }

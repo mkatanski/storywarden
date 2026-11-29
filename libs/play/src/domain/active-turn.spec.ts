@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  implicitTurnToEnd,
   requireBegunTurn,
   requireTurnInProgress,
   type BegunTurn,
@@ -14,19 +13,6 @@ const begun: BegunTurn = {
   playerInputEventId: 7
 };
 const implicit: ImplicitTurn = { kind: 'implicit', turn: { turnId: 'turn-2', policyVersionId: 1 } };
-
-describe('implicitTurnToEnd', () => {
-  it('hands back the implicit turn a step outside any turn ends, or none', () => {
-    expect(implicitTurnToEnd(implicit)).toBe(implicit);
-    expect(implicitTurnToEnd(undefined)).toBeUndefined();
-  });
-
-  it('refuses while a begun turn is in progress', () => {
-    expect(() => implicitTurnToEnd(begun)).toThrow(
-      'Turn turn-1 is still in progress: complete or fail it first'
-    );
-  });
-});
 
 describe('requireBegunTurn', () => {
   it('hands back the begun turn, and refuses an implicit turn or none', () => {
@@ -44,5 +30,13 @@ describe('requireTurnInProgress', () => {
     expect(requireTurnInProgress(begun)).toBe(begun);
     expect(requireTurnInProgress(implicit)).toBe(implicit);
     expect(() => requireTurnInProgress(undefined)).toThrow('No turn is in progress');
+  });
+
+  it('hands back only the turn it expects', () => {
+    expect(requireTurnInProgress(begun, 'turn-1')).toBe(begun);
+    expect(() => requireTurnInProgress(implicit, 'turn-1')).toThrow(
+      'Turn turn-1 is not in progress'
+    );
+    expect(() => requireTurnInProgress(undefined, 'turn-1')).toThrow('No turn is in progress');
   });
 });

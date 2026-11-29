@@ -7,7 +7,7 @@ import {
 import { sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { BeginSessionOpeningCommand } from './begin-session-opening.command';
-import { EnsureTurnCommand } from './ensure-turn.command';
+import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
 
 afterEach(closeLiveSessionContexts);
 
@@ -38,12 +38,26 @@ describe('BeginSessionOpeningHandler', () => {
     const { commandBus, storage, session } = await openLiveSessionContext({
       request: { gm: 'external' }
     });
-    const implicit = await commandBus.execute(new EnsureTurnCommand(session, 'get_scene_state'));
+    const implicit = await commandBus.execute(
+      new OpenImplicitTurnCommand(session, 'get_scene_state')
+    );
 
     await commandBus.execute(new BeginSessionOpeningCommand(session, 'resume'));
 
     expect(storage.turns.get(implicit.turnId)?.status).toBe('completed');
     expect(session.turn).toBeUndefined();
+  });
+
+  it('refuses while a step of the opening or the wrap-up is begun', async () => {
+    const { commandBus, storage, session } = await openLiveSessionContext();
+    await commandBus.execute(new BeginSessionOpeningCommand(session, 'new_session'));
+
+    await expect(
+      commandBus.execute(new BeginSessionOpeningCommand(session, 'resume'))
+    ).rejects.toThrow("The session's opening is in progress: record or fail it first");
+    expect(sessionEvents(storage, session.sessionId).map(({ kind }) => kind)).toEqual([
+      'session_opening_started'
+    ]);
   });
 
   it('refuses while a begun turn is in progress, and logs nothing', async () => {

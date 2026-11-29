@@ -1,4 +1,7 @@
 import { afterEach, describe, it, vi } from 'vitest';
+import { z } from 'zod';
+import { EndSessionCommand } from '@storywarden/campaigns';
+import type { ToolRegistry } from '@storywarden/core/mcp';
 import { defined, expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
@@ -8,9 +11,9 @@ import type { PlayStorage } from '../../testing/play-storage';
 import { sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from '../commands/begin-gm-turn.command';
 import { CompleteGmTurnCommand } from '../commands/complete-gm-turn.command';
-import { EnsureTurnHandler } from '../commands/ensure-turn.handler';
 import { ExplainTurnQuery } from '../queries/explain-turn.query';
 import { ExternalGmToolRegistries } from './external-gm-tool-registries';
+import { ToolRegistries } from './tool-registries';
 
 afterEach(closeLiveSessionContexts);
 
@@ -36,10 +39,46 @@ function seedScout(storage: PlayStorage) {
     .run(JSON.stringify({ checks: { stealth: { total: 5 } } }));
 }
 
-/** A live session an external GM drives, with its tools. */
-async function openExternalGmSession() {
+/**
+ * Makes the next call of `record_narrative_influence` wait, after its turn and before it writes,
+ * until the returned release runs.
+ */
+function holdInfluenceCalls(registries: ToolRegistries): () => void {
+  let release: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const create = registries.create.bind(registries);
+
+  vi.spyOn(registries, 'create').mockImplementation((options): ToolRegistry => {
+    const registry = create(options);
+
+    return {
+      ...registry,
+      tools: registry.tools.map((tool) =>
+        tool.name === 'record_narrative_influence'
+          ? {
+              ...tool,
+              invoke: async (rawInput, session) => {
+                await released;
+                return tool.invoke(rawInput, session);
+              }
+            }
+          : tool
+      )
+    };
+  });
+
+  return release;
+}
+
+/** A live session an external GM drives; its tools are built after `prepare` ran. */
+async function openExternalGmSession(
+  prepare: (registries: ToolRegistries) => void = () => undefined
+) {
   const context = await openLiveSessionContext({ request: { gm: 'external' } });
   seedScout(context.storage);
+  prepare(context.app.get(ToolRegistries));
 
   return {
     ...context,
@@ -87,6 +126,17 @@ describe('ExternalGmToolRegistries', () => {
     );
   });
 
+  it('opens one implicit turn for calls made at once', async () => {
+    const { tools, storage, session } = await openExternalGmSession();
+
+    await Promise.all([
+      tools.execute('resolve_check', hiddenCheck),
+      tools.execute('advance_time', tenMinutes)
+    ]);
+
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 1 });
+  });
+
   it('runs a tool call in the turn the GM began, and opens no implicit turn', async () => {
     const { tools, storage, session, commandBus } = await openExternalGmSession();
     const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'I sneak past.'));
@@ -101,35 +151,59 @@ describe('ExternalGmToolRegistries', () => {
     expect(storage.turns.get(turn.turnId)?.status).toBe('completed');
   });
 
-  it('keeps a call in the turn it got, even when the GM begins a turn before the call runs', async () => {
-    const { app, tools, storage, session, commandBus } = await openExternalGmSession();
-    const ensureTurn = app.get(EnsureTurnHandler);
-    const ensure = ensureTurn.execute.bind(ensureTurn);
+  it('ends no turn while a call still writes into it: a turn begun meanwhile waits for the call', async () => {
     let release: () => void = () => undefined;
-    const released = new Promise<void>((resolve) => {
-      release = resolve;
+    const { tools, storage, session, commandBus } = await openExternalGmSession((registries) => {
+      release = holdInfluenceCalls(registries);
     });
-    // The call gets its implicit turn, then waits until the GM has begun a turn.
-    vi.spyOn(ensureTurn, 'execute').mockImplementation(async (command) => {
-      const turn = await ensure(command);
-      await released;
-      return turn;
+    await tools.execute('register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'seer',
+      displayName: 'The Seer'
     });
+    await tools.execute('register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'oracle',
+      displayName: 'The Oracle'
+    });
+    const relationship = z.looseObject({ id: z.string() }).parse(
+      await tools.execute('upsert_relationship_state', {
+        kind: 'trust',
+        source: { kind: 'npc', id: 'seer' },
+        target: { kind: 'npc', id: 'oracle' },
+        summary: 'The seer trusts the oracle.'
+      })
+    );
+    const implicitTurnId = defined(storage.turns.getLatestForSession(session.sessionId)).id;
 
-    const call = tools.execute('advance_time', tenMinutes);
-    const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'I wait.'));
+    // The model sends the influence and the next turn at once; the influence call is slow.
+    const influence = tools.execute('record_narrative_influence', {
+      stateIds: [relationship.id],
+      summary: 'The trust steers the party.'
+    });
+    const begun = commandBus.execute(new BeginGmTurnCommand(session, 'I ask the seer.'));
+    // Time enough for the begin to end the implicit turn, if nothing held it back.
+    await new Promise((resolve) => setTimeout(resolve, 50));
     release();
-    await call;
+    const recorded = z.looseObject({ turnId: z.string() }).parse(await influence);
+    const { turn } = await begun;
 
-    const events = sessionEvents(storage, session.sessionId);
-    const implicitTurnId = defined(
-      events.find((event) => event.kind === 'implicit_turn_opened'),
-      'implicit turn'
-    ).turnId;
-    expect(events.filter((event) => event.kind === 'progression_committed')).toEqual([
-      expect.objectContaining({ turnId: implicitTurnId })
-    ]);
+    // The influence went into the implicit turn while it was in progress, and the turn's end then
+    // discarded it, as for any turn that ends without a response: no pending row is left behind.
+    expect(recorded.turnId).toBe(implicitTurnId);
+    expect(storage.turns.get(implicitTurnId)?.status).toBe('completed');
+    expect(storage.narrative.pendingNarrativeInfluences.listByTurn(implicitTurnId)).toEqual([]);
     expect(session.turn).toEqual(turn);
+  });
+
+  it('opens no turn in a session that ended, and refuses the call', async () => {
+    const { tools, storage, session, commandBus } = await openExternalGmSession();
+    await commandBus.execute(new EndSessionCommand(session));
+
+    await expect(tools.execute('advance_time', tenMinutes)).rejects.toThrow(
+      `Cannot start turn for session ${session.sessionId}: the session has ended`
+    );
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 0 });
   });
 
   it('refuses a tool it does not know, and opens no turn', async () => {

@@ -7,7 +7,7 @@ import {
 import { queueInfluence, sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { CompleteGmTurnCommand } from './complete-gm-turn.command';
-import { EnsureTurnCommand } from './ensure-turn.command';
+import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
 
 afterEach(closeLiveSessionContexts);
 
@@ -51,7 +51,7 @@ describe('CompleteGmTurnHandler', () => {
 
     await expect(complete()).rejects.toThrow(refusal);
 
-    const implicit = await commandBus.execute(new EnsureTurnCommand(session, 'roll_dice'));
+    const implicit = await commandBus.execute(new OpenImplicitTurnCommand(session, 'roll_dice'));
 
     await expect(complete()).rejects.toThrow(refusal);
     expect(session.turn).toEqual(implicit);
