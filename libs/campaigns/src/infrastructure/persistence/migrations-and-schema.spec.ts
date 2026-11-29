@@ -15,12 +15,13 @@ async function createTempDatabasePath() {
   return path.join(dir, 'codex-dm.sqlite');
 }
 
+/** The migrations a history table records, in the order they were recorded. */
 function listAppliedMigrations(
   db: ReturnType<typeof createDatabase>,
   table = '__drizzle_migrations'
 ) {
   return (
-    db.prepare(`SELECT name FROM ${table} ORDER BY name`).all() as Array<{ name: string }>
+    db.prepare(`SELECT name FROM ${table} ORDER BY rowid`).all() as Array<{ name: string }>
   ).map((row) => row.name);
 }
 
