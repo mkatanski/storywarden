@@ -1,6 +1,6 @@
 # Claude Desktop Extension
 
-This is the result of the spike [SW-122](https://linear.app/indust-software/issue/SW-122/spike-run-the-mcp-server-as-a-one-click-claude-desktop-extension), checked on 2026-11-29. It covers how the Storywarden MCP server can ship as a one-click Claude Desktop extension and what Claude Desktop gives it. It ends with what the packaging issue, [SW-127](https://linear.app/indust-software/issue/SW-127/ship-storywarden-as-a-one-click-claude-desktop-extension-with-a-player), should build. Nothing here is in the repo's code yet: the throwaway extension was built outside the repo, from the current MCP server bundle.
+This is the result of the spike [SW-122](https://linear.app/indust-software/issue/SW-122/spike-run-the-mcp-server-as-a-one-click-claude-desktop-extension), checked on 2026-11-29. It covers how the Storywarden MCP server can ship as a one-click Claude Desktop extension and what Claude Desktop gives it. It ends with what the packaging issue, [SW-127](https://linear.app/indust-software/issue/SW-127/ship-storywarden-as-a-one-click-claude-desktop-extension-with-a-player), should build. The throwaway extension was built outside the repo, from the MCP server bundle of that day. Since then, [SW-134](https://linear.app/indust-software/issue/SW-134) moved the database to `node:sqlite` as this record recommends; the sections below say where that changed what they describe.
 
 The facts about Claude Desktop come from three sources: its public docs, a read-only look at the installed app (Claude Desktop 7.37095.0 for macOS, built 2026-11-24), and public bug reports. Each claim says which. Its internals are not documented and change with its updates. The owner's check in the app (the last section) confirms what matters, and "Not Verified" lists what is still open.
 
@@ -8,8 +8,8 @@ The facts about Claude Desktop come from three sources: its public docs, a read-
 
 - A Claude Desktop extension is an MCP Bundle (`.mcpb`): a zip with a `manifest.json` and the server's files. A Node server is declared as `"type": "node"` with `"command": "node"` and the entry as the first argument (`${__dirname}/server/main.js`). The player double-clicks the file to install it.
 - Claude Desktop runs a Node extension on its own Node, the Node of its Electron 45.3.3: **Node 24.22.3**, not Node 26. It runs the entry inside an Electron utility process, in the folder `/`.
-- Today's MCP server bundle runs there unchanged, `better-sqlite3` included: version 13 is a Node-API addon with prebuilt binaries for every platform in its npm package. This was checked on the same Electron build, in a utility process that carries stdio the way Claude Desktop's host does.
-- Recommendation: move the database to `node:sqlite` before SW-127, so the extension carries no native code. That is [SW-134](https://linear.app/indust-software/issue/SW-134). Drizzle `1.0.0-rc.6` has a `node:sqlite` driver. The repo's migration SQL, FTS5 search and nested transactions work on it under Node 24.22.3 and Node 26.13.0. If that work slips, SW-127 can ship `better-sqlite3`'s macOS and Windows prebuilds instead.
+- The MCP server bundle of the spike ran there unchanged, `better-sqlite3` included: version 13 is a Node-API addon with prebuilt binaries for every platform in its npm package. This was checked on the same Electron build, in a utility process that carries stdio the way Claude Desktop's host does.
+- Recommendation: move the database to `node:sqlite` before SW-127, so the extension carries no native code. Drizzle `1.0.0-rc.6` has a `node:sqlite` driver. The repo's migration SQL, FTS5 search and nested transactions work on it under Node 24.22.3 and Node 26.13.0. **Done** in [SW-134](https://linear.app/indust-software/issue/SW-134): every app opens the database through `node:sqlite`, `engines` asks for Node 24.15 or newer, and CI runs the end-to-end specs on Node 24.15.0.
 - `systems/` and the migrations travel as plain files in the bundle. The build already copies the migrations into `dist/migrations/`, next to the server bundle. The manifest passes `--systems-root ${__dirname}/systems`, because SW-121's default expects the repo's `apps/<app>/dist/` layout.
 - Public reports say Claude Desktop shows each tool call, with its arguments and its result, to the player; the owner's check confirms it. If so, a hidden roll stays hidden only while the player leaves the call folded.
 - Do not rely on server `instructions` or on `tools/list_changed` in Claude Desktop: public reports say its chat drops the first and ignores the second. SW-124 already lists every tool at all times. Storywarden's tool results stay well below known limits; the largest seen is 25 KB.
@@ -55,9 +55,9 @@ Covered in the section above. The throwaway manifest below is a complete working
 
 Claude Desktop 7.37095.0 ships Electron 45.3.3 (the `CFBundleVersion` of its `Electron Framework.framework`). Electron 45.3.3 embeds Node 24.22.3, with module ABI 150 and Node-API 10; the framework binary itself names `node-v24.22.3-headers`. A third-party report published 2026-11-09 saw Node 24.22.0 on Electron 44.9.3. Desktop's build of 2026-11-24 already ships Electron 45, within about two weeks of that report, so a new Electron major can arrive without notice.
 
-The repo requires Node 26 (`engines` in `package.json`), but the MCP server bundle runs on Node 24.22.3 today. The check ran on the npm build of Electron 45.3.3, which carries the same Node and the same two SQLite versions as Desktop's framework; only Desktop's Electron fuses differ, and they turn off running it as plain Node. It ran both as plain Node (`ELECTRON_RUN_AS_NODE=1`) and inside a utility process with a host that does what Desktop's does.
+At the time of the spike the repo required Node 26 (`engines` in `package.json`), but the MCP server bundle ran on Node 24.22.3. [SW-134](https://linear.app/indust-software/issue/SW-134) lowered `engines` to `>=24.15.0`. The check ran on the npm build of Electron 45.3.3, which carries the same Node and the same two SQLite versions as Desktop's framework; only Desktop's Electron fuses differ, and they turn off running it as plain Node. It ran both as plain Node (`ELECTRON_RUN_AS_NODE=1`) and inside a utility process with a host that does what Desktop's does.
 
-So the MCP server bundle has to keep running on Desktop's Node, 24 today, while the TUI stays on Node 26. The manifest must not ask for Node 26, and CI has to catch code that needs Node 26 in what the server runs.
+So the MCP server bundle has to keep running on Desktop's Node, 24 today, while development stays on Node 26. The manifest must not ask for Node 26, and CI has to catch code that needs Node 26 in what the server runs: since [SW-134](https://linear.app/indust-software/issue/SW-134), its `e2e-node-24` job runs the end-to-end specs, which build the server bundle and drive it over stdio, on Node 24.15.0.
 
 ### SQLite
 
@@ -91,7 +91,15 @@ Drizzle's node:sqlite driver is the same synchronous `SQLiteAsyncDatabase<'sync'
 - Value types: node:sqlite returns integers as numbers unless `readBigInts` is set, and blobs as `Uint8Array`. `docs/architecture/design.md` notes that a raw `sql` select field comes back as a `bigint` today.
 - The dependencies `better-sqlite3` and `@types/better-sqlite3`, the apps' `package.json` files and the MCP server's rolldown `external` list, and the docs that name better-sqlite3 (`docs/architecture/design.md`, `docs/testing.md`, the `storywarden-architecture` and `nestjs` skills).
 
-**Recommendation: move to `node:sqlite`.** The extension then is one pure-JavaScript bundle for every platform, with nothing to sign, nothing per platform to collect and test, and no reliance on how Desktop forks its helper. The TUI gains too: installing it no longer involves a native module. The move needs no Desktop and can be proven by the existing specs and a run of the MCP server on Node 24. [SW-134](https://linear.app/indust-software/issue/SW-134) does it, and blocks SW-127. If it slips, `better-sqlite3` 13 is a working fallback for SW-127: copy the four Desktop prebuilds with its `lib/` and `package.json` into the bundle's `node_modules/`, as the throwaway does.
+**Recommendation: move to `node:sqlite`.** The extension then is one pure-JavaScript bundle for every platform, with nothing to sign, nothing per platform to collect and test, and no reliance on how Desktop forks its helper. The TUI gains too: installing it no longer involves a native module. The move needs no Desktop and can be proven by the existing specs and a run of the MCP server on Node 24.
+
+**Done in [SW-134](https://linear.app/indust-software/issue/SW-134).** The list above is what it changed, and three findings came on top:
+
+- Node 24 refuses to bind `undefined` (`ERR_INVALID_ARG_TYPE`), while Node 26 binds it as NULL, as `better-sqlite3` did. The rules indexer bound `undefined` for a section without a source; it now binds `null`. The specs run on Node 26, which is why the end-to-end specs also run on Node 24.15.0 in CI.
+- `openTracedDatabase`, the spec helper that records statements, listens on node:sqlite's `sqlite.db.query` diagnostics channel, which Node 24.22 added; the specs run on Node 26.
+- A Node without `node:sqlite` fails to load a bundle that imports it, before any code runs. Node 22.13 to 23.x load `node:sqlite` without the `setReturnArrays` and `isTransaction` that Drizzle's driver and the transactions use, and would fail at the first query. The MCP server's entry, `main.js`, therefore only checks for Node 24.15 or newer with `node:sqlite` and then imports the server from a chunk next to it; on any other Node, the server stops with a message that names the Node version and the setting "Use built-in Node.js for MCP".
+
+Node 24.15.0 and 24.22.3, in which `node:sqlite` is a release candidate, print no `ExperimentalWarning` for it: the server's stderr holds only its own line, `codex-dm MCP server running on stdio`.
 
 ### `systems/` and the Migrations
 
@@ -125,10 +133,12 @@ storywarden-spike.mcpb
 ├── manifest.json
 ├── server/
 │   ├── main.js                 # apps/mcp-server/dist/main.js
+│   ├── launch-<hash>.js        # since SW-134: the server, which main.js imports after its Node check
+│   ├── rolldown-runtime-<hash>.js  # since SW-134: rolldown's helpers, which both import
 │   └── migrations/             # apps/mcp-server/dist/migrations/
 ├── systems/                    # systems/, without examples/
 ├── node_modules/
-│   ├── better-sqlite3/         # package.json, LICENSE, lib/, prebuilds/
+│   ├── better-sqlite3/         # before SW-134 only: package.json, LICENSE, lib/, prebuilds/
 │   └── @openai/codex-sdk/      # package.json, dist/
 └── spike-data/
     ├── codex-dm.sqlite         # migrated, one campaign and one open session
@@ -188,7 +198,7 @@ It names no `runtimes.node`, so with the setting on Desktop runs it on its built
 To build it again, from the repo root, into an empty folder `bundle/` that holds the manifest above:
 
 1. `npx nx run @storywarden/mcp-server:build`.
-2. Copy `apps/mcp-server/dist/main.js` and `apps/mcp-server/dist/migrations/` into `bundle/server/`, `systems/` without `examples/` into `bundle/systems/`, `package.json`, `LICENSE`, `lib/` and `prebuilds/` of `node_modules/better-sqlite3` into `bundle/node_modules/better-sqlite3/`, and `package.json` and `dist/` of `node_modules/@openai/codex-sdk` into `bundle/node_modules/@openai/codex-sdk/`.
+2. Copy `apps/mcp-server/dist/main.js` and `apps/mcp-server/dist/migrations/` into `bundle/server/`, `systems/` without `examples/` into `bundle/systems/`, `package.json`, `LICENSE`, `lib/` and `prebuilds/` of `node_modules/better-sqlite3` into `bundle/node_modules/better-sqlite3/`, and `package.json` and `dist/` of `node_modules/@openai/codex-sdk` into `bundle/node_modules/@openai/codex-sdk/`. Since SW-134 there is no `better-sqlite3` to copy, and `dist/` holds `main.js` and the chunk it imports: copy every `.js` file of `dist/`.
 3. Run `node bundle/server/main.js` with the manifest's arguments, `${__dirname}` replaced by the path of `bundle/`. It migrates `bundle/spike-data/codex-dm.sqlite` and stops with `Missing campaign: spike-campaign`.
 4. Seed the database, for example with `node:sqlite`, then write `buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 })` (`libs/campaigns/src/domain/policy/default-policy.ts`) to `bundle/spike-data/campaigns/spike-campaign/policy/policy.v1.yaml`:
 
@@ -215,27 +225,27 @@ What was verified without Claude Desktop:
 
 ## Recommendation for SW-127
 
-1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`), and ideally the Codex removal, which takes `@openai/codex-sdk` out of the bundle.
-2. **An Nx target on the MCP server** that builds the bundle, assembles the extension folder (the manifest with the version from `package.json`, `server/main.js`, `server/migrations/`, `systems/` without `examples/`, an icon), and runs `mcpb validate` and `mcpb pack` with `@anthropic-ai/mcpb` pinned as a dev dependency. CI keeps the `.mcpb` as an artifact.
+1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`, done), and ideally the Codex removal, which takes `@openai/codex-sdk` out of the bundle.
+2. **An Nx target on the MCP server** that builds the bundle, assembles the extension folder (the manifest with the version from `package.json`, `server/main.js` with the chunk it imports, `server/migrations/`, `systems/` without `examples/`, an icon), and runs `mcpb validate` and `mcpb pack` with `@anthropic-ai/mcpb` pinned as a dev dependency. CI keeps the `.mcpb` as an artifact.
 3. **The manifest.**
    - `manifest_version` `0.3` and `server.type` `node`.
    - `args`: `["${__dirname}/server/main.js", "--systems-root", "${__dirname}/systems"]`. SW-121's default systems root expects the repo's `apps/<app>/dist/` layout, which this extension does not have, so it passes the root itself. No `--data-file`: the per-user default applies. Packing the server at `apps/mcp-server/dist/main.js` instead would let the default work and leave only the entry.
    - `compatibility.platforms` `["darwin", "win32"]`.
-   - `compatibility.runtimes.node` `">=24.15.0"`. Node 24.15.0 is the first Node 24 in which `node:sqlite` is a release candidate, and Desktop's built-in Node, 24.22.3, satisfies it. The range keeps the built-in Node in use. With the setting off, Desktop prefers a system Node that satisfies it, but it does not keep out an older one (see Risks). Run CI's Node 24 job on the floor or above.
+   - `compatibility.runtimes.node` `">=24.15.0"`. Node 24.15.0 is the first Node 24 in which `node:sqlite` is a release candidate, and Desktop's built-in Node, 24.22.3, satisfies it. The range keeps the built-in Node in use. With the setting off, Desktop prefers a system Node that satisfies it, but it does not keep out an older one (see Risks). CI's `e2e-node-24` job runs on the floor, 24.15.0.
    - No `user_config` in the first release, so installing takes one click.
    - `display_name`, `long_description`, a 512×512 PNG `icon`, and `license` once SW-31 settles it.
-4. **Node 24 in CI.** Set the MCP server bundle's syntax target to Node 24 (rolldown's `target`) and run the stdio end-to-end spec, or at least a `tools/list` smoke run, on Node 24, the major of Desktop's Electron. Recheck Desktop's Electron version at each release.
+4. **Node 24 in CI.** [SW-134](https://linear.app/indust-software/issue/SW-134) runs the end-to-end specs on Node 24.15.0 in CI. Still open: set the MCP server bundle's syntax target to Node 24 (rolldown's `target`). Recheck Desktop's Electron version at each release.
 5. **The player guide** tells players to leave "Use built-in Node.js for MCP" on.
 6. **Shutdown.** Close the database connection in a synchronous `process.on('exit')` handler, so a `SIGTERM` from Desktop's host leaves no open connection behind. SW-124 rewrites the entry and can take this.
 7. **Never spawn Node.** The server must not start `process.execPath` or `child_process.fork`; Desktop's built-in host refuses both.
 8. **Distribution.** Attach the `.mcpb` to a GitHub release; the player guide says to download it, double-click it and install newer files the same way. Signing with `mcpb sign` is optional; the owner's check records what Desktop shows for an unsigned bundle.
-9. **Windows.** The same bundle should run there (same Electron, the `win32` prebuilds if `better-sqlite3` stays). Nobody has checked it yet.
+9. **Windows.** The same bundle should run there (same Electron, and no native code since [SW-134](https://linear.app/indust-software/issue/SW-134)). Nobody has checked it yet.
 
 ## Risks
 
 - Desktop's runtime choice, its utility-process host and the unsigned-library flag are undocumented, and any Desktop update can change them. Desktop's build of 2026-11-24 ships Electron 45, about two weeks after a report saw Electron 44.9.3.
-- With "Use built-in Node.js for MCP" off, Desktop takes a system Node of any version when none satisfies `runtimes.node`. A player whose only system Node is old, say Node 20, gets that Node. The compatibility check still passes, because the built-in Node satisfies the range. After SW-134 the server then fails at start: Node 20 has no `node:sqlite`. The player guide tells players to leave the setting on, and the server can fail with a message that names the setting when `node:sqlite` is missing.
-- The built-in Node is 24 while the repo moves on with Node 26. A Node-26-only API in code the server runs would break the extension only at run time, which is why CI has to run the bundle on Node 24.
+- With "Use built-in Node.js for MCP" off, Desktop takes a system Node of any version when none satisfies `runtimes.node`. A player whose only system Node is old, say Node 20, gets that Node. The compatibility check still passes, because the built-in Node satisfies the range. Since SW-134 the server then stops at start: Node 20 has no `node:sqlite`. The player guide tells players to leave the setting on, and the server's message names the Node it found and the setting.
+- The built-in Node is 24 while the repo moves on with Node 26. A Node-26-only API in code the server runs would break the extension only at run time, which is why CI runs the end-to-end specs on Node 24.15.0.
 - `node:sqlite` is a release candidate, not stable, in Node 24 and 26.
 - Hidden rolls are visible to a player who unfolds the tool call.
 - Desktop may ask the player to approve each of the 56 tools on first use, which would interrupt play. The MCP tool annotations (`readOnlyHint`, `destructiveHint`) may change that; the owner's check records the behaviour.

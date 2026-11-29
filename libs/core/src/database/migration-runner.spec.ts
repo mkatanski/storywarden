@@ -36,14 +36,22 @@ function migrationsFolder(extra: Record<string, string> = {}) {
 }
 
 function appliedMigrations(db: GameDb) {
-  return db.prepare('SELECT name FROM __drizzle_migrations ORDER BY id').pluck().all();
+  return db
+    .prepare('SELECT name FROM __drizzle_migrations ORDER BY id')
+    .all()
+    .map((row) => row.name);
 }
 
 function listTables(db: GameDb) {
   return db
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
-    .pluck()
-    .all();
+    .all()
+    .map((row) => row.name);
+}
+
+/** How many rows the connection's statements have changed since it opened. */
+function totalChanges(db: GameDb) {
+  return db.prepare('SELECT total_changes() AS changes').get()?.changes;
 }
 
 /** The schema as SQLite stores it: every object and its SQL, without the page numbers. */
@@ -69,7 +77,7 @@ function dumpRows(db: GameDb) {
 }
 
 function foreignKeysEnabled(db: GameDb) {
-  return db.pragma('foreign_keys', { simple: true });
+  return db.prepare('PRAGMA foreign_keys').get()?.foreign_keys;
 }
 
 /** A database with a campaign, a session, a turn, events and a rules section in each FTS index. */
@@ -119,12 +127,12 @@ describe('runMigrations', () => {
 
     runMigrations(db);
     const history = db.prepare('SELECT * FROM __drizzle_migrations').all();
-    const changes = db.prepare('SELECT total_changes()').pluck().get();
+    const changes = totalChanges(db);
 
     runMigrations(db);
 
     expect(db.prepare('SELECT * FROM __drizzle_migrations').all()).toEqual(history);
-    expect(db.prepare('SELECT total_changes()').pluck().get()).toBe(changes);
+    expect(totalChanges(db)).toBe(changes);
   });
 
   it('adopts a database the runner before Drizzle migrated, with its data unchanged', () => {
@@ -143,9 +151,9 @@ describe('runMigrations', () => {
     expect(foreignKeysEnabled(db)).toBe(1);
 
     // From then on Drizzle owns the history: a second start does nothing.
-    const changes = db.prepare('SELECT total_changes()').pluck().get();
+    const changes = totalChanges(db);
     runMigrations(db);
-    expect(db.prepare('SELECT total_changes()').pluck().get()).toBe(changes);
+    expect(totalChanges(db)).toBe(changes);
   });
 
   it('leaves an adopted database with the same schema as a new one, byte for byte', () => {
@@ -227,7 +235,12 @@ CREATE UNIQUE INDEX idx_sessions_one_open_per_campaign ON sessions (campaign_id)
 
     expect(appliedMigrations(db)).toEqual([BASELINE, '20270101000000_rebuild_sessions']);
     expect(dumpRows(db)).toEqual(rows);
-    expect(db.prepare('SELECT session_id FROM turns').pluck().all()).toEqual([sessionId]);
+    expect(
+      db
+        .prepare('SELECT session_id FROM turns')
+        .all()
+        .map((row) => row.session_id)
+    ).toEqual([sessionId]);
     expect(foreignKeysEnabled(db)).toBe(1);
   });
 

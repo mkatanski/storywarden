@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { drizzleDatabaseOn, seedCampaign } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, seedCampaign, sqliteError } from '@storywarden/core/testing';
 import { DrizzleCharacterRepository } from './drizzle-character.repository';
 import { DrizzleCharacterDerivedStateRepository } from './drizzle-character-derived-state.repository';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -142,10 +142,10 @@ describe('character derived state repository', () => {
 
     expect(derivedState.get('pc_1')).toEqual(derivedStateOf('pc_1', 2));
     const stored = db
-      .prepare<[], { createdAt: string; updatedAt: string }>(
+      .prepare(
         'SELECT created_at AS createdAt, updated_at AS updatedAt FROM character_derived_state_documents'
       )
-      .get();
+      .get() as { createdAt: string; updatedAt: string } | undefined;
 
     expect(stored?.createdAt).toBe(LONG_AGO);
     expect(stored?.updatedAt).not.toBe(LONG_AGO);
@@ -159,7 +159,7 @@ describe('character derived state repository', () => {
     }).toThrow(
       expect.objectContaining({
         message: 'FOREIGN KEY constraint failed',
-        code: 'SQLITE_CONSTRAINT_FOREIGNKEY'
+        ...sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY')
       })
     );
   });

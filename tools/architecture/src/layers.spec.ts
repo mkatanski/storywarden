@@ -124,7 +124,7 @@ describe('the layer rule', () => {
     expect(await lint(file, importFrom('node:crypto'))).toEqual([
       "'node:crypto' import is restricted from being used by a pattern. domain/ imports no package but zod and @nestjs/cqrs."
     ]);
-    expect(await lint(file, "import type { Database } from 'better-sqlite3';")).toHaveLength(1);
+    expect(await lint(file, "import type { SQL } from 'drizzle-orm';")).toHaveLength(1);
     expect(await lint(file, "import { z } from 'zod';")).toEqual([]);
     expect(await lint(file, importFrom('@nestjs/cqrs'))).toEqual([]);
   });

@@ -1,7 +1,12 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations, type GameDb } from '@storywarden/core/database';
-import { drizzleDatabaseOn, seedCampaign, transactionRunnerOn } from '@storywarden/core/testing';
+import {
+  drizzleDatabaseOn,
+  seedCampaign,
+  sqliteError,
+  transactionRunnerOn
+} from '@storywarden/core/testing';
 import type { UpsertRuntimeCharacterInput } from '../../application/ports/character.repository';
 import { DrizzleCharacterRepository } from './drizzle-character.repository';
 
@@ -34,10 +39,10 @@ function character(
 
 function timestampsOf(db: GameDb, id: string) {
   return db
-    .prepare<[string], { createdAt: string; updatedAt: string }>(
+    .prepare(
       'SELECT created_at AS createdAt, updated_at AS updatedAt FROM runtime_characters WHERE id = ?'
     )
-    .get(id);
+    .get(id) as { createdAt: string; updatedAt: string } | undefined;
 }
 
 describe('DrizzleCharacterRepository', () => {
@@ -148,7 +153,7 @@ describe('DrizzleCharacterRepository', () => {
     }).toThrow(
       expect.objectContaining({
         message: 'FOREIGN KEY constraint failed',
-        code: 'SQLITE_CONSTRAINT_FOREIGNKEY'
+        ...sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY')
       })
     );
   });

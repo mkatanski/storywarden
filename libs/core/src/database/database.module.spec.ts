@@ -44,7 +44,7 @@ function createContext(file: string) {
 
 afterEach(async () => {
   for (const connection of openedConnections.splice(0)) {
-    if (connection.open) {
+    if (connection.isOpen) {
       connection.close();
     }
   }
@@ -66,7 +66,10 @@ describe('DatabaseModule', () => {
       expect(openedConnections).toEqual([connection]);
       expect(db.$client).toBe(connection);
       expect(
-        connection.prepare('SELECT name FROM __drizzle_migrations ORDER BY id').pluck().all()
+        connection
+          .prepare('SELECT name FROM __drizzle_migrations ORDER BY id')
+          .all()
+          .map((row) => row.name)
       ).toEqual(migrationNames());
       expect(() =>
         transactions.run(() => {
@@ -86,9 +89,9 @@ describe('DatabaseModule', () => {
 
     await app.close();
 
-    expect(connection.open).toBe(false);
+    expect(connection.isOpen).toBe(false);
     await expect(app.close()).resolves.toBeUndefined();
-    expect(connection.open).toBe(false);
+    expect(connection.isOpen).toBe(false);
   });
 
   it('closes the connection again when a migration fails, and fails the bootstrap', async () => {
@@ -103,6 +106,6 @@ describe('DatabaseModule', () => {
 
     await expect(createContext(file)).rejects.toThrow(/unknown migrations: 0000_removed\.sql/);
     expect(openedConnections).toHaveLength(1);
-    expect(openedConnections[0]?.open).toBe(false);
+    expect(openedConnections[0]?.isOpen).toBe(false);
   });
 });

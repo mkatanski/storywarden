@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, sqliteError } from '@storywarden/core/testing';
 import type { CreateRuntimeSubjectEffectInput } from '../../application/ports/runtime-subject-effect.repository';
 import { DrizzleRuntimeSubjectEffectRepository } from './drizzle-runtime-subject-effect.repository';
 
@@ -128,7 +128,7 @@ describe('DrizzleRuntimeSubjectEffectRepository', () => {
     }).toThrow(
       expect.objectContaining({
         message: 'UNIQUE constraint failed: runtime_subject_effect_states.id',
-        code: 'SQLITE_CONSTRAINT_PRIMARYKEY'
+        ...sqliteError('SQLITE_CONSTRAINT_PRIMARYKEY')
       })
     );
   });

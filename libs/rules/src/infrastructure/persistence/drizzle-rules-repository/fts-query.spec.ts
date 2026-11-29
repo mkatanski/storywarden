@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from '@storywarden/core/database';
+import { sqliteError } from '@storywarden/core/testing';
 import { isInvalidSearchTermError, normalizeSearchTerm } from './fts-query';
 
 function openFtsTable() {
@@ -13,7 +14,7 @@ function openFtsTable() {
   return db;
 }
 
-/** Runs the statement and returns what better-sqlite3 throws. */
+/** Runs the statement and returns what node:sqlite throws. */
 function captureError(run: () => unknown): unknown {
   try {
     run();
@@ -41,7 +42,7 @@ describe('isInvalidSearchTermError', () => {
     const db = openFtsTable();
     const error = captureError(() => db.prepare('SELECT * FROM missing_table').all());
 
-    expect(error).toMatchObject({ code: 'SQLITE_ERROR' });
+    expect(error).toMatchObject(sqliteError('SQLITE_ERROR'));
     expect(isInvalidSearchTermError(error)).toBe(false);
   });
 

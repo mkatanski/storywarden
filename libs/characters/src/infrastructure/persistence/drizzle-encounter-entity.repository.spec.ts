@@ -1,7 +1,12 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import {
+  drizzleDatabaseOn,
+  seedCampaign,
+  seedSession,
+  sqliteError
+} from '@storywarden/core/testing';
 import type { CreateEncounterEntityInput } from '../../application/ports/encounter-entity.repository';
 import { DrizzleEncounterEntityRepository } from './drizzle-encounter-entity.repository';
 
@@ -110,7 +115,7 @@ describe('DrizzleEncounterEntityRepository', () => {
     expect(() => entities.create(goblin({ id: 'ent_1' }))).toThrow(
       expect.objectContaining({
         message: 'UNIQUE constraint failed: instantiated_encounter_entities.id',
-        code: 'SQLITE_CONSTRAINT_PRIMARYKEY'
+        ...sqliteError('SQLITE_CONSTRAINT_PRIMARYKEY')
       })
     );
   });

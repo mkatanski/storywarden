@@ -175,7 +175,8 @@ Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 ## The Drizzle schema, migrations, the transaction runner, the query helpers
 
-Includes the migration runner.
+Includes the migration runner and the connection on node:sqlite (`createDatabase`,
+`runInTransaction`).
 
 - `libs/core/src/database/*.spec.ts`, including `migrations.spec.ts` (each migration after the
   baseline on rows), and `libs/core/src/database/schema/schema.spec.ts` (the schema against the
@@ -225,11 +226,12 @@ Adding, moving or renaming a project, or changing the import rules.
 ## The toolchain
 
 `nx.json`, a project's `package.json`, tsconfig files or `vitest.config.mts`, an app's
-`rolldown.config.ts`, or `tools/build/`.
+`rolldown.config.ts`, `tools/build/`, or the Node versions (`engines`, `.nvmrc`, the CI workflow).
 
 - `npm run dev` on a real terminal: the TUI renders and takes keys
 - `apps/mcp-server-e2e/src/*.spec.ts` and `libs/play/src/application/tool-server/launch.spec.ts`,
-  which start or check the MCP server bundle
+  which start or check the MCP server bundle; CI's `e2e-node-24` job runs them on Node 24.15.0, the
+  floor, because Claude Desktop runs the server on Node 24
 - `npm run module:check`, which runs the module-check bundle
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
 

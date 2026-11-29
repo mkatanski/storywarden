@@ -29,7 +29,7 @@ Storywarden is moving towards two ways to play on one engine. Only the OpenAI an
 
 ## Requirements
 
-- Node.js 26 or newer. `.nvmrc` pins the version that development and CI use, so `nvm use` picks it up, and `package.json` declares it in `engines`.
+- Node.js 24.15 or newer, which `package.json` declares in `engines`, and Node 26 for development: `.nvmrc` pins 26, the version development and CI use, so `nvm use` picks it up. The floor is 24.15 because Claude Desktop runs the MCP server on the Node 24 of its Electron, and the database runs on Node's built-in `node:sqlite`, a release candidate from Node 24.15 on; CI runs the end-to-end specs on Node 24.15.0 too. Nothing is compiled on install: the apps carry no native module.
 - Your own authentication: a ChatGPT login for Codex (the default, `codex_subscription`), an OpenAI API key (`openai_api`), which runs the GM directly on the OpenAI API without Codex, or an Anthropic API key (`anthropic_api`), which runs it on the Claude API. The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
 - A real terminal: the TUI needs a TTY.
 

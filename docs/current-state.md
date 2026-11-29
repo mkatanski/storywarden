@@ -29,7 +29,8 @@ The repo is therefore in this state:
 - every context follows CQRS: writes are commands, reads are queries, the rules
   live in aggregates, entities and value objects, and each session's combat is
   an event-sourced aggregate
-- persistence is Drizzle on SQLite, with drizzle-kit migrations
+- persistence is Drizzle on SQLite through Node's built-in `node:sqlite`, with drizzle-kit
+  migrations
 - lint enforces which project may import which, and the layer rule inside each
   library
 
