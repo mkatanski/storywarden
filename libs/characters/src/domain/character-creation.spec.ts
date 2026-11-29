@@ -49,7 +49,8 @@ describe('CharacterCreation', () => {
       },
       currentStepId: 'archetype',
       completedStepIds: [],
-      nextPrompt: 'Scout or Hedge Mage?'
+      nextPrompt: 'Scout or Hedge Mage?',
+      nextOptions: [{ id: 'scout', label: 'Scout' }]
     });
     expect(validateDraft).toHaveBeenCalledWith(expect.any(Object), [
       '/identity/archetype',
@@ -67,7 +68,9 @@ describe('CharacterCreation', () => {
     expect(draft).toMatchObject({
       sheet: { narrative: { origin: 'Moss-road caravan child' } },
       currentStepId: 'origin',
-      nextPrompt: 'Tell me where you come from.'
+      nextPrompt: 'Tell me where you come from.',
+      // A step that takes a freeform value has no options.
+      nextOptions: []
     });
   });
 
@@ -101,7 +104,7 @@ describe('CharacterCreation', () => {
       CreationStepError.notAtStep('origin').message
     );
     expect(() => rules.applyChoice(draft, 'archetype', 'bard')).toThrow(
-      'Unknown option "bard" for step "archetype"'
+      'Unknown option "bard" for step "archetype"; choose one of: scout'
     );
     expect(() => rules.applyValue(draft, 'archetype', 'Scout')).toThrow(
       'Creation step does not accept freeform values: archetype'

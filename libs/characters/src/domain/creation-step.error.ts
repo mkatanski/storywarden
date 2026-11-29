@@ -15,8 +15,11 @@ export class CreationStepError extends Error {
     return new CreationStepError(`Unknown creation step: ${stepId}`);
   }
 
-  static unknownOption(stepId: string, optionId: string): CreationStepError {
-    return new CreationStepError(`Unknown option "${optionId}" for step "${stepId}"`);
+  /** An answer names one of the step's options, which the error lists. */
+  static unknownOption(stepId: string, optionId: string, optionIds: string[]): CreationStepError {
+    return new CreationStepError(
+      `Unknown option "${optionId}" for step "${stepId}"; choose one of: ${optionIds.join(', ')}`
+    );
   }
 
   /** A step with options takes one of them, not a freeform value. */

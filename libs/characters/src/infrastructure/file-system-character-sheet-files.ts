@@ -3,9 +3,12 @@ import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DatabaseOptions } from '@storywarden/core/database';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { toErrorMessage } from '@storywarden/shared/util';
+import { CharacterTemplateNotFoundError } from '../domain/character-template-not-found.error';
 import {
   CharacterSheetFiles,
   type CharacterTemplateFile,
+  type CharacterTemplateFiles,
   type CharacterTemplateLocation,
   type CharacterTemplatesLocation
 } from '../application/ports/character-sheet-files.port';
@@ -39,18 +42,20 @@ function isTemplateId(templateId: string) {
 }
 
 /**
- * The templates in `folder`, ordered by id: its readable `.yaml` files whose name is an id a
- * template can be imported by. A missing folder has none.
+ * The templates in `folder`, ordered by id: its `.yaml` files whose name is an id a template can be
+ * imported by, each read, or listed apart when it does not read. A missing folder has none.
  */
 function readTemplatesIn(
   folder: string,
   source: CharacterTemplateFile['source']
-): CharacterTemplateFile[] {
+): CharacterTemplateFiles {
+  const files: CharacterTemplateFiles = { templates: [], unreadable: [] };
+
   if (!fs.existsSync(folder)) {
-    return [];
+    return files;
   }
 
-  return fs
+  const templateIds = fs
     .readdirSync(folder)
     .filter((name) => name.endsWith(TEMPLATE_EXTENSION))
     .map((name) => name.slice(0, -TEMPLATE_EXTENSION.length))
@@ -59,12 +64,18 @@ function readTemplatesIn(
         isTemplateId(templateId) &&
         isReadableFile(path.join(folder, `${templateId}${TEMPLATE_EXTENSION}`))
     )
-    .sort()
-    .map((templateId) => ({
-      templateId,
-      source,
-      sheet: readYamlFile(path.join(folder, `${templateId}${TEMPLATE_EXTENSION}`))
-    }));
+    .sort();
+
+  for (const templateId of templateIds) {
+    try {
+      const sheet = readYamlFile(path.join(folder, `${templateId}${TEMPLATE_EXTENSION}`));
+      files.templates.push({ templateId, source, sheet });
+    } catch (error) {
+      files.unreadable.push({ templateId, source, error: toErrorMessage(error) });
+    }
+  }
+
+  return files;
 }
 
 /**
@@ -88,14 +99,24 @@ export class FileSystemCharacterSheetFiles extends CharacterSheetFiles {
   override listTemplates({
     charactersRoot,
     systemModuleId
-  }: CharacterTemplatesLocation): CharacterTemplateFile[] {
-    const bundled = charactersRoot ? readTemplatesIn(charactersRoot, 'bundled') : [];
+  }: CharacterTemplatesLocation): CharacterTemplateFiles {
+    const bundled = charactersRoot
+      ? readTemplatesIn(charactersRoot, 'bundled')
+      : { templates: [], unreadable: [] };
     const library = readTemplatesIn(
       buildLibraryCharactersRoot(this.dataDir, systemModuleId),
       'library'
-    ).filter(({ templateId }) => !bundled.some((template) => template.templateId === templateId));
+    );
+    // A bundled template, readable or not, hides a library one of the same id, as in readTemplate.
+    const bundledIds = new Set(
+      [...bundled.templates, ...bundled.unreadable].map(({ templateId }) => templateId)
+    );
+    const notHidden = ({ templateId }: { templateId: string }) => !bundledIds.has(templateId);
 
-    return [...bundled, ...library];
+    return {
+      templates: [...bundled.templates, ...library.templates.filter(notHidden)],
+      unreadable: [...bundled.unreadable, ...library.unreadable.filter(notHidden)]
+    };
   }
 
   override writeCampaignSheet(
@@ -132,8 +153,6 @@ export class FileSystemCharacterSheetFiles extends CharacterSheetFiles {
       return libraryTemplatePath;
     }
 
-    throw new Error(
-      `Character template not found: ${templateId} (checked system templates and data library)`
-    );
+    throw new CharacterTemplateNotFoundError(templateId);
   }
 }

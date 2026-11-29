@@ -77,7 +77,11 @@ describe('character creation', () => {
       },
       currentStepId: 'archetype',
       completedStepIds: [],
-      nextPrompt: 'What kind of wanderer are you?'
+      nextPrompt: 'What kind of wanderer are you?',
+      nextOptions: [
+        { id: 'scout', label: 'Scout' },
+        { id: 'hedge-mage', label: 'Hedge Mage' }
+      ]
     });
 
     const afterChoice = service.applyChoice(campaign, {
@@ -104,7 +108,8 @@ describe('character creation', () => {
       },
       currentStepId: 'origin',
       completedStepIds: ['archetype'],
-      nextPrompt: 'Ask where the character learned their craft.'
+      nextPrompt: 'Ask where the character learned their craft.',
+      nextOptions: []
     });
 
     const finished = service.applyValue(campaign, {
@@ -131,7 +136,8 @@ describe('character creation', () => {
       },
       currentStepId: null,
       completedStepIds: ['archetype', 'origin'],
-      nextPrompt: null
+      nextPrompt: null,
+      nextOptions: []
     });
   });
 

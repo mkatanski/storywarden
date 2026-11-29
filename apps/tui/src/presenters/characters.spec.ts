@@ -44,7 +44,7 @@ describe('presentDraftStarted', () => {
 });
 
 describe('presentDraftOutcome', () => {
-  const draft = { draftId: 'd1', currentStepId: 'step' };
+  const draft = { draftId: 'd1', currentStepId: 'step', options: [] };
 
   it('shows the next prompt of a continued draft', () => {
     expect(

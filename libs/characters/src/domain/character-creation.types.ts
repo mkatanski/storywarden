@@ -36,10 +36,15 @@ export const creationConfigSchema = z
 /** A system module's prompt-assisted creation steps, as `creation/character.yaml` declares them. */
 export type CreationConfig = z.infer<typeof creationConfigSchema>;
 
+/** One option of a creation step, by the id an answer names and its label. */
+export type CreationOptionView = { id: string; label: string };
+
 export type CharacterCreationDraft = {
   draftId: string;
   sheet: Record<string, unknown>;
   currentStepId: string | null;
   completedStepIds: string[];
   nextPrompt: string | null;
+  /** The options of the step the draft waits at; none for a step that takes a freeform value. */
+  nextOptions: CreationOptionView[];
 };

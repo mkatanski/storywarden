@@ -1,5 +1,9 @@
 import { setPointer } from '@storywarden/shared/util';
-import type { CharacterCreationDraft, CreationConfig } from './character-creation.types';
+import type {
+  CharacterCreationDraft,
+  CreationConfig,
+  CreationOptionView
+} from './character-creation.types';
 import { CreationStepError } from './creation-step.error';
 import { CreationStepHasNoOptionsError } from './creation-step-has-no-options.error';
 
@@ -35,6 +39,11 @@ function createBaseSheet(narrative?: Record<string, unknown>) {
       core: {}
     }
   };
+}
+
+/** The options of `step` that an answer names, or none at a step that takes a freeform value. */
+function optionsOf(step: CreationStep | null): CreationOptionView[] {
+  return (step?.options ?? []).map(({ id, label }) => ({ id, label }));
 }
 
 function applyChoiceOperations(
@@ -75,7 +84,8 @@ export class CharacterCreation {
       sheet,
       currentStepId: activeStep?.id ?? null,
       completedStepIds: [],
-      nextPrompt: suggestion.stepPrompt ?? activeStep?.prompt ?? null
+      nextPrompt: suggestion.stepPrompt ?? activeStep?.prompt ?? null,
+      nextOptions: optionsOf(activeStep)
     };
   }
 
@@ -97,7 +107,11 @@ export class CharacterCreation {
     const option = step.options.find((entry) => entry.id === optionId);
 
     if (!option) {
-      throw CreationStepError.unknownOption(stepId, optionId);
+      throw CreationStepError.unknownOption(
+        stepId,
+        optionId,
+        step.options.map(({ id }) => id)
+      );
     }
 
     return this.advance(draft, step, applyChoiceOperations(draft.sheet, option));
@@ -165,7 +179,8 @@ export class CharacterCreation {
       sheet: nextSheet,
       currentStepId: nextStep?.id ?? null,
       completedStepIds: [...draft.completedStepIds, step.id],
-      nextPrompt: nextStep?.prompt ?? null
+      nextPrompt: nextStep?.prompt ?? null,
+      nextOptions: optionsOf(nextStep)
     };
   }
 

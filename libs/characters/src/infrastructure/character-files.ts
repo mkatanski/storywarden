@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
+import { toErrorMessage } from '@storywarden/shared/util';
 
 /** The data library's folder of a system's character templates. */
 export function buildLibraryCharactersRoot(root: string, systemModuleId: string) {
@@ -38,8 +39,17 @@ export function buildCampaignCharacterPath(root: string, campaignId: string, cha
   );
 }
 
+/** The object document of the YAML file; an error that names the file when it holds none. */
 export function readYamlFile(filePath: string): Record<string, unknown> {
-  const parsed: unknown = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  let parsed: unknown;
+
+  try {
+    parsed = YAML.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (error) {
+    throw new Error(`Cannot read YAML file ${filePath}: ${toErrorMessage(error)}`, {
+      cause: error
+    });
+  }
 
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`YAML file must contain an object document: ${filePath}`);
