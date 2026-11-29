@@ -1281,7 +1281,7 @@ the tool, as a predicate over the registry's options:
 
 The registry asks it once, when it is built. The MCP server sets the option from whether its
 arguments name a turn context file; the live session always records the turn in progress and sets
-it, and so do the tools of an external GM, whose every call runs in a turn (7.6).
+it, and so do the tools of an external GM, whose every call that writes runs in a turn (7.6).
 
 ---
 
