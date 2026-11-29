@@ -1686,9 +1686,11 @@ version upsert or activation, `setActivePolicy`) nests in the command's as a sav
 file cannot roll back, so it is the command's last write inside the transaction: a file that
 cannot be written rolls the rows back, and no campaign or version is left without its file, which
 the invariant "missing pinned policy files for existing campaigns are an error" relies on. Only a
-commit that fails after the file can leave a file without its row, the harmless direction: a
-policy version is read only through its row, and the next draft of that number writes over the
-file. Writing a campaign draft writes its file before the canon insert, outside any transaction, and
+commit that fails after the file can leave a file without its row. A leftover draft file stays
+visible to `/policy diff`, which reads policy files by number without checking their rows, until
+the next draft of that number writes over it. A leftover default file is kept, not overwritten,
+when the campaign is ensured again; it holds the same defaults a retry with the same input writes.
+Writing a campaign draft writes its file before the canon insert, outside any transaction, and
 removes the file when the insert fails. `campaign-commands.transactions.spec.ts` pins each
 command's statements and transaction, `campaigns-and-policy.transactions.spec.ts` those of the
 campaign and policy repositories, and each handler's spec shows that a write that fails leaves
