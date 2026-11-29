@@ -145,9 +145,11 @@ synchronous segment to its end, transaction included, so nothing interleaves it.
 - Keep the order of the checks. When a request breaks two rules, the error the GM reads must stay
   the same: `ResolveContestHandler` runs `assertNoAutomaticParticipant(request)` before it reads
   the subjects.
-- Read `session.turn` at the append, not before. The turn may come from the turn context file, so
-  a refused request that never reads it reports its own error, and a corrupt file fails only the
-  writes.
+- Read `session.turn` once the checks passed: at the append, or just before the first write when
+  other writes come before the append outside a transaction (`UpdateSceneHandler`,
+  `SaveCheckpointHandler`). The turn may come from the turn context file, so a refused request
+  that never reads it reports its own error, and a corrupt file fails the command with nothing
+  saved.
 
 ## Transactions
 
@@ -201,9 +203,15 @@ The audit event log is a product feature (visibility, `/audit`, turn explanation
 bus.
 
 - Audit entries are explicit appends through audit's `EventLogRepository`, in the handler, inside
-  its transaction, with `session.turn` as metadata. Every context writes that port, and play's
-  handlers do too (`player_input`, `gm_response`, the lifecycle entries). Narrative's influence
-  service writes audit's `ExplanationRepository` the same way.
+  its transaction: `append(sessionId, kind, payload, { visibility, turn: session.turn })`. Both
+  options are required, so a new handler cannot forget the turn. Write `turn: undefined` only for
+  an event that by its nature belongs to no turn (the session's opening and wrap-up, a policy
+  change, a campaign draft), and say why in the handler's comment. Every context writes that port,
+  and play's handlers do too (`player_input`, `gm_response`, the lifecycle entries). Narrative's
+  influence service writes audit's `ExplanationRepository` the same way.
+- `/audit` and `/explain-turn` show one owner audit: the structured explanations and the
+  non-public events no explanation covers (`ownerAuditOf`), of the session and of one turn. An
+  event appended with its turn shows in that turn's explanation.
 - A domain event lives in `domain/events/` and carries ids and plain data (`sessionId`, the
   result), never a `SessionContext`, whose `turn` may be a getter that reads a file again.
 - A domain event never replaces an audit append, and an event handler never writes one.

@@ -40,6 +40,8 @@ These are the constraints that should not be broken casually.
 - Event-log visibility must be durable.
 - `/audit` must not depend on a short recent-event window.
 - Turn explanations must remain linked to the recorded turn and policy version.
+- Every event a tool appends during a GM turn carries that turn's id and policy version. `EventLogRepository.append` takes the visibility and the turn as required options, so a handler passes `session.turn`, and only an event that by its nature belongs to no turn (the session's opening and wrap-up, a policy change, a campaign draft) writes `turn: undefined`. `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool in one GM turn and checks that all their events carry it.
+- Hidden mechanics stay auditable per session and per turn: `/audit` lists a session's structured explanations and the hidden events no explanation covers, and `/explain-turn` lists the same for one turn, through one merge (`ownerAuditOf` in `libs/audit/src/domain/owner-audit.ts`).
 - Each progression record kind has one zod payload schema (`libs/combat/src/domain/progression-record.types.ts`). Records are validated when they are appended and again when they are read back, so a record that does not match its kind fails instead of being coerced.
 
 ## Filesystem Safety

@@ -92,10 +92,16 @@ A narrative command, query, handler, aggregate, port or adapter, or `NarrativeMo
 
 ## Event log and audit
 
+Includes any handler's append: its visibility or its turn.
+
 - `libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.spec.ts` and
   `libs/audit/src/audit.module.spec.ts`
 - `libs/audit/src/domain/owner-audit.spec.ts` and `libs/audit/src/application/**/*.spec.ts`
 - `libs/play/src/application/live-session/*.spec.ts`
+- `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` (every tool's events
+  carry the GM turn) and `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`
+- `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries)
+  and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
 ## Prompt or policy loading
 
@@ -115,7 +121,8 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` with the `tools/list` snapshot in
   `apps/mcp-server-e2e/src/__snapshots__/tools-list.json` (update with `-u`, review the diff)
 - `libs/play/src/application/tool-server/tool-providers.spec.ts` (the order of all 57 tools, and
-  the 56 without a turn context)
+  the 56 without a turn context) and `tool-providers.turn-events.spec.ts` (every tool called in one
+  GM turn, each event in that turn)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai/adapters/codex/*.spec.ts`
