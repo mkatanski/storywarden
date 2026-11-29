@@ -119,8 +119,9 @@ slash syntax, and the root module of the runtime.
   session's characters). `gm/` is the GM agent: contract and instructions, turn and lifecycle
   inputs, the context packet, the GM session on the `AgentRuntime` port.
 - `application/studio/`: the campaign studio. The draft's zod schema and its check and slug
-  (`campaign-draft.ts`), the brief (`campaign-draft-brief.ts`), `NoCampaignDraftError`, and the
-  draft agent on the `AgentRuntime` port (`draft-agent.ts`).
+  (`campaign-draft.ts`), the brief (`campaign-draft-brief.ts`), the theme rule
+  (`campaign-draft-theme.ts`), `NoCampaignDraftError`, and the draft agent on the `AgentRuntime`
+  port (`draft-agent.ts`).
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
   `ToolRegistries` (the registry per `turnContextAvailable`), the launch of the MCP server
   process and its arguments, and `McpServerEntry`, the built server the app resolved.
@@ -321,8 +322,10 @@ validation, the capability contract, and module authoring.
   of every table (`src/database/schema/`), the query helpers, row parsing, and the migrations
   (`persistence.md`).
 - `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`.
-- `/ai`: the provider-neutral `AgentRuntime` port, the `AiConfig` union, the adapter choice
-  (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK adapter in `adapters/codex/`.
+- `/ai`: the provider-neutral `AgentRuntime` port, `StructuredOutputError` and
+  `parseStructuredOutput` (`structured-output.ts`, how every adapter reads a structured reply), the
+  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK
+  adapter in `adapters/codex/`.
   `docs/architecture/ai-adapters.md` explains how to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.

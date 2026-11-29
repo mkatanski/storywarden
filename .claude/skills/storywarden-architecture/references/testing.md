@@ -148,7 +148,10 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
 - `createScriptedAgentRuntime()` (`@storywarden/core/testing`, re-exported by play's testing): an
   `AgentRuntime` with no model. Its sessions replay queued runs (`queueRuns`: expected input
   fragments, tool calls, a reply, or a function of the run that can `callTool`) or `respond`;
-  `generate` replays `queueOutputs`. It records everything and fails loudly on an unscripted run.
+  `generate` replays `queueOutputs` (or the `generate` option) as JSON text through
+  `parseStructuredOutput`, so a bad output rejects with `StructuredOutputError` as an adapter's
+  does; `rawReply(text)` scripts a reply that is not JSON. It records everything and fails loudly
+  on an unscripted run.
   Every use-case spec drives the GM with it, except one turn in
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` that runs on the Codex
   adapter with a stand-in client, to show that an empty reply fails the turn.

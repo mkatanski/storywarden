@@ -56,7 +56,7 @@ Responsibilities:
 
 ### AI Runtime And Agents
 
-- `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
+- `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`) and `libs/core/src/ai/structured-output.ts` (`StructuredOutputError`, the port's error for a reply without usable output, and `parseStructuredOutput`, which every adapter reads a structured reply with)
 - `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice), and `libs/core/src/ai/ai.module.ts` (`AiModule`, which provides the configured runtime to the application context)
 - `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
 - `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)

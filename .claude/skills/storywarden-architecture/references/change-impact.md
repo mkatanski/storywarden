@@ -142,7 +142,8 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 ## The AI runtime port, its config or an adapter
 
-- `libs/core/src/ai/**/*.spec.ts`
+- `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
+  `StructuredOutputError`), and `libs/core/src/testing/scripted-agent-runtime.spec.ts`
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
   fails the turn)
