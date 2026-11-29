@@ -11,6 +11,7 @@ import {
 import {
   charactersSystem,
   CharactersPortsModule,
+  seedEncounterEntity,
   StaticAdvancementProviders,
   StaticCharacterRulesLookups,
   StaticCharactersSystemSource
@@ -46,10 +47,14 @@ class NoCombatants extends CombatantRemoval {
 
 const openModules: TestingModule[] = [];
 
+/** The encounter entities of the session `openCombat` opens, which specs name as combatants. */
+const SESSION_ENTITY_IDS = ['npc_1', 'npc_2', 'wolf_1', 'wolf_2', 'ogre_1'];
+
 /**
  * `CombatModule` on a fresh in-memory database, with the buses of `CqrsModule`: a campaign pinned
- * to `combatPin` whose one character is `pc_1`, a session with a turn in progress, and the given
- * combat definitions (`createCombatDefinitions()` by default). The characters' effect expiry and
+ * to `combatPin` whose one character is `pc_1`, a session with a turn in progress and the
+ * encounter entities `npc_1`, `npc_2`, `wolf_1`, `wolf_2` and `ogre_1`, which a combatant may name
+ * as its subject, and the given combat definitions (`createCombatDefinitions()` by default). The characters' effect expiry and
  * recovery are spied on and return empty results, so a spec sees what combat asks of them without
  * the definitions they would need. `closeCombat` closes the module.
  */
@@ -103,6 +108,10 @@ export async function openCombat(input: { definitions?: CombatDefinitionsDocumen
     sheetVersion: 1,
     moduleSheet: {}
   });
+
+  for (const id of SESSION_ENTITY_IDS) {
+    seedEncounterEntity(db, { sessionId, id });
+  }
 
   const characterEffectExpiry = moduleRef.get(CharacterEffectExpiry);
   const effectService = {

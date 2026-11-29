@@ -1,6 +1,7 @@
 import { afterEach, describe, it } from 'vitest';
 import { TurnRepository } from '@storywarden/audit';
 import { CharacterRepository } from '@storywarden/characters';
+import { seedEncounterEntity } from '@storywarden/characters/testing';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
@@ -306,6 +307,78 @@ describe('combat commands', () => {
       sessionId: session.sessionId,
       status: 'in_progress'
     });
+  });
+
+  it("refuses a combatant of another campaign's character or another session's entity, and commits nothing", async () => {
+    const { db, execute, session, other, combatState, progression } = await openTwoSessions();
+    const nim = { combatantId: 'pc_1', displayName: 'Nim', subject: nimRests[0] };
+
+    seedEncounterEntity(db, { sessionId: other.sessionId, id: 'wolf_other_session' });
+
+    await expect(
+      execute(session, {
+        kind: 'start_combat',
+        encounterId: 'enc_1',
+        counterKey: 'round',
+        combatants: [
+          nim,
+          { combatantId: 'pc_other', displayName: 'Ash', subject: otherCampaignRests[0] }
+        ],
+        initiativeOrder: [{ combatantId: 'pc_1', rank: 1 }],
+        activeCombatantId: 'pc_1'
+      })
+    ).rejects.toThrow('Character not found: pc_other');
+    expect(progression.listBySession(session.sessionId)).toEqual([]);
+    expect(combatState.getEncounter('enc_1')).toBeNull();
+
+    await execute(session, {
+      kind: 'start_combat',
+      encounterId: 'enc_1',
+      counterKey: 'round',
+      combatants: [nim],
+      initiativeOrder: [{ combatantId: 'pc_1', rank: 1 }],
+      activeCombatantId: 'pc_1'
+    });
+    const recordsBefore = progression.listBySession(session.sessionId);
+
+    await expect(
+      execute(session, {
+        kind: 'add_combatant',
+        encounterId: 'enc_1',
+        combatantId: 'wolf_other_session',
+        displayName: 'Wolf',
+        subject: { kind: 'encounter_entity', id: 'wolf_other_session' }
+      })
+    ).rejects.toThrow('Encounter entity not found: wolf_other_session');
+    expect(progression.listBySession(session.sessionId)).toEqual(recordsBefore);
+    expect(combatState.listEncounterCombatants('enc_1').map((c) => c.combatantId)).toEqual([
+      'pc_1'
+    ]);
+  });
+
+  it('adds an entity the session instantiated into another of its encounters', async () => {
+    const { execute, session, combatState } = await openCombat();
+
+    await execute(session, {
+      kind: 'start_combat',
+      encounterId: 'enc_2',
+      counterKey: 'round',
+      combatants: [
+        { combatantId: 'pc_1', displayName: 'Nim', subject: nimRests[0] },
+        // The fixture's `npc_1` was instantiated into an encounter of its own, which never started.
+        {
+          combatantId: 'npc_1',
+          displayName: 'Bandit',
+          subject: { kind: 'encounter_entity', id: 'npc_1' }
+        }
+      ],
+      initiativeOrder: [{ combatantId: 'pc_1', rank: 1 }],
+      activeCombatantId: 'pc_1'
+    });
+
+    expect(combatState.listEncounterCombatants('enc_2').map((c) => c.combatantId)).toEqual(
+      expect.arrayContaining(['pc_1', 'npc_1'])
+    );
   });
 
   it("refuses a rest of another campaign's character, and commits nothing", async () => {

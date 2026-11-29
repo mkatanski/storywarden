@@ -7,10 +7,11 @@ import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
-import { CombatantRemoval, SessionEncounters } from '@storywarden/characters';
+import { CharacterRepository, CombatantRemoval, SessionEncounters } from '@storywarden/characters';
 import {
   charactersSystem,
   CharactersPortsModule,
+  seedEncounterEntity,
   StaticAdvancementProviders,
   StaticCharacterRulesLookups,
   StaticCharactersSystemSource
@@ -110,6 +111,18 @@ describe('CombatModule', () => {
       sessionId,
       turn: { turnId: turn.id, policyVersionId: 1 }
     };
+
+    // The combatants' subjects: a character of the campaign and an entity of the session.
+    moduleRef.get<CharacterRepository>(CharacterRepository).upsert({
+      id: 'pc_1',
+      campaignId,
+      systemModuleId: combatPin.systemModuleId,
+      systemModuleVersion: combatPin.systemModuleVersion,
+      kind: 'player',
+      sheetVersion: 1,
+      moduleSheet: {}
+    });
+    seedEncounterEntity(db, { sessionId, id: 'wolf_1' });
 
     await moduleRef.get(CommandBus).execute(
       new StartCombatCommand(session, {
