@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { SQLInputValue } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { runInTransaction, type GameDb } from '@storywarden/core/database';
 import { defined } from '@storywarden/shared/testing';
@@ -75,7 +76,7 @@ function insertRows(db: GameDb, table: string, rows: Row[]): void {
 
     db.prepare(
       `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`
-    ).run(...Object.values(row));
+    ).run(...(Object.values(row) as SQLInputValue[]));
   }
 }
 

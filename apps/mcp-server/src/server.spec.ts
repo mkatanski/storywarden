@@ -211,7 +211,7 @@ describe('startMcpServer', () => {
 
     const [app] = await createdApps();
     expect(
-      defined(app, 'application context').get<GameDatabase>(GameDatabase).connection.open
+      defined(app, 'application context').get<GameDatabase>(GameDatabase).connection.isOpen
     ).toBe(false);
   });
 

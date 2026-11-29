@@ -700,6 +700,6 @@ describe('StorywardenService', () => {
     await facade.dispose();
 
     // The session has no connection of its own, so closing the facade's context releases it too.
-    await expect(session.getAudit()).rejects.toThrow('The database connection is not open');
+    await expect(session.getAudit()).rejects.toThrow('database is not open');
   });
 });

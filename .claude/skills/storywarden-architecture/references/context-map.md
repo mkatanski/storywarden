@@ -74,12 +74,13 @@ player-facing text), components and hooks. React files keep React names, not Nes
 
 **`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server, one process per session, which
 no runtime launches: its specs and the e2e specs start it, until host mode (SW-124) makes it the
-way an MCP client plays. `src/main.ts` parses the arguments (`parseMcpServerArgs` in
-`parse-mcp-server-args.ts`, next to its only user; `McpServerProcessOptions` and `McpServerArgs`
-in `mcp-server-args.ts`), where a left-out `--data-file` or `--systems-root` defaults to what
-core's resolver finds (the database in the user's data directory, the modules of the install),
-starts the server and closes its context when the client closes stdin and on SIGTERM, SIGHUP and
-SIGINT. `server.ts` creates the context of
+way an MCP client plays. `src/main.ts` checks that the Node is 24.15 or newer with `node:sqlite`
+(`node-runtime-check.ts`) and only then imports `src/launch.ts`, which parses the arguments
+(`parseMcpServerArgs` in `parse-mcp-server-args.ts`, next to its only user;
+`McpServerProcessOptions` and `McpServerArgs` in `mcp-server-args.ts`), where a left-out
+`--data-file` or `--systems-root` defaults to what core's resolver finds (the database in the
+user's data directory, the modules of the install), starts the server and closes its context when
+the client closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
 `McpServerModule.forSession(args)` (`mcp-server.module.ts`, which imports `PlayModule` on the
 session's database file) with `StderrLogger`, because stdout carries the protocol. Providers:
 `McpServerArgs`; `SessionTools`, which checks the campaign, its pin and the session through the

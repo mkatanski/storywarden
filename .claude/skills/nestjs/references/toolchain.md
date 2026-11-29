@@ -64,20 +64,22 @@ also on `forwardRef` injections.
 
 ## What this repo uses
 
-| Concern       | Decision                                                                                                                                                                                                                                            |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Module format | ESM everywhere; each app's `package.json` has `"type": "module"`                                                                                                                                                                                    |
-| Resolution    | `"module": "preserve"` (bundler resolution) in `tsconfig.base.json`                                                                                                                                                                                 |
-| Build         | rolldown per app (`apps/<app>/rolldown.config.ts`, the `build` target `@nx/rolldown/plugin` infers): one ESM bundle in `dist/`, `keepNames: true`, Oxc helpers bundled, better-sqlite3 always external, the migrations copied to `dist/migrations/` |
-| Tests         | Vitest 5 on Vite 8 with the Oxc transform and no plugin, so tests compile decorators as the bundles do; `unplugin-swc` is the fallback                                                                                                              |
-| Type checking | `tsc --build` with project references only type-checks (`emitDeclarationOnly`, declarations in `out-tsc/`); it never emits JavaScript                                                                                                               |
-| Running       | every app runs from its bundle with plain `node`; no tsx, no loader                                                                                                                                                                                 |
-| Not used      | webpack and the CommonJS app of `@nx/nest:application`, esbuild, `tsc` emit, `@nestjs/mcp` (0.0.x), `nest-commander`, `@nestjs-cls/transactional`                                                                                                   |
+| Concern       | Decision                                                                                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module format | ESM everywhere; each app's `package.json` has `"type": "module"`                                                                                                                                                    |
+| Resolution    | `"module": "preserve"` (bundler resolution) in `tsconfig.base.json`                                                                                                                                                 |
+| Build         | rolldown per app (`apps/<app>/rolldown.config.ts`, the `build` target `@nx/rolldown/plugin` infers): one ESM bundle in `dist/`, `keepNames: true`, Oxc helpers bundled, the migrations copied to `dist/migrations/` |
+| Tests         | Vitest 5 on Vite 8 with the Oxc transform and no plugin, so tests compile decorators as the bundles do; `unplugin-swc` is the fallback                                                                              |
+| Type checking | `tsc --build` with project references only type-checks (`emitDeclarationOnly`, declarations in `out-tsc/`); it never emits JavaScript                                                                               |
+| Running       | every app runs from its bundle with plain `node`; no tsx, no loader                                                                                                                                                 |
+| Not used      | webpack and the CommonJS app of `@nx/nest:application`, esbuild, `tsc` emit, `@nestjs/mcp` (0.0.x), `nest-commander`, `@nestjs-cls/transactional`                                                                   |
 
 The rolldown config of each app comes from `defineAppBundle` in `tools/build/app-bundle.ts`.
 `tui` and `module-check` keep the third-party packages in their `package.json` external;
-`mcp-server` bundles them for a fast start, except better-sqlite3 (a native addon). Workspace
-code is always bundled from source.
+`mcp-server` bundles every package it imports, for a fast start and no `node_modules` next to it.
+Workspace code is always bundled from source. The database driver is Node's built-in `node:sqlite`,
+so no app has a native module; the MCP server's entry checks for it and for Node 24.15 or newer
+before it imports the server, which the bundle keeps in a chunk of its own.
 
 ## Imports without the `.js` suffix
 

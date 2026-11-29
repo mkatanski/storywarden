@@ -56,17 +56,16 @@ function readChecks(sql: string) {
 
 function readIndexes(db: GameDb, table: string) {
   const indexes = db
-    .prepare<[string], { name: string; unique: number; origin: string; partial: number }>(
-      'SELECT name, "unique", origin, partial FROM pragma_index_list(?)'
-    )
-    .all(table);
+    .prepare('SELECT name, "unique", origin, partial FROM pragma_index_list(?)')
+    .all(table) as { name: string; unique: number; origin: string; partial: number }[];
 
   return indexes
     .map((index) => {
-      const sql = db
-        .prepare<[string], string | null>('SELECT sql FROM sqlite_master WHERE name = ?')
-        .pluck()
-        .get(index.name);
+      const { sql } = db
+        .prepare('SELECT sql FROM sqlite_master WHERE name = ?')
+        .get(index.name) as {
+        sql: string | null;
+      };
 
       return {
         // A UNIQUE or PRIMARY KEY constraint's index is named by SQLite in creation order.
@@ -85,11 +84,17 @@ function readIndexes(db: GameDb, table: string) {
 
 function readForeignKeys(db: GameDb, table: string) {
   const rows = db
-    .prepare<
-      [string],
-      { id: number; table: string; from: string; to: string; on_update: string; on_delete: string }
-    >('SELECT id, "table", "from", "to", on_update, on_delete FROM pragma_foreign_key_list(?)')
-    .all(table);
+    .prepare(
+      'SELECT id, "table", "from", "to", on_update, on_delete FROM pragma_foreign_key_list(?)'
+    )
+    .all(table) as {
+    id: number;
+    table: string;
+    from: string;
+    to: string;
+    on_update: string;
+    on_delete: string;
+  }[];
   const keys = new Map<number, { references: string; from: string[]; to: string[]; on: string }>();
 
   for (const row of rows) {
@@ -116,12 +121,13 @@ function readForeignKeys(db: GameDb, table: string) {
  * tables and the tables FTS5 keeps behind them are listed apart.
  */
 function describeSchema(db: GameDb) {
-  const tables = db
-    .prepare<[], { name: string; sql: string }>(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-    )
-    .all()
-    .filter((table) => !MIGRATION_TABLES.has(table.name));
+  const tables = (
+    db
+      .prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+      )
+      .all() as { name: string; sql: string }[]
+  ).filter((table) => !MIGRATION_TABLES.has(table.name));
   const virtualTables = tables
     .filter((table) => /^CREATE VIRTUAL TABLE/i.test(table.sql))
     .map((table) => table.name);
@@ -136,19 +142,17 @@ function describeSchema(db: GameDb) {
         .map((table) => [
           table.name,
           {
-            columns: db
-              .prepare<
-                [string],
-                {
-                  name: string;
-                  type: string;
-                  notnull: number;
-                  dflt_value: string | null;
-                  pk: number;
-                }
-              >('SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_xinfo(?)')
-              .all(table.name)
-              .map((column) => ({ ...column, type: column.type.toUpperCase() })),
+            columns: (
+              db
+                .prepare('SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_xinfo(?)')
+                .all(table.name) as {
+                name: string;
+                type: string;
+                notnull: number;
+                dflt_value: string | null;
+                pk: number;
+              }[]
+            ).map((column) => ({ ...column, type: column.type.toUpperCase() })),
             foreignKeys: readForeignKeys(db, table.name),
             indexes: readIndexes(db, table.name),
             checks: readChecks(table.sql),

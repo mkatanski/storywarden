@@ -43,8 +43,9 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   (`tsconfig.tools.json`).
 - **Boundaries**: `eslint.config.mjs` holds the `depConstraints` and `eslint/layers.mjs`
   generates the layer rule inside each library; both run through `nx run-many -t lint`.
-- **The rest**: npm workspaces with `package-lock.json`, Node 26 (`.nvmrc`), Prettier, GitHub
-  Actions without Nx Cloud and without a cache step. The regression guards: the full CI set, the
+- **The rest**: npm workspaces with `package-lock.json`, Node 26 (`.nvmrc`) with Node 24.15 as the
+  floor (`engines`, and a CI job that runs the e2e target on it), Prettier, GitHub Actions without
+  Nx Cloud and without a cache step. The regression guards: the full CI set, the
   golden session, the MCP stdio spec with its `tools/list` snapshot, the tool-order spec
   (`libs/play/src/application/tool-server/tool-providers.spec.ts`) and `module:check`.
 

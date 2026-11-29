@@ -91,9 +91,7 @@ describe('TuiModule', () => {
 
     await moduleRef.close();
 
-    await expect(storywarden.listCampaigns()).rejects.toThrow(
-      'The database connection is not open'
-    );
+    await expect(storywarden.listCampaigns()).rejects.toThrow('database is not open');
     await expect(moduleRef.close()).resolves.toBeUndefined();
   });
 });

@@ -20,19 +20,21 @@ or a transaction boundary. `docs/architecture/design.md` section 8 has the reaso
 
 ## One connection per application context
 
-`DatabaseModule.forRootAsync(...)` (`@storywarden/core/database`, global) opens one better-sqlite3
-connection when the application context starts and closes it with the context. It provides:
+`DatabaseModule.forRootAsync(...)` (`@storywarden/core/database`, global) opens one connection
+when the application context starts and closes it with the context: a `DatabaseSync` of Node's
+built-in `node:sqlite` (`GameDb`), so no app carries a native module. It provides:
 
 - `GameDatabase`: the connection (`SqliteGameDatabase.open(file)`, which creates it and runs the
   migrations it lacks).
 - `DrizzleDatabase`: the Drizzle client on that connection, `database.db` of type `DrizzleDb`.
 - `TransactionRunner`: `DrizzleTransactionRunner`, for classes that run no SQL themselves.
 
-`createDatabase(file)` sets the busy timeout (5000 ms) first, then write-ahead logging, then
-foreign keys. The MCP server process writes the same file as the app: WAL lets one connection
-read while the other writes, and the busy timeout makes a write wait for the other's lock instead
-of failing at once. The repo uses no `@nestjs/drizzle` and no Drizzle module of its own: that
-package injects by a string token and would own a second connection.
+`createDatabase(file)` sets the busy timeout (5000 ms; node:sqlite waits for none by default)
+first, then write-ahead logging, then foreign keys. The MCP server process writes the same file as
+the app: WAL lets one connection read while the other writes, and the busy timeout makes a write
+wait for the other's lock instead of failing at once. The repo uses no `@nestjs/drizzle` and no
+Drizzle module of its own: that package injects by a string token and would own a second
+connection.
 
 ## The schema
 
@@ -128,14 +130,35 @@ export class DrizzleCheckpointRepository extends CheckpointRepository {
 - Use `sql` inside the builder for what it has no operator for: `COALESCE(MAX(...), 0) + 1`,
   `CURRENT_TIMESTAMP`, a constant in an existence check (``select({ found: sql`1` })``),
   `COLLATE NOCASE`, `json_each`, and FTS5's `MATCH` and `rank`.
-- A raw `sql` field of a select comes back as a `bigint`, because a mapped select runs with safe
-  integers and only columns decode them. Map it:
+- A raw `sql` field of a select comes back as a `bigint`, because Drizzle's node:sqlite driver
+  reads a mapped select's integers as `bigint` (`setReadBigInts`) and only columns decode them.
+  Map it:
   ``sql`COALESCE(MAX(${turns.sequence}), 0) + 1`.mapWith(Number)``.
 - Select from an FTS5 table with ``.from(sql`rules_sections_fts`)`` and raw fields, with the pack
   as a bound parameter of the condition: every rules search is scoped to one pack. A whole raw
   statement (an FTS5 insert or delete) still goes through `runStatement`.
 - Drizzle decodes an `INTEGER` column with `Number`, so text stored in one by hand reads as `NaN`,
   and the row check reports `received NaN`.
+
+What node:sqlite does on the raw connection (`db.prepare(sql).get()`, `.all()`, `.run()`), which
+the migration runner, the seed helpers and specs use:
+
+- Integers come back as numbers (a value beyond the safe range throws), blobs as `Uint8Array`, and
+  each row is an object without a prototype; `toEqual` compares it like a plain object. There is no
+  `pluck()`: map the rows (`.all().map((row) => row.name)`), and alias an expression
+  (`SELECT COUNT(*) AS count`).
+- Bind `null`, never `undefined`: Node 24 refuses to bind `undefined`, while Node 26 binds it as
+  NULL, so code that passes `undefined` works in the specs and fails in Claude Desktop.
+- A placeholder that gets no value binds NULL, where better-sqlite3 threw `Too few parameter values
+were provided`; too many values still throw `column index out of range`. Drizzle builds its
+  parameters from the same template as the SQL, so this only concerns hand-written
+  `prepare(...).run(...)` calls: count them.
+- A failed statement throws an `Error` with SQLite's message, the code `ERR_SQLITE_ERROR` for every
+  SQLite failure, and SQLite's result code, as a number, in `errcode`
+  (`SQLITE_CONSTRAINT_FOREIGNKEY` is 787). Specs match it with
+  `sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY')` (`@storywarden/core/testing`).
+- No `pragma()` and no transaction helper: read a pragma with
+  `prepare('PRAGMA foreign_keys').get()`, and run a transaction with `runInTransaction`.
 
 ## JSON columns and row checks
 
@@ -155,11 +178,29 @@ snapshot pin the order the GM sees.
 ## Transactions
 
 `TransactionRunner` (`libs/core/src/database/transaction-runner.ts`) is an abstract class with one
-method, `run<T>(work: SyncWork<T>): T`. The work must be synchronous: better-sqlite3 commits when
-the work returns, so writes after an `await` would land outside the transaction. A callback that
-returns a promise does not compile, and one forced through a cast fails with
+method, `run<T>(work: SyncWork<T>): T`. The work must be synchronous: the transaction commits when
+the work returns, so writes after an `await` would land outside it. A callback that returns a
+promise does not compile, and one forced through a cast is rolled back and fails with
 `Transaction work must be synchronous`. A nested run becomes a savepoint, and a failure rolls back
 only the innermost level.
+
+`runInTransaction(db, work, behavior?)` (`libs/core/src/database/database.ts`) does the work for
+both, because node:sqlite has no transaction helper: `BEGIN IMMEDIATE` (`BEGIN DEFERRED` with
+`'deferred'`), then `COMMIT`, or `ROLLBACK` when the work or the commit throws; inside an open
+transaction (`isTransaction`) a `SAVEPOINT`, then `RELEASE`, or `ROLLBACK TO` and `RELEASE`. It
+undoes nothing when SQLite already ended the transaction itself. Its `work` is a `SyncWork` too,
+and work that returns any thenable is rolled back and fails, a Drizzle query without `.run()`,
+`.all()` or `.get()` included: awaited later, it would run outside the transaction.
+
+Every transaction `runInTransaction` begins is `IMMEDIATE` unless the caller asks for
+`'deferred'`: the runner's, and a repository's own outside a command. The TUI and the MCP server
+can write the same file, and a transaction reads before it writes. A deferred transaction whose
+read came before the other process committed fails at its first write with `database is locked`
+at once: SQLite does not wait the busy timeout for an outdated snapshot (`SQLITE_BUSY_SNAPSHOT`).
+An immediate one waits up to the busy timeout for the write lock when it begins, then reads what
+the other process committed; `database.concurrency.spec.ts` shows both, for the runner and for a
+repository's own transaction. A nested call stays a savepoint. Ask for `'deferred'` only for work
+that merely reads and must not wait for a writer, as the migration runner's plan does.
 
 - A class that runs no SQL (a handler, `CombatChanges`, `CollectionChanges`) injects
   `TransactionRunner` and calls `this.transactions.run(() => ...)`.
@@ -170,8 +211,7 @@ only the innermost level.
   version (the seed's sync nests as a savepoint), `DrizzleRulesRepository` indexes a pack,
   `DrizzleProgressionRepository.appendBatch` appends a batch.
 - Never Drizzle's `db.transaction`, whose statements must go through the `tx` handle it passes, and
-  never `connection.transaction(work)` alone: it only builds the wrapper, and a forgotten trailing
-  `()` does nothing, silently.
+  never `BEGIN` or `SAVEPOINT` by hand.
 - No `@nestjs-cls/transactional`: it assumes asynchronous work and breaks on the synchronous
   driver. While a synchronous transaction runs, no other JavaScript runs, so nothing needs an
   async-local context to find it.
@@ -248,5 +288,7 @@ from before it cannot open an adopted database.
   a spec that pins where transactions begin and end
   (`libs/campaigns/src/infrastructure/persistence/campaigns-and-policy.transactions.spec.ts` for
   the repositories, `libs/campaigns/src/application/commands/campaign-commands.transactions.spec.ts`
-  for the commands, which hands the traced connection to `openCampaigns`).
+  for the commands, which hands the traced connection to `openCampaigns`). It listens on
+  node:sqlite's `sqlite.db.query` diagnostics channel, which Node 24.22 added, and also sees the
+  statements SQLite runs on an FTS5 table's shadow tables.
 - `change-impact.md` lists what to run after a change here.

@@ -3,6 +3,7 @@ import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { drizzleDatabaseOn } from '../testing/game-databases';
+import { sqliteError } from '../testing/sqlite-errors';
 import { createDatabase, type GameDb } from './database';
 import { runStatement, selectExists, selectRow, selectRows } from './drizzle-queries';
 
@@ -79,7 +80,7 @@ describe('Drizzle queries', () => {
     ).toThrow(
       expect.objectContaining({
         message: 'FOREIGN KEY constraint failed',
-        code: 'SQLITE_CONSTRAINT_FOREIGNKEY'
+        ...sqliteError('SQLITE_CONSTRAINT_FOREIGNKEY')
       })
     );
     expect(() => selectRows(db.select({ id: sql`missing_column` }).from(notes), noteRow)).toThrow(

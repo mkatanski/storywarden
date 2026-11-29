@@ -1,4 +1,3 @@
-import packageJson from './package.json' with { type: 'json' };
 import { defineAppBundle } from '../../tools/build/app-bundle.ts';
 
 /**
@@ -16,7 +15,8 @@ const NEST_OPTIONAL_PACKAGES = [
 
 export default defineAppBundle({
   input: 'src/main.ts',
-  // The bundle includes its packages, so the server starts fast. Only these stay imports:
-  // better-sqlite3 is a native addon.
-  external: [...Object.keys(packageJson.dependencies), ...NEST_OPTIONAL_PACKAGES]
+  // The bundle includes every package the server imports, so it starts fast and needs no
+  // node_modules next to it; the database driver is Node's own `node:sqlite`. Only the packages
+  // Nest loads on demand stay imports.
+  external: NEST_OPTIONAL_PACKAGES
 });

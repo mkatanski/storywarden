@@ -40,7 +40,8 @@ export type AppBundleOptions = {
 
 /**
  * The rolldown config of one app, which runs in the app's folder (`apps/<app>/`): one ESM bundle
- * in `dist/`, with the migrations next to it.
+ * in `dist/`, with the migrations next to it. Code the entry imports dynamically goes into a chunk
+ * next to it, as the MCP server's does.
  */
 export function defineAppBundle({ input, external }: AppBundleOptions): RolldownOptions {
   return defineConfig({

@@ -118,7 +118,7 @@ delivery Nest closes the context, removes its listeners and raises the signal ag
 that second delivery ink restores the terminal and the process ends with the signal (exit code
 143 for SIGTERM, 129 for SIGHUP). module-check closes its context in a `finally` block and
 listens to no signal: its check runs synchronously, so no handler could run before it ends. The
-MCP server (`apps/mcp-server/src/main.ts`) closes its context when the client closes stdin, and on
+MCP server (`apps/mcp-server/src/launch.ts`) closes its context when the client closes stdin, and on
 SIGTERM, SIGHUP and SIGINT through `enableShutdownHooks`.
 
 ## Logging in a terminal app or a stdio server
