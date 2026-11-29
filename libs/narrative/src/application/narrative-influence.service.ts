@@ -33,14 +33,14 @@ export class NarrativeInfluenceService {
   ) {}
 
   /**
-   * Appends `narrative_influence_recorded` to the session's event log, with the metadata of the
-   * turn the influence belongs to, and stores the owner-audit explanation for it.
+   * Appends `narrative_influence_recorded` to the session's event log, in the turn the influence
+   * belongs to, and stores the owner-audit explanation for it.
    */
   persist(
     session: SessionContext,
     record: PendingNarrativeInfluenceRow,
     outcomeEventId: number,
-    metadata: TurnMetadata
+    turn: TurnMetadata
   ): OwnerAuditEntry {
     const eventId = this.eventLog.append(
       session.sessionId,
@@ -52,7 +52,7 @@ export class NarrativeInfluenceService {
         outcomeEventId,
         summary: record.summary
       },
-      { visibility: record.visibility, turn: metadata }
+      { visibility: record.visibility, turn }
     );
 
     return this.explanations.create({

@@ -11,7 +11,7 @@ describe('appendResourceStateChangedEvent', () => {
 
     appendResourceStateChangedEvent({
       eventLog,
-      metadata: turn,
+      turn,
       sessionId: 'session-1',
       source: 'runtime_tool',
       result: {

@@ -9,7 +9,7 @@ import type { EventLogRepository } from '@storywarden/audit';
 /** Appends `resource_state_changed` for one resource mutation, with the mutation's visibility. */
 export function appendResourceStateChangedEvent(input: {
   eventLog: Pick<EventLogRepository, 'append'>;
-  metadata: TurnMetadata | undefined;
+  turn: TurnMetadata | undefined;
   result: ResourceMutationResult;
   sessionId: string;
   source: 'runtime_tool' | 'recovery';
@@ -26,14 +26,14 @@ export function appendResourceStateChangedEvent(input: {
       reasonCode: input.result.reasonCode,
       source: input.source
     },
-    { visibility: input.result.visibility, turn: input.metadata }
+    { visibility: input.result.visibility, turn: input.turn }
   );
 }
 
 /** Appends `effect_state_changed` for one effect state change. */
 export function appendEffectStateChangedEvent(input: {
   eventLog: Pick<EventLogRepository, 'append'>;
-  metadata: TurnMetadata | undefined;
+  turn: TurnMetadata | undefined;
   sessionId: string;
   effectStateId: string;
   subject: RuntimeSubjectRef;
@@ -68,6 +68,6 @@ export function appendEffectStateChangedEvent(input: {
         ? { replacedByEffectStateId: input.replacedByEffectStateId }
         : {})
     },
-    { visibility: input.visibility, turn: input.metadata }
+    { visibility: input.visibility, turn: input.turn }
   );
 }

@@ -130,6 +130,35 @@ describe('DrizzleEventLogRepository', () => {
     db.close();
   });
 
+  it('refuses a turn of another session, a missing turn and another policy version, and appends nothing', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const otherSessionId = seedSession(db, {
+      campaignId: seedCampaign(db, { name: 'Emberfall' }),
+      title: 'Session 1'
+    });
+    const otherTurn = turns.start({ sessionId: otherSessionId, policyVersionId: 1 });
+    const turn = turns.start({ sessionId, policyVersionId: 1 });
+    const appendIn = (turnId: string, policyVersionId: number) => () =>
+      events.append(
+        sessionId,
+        'gm_roll',
+        { total: 18 },
+        { visibility: 'gm_hidden', turn: { turnId, policyVersionId } }
+      );
+
+    expect(appendIn(otherTurn.id, 1)).toThrow(
+      `Cannot append event for turn ${otherTurn.id} in another session`
+    );
+    expect(appendIn('missing-turn', 1)).toThrow(
+      'Cannot append event for missing turn missing-turn'
+    );
+    expect(appendIn(turn.id, 2)).toThrow(
+      `Cannot append event with policy version 2 for turn ${turn.id}`
+    );
+    expect(events.listRecent(sessionId)).toEqual([]);
+    db.close();
+  });
+
   it("lists one turn's non-public events of the session in chronological order", () => {
     const { db, events, turns, sessionId } = openSession();
     const first = turns.start({ sessionId, policyVersionId: 1 });

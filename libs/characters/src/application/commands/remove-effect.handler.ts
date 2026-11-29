@@ -43,7 +43,7 @@ export class RemoveEffectHandler implements ICommandHandler<RemoveEffectCommand>
       this.states.save(loaded);
       appendEffectStateChangedEvent({
         eventLog: this.eventLog,
-        metadata: session.turn,
+        turn: session.turn,
         sessionId: session.sessionId,
         effectStateId: removed.effectStateId,
         subject: removed.subject,

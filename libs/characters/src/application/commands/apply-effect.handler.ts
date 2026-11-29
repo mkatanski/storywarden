@@ -58,7 +58,7 @@ export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
 
       this.states.save(loaded);
 
-      const metadata = session.turn;
+      const turn = session.turn;
       const visibility = superseded
         ? mostRestrictiveVisibility([superseded.visibility, applied.visibility])
         : applied.visibility;
@@ -66,7 +66,7 @@ export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
       if (superseded) {
         appendEffectStateChangedEvent({
           eventLog: this.eventLog,
-          metadata,
+          turn,
           sessionId: session.sessionId,
           effectStateId: superseded.id,
           subject: loaded.subjectRef,
@@ -84,7 +84,7 @@ export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
 
       appendEffectStateChangedEvent({
         eventLog: this.eventLog,
-        metadata,
+        turn,
         sessionId: session.sessionId,
         effectStateId: applied.effectStateId,
         subject: applied.subject,

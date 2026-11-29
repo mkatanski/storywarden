@@ -71,7 +71,7 @@ In the live REPL:
 - `/policy diff <from> <to>` shows field-level differences between policy versions
 - `/policy set <path> <value>` writes the next draft policy version
 - `/policy activate <version>` activates a policy version for the next turn
-- `/audit` shows structured hidden-mechanics explanations for the current session
+- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers
 - `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version and its hidden mechanics
 - `/quit` exits the session
 

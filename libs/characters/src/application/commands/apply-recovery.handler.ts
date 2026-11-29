@@ -38,12 +38,12 @@ export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryComman
       assertScopedSubject(this.scope, session, request.subject);
 
       const recovery = this.recoveries.recover(session, request);
-      const metadata = session.turn;
+      const turn = session.turn;
 
       for (const resourceChange of recovery.result.resourceChanges) {
         appendResourceStateChangedEvent({
           eventLog: this.eventLog,
-          metadata,
+          turn,
           result: resourceChange,
           sessionId: session.sessionId,
           source: 'recovery'
@@ -53,7 +53,7 @@ export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryComman
       for (const effectChange of recovery.result.effectChanges) {
         appendEffectStateChangedEvent({
           eventLog: this.eventLog,
-          metadata,
+          turn,
           sessionId: session.sessionId,
           effectStateId: effectChange.effectStateId,
           subject: effectChange.subject,
@@ -77,7 +77,7 @@ export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryComman
             ...recovery.result.resourceChanges.map((change) => change.visibility),
             ...recovery.result.effectChanges.map((change) => change.visibility)
           ]),
-          turn: metadata
+          turn
         }
       );
 
