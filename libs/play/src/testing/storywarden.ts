@@ -31,7 +31,6 @@ export async function openStorywarden(
   const app = await createPlayApplication({
     env,
     systemsRoot: options.systemsRoot,
-    mcpServerEntry: options.mcpServerEntry,
     agentRuntime: options.agentRuntime,
     characterRulesLookups: options.characterRulesLookups
   });

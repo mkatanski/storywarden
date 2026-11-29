@@ -6,8 +6,12 @@ import { expect } from '@storywarden/shared/testing';
 import { databaseFileIn, resolveDataDir } from '@storywarden/core/config';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
-import { testAppPaths } from '@storywarden/play/testing';
-import { connectMcpClient, createTempDir, releaseStdioResources } from './support/mcp-stdio';
+import {
+  BUILT_MCP_SERVER_ENTRY,
+  connectMcpClient,
+  createTempDir,
+  releaseStdioResources
+} from './support/mcp-stdio';
 
 /**
  * The built server, started without `--data-file` and `--systems-root`, finds both the way every
@@ -42,7 +46,7 @@ async function connectWithoutPaths(
     {
       command: process.execPath,
       args: [
-        testAppPaths.mcpServerEntry,
+        BUILT_MCP_SERVER_ENTRY,
         '--stdio',
         '--campaign-id',
         ids.campaignId,

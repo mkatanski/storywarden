@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import type { INestApplicationContext } from '@nestjs/common';
 // `@nestjs/common` marks this class as public API but exports it from its index only as a type, so
 // it comes from its own module, which the package's `exports` map serves.
@@ -30,22 +30,13 @@ const FORCED_EXIT_CODE = 130;
  */
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGHUP', 'SIGINT'];
 
-// The bundle, `apps/tui/dist/main.js`, sits three folders below the workspace root, as this file
-// does in the source tree.
-const workspaceRoot = new URL('../../../', import.meta.url);
-
-/**
- * The system modules installed with the TUI, and the MCP server bundle that the TUI's build builds
- * first.
- */
-const appPaths: AppPaths = {
-  systemsRoot: bundledSystemsRoot(import.meta.url),
-  mcpServerEntry: fileURLToPath(new URL('apps/mcp-server/dist/main.js', workspaceRoot))
-};
+/** The system modules installed with the TUI. */
+const appPaths: AppPaths = { systemsRoot: bundledSystemsRoot(import.meta.url) };
 
 /**
  * Nest logs nothing, because ink draws on stdout, and a failed bootstrap rejects instead of ending
- * the process, so `main` reports it.
+ * the process, so `main` reports it: without `CODEX_DM_PROVIDER`, the message names it, its values
+ * and the key each needs.
  */
 function contextOptions(): NestApplicationContextOptions {
   const options = new NestApplicationContextOptions();
@@ -55,10 +46,10 @@ function contextOptions(): NestApplicationContextOptions {
 }
 
 /**
- * Leaves the TUI while a GM turn is still running. The Codex SDK call cannot be cancelled and would
- * keep the process alive until the GM answers, so restore the terminal, close the application
- * context (its database connection, which every handle of the facade shares) and end the process
- * now.
+ * Leaves the TUI while a GM turn is still running. The agent runtime cannot cancel the provider's
+ * request, which would keep the process alive until the GM answers, so restore the terminal, close
+ * the application context (its database connection, which every handle of the facade shares) and
+ * end the process now.
  */
 async function forceExit(instance: Instance, app: INestApplicationContext): Promise<void> {
   instance.unmount();

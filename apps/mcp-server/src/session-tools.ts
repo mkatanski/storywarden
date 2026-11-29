@@ -11,14 +11,14 @@ import {
   campaignContextOf,
   sessionContextOf,
   SessionStartup,
-  ToolRegistries,
-  TurnContextFiles
+  ToolRegistries
 } from '@storywarden/play';
 import { McpServerArgs } from './mcp-server-args';
 
 /**
- * The tools of the one session the process serves, over the application context's database: each
- * call attributes its events to the turn the turn context file names at that moment.
+ * The tools of the one session the process serves, over the application context's database. The
+ * process has no turn: its tool events carry none, a tool that needs one (a combat change) refuses,
+ * and `record_narrative_influence` is not listed.
  */
 @Injectable()
 export class SessionTools {
@@ -28,14 +28,12 @@ export class SessionTools {
     private readonly systems: GameSystemRegistry,
     private readonly rulesLookups: CharacterRulesLookups,
     private readonly startup: SessionStartup,
-    private readonly toolRegistries: ToolRegistries,
-    private readonly turnContextFiles: TurnContextFiles
+    private readonly toolRegistries: ToolRegistries
   ) {}
 
   /**
    * Checks that the campaign and the session exist and fit the requested pin, through the
    * campaigns context's queries, runs the startup step and returns the session's tool registry.
-   * `record_narrative_influence` is listed only with a turn context file.
    */
   async open(): Promise<SessionToolRegistry> {
     const { args } = this;
@@ -70,14 +68,14 @@ export class SessionTools {
       consumer: 'the MCP server'
     });
 
-    const sessionContext = sessionContextOf(campaignContextOf(campaign), args.sessionId, () =>
-      this.turnContextFiles.read(args.turnContextFile)
+    const sessionContext = sessionContextOf(
+      campaignContextOf(campaign),
+      args.sessionId,
+      () => undefined
     );
 
     await this.startup.run(sessionContext);
 
-    return this.toolRegistries
-      .create({ turnContextAvailable: args.turnContextFile !== undefined })
-      .forSession(sessionContext);
+    return this.toolRegistries.create({ turnContextAvailable: false }).forSession(sessionContext);
   }
 }

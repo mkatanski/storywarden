@@ -9,11 +9,12 @@ import {
   importCharacter,
   readOwnerAudit,
   releaseStdioResources,
-  STDIO_CAMPAIGN_ID
+  STDIO_CAMPAIGN_ID,
+  STDIO_SESSION_ID,
+  stdioServerLaunch
 } from './support/mcp-stdio';
-import { createScriptedCodexClient } from './support/scripted-codex';
+import { createScriptedStdioGm } from './support/scripted-stdio-gm';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { CodexRuntime } from '@storywarden/core/ai';
 
 /**
  * A player's database from before Drizzle took over the migrations: created by the old runner,
@@ -56,27 +57,27 @@ describe('a database from before the Drizzle migrations', () => {
     const earlier = readEarlierSession(legacy);
     legacy.close();
 
-    const codex = createScriptedCodexClient();
-    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
-    const session = await createLiveSession(env, {
-      ...testAppPaths,
-      campaignId: STDIO_CAMPAIGN_ID,
-      dataDir,
-      agentRuntime: new CodexRuntime(
-        { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' },
-        codex.createClient
-      )
-    });
+    const gm = createScriptedStdioGm(stdioServerLaunch(dataDir));
+    const session = await createLiveSession(
+      { CODEX_DM_DATA_DIR: dataDir },
+      {
+        ...testAppPaths,
+        campaignId: STDIO_CAMPAIGN_ID,
+        sessionId: STDIO_SESSION_ID,
+        dataDir,
+        agentRuntime: gm.runtime
+      }
+    );
     const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
 
-    codex.queueRuns(
+    gm.queueRuns(
       {
-        promptIncludes: ['Open the next session of the campaign'],
+        inputIncludes: ['Open the next session of the campaign'],
         toolCalls: [],
         reply: OPENING_REPLY
       },
       {
-        promptIncludes: ['I listen for the ferryman.'],
+        inputIncludes: ['I listen for the ferryman.'],
         toolCalls: [
           {
             name: 'resolve_check',
@@ -96,11 +97,11 @@ describe('a database from before the Drizzle migrations', () => {
     await expect(session.runGmTurn('I listen for the ferryman.')).resolves.toEqual({
       text: TURN_REPLY
     });
-    expect(codex.remainingRuns()).toBe(0);
+    expect(gm.remainingRuns()).toBe(0);
 
-    // The MCP server process wrote the hidden roll into the turn's event log.
+    // The MCP server process wrote the hidden roll into the session's event log.
     const hiddenCheck = defined(
-      codex.toolCalls.find((call) => call.name === 'resolve_check'),
+      gm.toolCalls.find((call) => call.name === 'resolve_check'),
       'the scripted resolve_check call'
     );
     await expect(readOwnerAudit(session)).resolves.toEqual([

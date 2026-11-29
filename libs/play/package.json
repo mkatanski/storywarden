@@ -11,18 +11,6 @@
     "tags": [
       "scope:play",
       "type:feature"
-    ],
-    "targets": {
-      "test": {
-        "dependsOn": [
-          {
-            "projects": [
-              "@storywarden/mcp-server"
-            ],
-            "target": "build"
-          }
-        ]
-      }
-    }
+    ]
   }
 }

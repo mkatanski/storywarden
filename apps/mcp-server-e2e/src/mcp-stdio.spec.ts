@@ -10,22 +10,21 @@ import {
   FIGHTER_TEMPLATE_ID,
   importCharacter,
   type LiveSession,
-  parseMcpLaunchConfig,
   readOwnerAudit,
   releaseStdioResources,
-  STDIO_CAMPAIGN_ID
+  STDIO_CAMPAIGN_ID,
+  STDIO_SESSION_ID,
+  stdioServerLaunch
 } from './support/mcp-stdio';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { CodexRuntime } from '@storywarden/core/ai';
 import { runtimeStateEnvelopeSchema } from '@storywarden/characters/testing';
 
 /**
- * Unlike `server.spec.ts`, nothing here is mocked. A real live session over a temporary data
- * directory hands its MCP launch config to a stub Codex client; the test launches the MCP server
- * with exactly that command and talks to it through the real MCP SDK client over stdio, the way
- * Codex does in production. Mechanics that the server writes are then read back through the live
- * session, for example with `/audit`. `golden-session.spec.ts` plays a whole session
- * over the same harness.
+ * Unlike `server.spec.ts`, nothing here is mocked. A real live session opens a session over a
+ * temporary data directory; the test launches the built MCP server for that session and talks to it
+ * through the real MCP SDK client over stdio, the way an MCP client does. Mechanics that the server
+ * writes are then read back through the live session, for example with `/audit`.
+ * `golden-session.spec.ts` plays a whole session over the same harness.
  */
 
 const characterListSchema = z.object({
@@ -46,32 +45,16 @@ const resourceMutationSchema = z.object({
 afterEach(releaseStdioResources);
 
 /**
- * Starts a live session for a dnd5e campaign and connects an MCP client to the server that the
- * session's GM would hand to Codex.
+ * Starts a live session for a dnd5e campaign, whose GM never runs, and connects an MCP client to
+ * the built server for that session.
  */
 async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
   const dataDir = await createCampaignDataDir('MCP stdio integration');
-  let launchConfig: unknown;
-
-  const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
-  const session = await createLiveSession(env, {
-    ...testAppPaths,
-    campaignId: STDIO_CAMPAIGN_ID,
-    dataDir,
-    agentRuntime: new CodexRuntime(
-      { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' },
-      (_config, overrides) => {
-        launchConfig = overrides?.config;
-
-        return {
-          startThread: () => ({
-            run: () => Promise.reject(new Error('The stdio test never starts a Codex turn'))
-          })
-        };
-      }
-    )
-  });
-  const client = await connectMcpClient(parseMcpLaunchConfig(launchConfig), options);
+  const session = await createLiveSession(
+    { CODEX_DM_DATA_DIR: dataDir },
+    { ...testAppPaths, campaignId: STDIO_CAMPAIGN_ID, sessionId: STDIO_SESSION_ID, dataDir }
+  );
+  const client = await connectMcpClient(stdioServerLaunch(dataDir), options);
 
   return { session, client };
 }
@@ -101,8 +84,7 @@ describe('MCP server over stdio', () => {
         'remove_effect',
         'expire_effects',
         'apply_recovery',
-        'register_narrative_ref',
-        'record_narrative_influence'
+        'register_narrative_ref'
       ])
     );
     for (const tool of tools) {

@@ -16,8 +16,8 @@ import { openOpenAiSession } from './openai-session';
 
 /**
  * The OpenAI API adapter, on the Responses API of the official SDK. A session runs its tools in
- * process (`toolAccess.tools`; it ignores `mcpStdio`), keeps its history on our side and writes
- * nothing to `workDir`. `generate` uses structured outputs.
+ * process (`toolAccess.tools`), keeps its history on our side and writes no files. `generate` uses
+ * structured outputs.
  */
 export class OpenAiRuntime extends AgentRuntime {
   readonly description: { readonly provider: string; readonly model: string };

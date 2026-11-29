@@ -45,7 +45,7 @@ async function createTempDir() {
   return dir;
 }
 
-/** The facade on the repository's systems and MCP server bundle, with the test's injections. */
+/** The facade on the repository's systems, with the test's injections. */
 async function open(dataDir: string, injected?: Omit<OpenStorywardenOptions, keyof AppPaths>) {
   const facade = await openStorywarden(
     { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },

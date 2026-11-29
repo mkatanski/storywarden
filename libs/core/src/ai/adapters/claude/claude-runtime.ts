@@ -19,9 +19,8 @@ import type { ClaudeAiConfig } from './config';
 
 /**
  * The Claude adapter, on the Messages API with an Anthropic API key. A session calls its tools in
- * process (`toolAccess.tools`) and keeps its own conversation history; it needs no MCP server and
- * writes no files, so `toolAccess.mcpStdio` and `workDir` go unused. `generate` is one request
- * with a structured output format.
+ * process (`toolAccess.tools`), keeps its own conversation history and writes no files. `generate`
+ * is one request with a structured output format.
  */
 export class ClaudeRuntime extends AgentRuntime {
   readonly description: { readonly provider: string; readonly model: string };

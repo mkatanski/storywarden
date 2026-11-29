@@ -12,34 +12,15 @@ export type AgentTool = {
   invoke(rawInput: unknown): Promise<Record<string, unknown>>;
 };
 
-/** The same tools served by a separate stdio MCP process, for runtimes that only take MCP servers. */
-export type McpStdioServer = {
-  readonly name: string;
-  readonly command: string;
-  readonly args: readonly string[];
-};
-
-/**
- * How the tools of one session reach the model. A runtime uses whichever path it supports:
- * in-process `tools`, or the `mcpStdio` launch of a process that serves the same tools.
- */
+/** How the tools of one session reach the model: in process, already bound to the session. */
 export type AgentToolAccess = {
   readonly tools: readonly AgentTool[];
-  readonly mcpStdio?: McpStdioServer;
 };
 
 export type AgentSessionSpec = {
   /** Stable instructions for the whole session (system or developer prompt). */
   readonly instructions: string;
   readonly toolAccess: AgentToolAccess;
-  /**
-   * The session's directory. The runtime shares it with the agent that opens the session, which
-   * keeps files there that other processes read. A runtime keeps its own files in a subdirectory
-   * of its own (the Codex adapter uses `codex/`): it writes nothing elsewhere in `workDir` and
-   * gives the model no write access outside that subdirectory, so the model cannot change the
-   * agent's files.
-   */
-  readonly workDir: string;
 };
 
 /**

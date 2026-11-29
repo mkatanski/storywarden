@@ -52,8 +52,8 @@ export class SaveCheckpointHandler implements ICommandHandler<SaveCheckpointComm
           snapshot
         });
 
-        // The turn is read at the append: a refused checkpoint never reads the turn context file,
-        // and a turn that cannot be read rolls the saved checkpoint back.
+        // The turn is read at the append, so a refused checkpoint never reads it, and a turn that
+        // cannot be read rolls the saved checkpoint back.
         this.eventLog.append(
           sessionId,
           'checkpoint_saved',

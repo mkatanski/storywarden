@@ -1,9 +1,17 @@
-import type { McpServerProcessOptions } from '@storywarden/play';
+/** What the MCP server process needs to serve the tools of one session. */
+export type McpServerProcessOptions = {
+  campaignId: string;
+  dataFile: string;
+  systemsRoot: string;
+  systemId: string;
+  systemVersion: string;
+  sessionId: string;
+};
 
 /**
- * The arguments the process was started with: the one session it serves, the database file, the
- * folder of the system modules and, while a GM turn can run, the turn context file. The root module
- * provides them, so the server builds each call's session from them.
+ * The arguments the process was started with: the one session it serves, the database file and the
+ * folder of the system modules. The root module provides them, so the server builds the session's
+ * value from them.
  */
 export class McpServerArgs implements McpServerProcessOptions {
   readonly campaignId: string;
@@ -12,7 +20,6 @@ export class McpServerArgs implements McpServerProcessOptions {
   readonly systemId: string;
   readonly systemVersion: string;
   readonly sessionId: string;
-  readonly turnContextFile?: string;
 
   constructor(args: McpServerProcessOptions) {
     this.campaignId = args.campaignId;
@@ -21,6 +28,5 @@ export class McpServerArgs implements McpServerProcessOptions {
     this.systemId = args.systemId;
     this.systemVersion = args.systemVersion;
     this.sessionId = args.sessionId;
-    this.turnContextFile = args.turnContextFile;
   }
 }

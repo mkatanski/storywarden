@@ -20,6 +20,9 @@ export type ClaudeAiConfig = z.infer<typeof claudeAiConfigSchema>;
 /** The `CODEX_DM_PROVIDER` values the Claude adapter owns. */
 export const CLAUDE_PROVIDER_ENV_VALUES = ['anthropic_api'] as const;
 
+/** The variable that holds the API key the Claude adapter needs. */
+export const CLAUDE_API_KEY_ENV = 'ANTHROPIC_API_KEY';
+
 const DEFAULT_MODEL = 'claude-opus-5-5';
 
 // Mechanics run in deterministic tools, so a GM turn needs reliable tool calls and good prose more
@@ -33,10 +36,10 @@ const DEFAULT_EFFORT: ClaudeEffort = 'medium';
  * `ANTHROPIC_API_KEY` (required), `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`.
  */
 export function claudeConfigFromEnv(env: EnvInput): ClaudeAiConfig {
-  const apiKey = env.ANTHROPIC_API_KEY?.trim();
+  const apiKey = env[CLAUDE_API_KEY_ENV]?.trim();
 
   if (!apiKey) {
-    throw new Error('ANTHROPIC_API_KEY is required when CODEX_DM_PROVIDER=anthropic_api');
+    throw new Error(`${CLAUDE_API_KEY_ENV} is required when CODEX_DM_PROVIDER=anthropic_api`);
   }
 
   return claudeAiConfigSchema.parse({

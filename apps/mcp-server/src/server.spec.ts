@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
@@ -169,16 +168,6 @@ function createdApps(): Promise<INestApplicationContext[]> {
   );
 }
 
-/** The arguments of a seeded session, with a turn context file that names no turn yet. */
-async function serverOptions() {
-  const options = await seedCampaignSession();
-
-  return {
-    ...options,
-    turnContextFile: path.join(path.dirname(options.dataFile), 'turn-context.json')
-  };
-}
-
 function resetMcpHarness() {
   mcpHarness.tools.clear();
   mcpHarness.registerTool.mockClear();
@@ -204,11 +193,11 @@ describe('startMcpServer', () => {
   });
 
   it("builds the session's registry from its arguments and connects one stdio transport", async () => {
-    await startMcpServer(await serverOptions());
+    await startMcpServer(await seedCampaignSession());
 
     expect(mcpHarness.McpServer).toHaveBeenCalledWith({ name: 'codex-dm', version: '0.1.0' });
-    // A turn context file makes the tool that records narrative influence available.
-    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(true);
+    // The process has no turn, so the tool that records narrative influence is not listed.
+    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
     expect(mcpHarness.close).not.toHaveBeenCalled();
@@ -217,7 +206,7 @@ describe('startMcpServer', () => {
   it('closes its context again when the transport fails to connect', async () => {
     mcpHarness.connect.mockRejectedValueOnce(new Error('stdio unavailable'));
 
-    await expect(startMcpServer(await serverOptions())).rejects.toThrow('stdio unavailable');
+    await expect(startMcpServer(await seedCampaignSession())).rejects.toThrow('stdio unavailable');
     expect(mcpHarness.close).toHaveBeenCalledTimes(1);
 
     const [app] = await createdApps();
@@ -227,7 +216,7 @@ describe('startMcpServer', () => {
   });
 
   it('registers every registry tool through the loop and wraps its result', async () => {
-    const app = await startMcpServer(await serverOptions());
+    const app = await startMcpServer(await seedCampaignSession());
     const rollDice = defined(
       app
         .get(ToolRegistries)
@@ -255,7 +244,6 @@ describe('startMcpServer', () => {
   });
 
   it('registers exactly the tools the registry lists, in its order', async () => {
-    // Without a turn context file.
     const app = await startMcpServer(await seedCampaignSession());
     const names = app
       .get(ToolRegistries)

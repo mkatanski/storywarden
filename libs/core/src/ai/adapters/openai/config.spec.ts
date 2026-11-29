@@ -42,7 +42,7 @@ describe('openAiConfigFromEnv', () => {
     }
   });
 
-  it('rejects a reasoning effort only Codex knows, naming the variable and its values', () => {
+  it('rejects a reasoning effort the OpenAI API does not know, naming the variable and its values', () => {
     expect(() =>
       openAiConfigFromEnv({ OPENAI_API_KEY: 'sk-test', OPENAI_REASONING_EFFORT: 'ultra' })
     ).toThrow(

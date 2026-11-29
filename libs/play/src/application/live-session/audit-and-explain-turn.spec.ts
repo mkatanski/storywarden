@@ -257,7 +257,6 @@ describe('createLiveSession', () => {
     const scripted = createScriptedAgentRuntime();
     scripted.queueRuns(async ({ callTool }) => {
       // The session's own tools, in process: they attribute tool events to the GM turn in progress.
-      // The MCP server's specs cover the same calls through the turn context file.
       await callTool('register_narrative_ref', {
         refKind: 'npc',
         refId: 'seer',

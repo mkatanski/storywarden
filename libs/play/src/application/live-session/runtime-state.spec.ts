@@ -4,7 +4,6 @@ import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../testing/live-session';
-import { parseMcpServerArgs } from '../tool-server/launch';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   buildDefaultCampaignPolicyFileContents,
@@ -349,14 +348,6 @@ describe('createLiveSession', () => {
 
     await expect(session.runGmTurn('Prepare Bless.')).resolves.toEqual({
       text: 'prepared'
-    });
-    // The MCP server process, the GM's other way to the tools, is launched on the temporary
-    // module's folder, so it serves that module too; the MCP server's specs check that it does.
-    const mcpArgs = scripted.sessions[0]?.toolAccess.mcpStdio?.args ?? [];
-    expect(parseMcpServerArgs(mcpArgs.slice(mcpArgs.indexOf('--stdio')))).toMatchObject({
-      systemsRoot,
-      systemId,
-      systemVersion
     });
     expect(scripted.toolCalls.map((call) => call.result)).toEqual([
       {

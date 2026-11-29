@@ -27,8 +27,8 @@ export type StandaloneLiveSession = LiveSession & {
 
 /**
  * What `createLiveSession` takes: the app's paths, which configure the application context it
- * creates (its registry loads the campaign's pinned module from `systemsRoot`, and the GM's runtime
- * launches the MCP server process from `mcpServerEntry`), and the session to open.
+ * creates (its registry loads the campaign's pinned module from `systemsRoot`), and the session to
+ * open.
  */
 export type LiveSessionOptions = AppPaths & {
   campaignId?: string;

@@ -16,8 +16,7 @@ const NEST_OPTIONAL_PACKAGES = [
 
 export default defineAppBundle({
   input: 'src/main.ts',
-  // Codex starts this server for every GM thread, so the bundle includes its packages to start
-  // fast. Only these stay imports: better-sqlite3 is a native addon, and the Codex SDK finds its
-  // own binary next to itself.
+  // The bundle includes its packages, so the server starts fast. Only these stay imports:
+  // better-sqlite3 is a native addon.
   external: [...Object.keys(packageJson.dependencies), ...NEST_OPTIONAL_PACKAGES]
 });

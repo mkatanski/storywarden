@@ -25,9 +25,9 @@ export const BUSY_TIMEOUT_MS = 5000;
 
 /**
  * Opens a connection to the database at `filename` (`:memory:` for an in-memory one), creating
- * its folder. The MCP server process writes to the same file as the app, so the file uses
- * write-ahead logging, which lets one connection read while the other writes, and a write waits up
- * to `BUSY_TIMEOUT_MS` for the other one's lock instead of failing at once. An in-memory database
+ * its folder. Several processes may write to the same file (the TUI and an MCP server process), so
+ * the file uses write-ahead logging, which lets one connection read while another writes, and a
+ * write waits up to `BUSY_TIMEOUT_MS` for the other one's lock instead of failing at once. An in-memory database
  * keeps its own journal mode. Foreign keys are enforced.
  */
 export function createDatabase(filename: string): GameDb {

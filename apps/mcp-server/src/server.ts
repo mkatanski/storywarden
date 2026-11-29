@@ -5,15 +5,15 @@ import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-ap
 import { NestFactory } from '@nestjs/core';
 import { assertSafePathSegment } from '@storywarden/core/filesystem';
 import { assertContainedSegments } from '@storywarden/game-systems';
-import type { McpServerProcessOptions } from '@storywarden/play';
+import type { McpServerProcessOptions } from './mcp-server-args';
 import { McpServerModule, type McpServerModuleOptions } from './mcp-server.module';
 import { StderrLogger } from './stderr-logger';
 import { StdioServer } from './stdio-server';
 
 /**
  * Nest logs to stderr, because stdout carries the protocol, and only what needs attention, without
- * colours: Codex starts a server per GM thread and keeps its stderr in a log. A failed bootstrap
- * rejects instead of ending the process, so the entry point reports it.
+ * colours: an MCP client keeps the server's stderr in a log. A failed bootstrap rejects instead of
+ * ending the process, so the entry point reports it.
  */
 function contextOptions(): NestApplicationContextOptions {
   const options = new NestApplicationContextOptions();

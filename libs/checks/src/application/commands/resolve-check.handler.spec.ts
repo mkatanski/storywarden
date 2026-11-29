@@ -99,7 +99,7 @@ describe('ResolveCheckHandler', () => {
       ...checksCampaign,
       sessionId: 'session-1',
       get turn(): TurnMetadata {
-        throw new SyntaxError('Unexpected token n in the turn context file');
+        throw new SyntaxError('The turn cannot be read');
       }
     };
 

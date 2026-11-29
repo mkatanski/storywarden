@@ -30,9 +30,7 @@ const headers = new Headers();
 function runOnce(reply: OpenAiResponse | Error) {
   const runtime = new OpenAiRuntime(config, fakeOpenAiClient(reply).createClient);
 
-  return runtime
-    .openSession({ instructions: 'GM rules', toolAccess: { tools: [] }, workDir: '/x' })
-    .run('Go.');
+  return runtime.openSession({ instructions: 'GM rules', toolAccess: { tools: [] } }).run('Go.');
 }
 
 function generateOnce(reply: OpenAiResponse | Error) {

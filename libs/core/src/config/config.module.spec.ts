@@ -6,7 +6,12 @@ import { loadConfig } from './env';
 
 describe('ConfigModule', () => {
   it('provides the configuration loadConfig reads from the environment it was given', async () => {
-    const env = { OPENAI_MODEL: 'gpt-test', OPENAI_REASONING_EFFORT: 'high' };
+    const env = {
+      CODEX_DM_PROVIDER: 'openai_api',
+      OPENAI_API_KEY: 'sk-test',
+      OPENAI_MODEL: 'gpt-test',
+      OPENAI_REASONING_EFFORT: 'high'
+    };
     const app = await Test.createTestingModule({ imports: [ConfigModule.forRoot(env)] }).compile();
 
     try {

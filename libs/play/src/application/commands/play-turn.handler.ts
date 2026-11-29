@@ -29,7 +29,7 @@ export class PlayTurnHandler implements ICommandHandler<PlayTurnCommand> {
     let narration: string;
 
     try {
-      narration = await gm.runTurn(brief, turn);
+      narration = await gm.runTurn(brief);
     } catch (error) {
       return await rethrowAfterCleanup(error, () =>
         commandBus.execute(new FailGmTurnCommand(session, turn.turnId))

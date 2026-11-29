@@ -21,7 +21,6 @@ export async function createLiveSession(
     env,
     dataFile: databaseFileIn(target.dataDir),
     systemsRoot: options.systemsRoot,
-    mcpServerEntry: options.mcpServerEntry,
     agentRuntime: options.agentRuntime,
     characterRulesLookups: options.characterRulesLookups
   });

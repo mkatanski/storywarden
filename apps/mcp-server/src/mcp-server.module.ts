@@ -1,7 +1,7 @@
 import { Module, type DynamicModule } from '@nestjs/common';
 import type { CharacterRulesLookups } from '@storywarden/characters';
-import { PlayModule, type McpServerProcessOptions } from '@storywarden/play';
-import { McpServerArgs } from './mcp-server-args';
+import { PlayModule } from '@storywarden/play';
+import { McpServerArgs, type McpServerProcessOptions } from './mcp-server-args';
 import { SessionTools } from './session-tools';
 import { StdioServer } from './stdio-server';
 
@@ -16,7 +16,8 @@ export type McpServerModuleOptions = {
 /**
  * The root module of the MCP server process, for the one session its arguments name: the runtime
  * on the session's database file, and the providers that serve the session's tools on stdio. The
- * process runs no agent, so the configuration reads an empty environment.
+ * process runs no GM, so the configuration reads an empty environment, which names no AI provider,
+ * and its agent runtime rejects any run (`AiModule`).
  */
 @Module({})
 export class McpServerModule {
