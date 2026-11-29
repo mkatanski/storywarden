@@ -29,18 +29,47 @@ function refusalOf(output: readonly ResponseOutputItem[]): string | undefined {
   return undefined;
 }
 
+/**
+ * The output tokens each request may use, reasoning included. A GM turn or a draft at `medium`
+ * effort needs a small fraction of it, so a cut-off is rare; every current GPT-6 model allows
+ * 128k.
+ */
+export const MAX_OUTPUT_TOKENS = 64_000;
+
 function incompleteMessage(reason: string | undefined): string {
   switch (reason) {
     case 'max_output_tokens':
-      return "OpenAI cut the response off at the model's output token limit.";
+      return `OpenAI cut the reply off at its output limit of ${MAX_OUTPUT_TOKENS} tokens, reasoning included.`;
     case 'content_filter':
-      return "OpenAI's content filter stopped the response.";
+      return "OpenAI's content filter stopped the reply.";
     default:
-      return `OpenAI stopped the response before it was complete (${reason ?? 'no reason given'}).`;
+      return `OpenAI stopped the reply before it was complete (${reason ?? 'no reason given'}).`;
   }
 }
 
-/** Throws a clear error unless the response completed with an answer rather than a refusal. */
+/** Why a response holds no usable answer even though the model answered, with what it said. */
+export type UnusableAnswer = { readonly message: string; readonly reply: string | undefined };
+
+/**
+ * A refusal, or a reply stopped before its end (the output limit, the content filter): the model
+ * answered, but not with something to use. `undefined` for a complete answer.
+ */
+export function unusableAnswerOf(response: OpenAiResponse): UnusableAnswer | undefined {
+  if (response.status === 'incomplete') {
+    return {
+      message: incompleteMessage(response.incomplete_details?.reason),
+      reply: outputTextOf(response.output) || undefined
+    };
+  }
+
+  const refusal = refusalOf(response.output);
+
+  return refusal === undefined
+    ? undefined
+    : { message: `The model refused to answer: ${refusal}`, reply: refusal };
+}
+
+/** Throws a clear error for a response that ended without an answer: failed, or never finished. */
 function assertAnswered(response: OpenAiResponse): void {
   if (response.status === 'failed') {
     throw new Error(
@@ -48,24 +77,15 @@ function assertAnswered(response: OpenAiResponse): void {
     );
   }
 
-  if (response.status === 'incomplete') {
-    throw new Error(incompleteMessage(response.incomplete_details?.reason));
-  }
-
-  if (response.status !== 'completed') {
+  if (response.status !== 'completed' && response.status !== 'incomplete') {
     throw new Error(`OpenAI returned an unfinished response (${response.status ?? 'no status'}).`);
-  }
-
-  const refusal = refusalOf(response.output);
-
-  if (refusal !== undefined) {
-    throw new Error(`The model refused to answer: ${refusal}`);
   }
 }
 
 /**
- * Sends one request and returns its response once it completed with an answer. An API error, a
- * failed or cut-off response and a refusal all reject with a message meant for the player.
+ * Sends one request, with the output token limit, and returns its response once the model
+ * answered: completed, or cut off (`unusableAnswerOf` tells those apart). An API error, a failed
+ * response and one that never finished reject with a message meant for the player.
  */
 export async function createResponse(
   client: OpenAiResponsesClient,
@@ -74,7 +94,7 @@ export async function createResponse(
   let response: OpenAiResponse;
 
   try {
-    response = await client.create(body);
+    response = await client.create({ ...body, max_output_tokens: MAX_OUTPUT_TOKENS });
   } catch (error) {
     throw toOpenAiError(error, body.model);
   }

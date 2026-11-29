@@ -7,7 +7,7 @@ import { callAgentTool } from '../../agent-tool-call';
 import type { AgentSession, AgentSessionSpec, AgentTool } from '../../agent-runtime.port';
 import type { OpenAiConfig } from './config';
 import type { OpenAiResponsesClient } from './openai-client';
-import { createResponse, outputTextOf } from './openai-response';
+import { createResponse, outputTextOf, unusableAnswerOf } from './openai-response';
 import { toOpenAiSchema } from './openai-schema';
 import { SessionHistory } from './session-history';
 
@@ -84,6 +84,12 @@ export function openOpenAiSession(
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         const response = await respond();
+        const unusable = unusableAnswerOf(response);
+
+        if (unusable) {
+          throw new Error(unusable.message);
+        }
+
         history.addModelOutput(response.output);
 
         const calls = response.output.filter(isFunctionCall);

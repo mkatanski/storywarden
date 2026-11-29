@@ -10,8 +10,10 @@ import {
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { completed, fakeOpenAiClient, message, refusal } from '../../../testing/fake-openai-client';
-import type { OpenAiResponse } from './openai-client';
+import { StructuredOutputError } from '../../structured-output';
 import type { OpenAiConfig } from './config';
+import type { OpenAiResponse } from './openai-client';
+import { MAX_OUTPUT_TOKENS } from './openai-response';
 import { OpenAiRuntime } from './openai-runtime';
 
 const config: OpenAiConfig = {
@@ -92,52 +94,79 @@ describe('OpenAiRuntime unanswered responses', () => {
     ...completed(),
     ...response
   });
+  const cutOff = (reason: 'max_output_tokens' | 'content_filter', ...text: string[]) =>
+    unanswered({
+      status: 'incomplete',
+      incomplete_details: { reason },
+      output: text.map((part) => message(part))
+    });
+  const outputLimitText = `OpenAI cut the reply off at its output limit of ${String(MAX_OUTPUT_TOKENS)} tokens, reasoning included.`;
 
-  it('rejects a failed response with its error', async () => {
-    await expect(
-      runOnce(unanswered({ status: 'failed', error: { code: 'server_error', message: 'Boom' } }))
-    ).rejects.toThrow('OpenAI could not generate a response: Boom');
+  it('rejects a reply cut off at the output limit with StructuredOutputError, naming the limit', async () => {
+    const rejection: unknown = await generateOnce(cutOff('max_output_tokens', '{"title":')).catch(
+      (reason: unknown) => reason
+    );
+
+    expect(rejection).toBeInstanceOf(StructuredOutputError);
+    expect(rejection).toMatchObject({ message: outputLimitText, reply: '{"title":' });
   });
 
-  it('rejects a response cut off at the output token limit or by the content filter', async () => {
-    await expect(
-      runOnce(
-        unanswered({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } })
-      )
-    ).rejects.toThrow("OpenAI cut the response off at the model's output token limit.");
-    await expect(
-      generateOnce(
-        unanswered({ status: 'incomplete', incomplete_details: { reason: 'content_filter' } })
-      )
-    ).rejects.toThrow("OpenAI's content filter stopped the response.");
+  it("rejects a stop by OpenAI's content filter with StructuredOutputError", async () => {
+    await expect(generateOnce(cutOff('content_filter'))).rejects.toBeInstanceOf(
+      StructuredOutputError
+    );
+    await expect(generateOnce(cutOff('content_filter'))).rejects.toThrow(
+      "OpenAI's content filter stopped the reply."
+    );
   });
 
-  it('rejects a refusal with its text, in a session and in a structured generation', async () => {
-    await expect(runOnce(completed(refusal('I cannot help with that.')))).rejects.toThrow(
-      'The model refused to answer: I cannot help with that.'
+  it('rejects a refusal with StructuredOutputError, keeping its text', async () => {
+    const rejection: unknown = await generateOnce(completed(refusal('No.'))).catch(
+      (reason: unknown) => reason
     );
-    await expect(generateOnce(completed(refusal('No.')))).rejects.toThrow(
-      'The model refused to answer: No.'
+
+    expect(rejection).toBeInstanceOf(StructuredOutputError);
+    expect(rejection).toMatchObject({ message: 'The model refused to answer: No.', reply: 'No.' });
+  });
+
+  it('keeps a failed response and an API error out of StructuredOutputError', async () => {
+    const failed = unanswered({
+      status: 'failed',
+      error: { code: 'server_error', message: 'Boom' }
+    });
+
+    await expect(generateOnce(failed)).rejects.toThrow(
+      'OpenAI could not generate a response: Boom'
     );
+    await expect(generateOnce(failed)).rejects.not.toBeInstanceOf(StructuredOutputError);
+    await expect(
+      generateOnce(new RateLimitError(429, { message: 'Slow down' }, undefined, headers))
+    ).rejects.not.toBeInstanceOf(StructuredOutputError);
+  });
+
+  it('rejects every unanswered response in a session with a plain error', async () => {
+    const cases: readonly (readonly [OpenAiResponse, string])[] = [
+      [
+        unanswered({ status: 'failed', error: { code: 'server_error', message: 'Boom' } }),
+        'OpenAI could not generate a response: Boom'
+      ],
+      [cutOff('max_output_tokens'), outputLimitText],
+      [cutOff('content_filter'), "OpenAI's content filter stopped the reply."],
+      [
+        completed(refusal('I cannot help with that.')),
+        'The model refused to answer: I cannot help with that.'
+      ]
+    ];
+
+    for (const [reply, text] of cases) {
+      const rejection: unknown = await runOnce(reply).catch((reason: unknown) => reason);
+
+      expect(rejection).toMatchObject({ message: text });
+      expect(rejection).not.toBeInstanceOf(StructuredOutputError);
+    }
   });
 
   it('answers a completed response', async () => {
     await expect(runOnce(completed(message('Fine.')))).resolves.toBe('Fine.');
-  });
-
-  it("never rejects generate with the errors agents read as a bad reply, a SyntaxError or zod's", async () => {
-    const replies = [
-      completed(refusal('No.')),
-      unanswered({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }),
-      new RateLimitError(429, { message: 'Slow down' }, undefined, headers)
-    ];
-
-    for (const reply of replies) {
-      const rejection: unknown = await generateOnce(reply).catch((reason: unknown) => reason);
-
-      expect(rejection).toBeInstanceOf(Error);
-      expect(rejection).not.toBeInstanceOf(SyntaxError);
-      expect(rejection).not.toBeInstanceOf(z.ZodError);
-    }
   });
 });

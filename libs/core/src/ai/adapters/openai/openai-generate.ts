@@ -1,16 +1,16 @@
 import type * as z from 'zod';
 import type { StructuredRequest } from '../../agent-runtime.port';
+import { parseStructuredOutput, StructuredOutputError } from '../../structured-output';
 import type { OpenAiConfig } from './config';
 import type { OpenAiResponsesClient } from './openai-client';
-import { createResponse, outputTextOf } from './openai-response';
+import { createResponse, outputTextOf, unusableAnswerOf } from './openai-response';
 import { toOpenAiSchema } from './openai-schema';
 
 /**
  * One structured generation: the reply comes back as JSON in the schema's format (structured
- * outputs), then `request.output` parses it. A reply that is not JSON rejects with a
- * `SyntaxError` and one that does not match with zod's `ZodError`, unwrapped: the agents treat
- * those two as "no usable reply". A refusal, a cut-off response and an API error reject with
- * errors of their own.
+ * outputs) and `parseStructuredOutput` reads it. A reply that is not JSON or does not match, a
+ * refusal and a cut-off reply all reject with `StructuredOutputError`: the model answered, but
+ * there is no usable output. A failed response and an API error are the runtime's own failures.
  */
 export async function generateWithOpenAi<S extends z.ZodType>(
   config: OpenAiConfig,
@@ -26,13 +26,11 @@ export async function generateWithOpenAi<S extends z.ZodType>(
     store: false,
     text: { format: { type: 'json_schema', name: 'reply', schema, strict } }
   });
-  let reply: unknown;
+  const unusable = unusableAnswerOf(response);
 
-  try {
-    reply = JSON.parse(outputTextOf(response.output));
-  } catch (error) {
-    throw new SyntaxError('OpenAI returned a reply that is not JSON', { cause: error });
+  if (unusable) {
+    throw new StructuredOutputError(unusable.message, { reply: unusable.reply });
   }
 
-  return request.output.parse(reply);
+  return parseStructuredOutput(outputTextOf(response.output), request.output);
 }

@@ -19,7 +19,9 @@ import {
 } from '../../../testing/fake-openai-client';
 import type { AgentSessionSpec, AgentTool } from '../../agent-runtime.port';
 import { toJsonSchema } from '../../json-schema';
+import { StructuredOutputError } from '../../structured-output';
 import type { OpenAiConfig } from './config';
+import { MAX_OUTPUT_TOKENS } from './openai-response';
 import { OpenAiRuntime } from './openai-runtime';
 import { COMPACT_THRESHOLD_TOKENS, MAX_TOOL_ROUNDS } from './openai-session';
 
@@ -98,6 +100,7 @@ describe('OpenAiRuntime sessions', () => {
         reasoning: { effort: 'medium' },
         store: false,
         include: ['reasoning.encrypted_content'],
+        max_output_tokens: MAX_OUTPUT_TOKENS,
         context_management: [{ type: 'compaction', compact_threshold: COMPACT_THRESHOLD_TOKENS }]
       }
     ]);
@@ -299,6 +302,7 @@ describe('OpenAiRuntime generate', () => {
         input: 'Theme: ruins',
         reasoning: { effort: 'medium' },
         store: false,
+        max_output_tokens: MAX_OUTPUT_TOKENS,
         text: {
           format: {
             type: 'json_schema',
@@ -350,7 +354,7 @@ describe('OpenAiRuntime generate', () => {
     });
   });
 
-  it('rejects a reply that is not JSON with a SyntaxError', async () => {
+  it('rejects a reply that is not JSON with StructuredOutputError, keeping the reply', async () => {
     const runtime = new OpenAiRuntime(
       config,
       fakeOpenAiClient(completed(message('not json'))).createClient
@@ -359,18 +363,18 @@ describe('OpenAiRuntime generate', () => {
       .generate({ input: 'x', output: draftSchema })
       .catch((reason: unknown) => reason);
 
-    expect(rejection).toBeInstanceOf(SyntaxError);
-    expect(rejection).toMatchObject({ message: 'OpenAI returned a reply that is not JSON' });
+    expect(rejection).toBeInstanceOf(StructuredOutputError);
+    expect(rejection).toMatchObject({ reply: 'not json' });
   });
 
-  it("rejects a reply that does not match the schema with zod's error, unwrapped", async () => {
+  it('rejects a reply that does not match the schema with StructuredOutputError', async () => {
     const runtime = new OpenAiRuntime(
       config,
       fakeOpenAiClient(completed(message(JSON.stringify({ title: 'Only a title' })))).createClient
     );
 
     await expect(runtime.generate({ input: 'x', output: draftSchema })).rejects.toBeInstanceOf(
-      z.ZodError
+      StructuredOutputError
     );
   });
 });
