@@ -2,7 +2,6 @@ import { AggregateRoot, type PackScopedRef } from '@storywarden/shared/domain';
 import type {
   CharacterCollectionsReconciliation,
   CharacterOwnerRef,
-  IllegalItemAssignment,
   OwnedItemInstance
 } from './owned-collection.types';
 import { OwnedCollectionReconciledEvent } from './events/owned-collection-reconciled.event';
@@ -24,21 +23,12 @@ export type OwnedCollectionEvent =
   | PowerUnpreparedEvent
   | OwnedCollectionReconciledEvent;
 
-/** What a reconciliation of the collection judges by: the granted powers, and the legality rules. */
-export type CollectionReconciliationRules = {
-  grantedPowerRefs: readonly PackScopedRef[];
-  isItemAssignmentLegal: (item: OwnedItem) => boolean;
-  isPreparationLegal: (powerRef: PackScopedRef) => boolean;
-};
-
 /**
  * What one character owns: its item instances, each carried, equipped or assigned, and the powers
- * it has prepared. Only a granted power can be prepared, and an item moves only where the module's
- * legality rules allow (the caller judges that). A reconciliation after a sheet reload moves
- * every item whose assignment became illegal back to carried, and unprepares every power that is
- * no longer granted or legal. It is not part of `Character`: a sheet reload and an item move never
- * need each other's invariants, and the reload reconciles both in one transaction. The repository
- * writes what the events changed, one statement each, in order.
+ * it has prepared. Only a granted power can be prepared. A reconciliation after a sheet reload
+ * unprepares every power that is no longer granted. It is not part of `Character`: a sheet reload
+ * and an item move never need each other's invariants, and the reload reconciles both in one
+ * transaction. The repository writes what the events changed, one statement each, in order.
  */
 export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   private readonly items: Map<string, OwnedItem>;
@@ -92,11 +82,10 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
     this.apply(new OwnedItemGrantedEvent(this.owner, itemInstanceId, itemRef, quantity));
   }
 
-  /** Moves the item to `to`, once `assertLegal`, the module's legality rule, let it. */
-  moveItem(itemInstanceId: string, to: ItemLocation, assertLegal: (item: OwnedItem) => void): void {
+  /** Moves the item to `to`. */
+  moveItem(itemInstanceId: string, to: ItemLocation): void {
     const item = this.item(itemInstanceId);
 
-    assertLegal(item);
     this.apply(
       new OwnedItemLocationChangedEvent(
         this.owner,
@@ -109,19 +98,13 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   }
 
   /**
-   * Prepares a power among `grantedPowerRefs`, once `assertLegal`, given the powers prepared so
-   * far, let it. A power that is prepared already stays prepared.
+   * Prepares a power among `grantedPowerRefs`. A power that is prepared already stays prepared.
    */
-  preparePower(
-    powerRef: PackScopedRef,
-    grantedPowerRefs: readonly PackScopedRef[],
-    assertLegal: (preparedPowerRefs: PackScopedRef[]) => void
-  ): void {
+  preparePower(powerRef: PackScopedRef, grantedPowerRefs: readonly PackScopedRef[]): void {
     if (!grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted))) {
       throw InvalidOwnedCollectionChangeError.powerNotGranted(powerRef);
     }
 
-    assertLegal(this.preparedPowers());
     this.apply(new PowerPreparedEvent(this.owner, powerRef));
   }
 
@@ -130,34 +113,12 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
     this.apply(new PowerUnpreparedEvent(this.owner, powerRef));
   }
 
-  /**
-   * Moves every item that is not carried and whose assignment `rules` judge illegal back to
-   * carried, then unprepares every power that is no longer granted or legal to prepare.
-   */
-  reconcile(rules: CollectionReconciliationRules): CharacterCollectionsReconciliation {
-    const illegalAssignments: IllegalItemAssignment[] = [];
+  /** Unprepares every prepared power that is not among `grantedPowerRefs`. */
+  reconcile(grantedPowerRefs: readonly PackScopedRef[]): CharacterCollectionsReconciliation {
     const removedPreparedPowers: PackScopedRef[] = [];
 
-    for (const item of [...this.items.values()]) {
-      const from = item.location.toData();
-
-      if (from.location === 'carried' || rules.isItemAssignmentLegal(item)) {
-        continue;
-      }
-
-      this.moveItem(item.id, ItemLocation.carried(), () => undefined);
-      illegalAssignments.push({
-        itemInstanceId: item.id,
-        fromLocation: from.location,
-        ...(from.assignmentKey ? { assignmentKey: from.assignmentKey } : {})
-      });
-    }
-
     for (const powerRef of this.preparedPowers()) {
-      if (
-        rules.grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted)) &&
-        rules.isPreparationLegal(powerRef)
-      ) {
+      if (grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted))) {
         continue;
       }
 
@@ -165,7 +126,7 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
       removedPreparedPowers.push(powerRef);
     }
 
-    const reconciliation = { illegalAssignments, removedPreparedPowers };
+    const reconciliation = { removedPreparedPowers };
 
     this.apply(new OwnedCollectionReconciledEvent(this.owner, reconciliation));
     return reconciliation;

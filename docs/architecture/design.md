@@ -769,8 +769,8 @@ What a context value holds:
   turn, as the shared kernel's `CampaignContext` and `SessionContext`. No library extends them.
 - **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
   system definitions do (5.3) and the character rules lookups do (`CharacterRulesLookups`, whose
-  `advancementDerivedStateLookup(pin)` and `ownedRuntimeCollectionsLookup(pin)` serve the default
-  lookup of the pinned module's advancement provider).
+  `advancementDerivedStateLookup(pin)` serves the default lookup of the pinned module's advancement
+  provider).
 - **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
   `StartCharacterDraftCommand`, or the active policy version is a field of audit's
   `GetTurnExplanationQuery`.
@@ -1520,9 +1520,9 @@ Some aggregates and rules worth knowing:
   never need each other's invariants. Writing one statement per event keeps the statements and
   their order the old ones (a superseded effect leaves its slot before the new one takes it, which
   the unique index needs).
-- `OwnedCollection` takes the module's legality verdict as a callback from `OwnedCollectionLegality`,
-  and `OwnedCollections` runs each change of it inside the caller's transaction (the owned item and
-  power commands, a new character's seeding, a sheet reload).
+- `OwnedCollection` prepares only a granted power, and a sheet reload's reconciliation unprepares
+  the powers no longer granted; `OwnedCollections` runs each change of it inside the caller's
+  transaction (the owned item and power commands, a new character's seeding, a sheet reload).
 - A character's write runs, in one transaction, the write itself, its audit entry and the
   reconciliation's `character_state_reconciled` when there is a session, then publishes the
   character's, its collection's and its state's events (`NewCharacters`, `CampaignSheets`,

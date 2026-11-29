@@ -1,4 +1,4 @@
-import { describe, it, vi } from 'vitest';
+import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { OwnedCollectionReconciledEvent } from './events/owned-collection-reconciled.event';
 import { OwnedItemGrantedEvent } from './events/owned-item-granted.event';
@@ -73,19 +73,17 @@ describe('OwnedCollection', () => {
     ]);
   });
 
-  it('moves an item once the legality rule lets it, and refuses an unknown item', () => {
+  it('moves an item, and refuses an unknown item', () => {
     const owned = collection();
-    const assertLegal = vi.fn();
 
-    owned.moveItem('rope', ItemLocation.of('assigned', 'belt'), assertLegal);
+    owned.moveItem('rope', ItemLocation.of('assigned', 'belt'));
 
-    expect(assertLegal).toHaveBeenCalledWith(owned.item('rope').at(ItemLocation.carried()));
     expect(owned.item('rope').location.toData()).toEqual({
       location: 'assigned',
       assignmentKey: 'belt'
     });
     expect(() => {
-      owned.moveItem('lantern', ItemLocation.carried(), assertLegal);
+      owned.moveItem('lantern', ItemLocation.carried());
     }).toThrow(new OwnedItemNotFoundError('lantern').message);
     expect(owned.getUncommittedEvents()).toEqual([
       new OwnedItemLocationChangedEvent(
@@ -98,29 +96,15 @@ describe('OwnedCollection', () => {
     ]);
   });
 
-  it('records no move the legality rule refuses', () => {
+  it('prepares only a granted power', () => {
     const owned = collection();
 
-    expect(() => {
-      owned.moveItem('rope', ItemLocation.of('equipped', 'armor'), () => {
-        throw new Error('Illegal item assignment for item:rope_ref at equipped');
-      });
-    }).toThrow('Illegal item assignment for item:rope_ref at equipped');
-    expect(owned.item('rope').location.isCarried).toBe(true);
-    expect(owned.getUncommittedEvents()).toEqual([]);
-  });
+    owned.preparePower(shield, [bless, shield]);
+    owned.preparePower(bless, [bless, shield]);
 
-  it('prepares only a granted power, judged with the powers prepared so far', () => {
-    const owned = collection();
-    const assertLegal = vi.fn();
-
-    owned.preparePower(shield, [bless, shield], assertLegal);
-    owned.preparePower(bless, [bless, shield], assertLegal);
-
-    expect(assertLegal.mock.calls).toEqual([[[bless]], [[bless, shield]]]);
     expect(owned.preparedPowers()).toEqual([bless, shield]);
     expect(() => {
-      owned.preparePower({ kind: 'spell', id: 'guidance' }, [bless], assertLegal);
+      owned.preparePower({ kind: 'spell', id: 'guidance' }, [bless]);
     }).toThrow('Power is not granted: spell:guidance');
     expect(owned.getUncommittedEvents()).toEqual([
       new PowerPreparedEvent(owner, shield),
@@ -141,66 +125,23 @@ describe('OwnedCollection', () => {
     ]);
   });
 
-  it('reconciles illegal assignments back to carried, then unprepares powers no longer granted or legal', () => {
+  it('reconciles by unpreparing the powers no longer granted, and leaves the items where they are', () => {
     const owned = OwnedCollection.restore(
       owner,
-      [
-        stored('rope', 'carried'),
-        stored('mail', 'equipped', 'armor'),
-        stored('ring', 'assigned', 'hand'),
-        stored('cloak', 'equipped')
-      ],
+      [stored('rope', 'carried'), stored('mail', 'equipped', 'armor')],
       [bless, shield]
     );
-    const isItemAssignmentLegal = vi.fn((item: { id: string }) => item.id === 'ring');
 
-    const reconciliation = owned.reconcile({
-      grantedPowerRefs: [bless],
-      isItemAssignmentLegal,
-      isPreparationLegal: () => true
-    });
+    const reconciliation = owned.reconcile([bless]);
 
-    expect(isItemAssignmentLegal.mock.calls.map(([item]) => item.id)).toEqual([
-      'mail',
-      'ring',
-      'cloak'
-    ]);
-    expect(reconciliation).toEqual({
-      illegalAssignments: [
-        { itemInstanceId: 'mail', fromLocation: 'equipped', assignmentKey: 'armor' },
-        { itemInstanceId: 'cloak', fromLocation: 'equipped' }
-      ],
-      removedPreparedPowers: [shield]
+    expect(reconciliation).toEqual({ removedPreparedPowers: [shield] });
+    expect(owned.item('mail').location.toData()).toEqual({
+      location: 'equipped',
+      assignmentKey: 'armor'
     });
     expect(owned.getUncommittedEvents()).toEqual([
-      new OwnedItemLocationChangedEvent(
-        owner,
-        'mail',
-        { kind: 'item', id: 'mail_ref' },
-        { location: 'equipped', assignmentKey: 'armor' },
-        { location: 'carried' }
-      ),
-      new OwnedItemLocationChangedEvent(
-        owner,
-        'cloak',
-        { kind: 'item', id: 'cloak_ref' },
-        { location: 'equipped' },
-        { location: 'carried' }
-      ),
       new PowerUnpreparedEvent(owner, shield),
       new OwnedCollectionReconciledEvent(owner, reconciliation)
     ]);
-  });
-
-  it('unprepares a granted power the legality rule no longer allows', () => {
-    const owned = collection();
-
-    expect(
-      owned.reconcile({
-        grantedPowerRefs: [bless],
-        isItemAssignmentLegal: () => true,
-        isPreparationLegal: () => false
-      }).removedPreparedPowers
-    ).toEqual([bless]);
   });
 });

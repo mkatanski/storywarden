@@ -9,7 +9,6 @@ import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProviderRegistry
 } from '../application/ports/advancement-providers.port';
-import type { OwnedRuntimeCollectionsLookup } from '../application/ports/character-rules-lookups.port';
 
 /**
  * A system module as the characters context reads it, for specs that need only some of its
@@ -65,7 +64,6 @@ export class StaticAdvancementProviders extends AdvancementProviders {
 /** The lookups a spec hands to `StaticCharacterRulesLookups`; a missing one is `undefined`. */
 export type StaticCharacterRules = {
   advancementDerivedStateLookup?: AdvancementDerivedStateLookup;
-  ownedRuntimeCollectionsLookup?: OwnedRuntimeCollectionsLookup;
 };
 
 /**
@@ -79,9 +77,5 @@ export class StaticCharacterRulesLookups extends CharacterRulesLookups {
 
   override advancementDerivedStateLookup(): AdvancementDerivedStateLookup | undefined {
     return this.rules.advancementDerivedStateLookup;
-  }
-
-  override ownedRuntimeCollectionsLookup(): OwnedRuntimeCollectionsLookup | undefined {
-    return this.rules.ownedRuntimeCollectionsLookup;
   }
 }

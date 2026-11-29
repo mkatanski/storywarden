@@ -15,7 +15,6 @@ import { CharacterScope } from '../application/characters/character-scope';
 import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
 import { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
 import { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
-import { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
 import { OwnedCollections } from '../application/owned-collections/owned-collections';
 import type { AdvancementProviders } from '../application/ports/advancement-providers.port';
 import type { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
@@ -89,8 +88,7 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     ownedCollectionRepository,
     ownedItems,
     preparedPowers,
-    new AdvancementGrantedPowers(advancementDerivedStateService),
-    new OwnedCollectionLegality(characterScope, rulesLookups)
+    new AdvancementGrantedPowers(advancementDerivedStateService)
   );
   const derivedStateCompiler = new DerivedStateCompiler(
     advancementDerivedStateService,
@@ -150,7 +148,6 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
       advancementDerivedStateService,
       ownedCollections,
       systems,
-      rulesLookups,
       schemas,
       sheetFiles,
       derivedStateCompiler

@@ -10,9 +10,8 @@ import { CollectionChanges } from './collection-changes';
 import { SetOwnedItemLocationCommand } from './set-owned-item-location.command';
 
 /**
- * Moves an owned item of a character in the campaign's scope, once the legality lookup allows it,
- * and logs `owned_item_location_changed`, then refreshes the character's projection
- * (`CollectionChanges`).
+ * Moves an owned item of a character in the campaign's scope and logs
+ * `owned_item_location_changed`, then refreshes the character's projection (`CollectionChanges`).
  */
 @CommandHandler(SetOwnedItemLocationCommand)
 export class SetOwnedItemLocationHandler implements ICommandHandler<SetOwnedItemLocationCommand> {
@@ -37,7 +36,7 @@ export class SetOwnedItemLocationHandler implements ICommandHandler<SetOwnedItem
 
         assertScopedCollectionOwner(this.scope, session, existing.owner);
 
-        const { item: updated, collection } = this.ownedCollections.setItemLocation(session, {
+        const { item: updated, collection } = this.ownedCollections.setItemLocation({
           itemInstanceId,
           location,
           ...(assignmentKey !== undefined ? { assignmentKey } : {})

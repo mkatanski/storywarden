@@ -20,7 +20,7 @@ export class ItemLocation extends ValueObject<ItemLocationData> {
     );
   }
 
-  /** Where a newly granted item is, and where reconciliation moves an illegal assignment. */
+  /** Where a newly granted item is. */
   static carried(): ItemLocation {
     return ItemLocation.of('carried');
   }

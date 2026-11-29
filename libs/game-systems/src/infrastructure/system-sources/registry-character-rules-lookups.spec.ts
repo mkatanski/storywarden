@@ -32,10 +32,4 @@ describe('RegistryCharacterRulesLookups', () => {
   it('serves no advancement lookup for a module without an advancement provider', () => {
     expect(createRulesLookups().advancementDerivedStateLookup(exampleFantasy)).toBeUndefined();
   });
-
-  it('serves no legality rules for owned items and prepared powers', () => {
-    const rulesLookups = createRulesLookups();
-
-    expect(rulesLookups.ownedRuntimeCollectionsLookup()).toBeUndefined();
-  });
 });

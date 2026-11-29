@@ -38,7 +38,6 @@ export type {
   RegisteredAdvancementDerivedStateProvider
 } from './application/ports/advancement-providers.port';
 export { CharacterRulesLookups } from './application/ports/character-rules-lookups.port';
-export type { OwnedRuntimeCollectionsLookup } from './application/ports/character-rules-lookups.port';
 export { CharactersSystemSource } from './application/ports/characters-system-source.port';
 export type {
   AdvancementDerivedActorStateContract,
@@ -102,10 +101,6 @@ export type {
   RemoveEncounterEntityInput
 } from './application/commands/remove-encounter-entity.command';
 export type { EncounterBlueprint } from './domain/encounter-entity.types';
-export type {
-  ItemLocationChange,
-  PowerPreparation
-} from './application/owned-collections/owned-collection-legality';
 export { GrantOwnedItemCommand } from './application/commands/grant-owned-item.command';
 export { PreparePowerCommand } from './application/commands/prepare-power.command';
 export { SetOwnedItemLocationCommand } from './application/commands/set-owned-item-location.command';
@@ -118,7 +113,6 @@ export type {
   CharacterCollectionsReconciliation,
   CharacterOwnerRef,
   GrantOwnedItemInput,
-  IllegalItemAssignment,
   OwnedItemInstance,
   PowerOfOwnerInput,
   PowerStateView,

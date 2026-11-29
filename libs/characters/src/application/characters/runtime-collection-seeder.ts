@@ -56,7 +56,7 @@ export class RuntimeCollectionSeeder {
 
         if (seed.location !== 'carried') {
           changed.push(
-            ownedCollections.setItemLocation(campaign, {
+            ownedCollections.setItemLocation({
               itemInstanceId: granted.item.id,
               location: seed.location,
               ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})

@@ -36,16 +36,8 @@ export type PowerStateView = {
   prepared: PreparedPowerState[];
 };
 
-/** An item whose assignment became illegal, which reconciliation moved back to `carried`. */
-export type IllegalItemAssignment = {
-  itemInstanceId: string;
-  fromLocation: Exclude<OwnedItemLocation, 'carried'>;
-  assignmentKey?: string;
-};
-
-/** What a reconciliation of a character's collection changed. */
+/** What a reconciliation of a character's collection changed: the powers it unprepared. */
 export type CharacterCollectionsReconciliation = {
-  illegalAssignments: IllegalItemAssignment[];
   removedPreparedPowers: PackScopedRef[];
 };
 

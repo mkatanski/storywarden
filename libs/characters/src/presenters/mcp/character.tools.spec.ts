@@ -112,7 +112,7 @@ async function setup() {
     .spyOn(campaignSheets, 'reload')
     .mockImplementation((_campaign, characterId): CharacterReload => ({
       reconciliation,
-      collectionReconciliation: { illegalAssignments: [], removedPreparedPowers: [] },
+      collectionReconciliation: { removedPreparedPowers: [] },
       character: Character.restore(scopedCharacter),
       collection: OwnedCollection.restore({ kind: 'character', id: characterId }, [], []),
       state: RuntimeSubjectState.restore({ kind: 'character', id: characterId }, [], [])

@@ -17,13 +17,10 @@ import { OwnedCollectionRepository } from '../ports/owned-collection.repository'
 import { OwnedItemRepository } from '../ports/owned-item.repository';
 import { PreparedPowerRepository } from '../ports/prepared-power.repository';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
-import { OwnedCollectionLegality } from './owned-collection-legality';
 
 export type ReconcileCharacterCollectionsInput = {
   owner: RuntimeSubjectRef;
   grantedPowerRefs: PackScopedRef[];
-  isItemAssignmentLegal: (item: OwnedItemInstance) => boolean;
-  isPreparationLegal: (powerRef: PackScopedRef) => boolean;
 };
 
 function assertCharacterOwner(owner: RuntimeSubjectRef): asserts owner is CharacterOwnerRef {
@@ -37,8 +34,7 @@ function assertCharacterOwner(owner: RuntimeSubjectRef): asserts owner is Charac
  * commands, a new character's seeding and a sheet reload): each change loads the collection, runs
  * the aggregate's rule, saves it and hands it back with the stored rows, and the caller publishes
  * its events once the transaction committed. Only characters own collections; every method refuses
- * any other owner. An item move and a power preparation are checked against the legality lookup of
- * the campaign's pinned module. It also reads the collections for the queries.
+ * any other owner. It also reads the collections for the queries.
  */
 @Injectable()
 export class OwnedCollections {
@@ -46,8 +42,7 @@ export class OwnedCollections {
     private readonly collections: OwnedCollectionRepository,
     private readonly ownedItems: OwnedItemRepository,
     private readonly preparedPowers: PreparedPowerRepository,
-    private readonly grantedPowers: AdvancementGrantedPowers,
-    private readonly legality: OwnedCollectionLegality
+    private readonly grantedPowers: AdvancementGrantedPowers
   ) {}
 
   getOwnedItem(itemInstanceId: string): OwnedItemInstance | null {
@@ -90,13 +85,12 @@ export class OwnedCollections {
     return { item: this.storedItem(itemInstanceId), collection };
   }
 
-  /**
-   * Moves the item, once the legality lookup allows it, and hands back its row before and after.
-   */
-  setItemLocation(
-    campaign: CampaignContext,
-    input: { itemInstanceId: string; location: OwnedItemLocation; assignmentKey?: string }
-  ): { before: OwnedItemInstance; item: OwnedItemInstance; collection: OwnedCollection } {
+  /** Moves the item, and hands back its row before and after. */
+  setItemLocation(input: {
+    itemInstanceId: string;
+    location: OwnedItemLocation;
+    assignmentKey?: string;
+  }): { before: OwnedItemInstance; item: OwnedItemInstance; collection: OwnedCollection } {
     const { itemInstanceId, location, assignmentKey } = input;
     const before = this.ownedItems.get(itemInstanceId);
 
@@ -109,19 +103,12 @@ export class OwnedCollections {
 
     const collection = this.collections.load(owner);
 
-    collection.moveItem(itemInstanceId, ItemLocation.of(location, assignmentKey), () => {
-      this.legality.validateItemLocation(campaign, {
-        owner,
-        item: before,
-        location,
-        ...(assignmentKey !== undefined ? { assignmentKey } : {})
-      });
-    });
+    collection.moveItem(itemInstanceId, ItemLocation.of(location, assignmentKey));
     this.collections.save(collection);
     return { before, item: this.storedItem(itemInstanceId), collection };
   }
 
-  /** Prepares a granted power, once the legality lookup allows it. */
+  /** Prepares a power the character's advancement grants. */
   preparePower(
     campaign: CampaignContext,
     { owner, powerRef }: { owner: RuntimeSubjectRef; powerRef: PackScopedRef }
@@ -130,14 +117,7 @@ export class OwnedCollections {
     const grantedPowerRefs = this.grantedPowers.listGrantedPowerRefs(campaign, owner);
     const collection = this.collections.load(owner);
 
-    collection.preparePower(powerRef, grantedPowerRefs, (preparedPowerRefs) => {
-      this.legality.validatePreparedPower(campaign, {
-        owner,
-        powerRef,
-        grantedPowerRefs,
-        preparedPowerRefs
-      });
-    });
+    collection.preparePower(powerRef, grantedPowerRefs);
     this.collections.save(collection);
 
     const prepared = this.preparedPowers.get(owner, powerRef);
@@ -162,32 +142,14 @@ export class OwnedCollections {
     return { collection };
   }
 
-  /**
-   * Moves every item whose assignment is no longer legal back to `carried`, and unprepares every
-   * power that is no longer granted or no longer legal to prepare.
-   */
-  reconcileCharacterCollections({
-    owner,
-    grantedPowerRefs,
-    isItemAssignmentLegal,
-    isPreparationLegal
-  }: ReconcileCharacterCollectionsInput): {
+  /** Unprepares every power the character's advancement no longer grants. */
+  reconcileCharacterCollections({ owner, grantedPowerRefs }: ReconcileCharacterCollectionsInput): {
     reconciliation: CharacterCollectionsReconciliation;
     collection: OwnedCollection;
   } {
     assertCharacterOwner(owner);
-    // The legality lookup judges the stored rows, as it always did.
-    const stored = new Map(this.ownedItems.listByOwner(owner).map((item) => [item.id, item]));
     const collection = this.collections.load(owner);
-    const reconciliation = collection.reconcile({
-      grantedPowerRefs,
-      isItemAssignmentLegal: (item) => {
-        const row = stored.get(item.id);
-
-        return row ? isItemAssignmentLegal(row) : true;
-      },
-      isPreparationLegal
-    });
+    const reconciliation = collection.reconcile(grantedPowerRefs);
 
     this.collections.save(collection);
     return { reconciliation, collection };

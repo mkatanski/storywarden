@@ -25,7 +25,6 @@ export { NewCharacters } from '../application/characters/new-characters';
 export { CreationStepHasNoOptionsError } from '../domain/creation-step-has-no-options.error';
 export { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
 export { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
-export { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
 export { OwnedCollections } from '../application/owned-collections/owned-collections';
 export { derivedOutputDocumentSchema } from '../domain/advancement.types';
 export { readYamlFile } from '../infrastructure/character-files';
