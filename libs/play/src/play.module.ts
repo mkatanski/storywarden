@@ -47,6 +47,7 @@ import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
 import { GetCampaignDraftBriefHandler } from './application/queries/get-campaign-draft-brief.handler';
 import { GetCampaignToPlayHandler } from './application/queries/get-campaign-to-play.handler';
+import { GetGmSessionBriefHandler } from './application/queries/get-gm-session-brief.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
 import { GetOpeningKindHandler } from './application/queries/get-opening-kind.handler';
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
@@ -170,6 +171,7 @@ export class PlayModule {
         GetRuntimeResourcesHandler,
         GetTurnContextHandler,
         GetLifecycleContextHandler,
+        GetGmSessionBriefHandler,
         GetOpeningKindHandler,
         TurnChanges,
         BeginGmTurnHandler,

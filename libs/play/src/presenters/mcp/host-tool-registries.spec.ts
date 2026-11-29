@@ -34,7 +34,18 @@ const hostTools = [
   'start_character_draft',
   'answer_character_draft',
   'open_session',
-  'get_play_status'
+  'get_play_status',
+  'begin_session_opening',
+  'record_session_opening',
+  'fail_session_opening',
+  'begin_turn',
+  'complete_turn',
+  'fail_turn',
+  'begin_session_wrap_up',
+  'record_session_wrap_up',
+  'fail_session_wrap_up',
+  'get_campaign_draft_brief',
+  'submit_campaign_draft'
 ];
 
 /** The host tools that change no row and no file, so MCP clients see `readOnlyHint`. */
@@ -44,7 +55,8 @@ const readOnlyHostTools = [
   'choose_campaign',
   'list_campaign_characters',
   'list_character_templates',
-  'get_play_status'
+  'get_play_status',
+  'get_campaign_draft_brief'
 ];
 
 const chosen = z.object({ campaign: z.object({ id: z.string() }) });
@@ -90,7 +102,7 @@ describe('HostToolRegistries', () => {
       ...hostTools,
       ...sessionTools.map((tool) => tool.name)
     ]);
-    expect(tools.tools).toHaveLength(68);
+    expect(tools.tools).toHaveLength(79);
     expect(
       tools.tools
         .filter((tool) => hostTools.includes(tool.name) && tool.readOnly)
@@ -125,7 +137,14 @@ describe('HostToolRegistries', () => {
     await tools.execute('start_character_draft', {});
     await tools.execute('get_play_status', {});
     await tools.execute('open_session', {});
+    await tools.execute('begin_session_opening', {});
+    await tools.execute('record_session_opening', { narration: 'Ash falls.' });
+    await tools.execute('begin_turn', { playerInput: 'I look around.' });
     await tools.execute('get_scene_state', {});
+    await tools.execute('complete_turn', { narration: 'Ash, everywhere.' });
+    await tools.execute('get_campaign_draft_brief', { theme: 'ash' });
+    await tools.execute('begin_session_wrap_up', {});
+    await tools.execute('record_session_wrap_up', { narration: 'The ash settles.' });
 
     expect(wrapped).toEqual(['get_scene_state']);
   });
