@@ -7,9 +7,10 @@ import { ToolRegistries } from './tool-registries';
 /**
  * The tools of live sessions that an external GM drives, every tool in `TOOL_PROVIDERS` order with
  * the turn context available. Each call runs as one turn change of the session
- * (`TurnChanges.runToolCall`): with no turn in progress it opens an implicit turn first, and no
- * turn begins or ends while the call writes. So one session's calls run one at a time, which a
- * session with one GM and one database connection loses little by.
+ * (`TurnChanges.runToolCall`): with no turn in progress a tool that writes opens an implicit turn
+ * first, and a read-only tool runs in none; no turn begins or ends while a call runs. So one
+ * session's calls run one at a time, in the order they came, which a session with one GM and one
+ * database connection loses little by.
  *
  * It serves only the tools of the contexts' tool classes. Tools that dispatch play's turn, opening
  * or wrap-up commands, or open and choose sessions, must not run through it: their commands queue
@@ -52,8 +53,9 @@ export class ExternalGmToolRegistries {
       description: tool.description,
       input: tool.input,
       output: tool.output,
+      readOnly: tool.readOnly,
       invoke(rawInput) {
-        return turnChanges.runToolCall(session, tool.name, () => tool.invoke(rawInput, session));
+        return turnChanges.runToolCall(session, tool, () => tool.invoke(rawInput, session));
       }
     };
   }

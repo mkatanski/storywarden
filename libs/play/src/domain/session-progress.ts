@@ -2,6 +2,7 @@ import type { ActiveTurn, ImplicitTurn } from './active-turn';
 import { GmTurnError } from './gm-turn.error';
 import type { LifecycleStep, LifecycleStepOf } from './lifecycle-step';
 import { LifecycleStepError } from './lifecycle-step.error';
+import { SessionEndedError } from './session-ended.error';
 
 /**
  * What a live session has in progress: its turn, begun or implicit, and the step of its opening
@@ -61,9 +62,12 @@ export function stepToEnd<K extends LifecycleStep['kind']>(
   return { step, implicitTurn: turn };
 }
 
-/** A wrap-up is recorded only while its session is open: a session ends once. */
+/**
+ * A session ends once, and nothing plays in it after that: a wrap-up is recorded, and an external
+ * GM's read-only call runs outside a turn, only while the session is open.
+ */
 export function assertSessionOpen(status: 'open' | 'closed', sessionId: string): void {
   if (status === 'closed') {
-    throw LifecycleStepError.sessionEnded(sessionId);
+    throw new SessionEndedError(sessionId);
   }
 }

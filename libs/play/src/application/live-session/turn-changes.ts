@@ -1,11 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { CompleteTurnCommand } from '@storywarden/audit';
+import { GetSessionQuery } from '@storywarden/campaigns';
+import type { RegisteredTool } from '@storywarden/core/mcp';
 import { DiscardNarrativeInfluencesCommand } from '@storywarden/narrative';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { ImplicitTurn } from '../../domain/active-turn';
 import type { LifecycleStep, LifecycleStepOf } from '../../domain/lifecycle-step';
-import { implicitTurnToEnd, stepToEnd, type SessionProgress } from '../../domain/session-progress';
+import {
+  assertSessionOpen,
+  implicitTurnToEnd,
+  stepToEnd,
+  type SessionProgress
+} from '../../domain/session-progress';
 import { OpenImplicitTurnCommand } from '../commands/open-implicit-turn.command';
 import { LiveSessionRuntimes } from './live-session-runtimes';
 
@@ -20,6 +27,7 @@ import { LiveSessionRuntimes } from './live-session-runtimes';
 export class TurnChanges {
   constructor(
     private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
     private readonly runtimes: LiveSessionRuntimes
   ) {}
 
@@ -60,20 +68,45 @@ export class TurnChanges {
   }
 
   /**
-   * Runs `call`, a tool call of an external GM on the live session's value, as one turn change: with
-   * no turn in progress it opens an implicit turn for `tool` first. The call writes into the turn
-   * in progress, which nothing can end until the call settled. Nothing the call runs may queue a
-   * turn change of the same session, or both wait forever: play's turn and lifecycle commands are
-   * never such calls.
+   * Runs `call`, a call of `tool` by an external GM on the live session's value, as one turn change.
+   * With no turn in progress, a tool that writes opens an implicit turn first, and a read-only one
+   * runs in no turn, since it changes nothing a turn would hold. The call runs after the changes
+   * queued before it, in the turn in progress if there is one, which nothing can end until the call
+   * settled. Nothing the call runs may queue a turn change of the same session, or both wait
+   * forever: play's turn and lifecycle commands are never such calls.
    */
-  runToolCall<T>(session: SessionContext, tool: string, call: () => Promise<T>): Promise<T> {
+  runToolCall<T>(
+    session: SessionContext,
+    tool: Pick<RegisteredTool, 'name' | 'readOnly'>,
+    call: () => Promise<T>
+  ): Promise<T> {
     return this.run(session, async ({ turn }) => {
       if (!turn) {
-        await this.commandBus.execute(new OpenImplicitTurnCommand(session, tool));
+        await this.prepareCallOutsideTurn(session, tool);
       }
 
       return await call();
     });
+  }
+
+  /**
+   * Readies a call made outside any turn: a tool that writes opens an implicit turn, which audit
+   * refuses to start in a session that ended. A read-only tool opens none, so it checks itself that
+   * the session is still open: nothing plays in a session after it ends.
+   */
+  private async prepareCallOutsideTurn(
+    session: SessionContext,
+    tool: Pick<RegisteredTool, 'name' | 'readOnly'>
+  ): Promise<void> {
+    if (!tool.readOnly) {
+      await this.commandBus.execute(new OpenImplicitTurnCommand(session, tool.name));
+      return;
+    }
+
+    const { sessionId } = session;
+    const { status } = await this.queryBus.execute(new GetSessionQuery(sessionId));
+
+    assertSessionOpen(status, sessionId);
   }
 
   /**
