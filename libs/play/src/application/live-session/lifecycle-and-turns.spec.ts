@@ -451,7 +451,7 @@ describe('createLiveSession', () => {
       }
     });
 
-    relationships.save(
+    relationships.add(
       RelationshipState.restore({
         id: 'rel-1',
         campaignId,

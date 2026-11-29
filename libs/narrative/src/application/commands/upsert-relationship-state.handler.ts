@@ -13,9 +13,11 @@ import { appendNarrativeAudit } from './append-narrative-audit';
 import { UpsertRelationshipStateCommand } from './upsert-relationship-state.command';
 
 /**
- * Checks the endpoints and values against the relationship kind, then adds the relationship or
- * updates the one with the same kind and endpoints, saves it and logs it in one transaction, and
- * publishes `RelationshipStateChangedEvent`.
+ * Checks the endpoints and values against the relationship kind, then updates the active
+ * relationship with the same kind and endpoints or adds a new one, saves it and logs it in one
+ * transaction, and publishes `RelationshipStateChangedEvent`. The request leaves a retired or
+ * superseded relationship with that kind and those endpoints as it is, and starts a new
+ * relationship, with its own id, next to it.
  */
 @CommandHandler(UpsertRelationshipStateCommand)
 export class UpsertRelationshipStateHandler implements ICommandHandler<UpsertRelationshipStateCommand> {
@@ -38,21 +40,22 @@ export class UpsertRelationshipStateHandler implements ICommandHandler<UpsertRel
 
         kind.assertValues(request);
 
-        const stored = this.relationships.loadByNaturalKey({
+        const active = this.relationships.loadActiveByNaturalKey({
           campaignId: session.campaignId,
           kind: request.kind,
           ...endpoints
         });
         const changed = this.publisher.mergeObjectContext(
-          stored ??
+          active ??
             RelationshipState.create(randomUUID(), session.campaignId, kind, endpoints, request)
         );
 
-        if (stored) {
+        if (active) {
           changed.update(request);
+          this.relationships.save(changed);
+        } else {
+          this.relationships.add(changed);
         }
-
-        this.relationships.save(changed);
 
         const saved = this.relationships.get(changed.id);
 

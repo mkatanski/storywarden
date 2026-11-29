@@ -26,7 +26,10 @@ export type RegisterNarrativeRefInput = {
   metadata?: Record<string, unknown>;
 };
 
-/** A relationship to add, or the new summary and values of the one with the same kind and endpoints. */
+/**
+ * A relationship to add, or the new summary and values of the active one with the same kind and
+ * endpoints.
+ */
 export type RelationshipStateInput = {
   kind: string;
   source: NarrativeRef;
