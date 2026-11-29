@@ -46,6 +46,7 @@ export type {
   CharactersSystem
 } from './application/ports/characters-system-source.port';
 export { CombatantRemoval } from './application/ports/combatant-removal.port';
+export { SessionEncounters } from './application/ports/session-encounters.port';
 export {
   createDefaultAdvancementLookup,
   hasAdvancementDerivedStateProvider,
@@ -124,6 +125,7 @@ export type {
   PreparedPowerState,
   SetOwnedItemLocationInput
 } from './domain/owned-collection.types';
+export { RuntimeSubjectScope } from './application/runtime-subject-scope';
 export { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 export type { RuntimeSubjectSheet } from './application/runtime-subject-sheets';
 export { CharacterEffectExpiry } from './application/state/character-effect-expiry';

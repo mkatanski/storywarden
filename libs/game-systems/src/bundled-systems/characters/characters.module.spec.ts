@@ -7,7 +7,7 @@ import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
-import { seedCampaign, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedEncounter, seedSession } from '@storywarden/core/testing';
 import {
   AdvancementDerivedStateService,
   CharacterRulesLookups,
@@ -144,10 +144,14 @@ describe('CharactersModule', () => {
 
   it("removes an encounter entity's combatants through the combatant removal port", async () => {
     const { moduleRef, campaignId, removeSubjectCombatants } = await compileCharactersModule();
+    const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
     const session = charactersSession(
       charactersCampaign(campaignId),
-      seedSession(moduleRef.get<GameDatabase>(GameDatabase).connection, { campaignId })
+      seedSession(db, { campaignId })
     );
+
+    seedEncounter(db, { sessionId: session.sessionId, id: 'enc_1' });
+
     const entity = moduleRef.get<EncounterEntityRepository>(EncounterEntityRepository).create({
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },

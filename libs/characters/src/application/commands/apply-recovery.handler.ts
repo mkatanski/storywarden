@@ -4,8 +4,7 @@ import { TransactionRunner } from '@storywarden/core/database';
 import { mostRestrictiveVisibility } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
 import type { RecoveryApplicationResult } from '../../domain/runtime-subject-state.types';
-import { CharacterScope } from '../characters/character-scope';
-import { assertScopedSubject } from '../runtime-subjects';
+import { RuntimeSubjectScope } from '../runtime-subject-scope';
 import { RecoveryStateService } from '../state/recovery-state.service';
 import {
   appendEffectStateChangedEvent,
@@ -14,14 +13,14 @@ import {
 import { ApplyRecoveryCommand } from './apply-recovery.command';
 
 /**
- * Applies the recovery to the subject, which must be in the campaign's scope, and logs each
+ * Applies the recovery to the subject, which must be in the session's scope, and logs each
  * resource change, each removed effect and then the recovery, with the most restrictive visibility
  * of its changes, in one transaction; then publishes the state's events.
  */
 @CommandHandler(ApplyRecoveryCommand)
 export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryCommand> {
   constructor(
-    private readonly scope: CharacterScope,
+    private readonly scope: RuntimeSubjectScope,
     private readonly recoveries: RecoveryStateService,
     private readonly eventLog: EventLogRepository,
     private readonly transactions: TransactionRunner,
@@ -35,7 +34,7 @@ export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryComman
 
   private recover({ session, request }: ApplyRecoveryCommand): RecoveryApplicationResult {
     const { state, result } = this.transactions.run(() => {
-      assertScopedSubject(this.scope, session, request.subject);
+      this.scope.require(session, request.subject);
 
       const recovery = this.recoveries.recover(session, request);
       const metadata = session.turn;

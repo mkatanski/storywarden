@@ -3,6 +3,7 @@ import { EventLogRepository } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { EncounterEntityNotFoundError } from '../../domain/encounter-entity-not-found.error';
+import { EncounterEntityScope } from '../encounter-entities/encounter-entity-scope';
 import { CombatantRemoval } from '../ports/combatant-removal.port';
 import { EncounterEntityRepository } from '../ports/encounter-entity.repository';
 import { RuntimeSubjectStateRepository } from '../ports/runtime-subject-state.repository';
@@ -12,14 +13,15 @@ import {
 } from './remove-encounter-entity.command';
 
 /**
- * Removes the entity's combatants through combat's port, discards its runtime state, marks it
- * removed and logs `encounter_entity_removed`, in one transaction; then publishes the events of its
- * state and of the entity.
+ * Removes the entity, which must belong to the session: its combatants through combat's port,
+ * discards its runtime state, marks it removed and logs `encounter_entity_removed`, in one
+ * transaction; then publishes the events of its state and of the entity.
  */
 @CommandHandler(RemoveEncounterEntityCommand)
 export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncounterEntityCommand> {
   constructor(
     private readonly entities: EncounterEntityRepository,
+    private readonly scope: EncounterEntityScope,
     private readonly combatants: CombatantRemoval,
     private readonly states: RuntimeSubjectStateRepository,
     private readonly eventLog: EventLogRepository,
@@ -35,6 +37,8 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
   private remove({ session, request }: RemoveEncounterEntityCommand): EncounterEntityRemoval {
     const { entityId, reasonCode } = request;
     const { entity, state, removal } = this.transactions.run(() => {
+      this.scope.require(session, entityId);
+
       const loaded = this.entities.load(entityId);
 
       if (!loaded) {

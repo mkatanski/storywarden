@@ -7,6 +7,7 @@ import type {
 } from '../../domain/runtime-subject-state.types';
 import { charactersSystem } from '../../testing/characters-systems';
 import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
+import { seedEncounterEntity } from '../../testing/seed-encounter-entity';
 import { GetRuntimeStateQuery } from '../queries/get-runtime-state.query';
 import { RestoreResourceCommand } from './restore-resource.command';
 import { SetResourceValueCommand } from './set-resource-value.command';
@@ -188,6 +189,11 @@ describe('resource commands', () => {
       id: 'wolf_1'
     };
 
+    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+      sessionId: spec.session.sessionId,
+      id: subject.id
+    });
+
     spec.providers.runtimeSubjectResources.upsert({
       subject,
       resourceId: 'hit_points',
@@ -220,6 +226,11 @@ describe('resource commands', () => {
     );
     const service = commandsOf(spec);
     const subject: RuntimeSubjectRef = { kind: 'encounter_entity', id: 'wolf_1' };
+
+    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+      sessionId: spec.session.sessionId,
+      id: subject.id
+    });
 
     spec.providers.runtimeSubjectResources.upsert({
       subject,

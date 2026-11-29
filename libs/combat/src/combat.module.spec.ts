@@ -7,7 +7,7 @@ import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core
 import { createToolRegistry } from '@storywarden/core/mcp';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
-import { CombatantRemoval } from '@storywarden/characters';
+import { CombatantRemoval, SessionEncounters } from '@storywarden/characters';
 import {
   charactersSystem,
   CharactersPortsModule,
@@ -19,6 +19,7 @@ import type { SessionContext } from '@storywarden/shared/domain';
 import { CombatModule } from './combat.module';
 import { StartCombatCommand } from './application/commands/start-combat.command';
 import { CombatantRemover } from './application/combatant-remover';
+import { CombatSessionEncounters } from './application/combat-session-encounters';
 import { GetCombatStateQuery } from './application/queries/get-combat-state.query';
 import { CombatTools } from './presenters/mcp/combat.tools';
 import { CombatPortsModule } from './testing/combat-ports';
@@ -37,6 +38,7 @@ import {
 class CombatConsumer {
   constructor(
     readonly combatantRemover: CombatantRemover,
+    readonly sessionEncounters: CombatSessionEncounters,
     readonly combatTools: CombatTools
   ) {}
 }
@@ -83,11 +85,14 @@ afterEach(async () => {
 });
 
 describe('CombatModule', () => {
-  it('exports the combatant remover, which serves the CombatantRemoval port', async () => {
-    const { combatantRemover } = (await compileCombatModule()).get(CombatConsumer);
+  it("exports the combatant remover and the session encounters, which serve characters' ports", async () => {
+    const { combatantRemover, sessionEncounters } = (await compileCombatModule()).get(
+      CombatConsumer
+    );
 
     expect(combatantRemover).toBeInstanceOf(CombatantRemover);
     expect(combatantRemover).toBeInstanceOf(CombatantRemoval);
+    expect(sessionEncounters).toBeInstanceOf(SessionEncounters);
   });
 
   it('runs combat in the session of each call, and takes a combatant out through the remover', async () => {

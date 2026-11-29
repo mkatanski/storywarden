@@ -9,7 +9,7 @@ import type {
   CharacterSummary,
   StoredRuntimeCharacter
 } from '../domain/character.types';
-import { assertScopedCollectionOwner, assertScopedSubject } from './runtime-subjects';
+import { assertScopedCollectionOwner } from './runtime-subjects';
 
 const scopedCharacter = fakeStoredCharacter({
   id: 'pc-1',
@@ -20,12 +20,7 @@ const scopedCharacter = fakeStoredCharacter({
 
 const characterRecords = new Map([
   [scopedCharacter.id, scopedCharacter],
-  ['pc-other-campaign', { ...scopedCharacter, id: 'pc-other-campaign', campaignId: 'campaign-2' }],
-  [
-    'pc-other-module',
-    { ...scopedCharacter, id: 'pc-other-module', systemModuleId: 'other-module' }
-  ],
-  ['pc-other-version', { ...scopedCharacter, id: 'pc-other-version', systemModuleVersion: '9.9.9' }]
+  ['pc-other-module', { ...scopedCharacter, id: 'pc-other-module', systemModuleId: 'other-module' }]
 ]);
 
 /** The stored characters above; the character scope reads nothing else. */
@@ -51,38 +46,7 @@ class RecordedCharacters extends CharacterRepository {
 const characterScope = new CharacterScope(new RecordedCharacters());
 const campaign = charactersCampaign('campaign-1');
 
-describe('runtime subject scope checks', () => {
-  it('returns a character pinned to the campaign and module coordinates', () => {
-    expect(characterScope.require(campaign, 'pc-1')).toEqual(scopedCharacter);
-  });
-
-  it.each(['pc-other-campaign', 'pc-other-module', 'pc-other-version', 'pc-missing'])(
-    'rejects %s as not found',
-    (characterId) => {
-      expect(() =>
-        assertScopedSubject(characterScope, campaign, { kind: 'character', id: characterId })
-      ).toThrow(`Character not found: ${characterId}`);
-    }
-  );
-
-  it('checks character subjects and passes encounter-entity subjects through', () => {
-    expect(
-      assertScopedSubject(characterScope, campaign, { kind: 'character', id: 'pc-1' })
-    ).toEqual({
-      kind: 'character',
-      id: 'pc-1'
-    });
-    expect(() =>
-      assertScopedSubject(characterScope, campaign, { kind: 'character', id: 'pc-other-campaign' })
-    ).toThrow('Character not found: pc-other-campaign');
-    expect(
-      assertScopedSubject(characterScope, campaign, { kind: 'encounter_entity', id: 'goblin-1' })
-    ).toEqual({
-      kind: 'encounter_entity',
-      id: 'goblin-1'
-    });
-  });
-
+describe('runtime subject helpers', () => {
   it('accepts only scoped character owners for owned collections', () => {
     expect(
       assertScopedCollectionOwner(characterScope, campaign, { kind: 'character', id: 'pc-1' })

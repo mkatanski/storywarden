@@ -3,10 +3,16 @@ import {
   AdvancementProviders,
   CharacterRulesLookups,
   CharactersSystemSource,
-  CombatantRemoval
+  CombatantRemoval,
+  SessionEncounters
 } from '@storywarden/characters';
 import { ChecksSystemSource } from '@storywarden/checks';
-import { CombatantRemover, CombatModule, CombatSystemSource } from '@storywarden/combat';
+import {
+  CombatantRemover,
+  CombatModule,
+  CombatSessionEncounters,
+  CombatSystemSource
+} from '@storywarden/combat';
 import {
   BuiltInAdvancementProviders,
   RegistryCharacterRulesLookups,
@@ -23,7 +29,7 @@ import { RulesSystemSource } from '@storywarden/rules';
  * The bindings of the ports that point up the dependency graph: a port one context owns and a
  * context that depends on it implements, such as the advancement providers, the system
  * definitions and the character rules lookups `game-systems` serves, and the combatant removal
- * combat serves to characters.
+ * and the encounters of each session that combat serves to characters.
  * Neither context module can bind such a port without importing the other, so the bindings live
  * here, in the library that depends on every context.
  */
@@ -44,6 +50,7 @@ export class ContextPortsModule {
         // A class that serves one port extends it, so the alias hands out the same instance.
         { provide: AdvancementProviders, useExisting: BuiltInAdvancementProviders },
         { provide: CombatantRemoval, useExisting: CombatantRemover },
+        { provide: SessionEncounters, useExisting: CombatSessionEncounters },
         // The registry serves every system port, so each port gets its own delegating adapter.
         { provide: CharactersSystemSource, useClass: RegistryCharactersSystemSource },
         { provide: CombatSystemSource, useClass: RegistryCombatSystemSource },
@@ -57,6 +64,7 @@ export class ContextPortsModule {
       exports: [
         AdvancementProviders,
         CombatantRemoval,
+        SessionEncounters,
         CharactersSystemSource,
         CombatSystemSource,
         ChecksSystemSource,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDatabase } from '../database/database';
 import { runMigrations } from '../database/migration-runner';
-import { seedCampaign, seedSession } from './game-db-seeds';
+import { seedCampaign, seedEncounter, seedSession } from './game-db-seeds';
 
 function migratedDatabase() {
   const db = createDatabase(':memory:');
@@ -56,5 +56,22 @@ describe('game database seeds', () => {
 
     expect(() => seedSession(db, { campaignId: 'missing' })).toThrow(/FOREIGN KEY/);
     expect(() => seedSession(db, { campaignId })).toThrow(/UNIQUE/);
+  });
+
+  it('writes an active encounter of a session, and refuses one of a missing session', () => {
+    const db = migratedDatabase();
+    const sessionId = seedSession(db, { campaignId: seedCampaign(db) });
+
+    const encounterId = seedEncounter(db, { sessionId });
+
+    expect(seedEncounter(db, { sessionId, id: 'enc_1' })).toBe('enc_1');
+    expect(
+      db
+        .prepare(
+          'SELECT session_id AS sessionId, status FROM encounter_states WHERE encounter_id = ?'
+        )
+        .get(encounterId)
+    ).toEqual({ sessionId, status: 'active' });
+    expect(() => seedEncounter(db, { sessionId: 'missing' })).toThrow(/FOREIGN KEY/);
   });
 });

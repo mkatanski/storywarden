@@ -10,6 +10,7 @@ import type {
 } from '../../domain/runtime-subject-state.types';
 import { charactersSystem } from '../../testing/characters-systems';
 import { closeCharacters, openCharactersSpec } from '../../testing/characters-fixture';
+import { seedEncounterEntity } from '../../testing/seed-encounter-entity';
 import { EvaluateEffectExpiryQuery } from '../queries/evaluate-effect-expiry.query';
 import { ApplyEffectCommand } from './apply-effect.command';
 import { RemoveEffectCommand } from './remove-effect.command';
@@ -92,7 +93,7 @@ async function seedService() {
       providers.characterEffectExpiry.expireEffects(campaign, input)
   };
 
-  return { service, effectRepo: providers.runtimeSubjectEffects };
+  return { spec, service, effectRepo: providers.runtimeSubjectEffects };
 }
 
 describe('effect commands and expiry', () => {
@@ -177,11 +178,16 @@ describe('effect commands and expiry', () => {
   });
 
   it('applies effects to encounter entities through the shared subject seam', async () => {
-    const { service } = await seedService();
+    const { spec, service } = await seedService();
     const subject: RuntimeSubjectRef = {
       kind: 'encounter_entity',
       id: 'wolf_1'
     };
+
+    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+      sessionId: spec.session.sessionId,
+      id: subject.id
+    });
 
     const result = await service.applyEffect({
       subject,
@@ -190,6 +196,30 @@ describe('effect commands and expiry', () => {
     });
 
     expect(result.subject).toEqual(subject);
+  });
+
+  it("refuses an encounter entity of another session's encounter, and an unknown one", async () => {
+    const { spec, service, effectRepo } = await seedService();
+    const earlierSessionId = 'session-earlier';
+
+    spec.db
+      .prepare("INSERT INTO sessions (id, campaign_id, title, status) VALUES (?, ?, ?, 'closed')")
+      .run(earlierSessionId, spec.campaign.campaignId, 'Earlier');
+    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+      sessionId: earlierSessionId,
+      id: 'wolf_earlier'
+    });
+
+    for (const id of ['wolf_earlier', 'wolf_unknown']) {
+      await expect(
+        service.applyEffect({
+          subject: { kind: 'encounter_entity', id },
+          effectId: 'brief_haste',
+          reasonCode: 'trap_triggered'
+        })
+      ).rejects.toThrow(`Encounter entity not found: ${id}`);
+      expect(effectRepo.listBySubject({ kind: 'encounter_entity', id })).toEqual([]);
+    }
   });
 
   it('evaluates effect expiry from explicit progression contexts', async () => {

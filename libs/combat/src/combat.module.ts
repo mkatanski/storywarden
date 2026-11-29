@@ -18,6 +18,7 @@ import { StartCombatHandler } from './application/commands/start-combat.handler'
 import { StartCombatTurnHandler } from './application/commands/start-combat-turn.handler';
 import { StartRestHandler } from './application/commands/start-rest.handler';
 import { CombatantRemover } from './application/combatant-remover';
+import { CombatSessionEncounters } from './application/combat-session-encounters';
 import { CombatSessionRepository } from './application/ports/combat-session.repository';
 import { CombatStateRepository } from './application/ports/combat-state.repository';
 import { ProgressionRepository } from './application/ports/progression.repository';
@@ -31,8 +32,8 @@ import { CombatTools } from './presenters/mcp/combat.tools';
  * The combat context: each session's combat as an event-sourced `CombatSession`, whose events are
  * the progression records and whose read model is the projected combat state; the commands that
  * change it and the query that reads it, whose handlers the buses of the root module's
- * `CqrsModule` find here; the combatant removal characters calls through its `CombatantRemoval`
- * port; and the combat tools. It injects `CombatSystemSource`, which game-systems implements and
+ * `CqrsModule` find here; the combatant removal and the encounters of each session that characters
+ * reads through its `CombatantRemoval` and `SessionEncounters` ports; and the combat tools. It injects `CombatSystemSource`, which game-systems implements and
  * the application binds.
  */
 @Module({
@@ -61,8 +62,9 @@ import { CombatTools } from './presenters/mcp/combat.tools';
     InterruptRestHandler,
     GetCombatStateHandler,
     CombatantRemover,
+    CombatSessionEncounters,
     CombatTools
   ],
-  exports: [CombatantRemover, CombatTools]
+  exports: [CombatantRemover, CombatSessionEncounters, CombatTools]
 })
 export class CombatModule {}

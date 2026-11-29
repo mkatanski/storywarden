@@ -13,6 +13,7 @@ import { NewCharacters } from '../application/characters/new-characters';
 import { RuntimeCollectionSeeder } from '../application/characters/runtime-collection-seeder';
 import { CharacterScope } from '../application/characters/character-scope';
 import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
+import { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
 import { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
 import { OwnedCollectionLegality } from '../application/owned-collections/owned-collection-legality';
 import { OwnedCollections } from '../application/owned-collections/owned-collections';
@@ -20,6 +21,8 @@ import type { AdvancementProviders } from '../application/ports/advancement-prov
 import type { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import type { CharactersSystemSource } from '../application/ports/characters-system-source.port';
 import type { CombatantRemoval } from '../application/ports/combatant-removal.port';
+import type { SessionEncounters } from '../application/ports/session-encounters.port';
+import { RuntimeSubjectScope } from '../application/runtime-subject-scope';
 import { RuntimeSubjectSheets } from '../application/runtime-subject-sheets';
 import { CharacterEffectExpiry } from '../application/state/character-effect-expiry';
 import { CharacterReconciliationRecorder } from '../application/state/character-reconciliation-recorder';
@@ -50,6 +53,8 @@ export type CharacterProviderInputs = {
   advancementProviders: AdvancementProviders;
   rulesLookups: CharacterRulesLookups;
   combatantRemoval: CombatantRemoval;
+  /** Combat implements it; `SeededSessionEncounters` reads the encounters a spec seeded. */
+  sessionEncounters: SessionEncounters;
 };
 
 /**
@@ -67,6 +72,10 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
   const runtimeSubjectStates = new DrizzleRuntimeSubjectStateRepository(database);
   const schemas = new FileSystemCharacterSchemas(systems);
   const characterScope = new CharacterScope(characters);
+  const encounterEntityScope = new EncounterEntityScope(
+    encounterEntities,
+    inputs.sessionEncounters
+  );
   const advancementDerivedStateService = new AdvancementDerivedStateService(
     characterDerivedState,
     inputs.advancementProviders,
@@ -98,6 +107,8 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     runtimeSubjectResources,
     runtimeSubjectStates,
     characterScope,
+    encounterEntityScope,
+    runtimeSubjectScope: new RuntimeSubjectScope(characterScope, encounterEntityScope),
     advancementDerivedStateService,
     projectionService,
     recoveryService: new RecoveryStateService(systems, runtimeSubjectStates, inputs.transaction),
@@ -116,7 +127,7 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     ownedCollections,
     compendiumBlueprints: new CompendiumBlueprints(inputs.rules, systems),
     combatantRemoval: inputs.combatantRemoval,
-    subjectSheets: new RuntimeSubjectSheets(characterScope, encounterEntities),
+    subjectSheets: new RuntimeSubjectSheets(characterScope, encounterEntityScope),
     creationConfigs: new FileSystemCharacterCreationConfigs(systems),
     schemas,
     sheetFiles,

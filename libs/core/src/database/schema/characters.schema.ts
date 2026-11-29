@@ -9,6 +9,7 @@ import {
   uniqueIndex
 } from 'drizzle-orm/sqlite-core';
 import { campaigns } from './campaigns.schema';
+import { encounterStates } from './combat.schema';
 
 // The characters context's tables: characters and their derived state, and the runtime subjects'
 // resources, effects, owned items, prepared powers and encounter entities.
@@ -198,11 +199,15 @@ export const preparedPowerStates = sqliteTable(
   ]
 );
 
+// An encounter entity is brought into an encounter the session started, which makes it that
+// session's; it goes with its encounter.
 export const instantiatedEncounterEntities = sqliteTable(
   'instantiated_encounter_entities',
   {
     id: text('id').primaryKey(),
-    encounterId: text('encounter_id').notNull(),
+    encounterId: text('encounter_id')
+      .notNull()
+      .references(() => encounterStates.encounterId, { onDelete: 'cascade' }),
     blueprintRefKind: text('blueprint_ref_kind').notNull(),
     blueprintRefId: text('blueprint_ref_id').notNull(),
     displayName: text('display_name').notNull(),

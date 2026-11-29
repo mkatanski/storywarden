@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { closeChecks, openChecks } from '../testing/checks-fixture';
-import { checksCampaign } from '../testing/checks-systems';
+import { checksSession } from '../testing/checks-systems';
 import type { CheckSubject } from '../domain/check.types';
 import { CheckSubjectNotFoundError } from '../domain/check-subject-not-found.error';
 import { CheckSubjects } from './check-subjects';
@@ -19,7 +19,7 @@ async function createSubjects() {
 
 describe('CheckSubjects', () => {
   it('returns the runtime subject a reference names', async () => {
-    expect((await createSubjects()).find(checksCampaign, { kind: 'character', id: 'pc-1' })).toBe(
+    expect((await createSubjects()).find(checksSession, { kind: 'character', id: 'pc-1' })).toBe(
       hero
     );
   });
@@ -27,26 +27,29 @@ describe('CheckSubjects', () => {
   it('rejects an invalid reference and names the missing subject by kind', async () => {
     const subjects = await createSubjects();
 
-    expect(() => subjects.find(checksCampaign, 'pc-1')).toThrow(
+    expect(() => subjects.find(checksSession, 'pc-1')).toThrow(
       'Resolution subject not found: invalid subject reference'
     );
-    expect(() => subjects.find(checksCampaign, { kind: 'character', id: 'pc-2' })).toThrow(
+    expect(() => subjects.find(checksSession, { kind: 'character', id: 'pc-2' })).toThrow(
       'Resolution character not found: pc-2'
     );
-    expect(() => subjects.find(checksCampaign, { kind: 'encounter_entity', id: 'npc-1' })).toThrow(
+    expect(() => subjects.find(checksSession, { kind: 'encounter_entity', id: 'npc-1' })).toThrow(
       'Resolution subject not found: encounter_entity:npc-1'
     );
-    expect(() => subjects.find(checksCampaign, 'pc-1')).toThrow(CheckSubjectNotFoundError);
+    expect(() => subjects.find(checksSession, 'pc-1')).toThrow(CheckSubjectNotFoundError);
   });
 
-  it('looks the subjects up in the campaign of the call', async () => {
+  it('looks the subjects up in the session of the call', async () => {
     const subjects = await createSubjects();
 
     expect(() =>
       subjects.find(
-        { ...checksCampaign, campaignId: 'campaign-2' },
+        { ...checksSession, campaignId: 'campaign-2' },
         { kind: 'character', id: 'pc-1' }
       )
+    ).toThrow('Resolution character not found: pc-1');
+    expect(() =>
+      subjects.find({ ...checksSession, sessionId: 'session-2' }, { kind: 'character', id: 'pc-1' })
     ).toThrow('Resolution character not found: pc-1');
   });
 });

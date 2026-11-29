@@ -1,15 +1,25 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import {
+  drizzleDatabaseOn,
+  seedCampaign,
+  seedEncounter,
+  seedSession
+} from '@storywarden/core/testing';
 import type { CreateEncounterEntityInput } from '../../application/ports/encounter-entity.repository';
 import { DrizzleEncounterEntityRepository } from './drizzle-encounter-entity.repository';
 
 const LONG_AGO = '2000-01-01 00:00:00';
 
+/** The repository on a database with the encounters `enc_1` and `enc_2` its entities join. */
 function seedRepository() {
   const db = createDatabase(':memory:');
   runMigrations(db);
+
+  const sessionId = seedSession(db, { campaignId: seedCampaign(db) });
+  seedEncounter(db, { sessionId, id: 'enc_1' });
+  seedEncounter(db, { sessionId, id: 'enc_2' });
 
   return { db, entities: new DrizzleEncounterEntityRepository(drizzleDatabaseOn(db)) };
 }

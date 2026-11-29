@@ -1,20 +1,19 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { promiseTry } from '@storywarden/shared/util';
 import type { RuntimeStateReadModel } from '../../domain/read-models/runtime-state.read-model';
-import { CharacterScope } from '../characters/character-scope';
+import { RuntimeSubjectScope } from '../runtime-subject-scope';
 import { RuntimeSubjectEffectRepository } from '../ports/runtime-subject-effect.repository';
 import { RuntimeSubjectResourceRepository } from '../ports/runtime-subject-resource.repository';
-import { assertScopedSubject } from '../runtime-subjects';
 import { GetRuntimeStateQuery } from './get-runtime-state.query';
 
 /**
  * Reads the subject's resources and active effects as stored, once the subject is in the
- * campaign's scope.
+ * session's scope.
  */
 @QueryHandler(GetRuntimeStateQuery)
 export class GetRuntimeStateHandler implements IQueryHandler<GetRuntimeStateQuery> {
   constructor(
-    private readonly scope: CharacterScope,
+    private readonly scope: RuntimeSubjectScope,
     private readonly resources: RuntimeSubjectResourceRepository,
     private readonly effects: RuntimeSubjectEffectRepository
   ) {}
@@ -22,7 +21,7 @@ export class GetRuntimeStateHandler implements IQueryHandler<GetRuntimeStateQuer
   // The reads are synchronous: `promiseTry` turns their throw into the rejection the bus returns.
   execute({ session, subject }: GetRuntimeStateQuery): Promise<RuntimeStateReadModel> {
     return promiseTry(() => {
-      const scopedSubject = assertScopedSubject(this.scope, session, subject);
+      const scopedSubject = this.scope.require(session, subject);
 
       return {
         subject: scopedSubject,

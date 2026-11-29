@@ -1,4 +1,5 @@
 import { afterEach, describe, it, vi } from 'vitest';
+import { seedEncounter, seedSession } from '@storywarden/core/testing';
 import { expect } from '@storywarden/shared/testing';
 import { EncounterEntityInstantiatedEvent } from '../../domain/events/encounter-entity-instantiated.event';
 import { EncounterEntityRemovedEvent } from '../../domain/events/encounter-entity-removed.event';
@@ -14,27 +15,43 @@ const wolfSubject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
 /**
  * The encounter entity commands on seeded runtime state, whose blueprints resolve every ref to a
- * wolf, and an active `wolf_1` in `enc_1` with an `hp` resource and an active effect.
+ * wolf: the session's encounter `enc_1` with an active `wolf_1`, which has an `hp` resource and an
+ * active effect, and a wolf in an encounter of an earlier session of the campaign
+ * (`wolf_earlier`) and of a session of another campaign (`wolf_other_campaign`).
  */
 async function setup() {
   const seed = seedRuntimeState();
   const fixture = await openCharacters(seed);
   const { encounterEntities, compendiumBlueprints, combatantRemoval } = seed.providers;
+  const wolfIn = (id: string, encounterId: string) =>
+    encounterEntities.create({
+      id,
+      encounterId,
+      blueprintRef: { kind: 'creature', id: 'wolf' },
+      displayName: 'Wolf',
+      summary: ['Beast'],
+      moduleState: {},
+      status: 'active'
+    });
 
   vi.spyOn(compendiumBlueprints, 'resolve').mockReturnValue({
     name: 'Wolf',
     summary: ['Beast', 'Fast hunter'],
     moduleState: { challenge: '1/4' }
   });
-  encounterEntities.create({
-    id: 'wolf_1',
-    encounterId: 'enc_1',
-    blueprintRef: { kind: 'creature', id: 'wolf' },
-    displayName: 'Wolf',
-    summary: ['Beast'],
-    moduleState: {},
-    status: 'active'
+  seedEncounter(seed.db, { sessionId: seed.sessionId, id: 'enc_1' });
+  wolfIn('wolf_1', 'enc_1');
+  // A campaign has one open session; its earlier ones are closed.
+  seed.db
+    .prepare("INSERT INTO sessions (id, campaign_id, title, status) VALUES (?, ?, ?, 'closed')")
+    .run('session_earlier', seed.campaignId, 'Earlier');
+  seedEncounter(seed.db, { sessionId: 'session_earlier', id: 'enc_earlier' });
+  wolfIn('wolf_earlier', 'enc_earlier');
+  seedEncounter(seed.db, {
+    sessionId: seedSession(seed.db, { campaignId: seed.otherCampaignId }),
+    id: 'enc_other_campaign'
   });
+  wolfIn('wolf_other_campaign', 'enc_other_campaign');
   seed.resourceRepo.upsert({
     subject: wolfSubject,
     resourceId: 'hp',
@@ -160,18 +177,45 @@ describe('encounter entity commands', () => {
     ]);
   });
 
-  it('refuses an unknown entity, and writes and publishes nothing', async () => {
-    const { commandBus, session, sessionId, eventLog, published, combatantRemoval } = await setup();
-    const removeSubjectCombatants = vi.spyOn(combatantRemoval, 'removeSubjectCombatants');
+  it.each(['wolf_9', 'wolf_earlier', 'wolf_other_campaign'])(
+    'refuses to remove %s, unknown or of another session, and writes and publishes nothing',
+    async (entityId) => {
+      const { commandBus, session, sessionId, eventLog, published, combatantRemoval } =
+        await setup();
+      const removeSubjectCombatants = vi.spyOn(combatantRemoval, 'removeSubjectCombatants');
 
-    await expect(
-      commandBus.execute(
-        new RemoveEncounterEntityCommand(session, { entityId: 'wolf_9', reasonCode: 'fled' })
-      )
-    ).rejects.toThrow('Encounter entity not found: wolf_9');
+      await expect(
+        commandBus.execute(
+          new RemoveEncounterEntityCommand(session, { entityId, reasonCode: 'fled' })
+        )
+      ).rejects.toThrow(`Encounter entity not found: ${entityId}`);
 
-    expect(removeSubjectCombatants).not.toHaveBeenCalled();
-    expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
-    expect(published).toEqual([]);
-  });
+      expect(removeSubjectCombatants).not.toHaveBeenCalled();
+      expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
+      expect(published).toEqual([]);
+    }
+  );
+
+  it.each(['enc_9', 'enc_earlier', 'enc_other_campaign'])(
+    'refuses to instantiate into %s, which the session never started, and writes nothing',
+    async (encounterId) => {
+      const { commandBus, db, session, sessionId, eventLog, published } = await setup();
+      const countEntities = () =>
+        db.prepare('SELECT COUNT(*) FROM instantiated_encounter_entities').pluck().get();
+      const entitiesBefore = countEntities();
+
+      await expect(
+        commandBus.execute(
+          new InstantiateEncounterEntityCommand(session, {
+            encounterId,
+            blueprintRef: { kind: 'creature', id: 'wolf' }
+          })
+        )
+      ).rejects.toThrow(`Encounter not found: ${encounterId}`);
+
+      expect(countEntities()).toBe(entitiesBefore);
+      expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
+      expect(published).toEqual([]);
+    }
+  );
 });

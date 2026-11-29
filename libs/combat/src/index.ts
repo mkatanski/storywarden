@@ -11,6 +11,7 @@ export type { AppendBatchInput } from './application/ports/progression.repositor
 export { CombatSystemSource } from './application/ports/combat-system-source.port';
 export type { CombatSystem } from './application/ports/combat-system-source.port';
 export { CombatantRemover } from './application/combatant-remover';
+export { CombatSessionEncounters } from './application/combat-session-encounters';
 export { combatCommandFor } from './application/commands/combat-command-for';
 export { GetCombatStateQuery } from './application/queries/get-combat-state.query';
 export { loadCombatDefinitions } from './infrastructure/combat-definitions.loader';

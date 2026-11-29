@@ -167,3 +167,80 @@ describe('scope_checkpoints_to_their_campaign', () => {
     ).toThrow(/FOREIGN KEY constraint failed/);
   });
 });
+
+describe('reference_the_encounter_of_each_encounter_entity', () => {
+  /** A wolf in the encounter, with an `hp` resource and an active effect. */
+  function seedWolf(db: GameDb, id: string, encounterId: string) {
+    db.prepare(
+      `INSERT INTO instantiated_encounter_entities
+         (id, encounter_id, blueprint_ref_kind, blueprint_ref_id, display_name, status)
+       VALUES (?, ?, 'creature', 'wolf', 'Wolf', 'active')`
+    ).run(id, encounterId);
+    db.prepare(
+      `INSERT INTO runtime_subject_resource_states
+         (subject_kind, subject_id, resource_id, current_value, max_value, visibility)
+       VALUES ('encounter_entity', ?, 'hp', 7, 11, 'public')`
+    ).run(id);
+    db.prepare(
+      `INSERT INTO runtime_subject_effect_states
+         (id, subject_kind, subject_id, effect_id, status, visibility, duration_json, state_json,
+          applied_at)
+       VALUES (?, 'encounter_entity', ?, 'pack_tactics', 'active', 'public', '{}', '{}',
+               '2026-11-29T10:00:00.000Z')`
+    ).run(`fx_${id}`, id);
+  }
+
+  function readSubjects(db: GameDb, table: string) {
+    return db.prepare(`SELECT subject_id FROM ${table} ORDER BY subject_id`).pluck().all();
+  }
+
+  it('keeps every entity of a started encounter, and drops the others with their runtime state', () => {
+    const db = openDatabaseBefore('reference_the_encounter_of_each_encounter_entity');
+    const sessionId = seedSession(db, { campaignId: seedCampaign(db) });
+
+    db.prepare(
+      "INSERT INTO encounter_states (encounter_id, session_id, status) VALUES ('enc_1', ?, 'ended')"
+    ).run(sessionId);
+    seedWolf(db, 'wolf_kept', 'enc_1');
+    // Brought into an encounter that was never started, which nothing refused before.
+    seedWolf(db, 'wolf_dropped', 'enc_never_started');
+    db.prepare(
+      `INSERT INTO runtime_subject_resource_states
+         (subject_kind, subject_id, resource_id, current_value, max_value, visibility)
+       VALUES ('character', 'wolf_dropped', 'hp', 3, 5, 'public')`
+    ).run();
+
+    runMigrations(db);
+
+    expect(db.prepare('SELECT id FROM instantiated_encounter_entities').pluck().all()).toEqual([
+      'wolf_kept'
+    ]);
+    // A character's state under the same id stays.
+    expect(
+      db
+        .prepare(
+          'SELECT subject_kind, subject_id FROM runtime_subject_resource_states ORDER BY 1, 2'
+        )
+        .all()
+    ).toEqual([
+      { subject_kind: 'character', subject_id: 'wolf_dropped' },
+      { subject_kind: 'encounter_entity', subject_id: 'wolf_kept' }
+    ]);
+    expect(readSubjects(db, 'runtime_subject_effect_states')).toEqual(['wolf_kept']);
+  });
+
+  it('refuses an entity of an encounter no session started from then on', () => {
+    const db = openDatabase();
+    runMigrations(db);
+
+    expect(() =>
+      db
+        .prepare(
+          `INSERT INTO instantiated_encounter_entities
+             (id, encounter_id, blueprint_ref_kind, blueprint_ref_id, display_name, status)
+           VALUES ('wolf_1', 'enc_missing', 'creature', 'wolf', 'Wolf', 'active')`
+        )
+        .run()
+    ).toThrow(/FOREIGN KEY constraint failed/);
+  });
+});

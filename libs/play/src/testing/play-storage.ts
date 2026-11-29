@@ -13,7 +13,7 @@ import {
 import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
 import { createCampaignProviders } from '@storywarden/campaigns/testing';
-import { CombatantRemover } from '@storywarden/combat';
+import { CombatantRemover, CombatSessionEncounters } from '@storywarden/combat';
 import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
@@ -50,7 +50,8 @@ export function openPlayStorage(dataFile: string) {
     systems: new RegistryCharactersSystemSource(systems),
     advancementProviders,
     rulesLookups,
-    combatantRemoval: new CombatantRemover(combatState)
+    combatantRemoval: new CombatantRemover(combatState),
+    sessionEncounters: new CombatSessionEncounters(combatState)
   });
   const campaign = createCampaignProviders({ drizzle, databaseOptions });
 

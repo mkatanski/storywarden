@@ -2,7 +2,7 @@
 // Production code never imports it.
 export { SqliteGameDatabase } from '../database/sqlite-game-database';
 export { drizzleDatabaseOn } from './game-databases';
-export { seedCampaign, seedSession } from './game-db-seeds';
+export { seedCampaign, seedEncounter, seedSession } from './game-db-seeds';
 export { migrateTheLegacyWay } from './legacy-databases';
 export { shippedMigrationNames } from './migration-history';
 export type { ScriptedGenerateRequest } from './scripted-agent-runtime';
