@@ -5,7 +5,12 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { BUILT_MCP_SERVER_ENTRY } from '../../testing/app-paths';
 import { expect } from '@storywarden/shared/testing';
-import { buildMcpServerLaunch, parseMcpServerArgs, type McpServerProcessOptions } from './launch';
+import {
+  buildMcpServerLaunch,
+  parseMcpServerArgs,
+  type McpServerPathDefaults,
+  type McpServerProcessOptions
+} from './launch';
 import { readTurnContextMetadata, writeTurnContext } from '../../infrastructure/turn-context-file';
 
 const tempDirs: string[] = [];
@@ -24,11 +29,63 @@ const options: McpServerProcessOptions = {
   turnContextFile: '/tmp/data/runtime/campaign-1/session-1/turn-context.json'
 };
 
+const defaults: McpServerPathDefaults = {
+  dataFile: '/home/ana/.local/share/Storywarden/codex-dm.sqlite',
+  systemsRoot: '/opt/storywarden/systems/'
+};
+
 describe('MCP server process helpers', () => {
   it('parses back the arguments the launch builder writes', () => {
     const launch = buildMcpServerLaunch(BUILT_MCP_SERVER_ENTRY, options);
 
     expect(parseMcpServerArgs(launch.args.slice(1))).toEqual(options);
+  });
+
+  it('takes the default database file and systems root when the arguments leave them out', () => {
+    expect(
+      parseMcpServerArgs(
+        [
+          '--stdio',
+          '--campaign-id',
+          'campaign-1',
+          '--system-id',
+          'dnd5e',
+          '--system-version',
+          '0.2.0',
+          '--session-id',
+          'session-1'
+        ],
+        defaults
+      )
+    ).toEqual({
+      campaignId: 'campaign-1',
+      dataFile: defaults.dataFile,
+      systemsRoot: defaults.systemsRoot,
+      systemId: 'dnd5e',
+      systemVersion: '0.2.0',
+      sessionId: 'session-1'
+    });
+  });
+
+  it('names the arguments that are missing', () => {
+    expect(() => parseMcpServerArgs(['--stdio', '--campaign-id', 'campaign-1'], defaults)).toThrow(
+      'Missing arguments: --system-id, --system-version, --session-id'
+    );
+  });
+
+  it('requires the paths too when there are no defaults', () => {
+    expect(() =>
+      parseMcpServerArgs([
+        '--campaign-id',
+        'campaign-1',
+        '--system-id',
+        'dnd5e',
+        '--system-version',
+        '0.2.0',
+        '--session-id',
+        'session-1'
+      ])
+    ).toThrow('Missing arguments: --data-file, --systems-root');
   });
 
   it('runs the built server with the current Node binary', () => {

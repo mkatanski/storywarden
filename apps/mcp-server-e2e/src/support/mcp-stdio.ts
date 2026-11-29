@@ -98,10 +98,14 @@ export function parseMcpLaunchConfig(codexConfig: unknown) {
   return mcpLaunchConfigSchema.parse(codexConfig).mcp_servers.codex_dm;
 }
 
-/** Launches the MCP server with that command and connects the real MCP SDK client over stdio. */
+/**
+ * Launches the MCP server with that command and connects the real MCP SDK client over stdio. The
+ * server inherits only the SDK's safe default variables (`HOME`, `PATH` and a few more), and `env`
+ * adds to them.
+ */
 export async function connectMcpClient(
   launch: { command: string; args: string[] },
-  options: { cwd?: string } = {}
+  options: { cwd?: string; env?: Record<string, string> } = {}
 ) {
   const transport = new StdioClientTransport({ ...launch, ...options, stderr: 'pipe' });
   const client = new Client({ name: 'codex-dm-stdio-test', version: '0.0.0' });

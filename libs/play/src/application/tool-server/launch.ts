@@ -47,11 +47,22 @@ export function buildMcpServerLaunch(
   };
 }
 
-/** Reads the MCP server process arguments, without the leading entry. */
-export function parseMcpServerArgs(argv: string[]): McpServerProcessOptions {
+/** The paths the MCP server process takes when its arguments leave them out. */
+export type McpServerPathDefaults = Pick<McpServerProcessOptions, 'dataFile' | 'systemsRoot'>;
+
+/**
+ * Reads the MCP server process arguments, without the leading entry. With `defaults`, which the
+ * server resolves the way every app does (the database in the user's data directory, and the system
+ * modules installed with it), `--data-file` and `--systems-root` are optional; without them, every
+ * argument but the turn context file is required, as in the launch `buildMcpServerLaunch` writes.
+ */
+export function parseMcpServerArgs(
+  argv: string[],
+  defaults?: McpServerPathDefaults
+): McpServerProcessOptions {
   let campaignId = '';
-  let dataFile = '';
-  let systemsRoot = '';
+  let dataFile = defaults?.dataFile ?? '';
+  let systemsRoot = defaults?.systemsRoot ?? '';
   let systemId = '';
   let systemVersion = '';
   let sessionId = '';
@@ -104,10 +115,17 @@ export function parseMcpServerArgs(argv: string[]): McpServerProcessOptions {
     }
   }
 
-  if (!campaignId || !dataFile || !systemsRoot || !systemId || !systemVersion || !sessionId) {
-    throw new Error(
-      'Expected --campaign-id, --data-file, --systems-root, --system-id, --system-version, and --session-id'
-    );
+  const missing = Object.entries({
+    '--campaign-id': campaignId,
+    '--data-file': dataFile,
+    '--systems-root': systemsRoot,
+    '--system-id': systemId,
+    '--system-version': systemVersion,
+    '--session-id': sessionId
+  }).flatMap(([argument, value]) => (value ? [] : [argument]));
+
+  if (missing.length > 0) {
+    throw new Error(`Missing arguments: ${missing.join(', ')}`);
   }
 
   return {
