@@ -46,7 +46,7 @@ Use cases are typed operations. They format no player text and know no slash syn
 - `apps/mcp-server/src/` (the MCP stdio server process that Codex launches: `main.ts`, `server.ts`, the root module `McpServerModule.forSession(args)` in `mcp-server.module.ts`, `SessionTools`, the tools of the session, and `StdioServer`, the thin wrapper over the MCP SDK)
 - `apps/module-check/src/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server runs on an application context of its own root module, which imports `PlayModule`, and checks the campaign and the session it serves through the campaigns queries; `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments. A web app is not built yet; it would live in `apps/web/`.
+Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server runs on an application context of its own root module, which imports `PlayModule`, and checks the campaign and the session it serves through the campaigns queries; `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: Codex launches `node apps/mcp-server/dist/main.js`. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments, and resolves them the same way when its arguments leave them out. Both the TUI and the MCP server open the database in one data directory per user, which core's `resolveDataDir` finds (`CODEX_DM_DATA_DIR`, or `Storywarden` in the operating system's data folder). A web app is not built yet; it would live in `apps/web/`.
 
 Responsibilities:
 
@@ -59,6 +59,7 @@ Responsibilities:
 - `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`) and `libs/core/src/ai/structured-output.ts` (`StructuredOutputError`, the port's error for a reply without usable output, and `parseStructuredOutput`, which every adapter reads a structured reply with)
 - `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice), and `libs/core/src/ai/ai.module.ts` (`AiModule`, which provides the configured runtime to the application context)
 - `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
+- `libs/core/src/ai/adapters/openai/` (the OpenAI API adapter on the Responses API: its config and env reader, the session's tool loop and client-side history, and structured `generate`), with the provider-neutral helpers `libs/core/src/ai/json-schema.ts` and `libs/core/src/ai/agent-tool-call.ts`
 - `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)
 - `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent, which writes the draft from the same brief an external model gets)
 - `libs/play/src/application/tool-server/launch.ts` and `libs/play/src/infrastructure/turn-context-file.ts` (the MCP server launch and the turn context file)
@@ -68,6 +69,7 @@ Responsibilities:
 - one provider-neutral port; the adapter for the configured provider is picked in one place
 - agents live with the use case that uses them and build provider-neutral instructions and inputs
 - the Codex adapter adds its preamble, sets up the thread and the workspace, and reaches the tools through the MCP server process
+- the OpenAI adapter calls the session's tools in process, keeps the session's history client-side and sends it with every request (`store: false`)
 - how to add a provider: `docs/architecture/ai-adapters.md`
 
 ### Deterministic Engine

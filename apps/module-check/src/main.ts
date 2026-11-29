@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 // `@nestjs/common` marks this class as public API but exports it from its index only as a type, so
 // it comes from its own module, which the package's `exports` map serves.
@@ -14,12 +14,12 @@ import {
   type ModuleCheckRun,
   type ModuleTarget
 } from '@storywarden/game-systems';
+import { bundledSystemsRoot } from '@storywarden/core/config';
 import { toErrorMessage } from '@storywarden/shared/util';
 import { ModuleCheckModule } from './module-check.module';
 
-// The bundle, `apps/module-check/dist/main.js`, sits three folders below the workspace root, as
-// this file does in the source tree.
-const SYSTEMS_ROOT = fileURLToPath(new URL('../../../systems/', import.meta.url));
+// The system modules installed with the checker, the workspace's `systems/`.
+const SYSTEMS_ROOT = bundledSystemsRoot(import.meta.url);
 
 /**
  * The module to check, from the one optional argument `<system-id>[@<version>]`; without one,

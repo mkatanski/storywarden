@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,22 +12,32 @@ import { TuiModule } from './tui.module';
 const tempDirs: string[] = [];
 const openModules: TestingModule[] = [];
 
+async function createTempDir() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-module-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
 /**
- * The TUI's root module on a fresh data directory, with the paths a bundle resolves, initialized
- * as the TUI's application context is, so the buses know the handlers.
+ * The TUI's root module with the paths a bundle resolves, on a Linux machine whose home folder is
+ * a fresh folder, initialized as the TUI's application context is, so the buses know the handlers.
+ * By default the environment names a fresh data directory.
  */
-async function compileTuiModule() {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-module-'));
-  tempDirs.push(dataDir);
+async function compileTuiModule(env?: Record<string, string>) {
+  const machine = { platform: 'linux', homeDir: await createTempDir() } as const;
   const moduleRef = await Test.createTestingModule({
     imports: [
-      TuiModule.forRoot({ OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir }, testAppPaths)
+      TuiModule.forRoot(
+        { OPENAI_API_KEY: 'test-key', ...(env ?? { CODEX_DM_DATA_DIR: await createTempDir() }) },
+        testAppPaths,
+        machine
+      )
     ]
   }).compile();
   openModules.push(moduleRef);
   // CqrsModule registers the handlers when the application bootstraps, as the app's context does.
   await moduleRef.init();
-  return moduleRef;
+  return { moduleRef, homeDir: machine.homeDir };
 }
 
 afterEach(async () => {
@@ -36,7 +47,7 @@ afterEach(async () => {
 
 describe('TuiModule', () => {
   it('provides the facade on the system modules and the MCP server bundle the TUI resolved', async () => {
-    const moduleRef = await compileTuiModule();
+    const { moduleRef } = await compileTuiModule();
     const storywarden = moduleRef.get(StorywardenService).open();
 
     expect(
@@ -46,8 +57,14 @@ describe('TuiModule', () => {
     expect(moduleRef.get(McpServerEntry).path).toBe(testAppPaths.mcpServerEntry);
   });
 
+  it("opens the database in the data directory of the user's machine when the environment names none", async () => {
+    const { homeDir } = await compileTuiModule({});
+
+    expect(existsSync(path.join(homeDir, '.local/share/Storywarden/codex-dm.sqlite'))).toBe(true);
+  });
+
   it('closes the connection the facade reads when its context closes, and closing twice is safe', async () => {
-    const moduleRef = await compileTuiModule();
+    const { moduleRef } = await compileTuiModule();
     const storywarden = moduleRef.get(StorywardenService).open();
 
     await moduleRef.close();

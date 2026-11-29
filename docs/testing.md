@@ -75,6 +75,7 @@ The specs that drive the built MCP server process, the golden session and the MC
 - `npx nx test @storywarden/campaigns -- src/infrastructure/campaign-policy.loader.spec.ts`
 - `npx nx test @storywarden/play -- src/application/live-session/gm src/infrastructure/prompt-bundle.loader.spec.ts`
 - `npx nx test @storywarden/core -- src/ai/adapters/codex`
+- `npx nx test @storywarden/core -- src/ai/adapters/openai src/config/env.spec.ts`
 
 ### Rules Lookup
 
@@ -106,6 +107,7 @@ The specs that drive the built MCP server process, the golden session and the MC
 - `apps/mcp-server-e2e/src/golden-session.spec.ts` plays a session end to end through the real live session and MCP server; only the model is scripted
 - `apps/mcp-server/src/server.spec.ts` mocks only the MCP SDK and checks that `startMcpServer` registers exactly the session registry's tools, in its order, and wraps replies; `mcp-server.module.spec.ts` creates the app's root module; the `session-tools.*.spec.ts` specs check the session's tools as the process serves them (the checks of the campaign, pin and session, the startup step, the turn read from the turn context file); `server.lifecycle.spec.ts` and `server.paths.spec.ts` check that the context closes when serving fails and that unsafe ids are refused before anything opens
 - `apps/mcp-server-e2e/src/shutdown.spec.ts` starts the built server and checks that it closes its database when Codex closes stdin, on SIGTERM, on SIGHUP and on SIGINT
+- `apps/mcp-server-e2e/src/default-paths.spec.ts` starts the built server without `--data-file` and `--systems-root`, under a temporary home folder, and checks that it opens the database in the data directory `CODEX_DM_DATA_DIR` names, or else in the per-user one, and loads the pinned module from the systems folder of its install
 - `libs/play/src/application/tool-server/tool-providers.spec.ts` pins the registration order of the registry over the tool providers (`TOOL_PROVIDERS` in `libs/play/src/application/tool-server/tool-providers.ts`, built by `ToolRegistries`), with and without a turn context, and checks every tool against its fixture in `libs/play/src/testing/tool-fixtures/` (re-exported from `libs/play/src/testing/tool-fixtures.ts`): input and output parse, input parsing is idempotent, and both schemas convert to JSON Schema
 - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool of the registry in one GM turn, on a copy of `example-fantasy` with every capability the tools need, and checks that every event they append carries that turn and its policy version; a tool it does not call fails it
 - `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` drives the tools of a session an external GM drives: calls outside any turn share one implicit turn that every event of theirs carries and `/explain-turn` shows, calls made at once open one turn, a call runs in the turn the GM began, and a turn begun while a call still writes waits for the call, so no write lands in an ended turn

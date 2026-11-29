@@ -147,6 +147,6 @@ The Nx convention: one e2e project per app, next to it.
 
 The generated e2e setup targets an HTTP server. This repo's one e2e project,
 `apps/mcp-server-e2e`, spawns the built MCP server and talks stdio: the golden session, the MCP
-stdio spec with its `tools/list` snapshot, the shutdown spec and a turn on a database the
-pre-Drizzle runner migrated. Expect to replace a generated target's command and dependencies;
-its `e2e` target depends on `@storywarden/mcp-server:build`.
+stdio spec with its `tools/list` snapshot, the shutdown spec, the default paths spec and a turn
+on a database the pre-Drizzle runner migrated. Expect to replace a generated target's command and
+dependencies; its `e2e` target depends on `@storywarden/mcp-server:build`.

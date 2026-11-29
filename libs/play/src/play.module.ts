@@ -1,9 +1,14 @@
-import path from 'node:path';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CqrsModule } from '@nestjs/cqrs';
 import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import type { ToolProvider } from '@storywarden/core/mcp';
-import { AppConfig, ConfigModule, type EnvInput } from '@storywarden/core/config';
+import {
+  AppConfig,
+  ConfigModule,
+  resolveDatabaseFile,
+  type EnvInput,
+  type UserMachine
+} from '@storywarden/core/config';
 import { DatabaseModule, DatabaseOptions } from '@storywarden/core/database';
 import { AuditModule } from '@storywarden/audit';
 import { CampaignsModule } from '@storywarden/campaigns';
@@ -31,7 +36,6 @@ import { RecordSessionWrapUpHandler } from './application/commands/record-sessio
 import { SubmitCampaignDraftHandler } from './application/commands/submit-campaign-draft.handler';
 import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
 import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
-import { databaseFileIn } from './application/live-session/live-session-target';
 import { LiveSessions } from './application/live-session/live-sessions';
 import { SessionHandles } from './application/live-session/session-handle';
 import { SessionStartup } from './application/live-session/session-startup';
@@ -57,10 +61,15 @@ export type PlayModuleOptions = {
   /** The environment the configuration is read from. */
   readonly env: EnvInput;
   /**
-   * The database file. By default it is `codex-dm.sqlite` in the configured data directory,
-   * resolved against the working directory.
+   * The database file. By default it is `codex-dm.sqlite` in the data directory that
+   * `resolveDataDir` finds for `env` and `machine`, resolved against the working directory.
    */
   readonly dataFile?: string;
+  /**
+   * The user's machine, which the app reads from the process, for the default data directory when
+   * neither `dataFile` nor `CODEX_DM_DATA_DIR` names one. Specs name one of those instead.
+   */
+  readonly machine?: UserMachine;
   /**
    * The folder of the installed system modules, which the app resolves (`AppPaths`); specs pass the
    * repository's.
@@ -99,6 +108,7 @@ export class PlayModule {
   static forRoot({
     env,
     dataFile,
+    machine,
     systemsRoot,
     mcpServerEntry,
     agentRuntime,
@@ -115,10 +125,10 @@ export class PlayModule {
         DatabaseModule.forRootAsync({
           imports: [ai],
           // Nest closes nothing when a provider fails at bootstrap, so the connection, the one
-          // resource the context holds, opens only after the agent runtime was built.
+          // resource the context holds, opens only after the configuration was read and the agent
+          // runtime was built.
           inject: [AppConfig, AgentRuntime],
-          useFactory: (config: AppConfig) =>
-            new DatabaseOptions(dataFile ?? databaseFileIn(path.resolve(config.dataDir)))
+          useFactory: () => new DatabaseOptions(dataFile ?? resolveDatabaseFile(env, machine))
         }),
         // Global, and imported once per application context: every context module's handlers
         // register on these buses when the context bootstraps.
