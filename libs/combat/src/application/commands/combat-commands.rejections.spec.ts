@@ -1,5 +1,6 @@
 import { afterEach, describe, it } from 'vitest';
 import { TurnRepository } from '@storywarden/audit';
+import { CharacterRepository } from '@storywarden/characters';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
@@ -46,6 +47,16 @@ async function openTwoSessions() {
     systemModuleVersion: combatPin.systemModuleVersion
   });
   const sessionId = seedSession(combat.db, { campaignId });
+
+  combat.moduleRef.get<CharacterRepository>(CharacterRepository).upsert({
+    id: 'pc_other',
+    campaignId,
+    systemModuleId: combatPin.systemModuleId,
+    systemModuleVersion: combatPin.systemModuleVersion,
+    kind: 'player',
+    sheetVersion: 1,
+    moduleSheet: {}
+  });
   const turn = combat.moduleRef
     .get<TurnRepository>(TurnRepository)
     .start({ sessionId, policyVersionId: 1 });
@@ -60,6 +71,7 @@ async function openTwoSessions() {
 }
 
 const nimRests = [{ kind: 'character' as const, id: 'pc_1' }];
+const otherCampaignRests = [{ kind: 'character' as const, id: 'pc_other' }];
 
 afterEach(closeCombat);
 
@@ -281,7 +293,7 @@ describe('combat commands', () => {
         kind: 'start_rest',
         restStateId: 'rest_1',
         restKindId: 'breather',
-        subjects: nimRests
+        subjects: otherCampaignRests
       })
     ).rejects.toThrow('Rest state belongs to another session: rest_1');
     expect(progression.listBySession(other.sessionId)).toEqual([]);
@@ -294,6 +306,21 @@ describe('combat commands', () => {
       sessionId: session.sessionId,
       status: 'in_progress'
     });
+  });
+
+  it("refuses a rest of another campaign's character, and commits nothing", async () => {
+    const { execute, other, combatState, progression } = await openTwoSessions();
+
+    await expect(
+      execute(other, {
+        kind: 'start_rest',
+        restStateId: 'rest_1',
+        restKindId: 'breather',
+        subjects: [...otherCampaignRests, ...nimRests]
+      })
+    ).rejects.toThrow('Character not found: pc_1');
+    expect(progression.listBySession(other.sessionId)).toEqual([]);
+    expect(combatState.getRestState('rest_1')).toBeNull();
   });
 
   it('lets a session take the id of its own travel or rest again', async () => {

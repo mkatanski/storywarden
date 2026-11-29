@@ -4,10 +4,10 @@ import { CharacterScope } from './characters/character-scope';
 import { EncounterEntityScope } from './encounter-entities/encounter-entity-scope';
 
 /**
- * The scope check of every runtime subject a tool names: a character must be in the campaign's
+ * The scope check of a runtime subject a tool names: a character must be in the campaign's
  * character scope, and an encounter entity must belong to the session. The runtime-state, effect
- * and recovery handlers, checks' subjects and combat's combatants and resting characters go
- * through it.
+ * and recovery handlers and combat's resting characters go through it; checks find their subjects
+ * through `RuntimeSubjectSheets`, which applies the same scope.
  */
 @Injectable()
 export class RuntimeSubjectScope {
