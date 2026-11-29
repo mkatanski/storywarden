@@ -39,8 +39,8 @@ The repo is therefore in this state:
 
 ### Live GM Runtime
 
-- run a persistent live GM session through Codex SDK
-- work in either `codex_subscription` or `openai_api` mode
+- run a persistent live GM session through the Codex SDK (`codex_subscription`) or directly on the OpenAI Responses API (`openai_api`)
+- in `openai_api` mode, run the GM's tools in process and keep the session's whole history client-side, sent with `store: false` and compacted by the API once it passes 200k tokens; no live API call has been made yet, only specs with a fake client
 - keep durable campaign and session state in SQLite
 - recover recap, scene state, checkpoints, event history, and audit state after restart
 - build a bounded GM context packet with:

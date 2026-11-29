@@ -317,8 +317,10 @@ validation, the capability contract, and module authoring.
   (`persistence.md`).
 - `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`.
 - `/ai`: the provider-neutral `AgentRuntime` port, the `AiConfig` union, the adapter choice
-  (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK adapter in `adapters/codex/`.
-  `docs/architecture/ai-adapters.md` explains how to add a provider.
+  (`create-agent-runtime.ts`), `AiModule`, the helpers every adapter may use (`json-schema.ts`,
+  `agent-tool-call.ts`), the Codex SDK adapter in `adapters/codex/` (`codex_subscription`) and
+  the OpenAI API adapter in `adapters/openai/` (`openai_api`). `docs/architecture/ai-adapters.md`
+  explains how to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.
 - `/filesystem`: contained paths, for every path built from an id or locale.
