@@ -1754,6 +1754,9 @@
   {
     "name": "build_play_rules_bundle",
     "description": "Assemble a bounded pack-scoped play bundle from a named recipe and focus refs.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4042,6 +4045,9 @@
   {
     "name": "evaluate_effect_expiry",
     "description": "Evaluate which active effects should expire for a progression context.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4529,6 +4535,9 @@
   {
     "name": "get_cadence_state",
     "description": "Return the projected cadence state for the active session.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -4814,6 +4823,9 @@
   {
     "name": "get_character_runtime_state",
     "description": "Return live runtime resources and active effects for one character.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -4999,6 +5011,9 @@
   {
     "name": "get_compendium_entry",
     "description": "Look up one pack-scoped compendium entry by exact id, name, or alias.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5378,6 +5393,9 @@
   {
     "name": "get_related_compendium",
     "description": "Traverse pack-scoped compendium relationships from a typed ref.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -5953,6 +5971,9 @@
   {
     "name": "get_scene_state",
     "description": "Load the current persisted scene state.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -6633,6 +6654,9 @@
   {
     "name": "list_characters",
     "description": "List character summaries for the active campaign.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -6689,6 +6713,9 @@
   {
     "name": "list_narrative_state",
     "description": "List the campaign narrative state snapshot.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -7102,6 +7129,9 @@
   {
     "name": "list_owned_items",
     "description": "List canonical owned item instances for one runtime subject.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7240,6 +7270,9 @@
   {
     "name": "list_power_state",
     "description": "List granted and prepared power state for one runtime subject.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7399,6 +7432,9 @@
   {
     "name": "load_checkpoint",
     "description": "Load a previously saved checkpoint by identifier.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -7533,6 +7569,9 @@
   {
     "name": "lookup_rules",
     "description": "Look up exact local rules entries.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -11824,6 +11863,9 @@
   {
     "name": "roll_dice",
     "description": "Roll deterministic dice using a provided seed.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -11910,6 +11952,9 @@
   {
     "name": "search_compendium",
     "description": "Search pack-scoped compendium entries by text and scalar facet filters.",
+    "annotations": {
+      "readOnlyHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {

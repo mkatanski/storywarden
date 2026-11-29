@@ -14,7 +14,8 @@ function buildReply<T extends Record<string, unknown>>(value: T) {
 /**
  * Serves the session's tools over stdio with the MCP SDK, in registry order and with their zod
  * schemas, and stops serving when the application context closes. Each tool's `invoke` holds the
- * call contract, so a tool answers here exactly as it does in process.
+ * call contract, so a tool answers here exactly as it does in process. A read-only tool carries
+ * the `readOnlyHint` annotation, which clients may use to call it without asking the player.
  */
 @Injectable()
 export class StdioServer implements OnModuleDestroy {
@@ -27,7 +28,12 @@ export class StdioServer implements OnModuleDestroy {
     for (const tool of (await this.sessionTools.open()).tools) {
       this.server.registerTool(
         tool.name,
-        { description: tool.description, inputSchema: tool.input, outputSchema: tool.output },
+        {
+          description: tool.description,
+          inputSchema: tool.input,
+          outputSchema: tool.output,
+          ...(tool.readOnly ? { annotations: { readOnlyHint: true } } : {})
+        },
         async (args) => buildReply(await tool.invoke(args))
       );
     }
