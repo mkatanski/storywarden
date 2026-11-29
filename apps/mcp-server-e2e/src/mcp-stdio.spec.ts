@@ -16,8 +16,7 @@ import {
   STDIO_CAMPAIGN_ID
 } from './support/mcp-stdio';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { CodexRuntime } from '@storywarden/core/ai';
-import { loadConfig } from '@storywarden/core/config';
+import { CodexRuntime, codexConfigFromEnv } from '@storywarden/core/ai';
 import { runtimeStateEnvelopeSchema } from '@storywarden/characters/testing';
 
 /**
@@ -59,7 +58,7 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
-    agentRuntime: new CodexRuntime(loadConfig(env).ai, (_config, overrides) => {
+    agentRuntime: new CodexRuntime(codexConfigFromEnv(env), (_config, overrides) => {
       launchConfig = overrides?.config;
 
       return {

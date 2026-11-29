@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
 import { ConfigModule } from '../config/config.module';
 import { createScriptedAgentRuntime } from '../testing/scripted-agent-runtime';
+import { ClaudeRuntime } from './adapters/claude/claude-runtime';
 import { CodexRuntime } from './adapters/codex/codex-runtime';
 import { AgentRuntime } from './agent-runtime.port';
 import { AiModule, type AiModuleOptions } from './ai.module';
@@ -24,6 +25,17 @@ describe('AiModule', () => {
 
     expect(runtime).toBeInstanceOf(CodexRuntime);
     expect(runtime.description).toEqual({ provider: 'codex', model: 'gpt-test' });
+  });
+
+  it('provides the Claude adapter when the environment selects anthropic_api', async () => {
+    const runtime = await resolveRuntime({
+      CODEX_DM_PROVIDER: 'anthropic_api',
+      ANTHROPIC_API_KEY: 'test-key',
+      ANTHROPIC_MODEL: 'claude-test'
+    });
+
+    expect(runtime).toBeInstanceOf(ClaudeRuntime);
+    expect(runtime.description).toEqual({ provider: 'claude', model: 'claude-test' });
   });
 
   it('provides the runtime it is given instead', async () => {

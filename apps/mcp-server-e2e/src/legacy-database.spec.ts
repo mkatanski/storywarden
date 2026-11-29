@@ -13,8 +13,7 @@ import {
 } from './support/mcp-stdio';
 import { createScriptedCodexClient } from './support/scripted-codex';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { CodexRuntime } from '@storywarden/core/ai';
-import { loadConfig } from '@storywarden/core/config';
+import { CodexRuntime, codexConfigFromEnv } from '@storywarden/core/ai';
 
 /**
  * A player's database from before Drizzle took over the migrations: created by the old runner,
@@ -63,7 +62,7 @@ describe('a database from before the Drizzle migrations', () => {
       ...testAppPaths,
       campaignId: STDIO_CAMPAIGN_ID,
       dataDir,
-      agentRuntime: new CodexRuntime(loadConfig(env).ai, codex.createClient)
+      agentRuntime: new CodexRuntime(codexConfigFromEnv(env), codex.createClient)
     });
     const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
 
