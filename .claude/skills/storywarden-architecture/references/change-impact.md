@@ -55,8 +55,9 @@ Includes `CampaignsModule`.
 - `libs/play/src/application/live-session/*.spec.ts`, `libs/play/src/application/commands/*.spec.ts`,
   `libs/play/src/application/storywarden/storywarden.service.spec.ts` and
   `libs/play/src/play.module.spec.ts`
-- `apps/mcp-server/src/session-tools.*.spec.ts` (the campaigns queries the MCP server checks its
-  session with) and `apps/tui/src/controller/*.spec.ts`
+- `libs/play/src/presenters/mcp/*.spec.ts` (the host tools create, list and choose campaigns and
+  start their sessions through campaigns' commands and queries),
+  `apps/mcp-server/src/host-session.*.spec.ts` and `apps/tui/src/controller/*.spec.ts`
 
 ## A characters command, query, handler, aggregate, service, port or adapter
 
@@ -67,7 +68,8 @@ Includes `CharactersModule`.
   modules) and `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts`
 - `libs/play/src/application/characters/*.spec.ts`, `libs/play/src/application/live-session/*.spec.ts`,
   `libs/play/src/application/module-examples/runner*.spec.ts` (the example harness dispatches the
-  resource, effect and recovery commands) and `libs/play/src/play.module.spec.ts`
+  resource, effect and recovery commands), `libs/play/src/presenters/mcp/host-character.tools.spec.ts`
+  (the MCP host tools for characters and templates) and `libs/play/src/play.module.spec.ts`
 - the module specs of the libraries that import `CharactersModule`,
   `libs/{combat,checks,campaigns,narrative}/src/*.module.spec.ts`
 - For a scope check (`CharacterScope`, `EncounterEntityScope`, `RuntimeSubjectScope`,
@@ -120,8 +122,10 @@ Includes any handler's append: its visibility or its turn.
 - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` (every tool's events
   carry the GM turn; outside a turn only the read-only rules lookup logs, with no turn),
   `external-gm-tool-registries.spec.ts` (an external GM's calls of tools that write run in a begun
-  or implicit turn, read-only calls open none) and
-  `apps/mcp-server/src/session-tools.without-turn.spec.ts` (the MCP server's events carry no turn)
+  or implicit turn, read-only calls open none),
+  `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` and
+  `apps/mcp-server/src/host-session.turns.spec.ts` (the MCP server's session tools write in an
+  implicit turn), and `apps/mcp-server-e2e/src/host-mode.spec.ts`
 - `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries)
   and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
@@ -137,7 +141,7 @@ Includes any handler's append: its visibility or its turn.
 A tool schema or class, `@Tool`, the tool registry, or an update of `@modelcontextprotocol/sdk`.
 
 - `apps/mcp-server/src/*.spec.ts`: `server.spec.ts` (the registration loop),
-  `mcp-server.module.spec.ts` and the session's specs `session-tools.*.spec.ts`
+  `mcp-server.module.spec.ts` and the specs of an opened session, `host-session.*.spec.ts`
 - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` with the `tools/list` snapshot in
   `apps/mcp-server-e2e/src/__snapshots__/tools-list.json` (update with `-u`, review the diff)
 - `libs/play/src/application/tool-server/tool-providers.spec.ts` (the order of all 57 tools, the
@@ -148,6 +152,12 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` (a read-only call
   outside a turn opens none) and `apps/mcp-server/src/server.spec.ts` (`readOnlyHint`)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
+- For play's host tools, `HostConnection` or `HostToolRegistries`: `libs/play/src/presenters/mcp/*.spec.ts`
+  (`host-tool-registries.spec.ts` pins the 11 host tools' order and read-only flags, and checks no
+  host tool runs through the external GM's wrapper),
+  `libs/play/src/application/commands/open-external-gm-session.handler.spec.ts`,
+  `apps/mcp-server/src/*.spec.ts` and `apps/mcp-server-e2e/src/host-mode.spec.ts`, and design doc
+  6.5
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas to the APIs
 - design doc section 6

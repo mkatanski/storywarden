@@ -225,7 +225,7 @@ What was verified without Claude Desktop:
 
 ## Recommendation for SW-127
 
-1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`, done), and the Codex removal ([SW-123](https://linear.app/indust-software/issue/SW-123), done), which took `@openai/codex-sdk` out of the bundle.
+1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments, done; the spike's manifest below passes the one-session arguments it had then, which the server now refuses), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`, done), and the Codex removal ([SW-123](https://linear.app/indust-software/issue/SW-123), done), which took `@openai/codex-sdk` out of the bundle.
 2. **An Nx target on the MCP server** that builds the bundle, assembles the extension folder (the manifest with the version from `package.json`, `server/main.js` with the chunk it imports, `server/migrations/`, `systems/` without `examples/`, an icon), and runs `mcpb validate` and `mcpb pack` with `@anthropic-ai/mcpb` pinned as a dev dependency. CI keeps the `.mcpb` as an artifact.
 3. **The manifest.**
    - `manifest_version` `0.3` and `server.type` `node`.
@@ -236,7 +236,7 @@ What was verified without Claude Desktop:
    - `display_name`, `long_description`, a 512×512 PNG `icon`, and `license` once SW-31 settles it.
 4. **Node 24 in CI.** [SW-134](https://linear.app/indust-software/issue/SW-134) runs the end-to-end specs on Node 24.15.0 in CI. Still open: set the MCP server bundle's syntax target to Node 24 (rolldown's `target`). Recheck Desktop's Electron version at each release.
 5. **The player guide** tells players to leave "Use built-in Node.js for MCP" on.
-6. **Shutdown.** Close the database connection in a synchronous `process.on('exit')` handler, so a `SIGTERM` from Desktop's host leaves no open connection behind. SW-124 rewrites the entry and can take this.
+6. **Shutdown.** Close the database connection in a synchronous `process.on('exit')` handler, so a `SIGTERM` from Desktop's host leaves no open connection behind. Done in SW-124: `apps/mcp-server/src/launch.ts`, which `apps/mcp-server-e2e/src/shutdown.spec.ts` checks with a host that ends the process at once on `SIGTERM`.
 7. **Never spawn Node.** The server must not start `process.execPath` or `child_process.fork`; Desktop's built-in host refuses both.
 8. **Distribution.** Attach the `.mcpb` to a GitHub release; the player guide says to download it, double-click it and install newer files the same way. Signing with `mcpb sign` is optional; the owner's check records what Desktop shows for an unsigned bundle.
 9. **Windows.** The same bundle should run there (same Electron, and no native code since [SW-134](https://linear.app/indust-software/issue/SW-134)). Nobody has checked it yet.

@@ -102,7 +102,7 @@ export abstract class EventLogRepository {
   port; each port gets a thin adapter that extends it and delegates, bound with `useClass`,
   never `useExisting` on the shared class.
 - **A value under a class token is an instance of that class**, built with `new`
-  (`new GameSystemsOptions(systemsRoot)`, `new McpServerArgs(args)`), not a plain object.
+  (`new GameSystemsOptions(systemsRoot)`, `new DatabaseOptions(file)`), not a plain object.
 - `app.get()` returns `any` for an abstract token; pass the type:
   `app.get<EventLogRepository>(EventLogRepository)`.
 - A data shape a port returns (a module's `CombatSystem`, the advancement provider contract) is
@@ -211,7 +211,7 @@ static forRoot(gameSystems: DynamicModule, rulesLookups?: CharacterRulesLookups)
 
 `PlayModule` passes the same `GameSystemsModule.forRoot(...)` it imports, so both share one
 registry. `characterRulesLookups` is an option of `PlayModule.forRoot` and
-`McpServerModule.forSession` that only specs pass. When you add such a port, bind it here in
+`McpServerModule.forRoot` that only specs pass. When you add such a port, bind it here in
 the same change, or the context fails at bootstrap; the library's module spec binds it with its
 `*PortsModule.forSpec`.
 
@@ -279,10 +279,13 @@ One process creates one application context, from its app's root module:
   `requireAiProvider: true`, so the context refuses to start without `CODEX_DM_PROVIDER`; every
   onboarding handle, session handle and studio of the facade shares the context and its agent
   runtime. It closes on exit, on the forced exit, and on SIGTERM, SIGHUP or SIGINT.
-- **MCP server**: `McpServerModule.forSession(args)` imports `PlayModule` on the session's
-  database file, with an empty environment: it runs no GM, so its agent runtime is
-  `UnconfiguredAgentRuntime`, which rejects every run. It closes when the client closes stdin, on
-  SIGTERM, SIGHUP or SIGINT, or when the session cannot be served.
+- **MCP server**: `McpServerModule.forRoot(paths)` imports `PlayModule` on the database file and
+  systems root of its paths, with an empty environment: the client's model is the GM, so its agent
+  runtime is `UnconfiguredAgentRuntime`, which rejects every run. Its `StdioServer` injects play's
+  exported `HostToolRegistries` and holds the tools of its one connection; the connection, which
+  holds the campaign and session the client plays, is a value, never a provider. It closes when
+  the client closes stdin, on SIGTERM, SIGHUP or SIGINT, or when it cannot serve, and closes the
+  database in a synchronous `exit` listener when a host ends the process at once.
 - **module-check**: `ModuleCheckModule`, game-systems and the buses, no database.
 - **Specs**: play's `testing/` creates contexts (`testing.md`).
 

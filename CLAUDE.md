@@ -42,6 +42,11 @@ Done:
 - resources, effects, recovery, combat, initiative, time, travel and rest
 - narrative refs, relationships, consequences, threads and narrative influence audit
 - module validation for authors (`npm run module:check`) and the module example harness
+- the MCP server's host mode: started with no required argument, it gives an MCP client's model
+  play's host tools (list systems and campaigns, create or choose a campaign, its characters and
+  templates, a character draft, open the campaign's session, the connection's status) and runs
+  the session tools on the session it opened as an external GM's calls, in implicit turns
+  (`libs/play/src/presenters/mcp/`, design doc 6.5)
 - one user-level data directory that the TUI and the MCP server share, so a campaign can move
   between them, and the system modules found from each app's bundle in the install's `systems/`
   (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
@@ -55,8 +60,8 @@ Not done:
 - a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
-- turns in the MCP server process: it serves its session without a turn (no turn on its tool
-  events, no combat tools, no `record_narrative_influence`) until host mode
+- a whole session from an MCP client: no tools yet for the GM's turns, the opening, the wrap-up
+  and campaign drafts, nor standing GM instructions (SW-125), nor the owner's tools (SW-126)
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -67,8 +72,8 @@ narrow D&D slice. `docs/current-state.md` has the details.
 
 ## Direction
 
-This is where the project is heading. Only the API-key runtimes are built so far. New work should
-move towards it:
+This is where the project is heading. The API-key runtimes and the MCP server's host mode are
+built so far. New work should move towards it:
 
 - **Two ways to play on one engine.**
   - The MCP server becomes a complete way to play on its own. A player installs it in an MCP
@@ -145,8 +150,8 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
 - Missing pinned policy files for existing campaigns are an error.
 - Filesystem-derived ids and locale segments are validated before path use.
 - Hidden mechanics are persisted with visibility metadata and their turn, and remain available to
-  `/audit` and to `/explain-turn` for that turn; the standalone MCP server process carries no turn
-  until SW-125, so its hidden rolls reach `/audit` but no turn's explanation.
+  `/audit` and to `/explain-turn` for that turn; the MCP server runs an external GM's mechanics
+  outside a begun turn in an implicit turn, which the explanation covers too.
 - `scene.openThreads` stay ephemeral scene framing; durable narrative state lives in the
   narrative tables.
 - Narrative state uses typed refs and semantic mutations, not arbitrary graph patches.
@@ -163,9 +168,9 @@ The `storywarden-architecture` skill's `references/context-map.md` has each proj
 ports, commands and queries.
 
 - `apps/tui/` (`scope:tui`): the ink terminal app, a thin client of play (`npm run dev`)
-- `apps/mcp-server/` (`scope:mcp-server`): the stdio MCP server, one process per session, which
-  parses its own arguments and serves the session without a turn; only its specs and the e2e
-  specs start it until host mode
+- `apps/mcp-server/` (`scope:mcp-server`): the stdio MCP server an MCP client starts with no
+  required argument (`--data-file` and `--systems-root` are optional); it parses its own
+  arguments, holds its client's connection and serves play's host tools and the session tools
 - `apps/module-check/` (`scope:module-check`): validates the system modules
   (`npm run module:check`)
 - `apps/mcp-server-e2e/` (`type:e2e`): specs that drive the built MCP server, with the
@@ -174,8 +179,9 @@ ports, commands and queries.
   session, the GM turn, opening and wrap-up as operations any GM drives (`BeginGmTurnCommand`,
   `CompleteGmTurnCommand`, implicit turns; design doc 7.6) with the internal GM's compositions
   (`PlayTurnHandler`), the GM agent and its brief, the campaign studio (the draft's brief, its
-  submission and the draft agent), the tool order (`TOOL_PROVIDERS`), `PlayModule` (the runtime's
-  root module) and `ContextPortsModule`
+  submission and the draft agent), the tool order (`TOOL_PROVIDERS`), the MCP host tools and
+  their registries (`presenters/mcp/`: `HOST_TOOL_PROVIDERS`, `HostConnection`,
+  `HostToolRegistries`), `PlayModule` (the runtime's root module) and `ContextPortsModule`
 - `libs/campaigns/` (`scope:campaigns`): campaigns and their pin, canon, policy versions,
   sessions, scene and recap, checkpoints, campaign drafts; the scene tools
 - `libs/characters/` (`scope:characters`): characters, creation, sheets, resources, effects,
@@ -253,6 +259,8 @@ ports, commands and queries.
   `references/change-impact.md` and run the specs it lists. The guards that catch the most:
   - `libs/play/src/application/tool-server/tool-providers.spec.ts`: the order of all 57 tools,
     and the 56 without a turn context
+  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 11 host
+    tools, which the MCP server lists before the 57, and how session tools bind to a connection
   - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`: every tool called
     in one GM turn, and every event it appends carrying that turn
   - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`: the `tools/list` snapshot, every tool's schema

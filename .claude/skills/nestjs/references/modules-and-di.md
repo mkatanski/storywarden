@@ -199,15 +199,16 @@ Inject `ModuleRef` to look providers up dynamically:
 ```ts
 const contextId = ContextIdFactory.create();
 this.moduleRef.registerRequestByContextId(sessionRequest, contextId); // what @Inject(REQUEST) receives
-const tools = await this.moduleRef.resolve(SessionTools, contextId);
+const tools = await this.moduleRef.resolve(SessionScopedTools, contextId);
 ```
 
 ## Wiring run-time data (campaign and session scopes)
 
 Much of the code depends on run-time data: the campaign's pinned system module, the session id,
 the current turn. Nest has several ways to wire that. This repo uses option 1 for services,
-handlers and tools (every provider is a singleton, and a tool method takes the call's session as a
-parameter) and option 4 in the MCP server process (`docs/architecture/design.md`, section 5):
+handlers and tools (every provider is a singleton, and a tool method takes the call's session, or
+the MCP client's connection, as a parameter), and option 4 for each app's root module
+(`docs/architecture/design.md`, section 5):
 
 1. **Stateless singletons plus explicit context.** Services stay singletons and receive the
    campaign or session context as method arguments, or a singleton factory builds plain
@@ -222,11 +223,11 @@ parameter) and option 4 in the MCP server process (`docs/architecture/design.md`
    starter creates a context id, registers the session data with
    `registerRequestByContextId`, and resolves the root with `moduleRef.resolve(..., contextId)`.
    Scope bubbles up and lifecycle hooks do not run on those providers.
-4. **One application context per process.** The MCP server process serves exactly one session,
-   so its root module can be a dynamic module built from the process arguments, and every
-   provider stays a singleton. The repo's MCP server does this with
-   `McpServerModule.forSession(args)` (`apps/mcp-server/src/mcp-server.module.ts`), which imports
-   `PlayModule.forRoot` on the session's database file.
+4. **One application context per process.** The root module can be a dynamic module built from
+   the process arguments, and every provider stays a singleton. The repo's MCP server does this
+   with `McpServerModule.forRoot(paths)` (`apps/mcp-server/src/mcp-server.module.ts`), which
+   imports `PlayModule.forRoot` on the database file of its paths; the session its client opened
+   travels as a value in the client's connection (option 1).
 5. **A child application context per session** (`NestFactory.createApplicationContext` of a
    session module, with shared singletons passed in by `useValue`). Heavier; rarely needed.
 
