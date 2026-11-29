@@ -185,21 +185,22 @@ promise does not compile, and one forced through a cast is rolled back and fails
 only the innermost level.
 
 `runInTransaction(db, work, behavior?)` (`libs/core/src/database/database.ts`) does the work for
-both, because node:sqlite has no transaction helper: `BEGIN DEFERRED` (`BEGIN IMMEDIATE` with
-`'immediate'`), then `COMMIT`, or `ROLLBACK` when the work or the commit throws; inside an open
+both, because node:sqlite has no transaction helper: `BEGIN IMMEDIATE` (`BEGIN DEFERRED` with
+`'deferred'`), then `COMMIT`, or `ROLLBACK` when the work or the commit throws; inside an open
 transaction (`isTransaction`) a `SAVEPOINT`, then `RELEASE`, or `ROLLBACK TO` and `RELEASE`. It
 undoes nothing when SQLite already ended the transaction itself. Its `work` is a `SyncWork` too,
 and work that returns any thenable is rolled back and fails, a Drizzle query without `.run()`,
 `.all()` or `.get()` included: awaited later, it would run outside the transaction.
 
-The runner's transactions begin `IMMEDIATE`. The TUI and the MCP server can write the same file,
-and a command reads before it writes. A deferred transaction whose read came before the other
-process committed fails at its first write with `database is locked` at once: SQLite does not wait
-the busy timeout for an outdated snapshot (`SQLITE_BUSY_SNAPSHOT`). An immediate one waits up to
-the busy timeout for the write lock when it begins, then reads what the other process committed;
-`database.concurrency.spec.ts` shows both. A repository's own `runInTransaction` stays deferred,
-and inside a command it is a savepoint of the runner's transaction; the migration runner plans
-deferred and applies immediate.
+Every transaction `runInTransaction` begins is `IMMEDIATE` unless the caller asks for
+`'deferred'`: the runner's, and a repository's own outside a command. The TUI and the MCP server
+can write the same file, and a transaction reads before it writes. A deferred transaction whose
+read came before the other process committed fails at its first write with `database is locked`
+at once: SQLite does not wait the busy timeout for an outdated snapshot (`SQLITE_BUSY_SNAPSHOT`).
+An immediate one waits up to the busy timeout for the write lock when it begins, then reads what
+the other process committed; `database.concurrency.spec.ts` shows both, for the runner and for a
+repository's own transaction. A nested call stays a savepoint. Ask for `'deferred'` only for work
+that merely reads and must not wait for a writer, as the migration runner's plan does.
 
 - A class that runs no SQL (a handler, `CombatChanges`, `CollectionChanges`) injects
   `TransactionRunner` and calls `this.transactions.run(() => ...)`.

@@ -149,21 +149,21 @@ describe('runInTransaction', () => {
     expect(listNotes(db)).toEqual([]);
   });
 
-  it('takes the write lock at the first write by default, and when it begins if immediate', () => {
+  it('takes the write lock when it begins by default, and at the first write if deferred', () => {
     const { db, other } = openTwoConnections();
 
     runInTransaction(db, () => {
-      other.exec('BEGIN IMMEDIATE');
-      other.exec('COMMIT');
+      expect(() => {
+        other.exec('BEGIN IMMEDIATE');
+      }).toThrow('database is locked');
     });
     runInTransaction(
       db,
       () => {
-        expect(() => {
-          other.exec('BEGIN IMMEDIATE');
-        }).toThrow('database is locked');
+        other.exec('BEGIN IMMEDIATE');
+        other.exec('COMMIT');
       },
-      'immediate'
+      'deferred'
     );
   });
 });

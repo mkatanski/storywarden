@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
+import { drizzleDatabaseOn } from '../testing/game-databases';
 import { transactionRunnerOn } from '../testing/transaction-runners';
 import { BUSY_TIMEOUT_MS, createDatabase, runInTransaction, type GameDb } from './database';
 
@@ -131,8 +132,8 @@ describe('createDatabase', () => {
   });
 });
 
-// The TUI and the MCP server can write one file. A command reads, then writes, in one transaction;
-// these show why the transaction runner begins immediate.
+// The TUI and the MCP server can write one file. A command, or a repository on its own, reads and
+// then writes in one transaction; these show why a transaction begins immediate unless asked not to.
 describe('a transaction that reads before it writes, while another connection holds the write lock', () => {
   /** Reads the notes, runs `between`, then adds a note, and returns what it read. */
   function readThenWrite(db: GameDb, between: () => void = () => undefined) {
@@ -143,22 +144,34 @@ describe('a transaction that reads before it writes, while another connection ho
     return read;
   }
 
-  it('waits for the lock in the transaction runner, which begins immediate, and reads what the other committed', async () => {
-    const { db, file } = await createNotesDatabase();
-    const transactions = transactionRunnerOn(db);
-    const lock = await holdWriteLock(file, 100);
+  it.each([
+    [
+      "the transaction runner's",
+      (db: GameDb) => transactionRunnerOn(db).run(() => readThenWrite(db))
+    ],
+    [
+      // As a repository runs its own transaction: on its Drizzle client, with the default behaviour.
+      "a repository's own",
+      (db: GameDb) => runInTransaction(drizzleDatabaseOn(db).db, () => readThenWrite(db))
+    ]
+  ])(
+    'waits for the lock in %s transaction, which begins immediate, and reads what the other committed',
+    async (_name, readThenWriteIn) => {
+      const { db, file } = await createNotesDatabase();
+      const lock = await holdWriteLock(file, 100);
 
-    // The holder commits 100 ms after this signal, while the runner's BEGIN IMMEDIATE waits.
-    lock.signal();
-    const read = transactions.run(() => readThenWrite(db));
-    await lock.released;
+      // The holder commits 100 ms after this signal, while BEGIN IMMEDIATE waits for its lock.
+      lock.signal();
+      const read = readThenWriteIn(db);
+      await lock.released;
 
-    expect(read).toEqual([{ text: 'worker' }]);
-    expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([
-      { text: 'worker' },
-      { text: 'main' }
-    ]);
-  });
+      expect(read).toEqual([{ text: 'worker' }]);
+      expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([
+        { text: 'worker' },
+        { text: 'main' }
+      ]);
+    }
+  );
 
   it('fails at once at its first write when it began deferred and read before the other committed', async () => {
     const { db, file } = await createNotesDatabase();

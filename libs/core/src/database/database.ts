@@ -77,13 +77,20 @@ export function createDatabase(filename: string): GameDb {
  * The work must be synchronous: the transaction commits when the work returns, so writes after an
  * `await` would land outside it. Work that returns a promise does not compile, and work forced
  * through a cast that returns one, or any thenable, such as a Drizzle query without `.run()`,
- * `.all()` or `.get()`, is rolled back and fails. `behavior` decides when a transaction that is
- * not nested takes the write lock; a nested one already runs under its parent's.
+ * `.all()` or `.get()`, is rolled back and fails.
+ *
+ * `behavior` decides when a transaction that is not nested takes the write lock; a nested one
+ * already runs under its parent's. It begins immediate unless the caller asks for deferred. The TUI
+ * and the MCP server can write the same file, and a transaction reads before it writes: a deferred
+ * one whose read came before the other process committed fails at its first write with "database
+ * is locked" at once, because SQLite does not wait the busy timeout for an outdated snapshot, while
+ * an immediate one waits up to the busy timeout for the write lock when it begins. Only work that
+ * merely reads, and must not wait for a writer, asks for deferred: the migration runner's plan.
  */
 export function runInTransaction<T>(
   db: GameDb | DrizzleDb,
   work: SyncWork<T>,
-  behavior: TransactionBehavior = 'deferred'
+  behavior: TransactionBehavior = 'immediate'
 ): T {
   const connection = '$client' in db ? db.$client : db;
   const nested = connection.isTransaction;
