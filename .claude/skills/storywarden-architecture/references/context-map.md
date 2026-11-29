@@ -108,6 +108,9 @@ slash syntax, and the root module of the runtime.
   `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
   context, and `GetOpeningKindQuery`, whether a session opens as new or resumes. For an operation
   another context already has a command or query for, the facade dispatches that one.
+  The campaign studio's `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` are the
+  brief and the submission that any model writes a draft through; `DraftCampaignCommand` composes
+  them with the draft agent.
 - `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
 - `application/live-session/`: `LiveSessions` (dispatches `OpenLiveSessionCommand`, then builds
   the handle with `SessionHandles`), `LiveSessionRuntimes` (the in-memory part of each live
@@ -115,7 +118,9 @@ slash syntax, and the root module of the runtime.
   carry), `SessionStartup` (indexes the pinned rules pack, then repairs and reconciles the
   session's characters). `gm/` is the GM agent: contract and instructions, turn and lifecycle
   inputs, the context packet, the GM session on the `AgentRuntime` port.
-- `application/studio/`: the campaign draft agent.
+- `application/studio/`: the campaign studio. The draft's zod schema and its check and slug
+  (`campaign-draft.ts`), the brief (`campaign-draft-brief.ts`), `NoCampaignDraftError`, and the
+  draft agent on the `AgentRuntime` port (`draft-agent.ts`).
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
   `ToolRegistries` (the registry per `turnContextAvailable`), the launch of the MCP server
   process and its arguments, and `McpServerEntry`, the built server the app resolved.

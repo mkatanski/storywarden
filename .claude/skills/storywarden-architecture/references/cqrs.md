@@ -20,6 +20,7 @@ skill's `references/cqrs.md` has the `@nestjs/cqrs` API.
 - Event-sourced combat
 - The model of each context
 - Play's flows and the GM turn
+- Generated content: a brief and a submission
 - Public API and module wiring
 - Specs
 
@@ -116,7 +117,8 @@ export class ResolveCheckCommand extends Command<CheckResolutionResult> {
 - A query may be generic when its answer's type follows from a field:
   `GetCheckProfileQuery<K extends CheckProfileKind>` extends `Query<CheckProfileOf<K>>`.
 - Commands carry the session and data, never callbacks: `DraftCampaignHandler` runs the draft agent
-  and hands the finished draft to `WriteCampaignDraftCommand`.
+  and hands its reply to `SubmitCampaignDraftCommand`, which hands the checked draft to
+  `WriteCampaignDraftCommand`.
 
 ## Command handlers: read, one synchronous segment, publish
 
@@ -323,6 +325,38 @@ progress, in a `WeakMap` keyed by the `SessionContext` value that `OpenLiveSessi
 returns. Every command of the live session carries that value, and its `turn` reads the runtime.
 The key is the value's identity: a copy (`{ ...session }`) fails with
 `No live session is open for session <id>`.
+
+The campaign studio's brief and submission, `GetCampaignDraftBriefQuery` and
+`SubmitCampaignDraftCommand`, are play's too; `DraftCampaignCommand` composes them with the draft
+agent (next section).
+
+## Generated content: a brief and a submission
+
+Content a model writes for the engine is asked for with a query and taken back with a command, so
+the studio's own agent and an MCP client's model go through the same checks and writes. Campaign
+drafts are the worked example (`libs/play/src/application/studio/`, design doc 7.8); new generated
+content, such as character suggestions, follows the same shape:
+
+1. **One zod schema** is the contract (`campaignDraftSchema`). Checks JSON Schema cannot express
+   (a blank title) are refinements on it: `z.toJSONSchema` leaves them out, `safeParse` applies them.
+2. **A brief query** (`GetCampaignDraftBriefQuery`) returns the instructions and the content's JSON
+   Schema (`z.toJSONSchema(schema, { target: 'draft-07' })`), and calls no model.
+3. **A submit command** (`SubmitCampaignDraftCommand`) takes the content as `unknown`, checks it
+   with the schema, derives what the engine needs (the slug), writes and appends the audit entry.
+   Every bad submission fails with one error whose message the owner reads
+   (`NoCampaignDraftError`), the zod error as its `cause`, and writes nothing.
+4. **The internal command composes them** (`DraftCampaignHandler`): the brief, then
+   `AgentRuntime.generate({ input: brief.instructions, output: schema })`, then the submit command.
+   It maps a `SyntaxError` (the reply is not JSON) or `z.ZodError` (not the content) from
+   `generate` to the same error, and lets every other error through.
+5. **Clients dispatch the query and the command**; none checks the content itself. An MCP tool for
+   the submission should not declare the content's own schema as its input, or the registry's input
+   parse answers a bad submission before the command's one error does.
+
+Specs: the schema and the derivation as a plain spec (`campaign-draft.spec.ts`), the brief
+(`campaign-draft-brief.spec.ts`), the agent on the scripted runtime with a reply that is not JSON
+(`generate: (): unknown => JSON.parse('...')`), and each handler on real buses, checking that a
+refused submission writes, logs and calls nothing.
 
 ## Public API and module wiring
 

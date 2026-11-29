@@ -46,7 +46,7 @@ The port never passes conversation history. A stateful adapter may keep its own 
 
 ## 6. Structured output
 
-`generate` gets the zod schema in `request.output`. Convert it to the provider's schema format (the Codex adapter uses `z.toJSONSchema` without the `$schema` key, `toCodexOutputSchema`), send it with the request, then parse the reply and validate it with `request.output.parse`. A reply that is not valid JSON or does not match the schema must reject: the studio then promotes nothing. Prepend `request.instructions`, when given, in whatever way the provider expects.
+`generate` gets the zod schema in `request.output`. Convert it to the provider's schema format (the Codex adapter uses `z.toJSONSchema` without the `$schema` key, `toCodexOutputSchema`), send it with the request, then parse the reply and validate it with `request.output.parse`. A reply that is not valid JSON or does not match the schema must reject, with the `SyntaxError` of `JSON.parse` or the `z.ZodError` of the schema: the campaign studio reads exactly those two as "no draft" and promotes nothing, and passes any other error to the owner as the runtime's own failure (`libs/play/src/application/studio/draft-agent.ts`). Prepend `request.instructions`, when given, in whatever way the provider expects.
 
 ## 7. Testing
 
