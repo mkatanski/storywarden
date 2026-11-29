@@ -28,7 +28,10 @@ function configuredRuntime({ ai }: AppConfig, requireProvider: boolean): AgentRu
   return new UnconfiguredAgentRuntime();
 }
 
-/** The `AgentRuntime` of the application context: the configured provider's adapter. */
+/**
+ * The `AgentRuntime` of the application context: the configured provider's adapter, or, when the
+ * environment names none and none is required, `UnconfiguredAgentRuntime`.
+ */
 @Module({})
 export class AiModule {
   static forRoot({ agentRuntime, requireProvider = false }: AiModuleOptions = {}): DynamicModule {
