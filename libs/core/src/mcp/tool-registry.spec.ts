@@ -1,8 +1,13 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
-import type { SessionContext } from '@storywarden/shared/domain';
+import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
-import { createToolRegistry, createToolRegistryOf } from './tool-registry';
+import {
+  createToolRegistry,
+  createToolRegistryOf,
+  type RegisteredTool,
+  type ToolRegistry
+} from './tool-registry';
 import { nonEmptyStringInputSchema } from './common.dto';
 import { Tool, ToolKind, toolDecorator } from './tool.decorator';
 
@@ -263,6 +268,20 @@ describe('createToolRegistry', () => {
     expect(() => createToolRegistryOf(CLIENT_TOOLS, [new FirstTools()], withTurn)).toThrow(
       'Not a tool provider, it has no @ClientTool methods: FirstTools'
     );
+  });
+
+  it('refuses, at type level, to widen a registry to a broader context than its tools take', () => {
+    const registry = createToolRegistry([new SessionIdTools()], withTurn);
+    // The `@ts-expect-error` lines below fail `npm run check` if a registry of session tools, or one
+    // of its tools, can be read as one of campaign tools, whose callers could then hand a session
+    // tool a context with no session.
+    // @ts-expect-error -- a campaign context is no session context
+    const widened: ToolRegistry<CampaignContext> = registry;
+    // @ts-expect-error -- a campaign context is no session context
+    const widenedTool: RegisteredTool<CampaignContext> = defined(registry.tools[0]);
+
+    expect(widened).toBe(registry);
+    expect(widenedTool).toBe(registry.tools[0]);
   });
 
   describe('bind', () => {

@@ -9,10 +9,11 @@ import {
 
 /**
  * A tool ready to call, bound to its tool-class instance; each call names its context, the session
- * for the contexts' tools (`C`).
+ * for the contexts' tools (`C`). Its `invoke` is a function-typed property, as `BoundTool`'s is, so
+ * a tool cannot be read as one of a broader context than it takes.
  */
 export type RegisteredTool<C = SessionContext> = ToolContract & {
-  invoke(rawInput: unknown, context: C): Promise<Record<string, unknown>>;
+  readonly invoke: (rawInput: unknown, context: C) => Promise<Record<string, unknown>>;
 };
 
 /** A tool bound to the context of its calls as well, which every call passes on. */
@@ -29,15 +30,19 @@ export type SessionToolRegistry = {
   execute(name: string, input: unknown): Promise<Record<string, unknown>>;
 };
 
-/** The tools of one kind (`ToolKind<C>`), whose tools take `C` as the context of each call. */
+/**
+ * The tools of one kind (`ToolKind<C>`), whose tools take `C` as the context of each call. Every
+ * member that takes `C` is a function-typed property, so a registry cannot be read as one of a
+ * broader context than its tools take.
+ */
 export type ToolRegistry<C = SessionContext> = {
   readonly tools: readonly RegisteredTool<C>[];
-  execute(name: string, input: unknown, context: C): Promise<Record<string, unknown>>;
+  readonly execute: (name: string, input: unknown, context: C) => Promise<Record<string, unknown>>;
   /**
    * The tools bound to `context`, which every call passes on. A session's `turn` is read where a
    * tool reads it, so a session whose turn is a getter hands each call the turn in progress then.
    */
-  bind(context: C): SessionToolRegistry;
+  readonly bind: (context: C) => SessionToolRegistry;
 };
 
 /** An instance of a tool class: a class whose tool methods carry its kind's decorator. */
