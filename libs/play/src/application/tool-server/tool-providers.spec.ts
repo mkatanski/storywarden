@@ -3,6 +3,7 @@ import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { closeSessionFixtures, createSessionFixture } from '../../testing/session-runtime-fixture';
 import { toolFixtures } from '../../testing/tool-fixtures';
+import { HOST_TOOL_PROVIDERS } from '../../presenters/mcp/host-tool-providers';
 import { TOOL_PROVIDERS } from './tool-providers';
 import { ToolRegistries } from './tool-registries';
 
@@ -117,6 +118,12 @@ describe('tool table contract', () => {
     expect(TOOL_PROVIDERS.map((provider) => app.get<object>(provider))).toEqual(
       TOOL_PROVIDERS.map((provider) => expect.any(provider))
     );
+  });
+
+  it("holds none of play's own tool classes, which the external GM's wrapper must never run", () => {
+    const playTools = new Set<object>(HOST_TOOL_PROVIDERS);
+
+    expect(TOOL_PROVIDERS.filter((provider) => playTools.has(provider))).toEqual([]);
   });
 
   it('leaves out only record_narrative_influence without a turn context', () => {

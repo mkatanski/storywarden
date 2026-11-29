@@ -1,5 +1,5 @@
 import { Module, type DynamicModule } from '@nestjs/common';
-import { CqrsModule } from '@nestjs/cqrs';
+import { CqrsModule, QueryBus } from '@nestjs/cqrs';
 import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import type { ToolProvider } from '@storywarden/core/mcp';
 import {
@@ -28,6 +28,7 @@ import { FailGmTurnHandler } from './application/commands/fail-gm-turn.handler';
 import { FailSessionOpeningHandler } from './application/commands/fail-session-opening.handler';
 import { FailSessionWrapUpHandler } from './application/commands/fail-session-wrap-up.handler';
 import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
+import { OpenExternalGmSessionHandler } from './application/commands/open-external-gm-session.handler';
 import { OpenImplicitTurnHandler } from './application/commands/open-implicit-turn.handler';
 import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
@@ -53,6 +54,8 @@ import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
+import { HOST_TOOL_PROVIDERS } from './presenters/mcp/host-tool-providers';
+import { HostToolRegistries } from './presenters/mcp/host-tool-registries';
 
 export type PlayModuleOptions = {
   /** The environment the configuration is read from. */
@@ -93,10 +96,11 @@ export type PlayModuleOptions = {
  * providers: the facade, the live sessions and their runtimes, the handlers of play's commands and
  * queries (the live session's opening, turn, wrap-up and campaign draft, the turn explanation and
  * the GM's context, and the turn, opening and wrap-up operations an external GM drives), the
- * session startup and the tool registries. The apps' root modules import it (the TUI's `TuiModule`,
- * the MCP server's `McpServerModule`), and play's `testing/` creates an application context of it
- * for specs (`createPlayApplication`). It exports what the MCP server needs to serve the tools of
- * one session: the game system registry, the tool registries and the session startup.
+ * session startup, the tool registries, and the MCP server's host mode: play's own tools and the
+ * registries that bind them and the session tools to a client connection. The apps' root modules
+ * import it (the TUI's `TuiModule`, the MCP server's `McpServerModule`), and play's `testing/`
+ * creates an application context of it for specs (`createPlayApplication`). It exports what the
+ * MCP server serves its clients with: the host tool registries.
  */
 @Module({})
 export class PlayModule {
@@ -176,9 +180,37 @@ export class PlayModule {
         RecordSessionWrapUpHandler,
         FailSessionWrapUpHandler,
         ExternalGmToolRegistries,
-        GetCampaignDraftBriefHandler
+        GetCampaignDraftBriefHandler,
+        OpenExternalGmSessionHandler,
+        ...HOST_TOOL_PROVIDERS,
+        {
+          provide: HostToolRegistries,
+          // Play's own tool classes, in `HOST_TOOL_PROVIDERS` order, come after the services the
+          // registries bind them with.
+          useFactory: (
+            toolRegistries: ToolRegistries,
+            externalGmTools: ExternalGmToolRegistries,
+            characterHandles: CharacterHandles,
+            queryBus: QueryBus,
+            ...hostTools: ToolProvider[]
+          ) =>
+            new HostToolRegistries(
+              hostTools,
+              toolRegistries,
+              externalGmTools,
+              characterHandles,
+              queryBus
+            ),
+          inject: [
+            ToolRegistries,
+            ExternalGmToolRegistries,
+            CharacterHandles,
+            QueryBus,
+            ...HOST_TOOL_PROVIDERS
+          ]
+        }
       ],
-      exports: [gameSystems, ToolRegistries, SessionStartup]
+      exports: [HostToolRegistries]
     };
   }
 }

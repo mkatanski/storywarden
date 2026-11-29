@@ -49,9 +49,7 @@ export type {
   PlayMode,
   PolicyDiffEntry
 } from '@storywarden/campaigns';
-// The root module the apps import, and what the MCP server app serves one session's tools with:
-// the providers the module exports and the session value.
+// The root module the apps import, and what the MCP server app serves its clients with: the
+// provider the module exports.
 export { PlayModule } from './play.module';
-export { SessionStartup } from './application/live-session/session-startup';
-export { ToolRegistries } from './application/tool-server/tool-registries';
-export { campaignContextOf, sessionContextOf } from './application/play-contexts';
+export { HostToolRegistries } from './presenters/mcp/host-tool-registries';
