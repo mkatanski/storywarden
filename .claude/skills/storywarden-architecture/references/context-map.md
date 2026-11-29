@@ -154,14 +154,14 @@ slash syntax, and the root module of the runtime.
   tools of a session an external GM drives: each call is one turn change, in the turn in progress
   or, for a tool that writes, an implicit turn opened for it).
 - `presenters/mcp/`: the MCP host tools for an MCP client (design doc 6.5).
-  `HOST_TOOL_PROVIDERS` (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`, in
-  registration order), whose `@HostTool` methods (`host-tool.decorator.ts`, the tool kind
+  `HOST_TOOL_PROVIDERS` (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`,
+  `HostOwnerTools`, in registration order), whose `@HostTool` methods (`host-tool.decorator.ts`, the tool kind
   `HOST_TOOLS`) take a `HostConnection` (what one client connection plays: a campaign with its
   character handle, its open session with that session's external GM tools, and every campaign it
   played before, so a session it comes back to resumes) instead of a session; `HostToolRegistries.connect()`, which makes a connection and returns
   its tools, the host tools then every session tool, a session tool failing with an error that
-  names `open_session` while none is open; `dto/host.dto.ts`. They are not in `TOOL_PROVIDERS`, so
-  the external GM's wrapper never runs one.
+  names `open_session` while none is open; `dto/host.dto.ts` and `dto/owner.dto.ts`. They are not
+  in `TOOL_PROVIDERS`, so the external GM's wrapper never runs one.
 - `application/ports/`: `PromptBundles`, with its file-system adapter in `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
   session's `turn` is a getter read at each access.
