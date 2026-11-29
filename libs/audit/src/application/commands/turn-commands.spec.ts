@@ -38,6 +38,15 @@ describe('the turn commands', () => {
     );
   });
 
+  it('start no turn in a session that ended', async () => {
+    const { commandBus, session, db } = await openAudit();
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(session.sessionId);
+
+    await expect(commandBus.execute(new StartTurnCommand(session, 1))).rejects.toThrow(
+      `Cannot start turn for session ${session.sessionId}: the session has ended`
+    );
+  });
+
   it('record the GM response, then complete the turn with both events', async () => {
     const fixture = await openAudit();
     const { commandBus, session, turns } = fixture;
