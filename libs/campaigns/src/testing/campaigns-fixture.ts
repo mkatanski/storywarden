@@ -61,19 +61,32 @@ const openModules: TestingModule[] = [];
 const openDatabases: GameDb[] = [];
 const tempDirs: string[] = [];
 
+/** What a spec may hand to `openCampaigns` in place of the fixture's own. */
+export type CampaignsFixtureOptions = {
+  /** The event log the handlers append to; the database's when left out. */
+  eventLog?: EventLogRepository;
+  /**
+   * A connection the handlers write to, such as a traced one, in place of a database file in the
+   * data directory; the fixture migrates it if needed and closes it with the others.
+   */
+  connection?: GameDb;
+};
+
 /**
  * The campaigns handlers and the scene tools on the buses of `CqrsModule`, over the Drizzle
- * repositories on a migrated database in a data directory of its own, with the campaign's party
- * read through characters' `CharacterScope`. The event log is the database's, unless the spec hands
- * in one. The module is initialized, so the buses know the handlers; `closeCampaigns` closes it.
+ * repositories on a migrated database in a data directory of its own, or on the connection the
+ * spec hands in, with the campaign's party read through characters' `CharacterScope`. The event log
+ * is the database's, unless the spec hands in one. The module is initialized, so the buses know the
+ * handlers; `closeCampaigns` closes it.
  */
 export async function openCampaigns(
-  options: { eventLog?: EventLogRepository } = {}
+  options: CampaignsFixtureOptions = {}
 ): Promise<CampaignsFixture> {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'campaigns-fixture-'));
   tempDirs.push(dataDir);
+  // The policy files live next to this file, whether or not the database is in it.
   const dataFile = path.join(dataDir, 'codex-dm.sqlite');
-  const db = createDatabase(dataFile);
+  const db = options.connection ?? createDatabase(dataFile);
   openDatabases.push(db);
   runMigrations(db);
 

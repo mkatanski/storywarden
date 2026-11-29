@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { PolicyActivatedEvent } from '../../domain/events/policy-activated.event';
@@ -182,6 +182,56 @@ describe('the policy commands and queries', () => {
     expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
     await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);
     expect(eventLog.listOwnerAudit('session-1')).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('roll a draft back, and publish nothing, when its policy file cannot be written', async () => {
+    const { commandBus, policyVersions, policyFiles, eventLog, published, session, campaignId } =
+      await openPolicyCampaign();
+    vi.spyOn(policyFiles, 'write').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+
+    await expect(
+      commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'))
+    ).rejects.toThrow('disk full');
+    expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
+    expect(eventLog.listOwnerAudit('session-1')).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('write no draft, and no policy file, when its policy_change entry cannot be recorded', async () => {
+    const { commandBus, policyVersions, eventLog, published, session, campaignId, campaignDir } =
+      await openPolicyCampaign();
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      throw new Error('event log unavailable');
+    });
+
+    await expect(
+      commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'))
+    ).rejects.toThrow('event log unavailable');
+    expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
+    await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);
+    expect(published).toEqual([]);
+  });
+
+  it('roll an activation back, and publish nothing, when its policy_change entry cannot be recorded', async () => {
+    const { commandBus, campaigns, policyVersions, eventLog, published, session, campaignId } =
+      await openPolicyCampaign();
+    await commandBus.execute(new DraftPolicyVersionCommand(session, 'engine.locale', 'pl'));
+    published.length = 0;
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      throw new Error('event log unavailable');
+    });
+
+    await expect(commandBus.execute(new ActivatePolicyVersionCommand(session, 2))).rejects.toThrow(
+      'event log unavailable'
+    );
+    expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 1, locale: 'en' });
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'active' }),
+      expect.objectContaining({ version: 2, status: 'draft' })
+    ]);
     expect(published).toEqual([]);
   });
 
