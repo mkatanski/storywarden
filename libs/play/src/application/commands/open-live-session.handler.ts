@@ -113,9 +113,7 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
    * session always has the turn in progress, so every tool is listed.
    */
   private openGm(session: SessionContext): GmSession {
-    const { tools } = this.toolRegistries
-      .create({ turnContextAvailable: true })
-      .forSession(session);
+    const { tools } = this.toolRegistries.create({ turnContextAvailable: true }).bind(session);
 
     return createGmSession(this.agentRuntime, { tools });
   }

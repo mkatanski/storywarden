@@ -41,7 +41,7 @@ async function setupSeeded() {
     published,
     registry: createToolRegistry([moduleRef.get(OwnedItemTools)], {
       turnContextAvailable: true
-    }).forSession(seed.session)
+    }).bind(seed.session)
   };
 }
 
@@ -69,7 +69,7 @@ async function setupFake() {
     stubs,
     registry: createToolRegistry([moduleRef.get(OwnedItemTools)], {
       turnContextAvailable: true
-    }).forSession(fakeSession)
+    }).bind(fakeSession)
   };
 }
 

@@ -15,7 +15,7 @@ async function openEncounter() {
   const combat = await openCombat();
   const registry = createToolRegistry([combat.moduleRef.get(CombatTools)], {
     turnContextAvailable: true
-  }).forSession(combat.session);
+  }).bind(combat.session);
 
   await registry.execute('start_combat', {
     encounterId: 'enc_1',

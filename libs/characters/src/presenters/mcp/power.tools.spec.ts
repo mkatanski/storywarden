@@ -32,7 +32,7 @@ async function setupSeeded(options: { grantedPowerRefs?: PackScopedRef[] } = {})
     published,
     registry: createToolRegistry([moduleRef.get(PowerTools)], {
       turnContextAvailable: true
-    }).forSession(seed.session)
+    }).bind(seed.session)
   };
 }
 
@@ -60,7 +60,7 @@ async function setupFake() {
     stubs,
     registry: createToolRegistry([moduleRef.get(PowerTools)], {
       turnContextAvailable: true
-    }).forSession(fakeSession)
+    }).bind(fakeSession)
   };
 }
 

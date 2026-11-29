@@ -45,7 +45,7 @@ async function setup() {
     eventLog,
     registry: createToolRegistry([fixture.moduleRef.get(SceneTools)], {
       turnContextAvailable: true
-    }).forSession(session)
+    }).bind(session)
   };
 }
 

@@ -64,7 +64,7 @@ async function setup() {
   const query = vi.spyOn(moduleRef.get(QueryBus), 'execute').mockResolvedValue(emptySnapshot);
   const registry = createToolRegistry([moduleRef.get(CombatTools)], {
     turnContextAvailable: true
-  }).forSession(session);
+  }).bind(session);
 
   return { execute, query, registry };
 }

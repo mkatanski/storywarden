@@ -21,6 +21,6 @@ export type {
   ToolProvider,
   ToolRegistry
 } from './tool-registry';
-export { createToolRegistry } from './tool-registry';
-export { Tool } from './tool.decorator';
-export type { ToolRegistryOptions } from './tool.decorator';
+export { createToolRegistry, createToolRegistryOf } from './tool-registry';
+export { SESSION_TOOLS, Tool, ToolKind, toolDecorator } from './tool.decorator';
+export type { ToolMethod, ToolOptions, ToolRegistryOptions } from './tool.decorator';

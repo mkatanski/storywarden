@@ -48,7 +48,7 @@ async function setup() {
     remove,
     registry: createToolRegistry([moduleRef.get(EncounterEntityTools)], {
       turnContextAvailable: true
-    }).forSession(seed.session)
+    }).bind(seed.session)
   };
 }
 

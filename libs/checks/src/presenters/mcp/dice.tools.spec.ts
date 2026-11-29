@@ -13,9 +13,7 @@ const session: SessionContext = {
 
 function setup() {
   return {
-    registry: createToolRegistry([new DiceTools()], { turnContextAvailable: true }).forSession(
-      session
-    )
+    registry: createToolRegistry([new DiceTools()], { turnContextAvailable: true }).bind(session)
   };
 }
 
