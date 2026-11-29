@@ -149,7 +149,9 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
   `AgentRuntime` with no model. Its sessions replay queued runs (`queueRuns`: expected input
   fragments, tool calls, a reply, or a function of the run that can `callTool`) or `respond`;
   `generate` replays `queueOutputs`. It records everything and fails loudly on an unscripted run.
-  Every use-case spec drives the GM with it.
+  Every use-case spec drives the GM with it, except one turn in
+  `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` that runs on the Codex
+  adapter with a stand-in client, to show that an empty reply fails the turn.
 - `drizzleDatabaseOn(db)`, `transactionRunnerOn(db)` and `PassThroughTransactionRunner`: what
   `DatabaseModule` provides, on a connection the spec opened, or a runner for writes that go to
   fakes.

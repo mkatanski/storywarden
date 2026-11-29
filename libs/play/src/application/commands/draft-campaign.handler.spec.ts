@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expectTypeOf, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -20,6 +21,15 @@ async function openLiveSession(output: unknown) {
   context.scripted.queueOutputs(output);
 
   return context;
+}
+
+/** Every path under the campaign's folder, where the studio writes its drafts. */
+async function listCampaignFiles(dataDir: string) {
+  const entries = await fs.readdir(path.join(dataDir, 'campaigns', 'default-campaign'), {
+    recursive: true
+  });
+
+  return entries.sort();
 }
 
 describe('DraftCampaignHandler', () => {
@@ -66,13 +76,19 @@ describe('DraftCampaignHandler', () => {
     ]);
   });
 
-  it('writes and logs nothing when the draft agent returns no draft', async () => {
-    const { storage, commandBus, session } = await openLiveSession({ title: ' ', synopsis: ' ' });
+  it.each<{ reply: string; output: unknown }>([
+    // `generate` rejects this reply, because it fails the draft schema.
+    { reply: 'a reply without a synopsis', output: { title: 'The Bell of Tides' } },
+    { reply: 'a blank title and synopsis', output: { title: ' ', synopsis: ' ' } }
+  ])('promotes, writes and logs nothing when the model returns $reply', async ({ output }) => {
+    const { dataDir, storage, commandBus, session } = await openLiveSession(output);
+    const campaignFilesBefore = await listCampaignFiles(dataDir);
 
     await expect(
       commandBus.execute(new DraftCampaignCommand(session, 'mysterious ruins'))
     ).rejects.toThrow('Campaign studio did not return a draft');
     expect(storage.campaign.canon.listByCampaign('default-campaign')).toEqual([]);
+    await expect(listCampaignFiles(dataDir)).resolves.toEqual(campaignFilesBefore);
     expect(
       storage.eventLog
         .listRecent(session.sessionId, 10)

@@ -12,7 +12,7 @@ Create `libs/core/src/ai/adapters/<provider>/` with a class that extends the abs
 - `openSession(spec)`: returns an `AgentSession` whose `run(input)` sends one input, lets the model call tools until it is done, and returns its final text as is, even when it is empty. The GM decides what an empty reply means.
 - `generate(request)`: one structured generation without tools; see section 6.
 
-`spec.instructions` are the stable session instructions (system or developer prompt). `spec.workDir` is a private directory the adapter may write to. Provider-specific text goes into the adapter, never into the agents: the Codex adapter adds its own preamble (`preamble.ts`), because only a coding agent with a workspace and a shell needs to hear it.
+`spec.instructions` are the stable session instructions (system or developer prompt). `spec.workDir` is the session's directory, and the adapter shares it: the GM session writes the turn context file at its root, and the MCP server process reads it (section 4). Keep the adapter's own files in a subdirectory of its own, as the Codex adapter does with `codex/`, write nothing elsewhere in `workDir`, and give the model no write access outside that subdirectory. A model that could write to `workDir` itself could edit the turn context file and move tool events to another turn. Provider-specific text goes into the adapter, never into the agents: the Codex adapter adds its own preamble (`preamble.ts`), because only a coding agent with a workspace and a shell needs to hear it.
 
 ## 2. Own the config schema and the env reader
 
@@ -50,7 +50,7 @@ The port never passes conversation history. A stateful adapter may keep its own 
 
 ## 7. Testing
 
-- Unit-test the adapter with a fake provider client, as `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, the empty reply passed through, and `generate` with a valid and an invalid reply.
+- Unit-test the adapter with a fake provider client, as `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, that it writes nothing in `workDir` outside its own subdirectory, the empty reply passed through, and `generate` with a valid and an invalid reply.
 - Test the config reader like `libs/core/src/config/env.spec.ts`.
 - Use-case tests do not need the adapter: they run on `libs/core/src/testing/scripted-agent-runtime.ts`, which they pass as `agentRuntime`; `AiModule` then provides it instead of the configured adapter.
 - If the adapter uses `mcpStdio`, an end-to-end test like `apps/mcp-server-e2e/src/golden-session.spec.ts` can drive it through the real MCP process with a scripted client.

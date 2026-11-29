@@ -97,6 +97,16 @@ describe('CodexRuntime sessions', () => {
     );
   });
 
+  it('writes nothing in the work directory outside its own codex/ subdirectory', async () => {
+    const workDir = await createTempDir();
+    const { createClient } = fakeClient(['ok']);
+    const session = new CodexRuntime(config, createClient).openSession(sessionSpec(workDir));
+
+    await session.run('Hello.');
+
+    await expect(fs.readdir(workDir)).resolves.toEqual(['codex']);
+  });
+
   it('returns the final response as is, including an empty one', async () => {
     const workDir = await createTempDir();
     const { createClient } = fakeClient(['  The bridge holds.\n', '']);

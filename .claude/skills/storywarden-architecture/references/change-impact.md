@@ -143,7 +143,9 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 ## The AI runtime port, its config or an adapter
 
 - `libs/core/src/ai/**/*.spec.ts`
-- `libs/play/src/application/live-session/gm/*.spec.ts`
+- `libs/play/src/application/live-session/gm/*.spec.ts`, and
+  `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
+  fails the turn)
 - `libs/play/src/application/studio/draft-agent.spec.ts`
 - `apps/mcp-server-e2e/src/*.spec.ts`
 - `docs/architecture/ai-adapters.md`

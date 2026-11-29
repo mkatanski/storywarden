@@ -23,8 +23,8 @@ export type CreateCodexClient = (
   };
 };
 
-// Codex runs with no approvals, a read-only sandbox and no network: it reaches the game only
-// through the tools.
+// Codex runs with no approvals, a read-only sandbox and no network, so the session's tools are the
+// only thing it can reach.
 const SANDBOXED_THREAD = {
   networkAccessEnabled: false,
   sandboxMode: 'read-only',
