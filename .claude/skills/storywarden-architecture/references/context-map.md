@@ -60,35 +60,35 @@ shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
 ## Apps
 
 **`apps/tui/`** (`scope:tui`, `npm run dev`): the ink terminal app, a thin client of play.
-`src/main.tsx` resolves `AppPaths` (the `systems/` folder, with `bundledSystemsRoot`, and the
-built MCP server) from its own location, three folders below the workspace root in `src/` and in
-its bundle alike, reads the user's machine (`process.platform`, `os.homedir()`), and creates the
+`src/main.tsx` resolves `AppPaths` (the `systems/` folder, with `bundledSystemsRoot`, and the built
+MCP server) from its own location, three folders below the workspace root in `src/` and in its
+bundle alike, reads the user's machine (`process.platform`, `os.homedir()`), and creates the
 application context of `TuiModule` (`src/tui.module.ts`, which imports `PlayModule.forRoot` with
-`process.env`, the machine and those paths; no use case computes a path from its own file). It takes the facade from the context (`StorywardenService.open()`), renders the app,
-and closes the context when the TUI exits, on the forced exit (a second Ctrl+C while the GM
-thinks) and on SIGTERM, SIGHUP or SIGINT. Folders: `commands/` (parser and command catalog),
-`controller/` (`createTuiController(storywarden)`: state machine, routing, dialog),
-`presenters/` (all player-facing text), components and hooks. React files keep React names,
-not Nest suffixes.
+`process.env`, the machine and those paths; no use case computes a path from its own file). It takes
+the facade from the context (`StorywardenService.open()`), renders the app, and closes the context
+when the TUI exits, on the forced exit (a second Ctrl+C while the GM thinks) and on SIGTERM, SIGHUP
+or SIGINT. Folders: `commands/` (parser and command catalog), `controller/`
+(`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all
+player-facing text), components and hooks. React files keep React names, not Nest suffixes.
 
-**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process
-per session. `src/main.ts` parses the arguments (`parseMcpServerArgs` from play), where
-`--data-file` and `--systems-root` default to what core's resolver finds (the database in the
-user's data directory, the modules next to the bundle), starts the server and closes its context when Codex closes stdin and on SIGTERM, SIGHUP and SIGINT.
-`server.ts` creates the context of `McpServerModule.forSession(args)` (`mcp-server.module.ts`,
-which imports `PlayModule` on the session's database file) with `StderrLogger`, because stdout
-carries the protocol. Providers: `McpServerArgs`; `SessionTools`, which checks the campaign, its
-pin and the session through the campaigns queries, runs the startup step and builds the
-session's registry with the turn read from the turn context file at each call; `StdioServer`,
-the thin wrapper over the MCP SDK that registers the registry's tools in order. Its
-`src/testing/` has `openToolRegistry` and `openMcpProcessRegistry`, the registry without stdio.
+**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process per
+session. `src/main.ts` parses the arguments (`parseMcpServerArgs` from play), where a left-out
+`--data-file` or `--systems-root` defaults to what core's resolver finds (the database in the user's
+data directory, the modules of the install), starts the server and closes its context when Codex
+closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
+`McpServerModule.forSession(args)` (`mcp-server.module.ts`, which imports `PlayModule` on the
+session's database file) with `StderrLogger`, because stdout carries the protocol. Providers:
+`McpServerArgs`; `SessionTools`, which checks the campaign, its pin and the session through the
+campaigns queries, runs the startup step and builds the session's registry with the turn read from
+the turn context file at each call; `StdioServer`, the thin wrapper over the MCP SDK that registers
+the registry's tools in order. Its `src/testing/` has `openToolRegistry` and
+`openMcpProcessRegistry`, the registry without stdio.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
 (`GameSystemsModule.forRoot` on the systems root it resolves from its own location with
-`bundledSystemsRoot`, plus
-`CqrsModule.forRoot()` because it runs without play), dispatches `CheckModulesQuery`, prints the
-report and closes the context. No database, no environment.
+`bundledSystemsRoot`, plus `CqrsModule.forRoot()` because it runs without play), dispatches
+`CheckModulesQuery`, prints the report and closes the context. No database, no environment.
 
 **`apps/mcp-server-e2e/`** (`type:e2e`, target `e2e`): specs that drive the built server bundle:
 `golden-session.spec.ts`, `mcp-stdio.spec.ts` with the `tools/list` snapshot in

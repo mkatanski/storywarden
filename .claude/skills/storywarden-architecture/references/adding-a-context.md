@@ -79,8 +79,8 @@ references, inferred targets) are in the `nx` skill.
 3. `main.ts` resolves the paths the app needs from its own location (never `process.cwd()`):
    the system modules with `bundledSystemsRoot(import.meta.url)` and the data directory with
    `resolveDataDir` or `resolveDatabaseFile` from `@storywarden/core/config` (or play's
-   `machine` option), so every app opens the same database. It creates the context, and closes it on exit and on the signals it should honour
-   (`enableShutdownHooks`).
+   `machine` option), so every app opens the same database. It creates the context, and closes
+   it on exit and on the signals it should honour (`enableShutdownHooks`).
 4. A constraint for `scope:<app>` in `eslint.config.mjs` that lists only what the app needs (the
    TUI imports play and shared, module-check game-systems and the kernels, the MCP server any
    feature library; no app imports another app), then `npm install` and `npx nx sync`.

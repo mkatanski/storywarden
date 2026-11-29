@@ -575,8 +575,8 @@ Root modules:
   `GameSystemsModule` (so the registry stays the instance the context ports use), `ToolRegistries`,
   `SessionStartup` and `TurnContextFiles`.
 - **Each app** has one root module next to its `main.ts`: `TuiModule.forRoot(env, paths, machine)`
-  imports `PlayModule.forRoot`; `McpServerModule.forSession(args)` imports `PlayModule.forRoot` on the
-  session's database file (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
+  imports `PlayModule.forRoot`; `McpServerModule.forSession(args)` imports `PlayModule.forRoot` on
+  the session's database file (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
   `GameSystemsModule.forRoot` and, because it does not import `PlayModule`, `CqrsModule.forRoot()`
   for the queries it dispatches.
 - **`GameSystemsModule` imports no context module**, only what core provides globally, so
@@ -1012,12 +1012,12 @@ The process serves exactly one session. Codex launches it for each live session 
 the campaign, its pin, the session and, during a turn, the turn context file.
 
 - **`main.ts`** parses the arguments with play's `parseMcpServerArgs` and calls `startMcpServer`
-  (`server.ts`). `--data-file` and `--systems-root` are optional: without them the server opens
-  `resolveDatabaseFile(process.env, machine)` and the modules next to its bundle
-  (`bundledSystemsRoot(import.meta.url)`), as every app finds them. Once the server serves, it calls
-  `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and closes the context when Codex closes
-  stdin. Nest shares one shutdown between a signal and an explicit `close()`, then raises the
-  signal again.
+  (`server.ts`). `--data-file` and `--systems-root` are optional: for a path its arguments leave
+  out, and only then, the server resolves `resolveDatabaseFile(process.env, machine)` or the modules
+  of its install (`bundledSystemsRoot(import.meta.url)`, section 10), as every app finds them. Once
+  the server serves, it calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and closes the
+  context when Codex closes stdin. Nest shares one shutdown between a signal and an explicit
+  `close()`, then raises the signal again.
 - **`createMcpServer`** checks the ids that name folders before anything opens, then creates the
   application context of `McpServerModule.forSession(args)` with `StderrLogger`: Nest's console
   logger with every level on stderr, at `fatal`, `error` and `warn` and without colours, because
@@ -2143,7 +2143,11 @@ each item names the spike's section.
     `bundledSystemsRoot(import.meta.url)` from core's `/config` (`apps/<app>/dist/` and
     `apps/<app>/src/` both sit three folders below the workspace root) and passes to
     `PlayModule.forRoot` or `GameSystemsModule.forRoot`; specs take it from
-    `@storywarden/game-systems/testing`;
+    `@storywarden/game-systems/testing`. The install layout is a contract: an app's bundle sits at
+    `<install root>/apps/<app>/dist/main.js` and the system modules at `<install root>/systems/`,
+    as in the workspace. A package with another layout names the folder itself: the Claude Desktop
+    extension (SW-127), with `server/main.js` and `systems/` at its root, passes
+    `--systems-root ${__dirname}/systems` to the MCP server from its manifest;
   - the **migrations folder** is copied next to each bundle (`dist/migrations/`), so
     `new URL('./migrations/', import.meta.url)` in the migration runner holds both in the bundle
     and in specs run from source;

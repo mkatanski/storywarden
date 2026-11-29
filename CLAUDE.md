@@ -33,8 +33,8 @@ Done:
 - narrative refs, relationships, consequences, threads and narrative influence audit
 - module validation for authors (`npm run module:check`) and the module example harness
 - one user-level data directory that the TUI and the MCP server share, so a campaign can move
-  between them, and the system modules found next to each app's bundle (`resolveDataDir` and
-  `bundledSystemsRoot` in core's `/config`)
+  between them, and the system modules found from each app's bundle in the install's `systems/`
+  (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `dnd5e-basic`, a focused,
   SRD-backed D&D slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
