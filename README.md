@@ -1,8 +1,8 @@
 # Storywarden
 
-Storywarden is a local, terminal-first AI game master. One GM voice, run through the Codex SDK or directly on the OpenAI API, narrates and paces the game, while deterministic local tools own the mechanics: dice, checks, resources, combat, time and narrative state. Every durable change goes through a tool, persists in SQLite and stays auditable, including the rolls the players do not see.
+Storywarden is a local, terminal-first AI game master. One GM voice, run on the Claude or OpenAI API with your own key, narrates and paces the game, while deterministic local tools own the mechanics: dice, checks, resources, combat, time and narrative state. Every durable change goes through a tool, persists in SQLite and stays auditable, including the rolls the players do not see.
 
-The npm package and the MCP server name (`codex_dm`) still carry the project's earlier name, `codex-dm`, as do the environment variables (`CODEX_DM_*`) and the database file (`codex-dm.sqlite`). The per-user data folder is already called `Storywarden`.
+The npm package and the MCP server name (`codex-dm`) still carry the project's earlier name, `codex-dm`, as do the environment variables (`CODEX_DM_*`) and the database file (`codex-dm.sqlite`). The per-user data folder is already called `Storywarden`.
 
 ## Status
 
@@ -18,11 +18,11 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 ## Direction
 
-Storywarden is moving towards two ways to play on one engine. Only the OpenAI and Claude API runtimes are built so far; today the app runs as described in the rest of this README.
+Storywarden is moving towards two ways to play on one engine. Only the API-key runtimes are built so far; today the app runs as described in the rest of this README.
 
 - **Play from an MCP client.** The MCP server will become a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions. The client's model is the GM. Installing it should take one click, so players who never open a terminal can use it.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
-- **Your own API key.** The Codex subprocess will be replaced by runtimes that call the OpenAI or Anthropic API directly, with a key the player provides. Both exist (`CODEX_DM_PROVIDER=openai_api` and `CODEX_DM_PROVIDER=anthropic_api`).
+- **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`CODEX_DM_PROVIDER=anthropic_api` or `CODEX_DM_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
 
 `docs/roadmap.md` places this next to the work on the D&D slice.
@@ -30,7 +30,7 @@ Storywarden is moving towards two ways to play on one engine. Only the OpenAI an
 ## Requirements
 
 - Node.js 26 or newer. `.nvmrc` pins the version that development and CI use, so `nvm use` picks it up, and `package.json` declares it in `engines`.
-- Your own authentication: a ChatGPT login for Codex (the default, `codex_subscription`), an OpenAI API key (`openai_api`), which runs the GM directly on the OpenAI API without Codex, or an Anthropic API key (`anthropic_api`), which runs it on the Claude API. The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
+- Your own API key: an Anthropic API key (`anthropic_api`), which runs the GM on the Claude API, or an OpenAI API key (`openai_api`), which runs it on the OpenAI API. `CODEX_DM_PROVIDER` chooses one and has no default (see Environment). The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
 - A real terminal: the TUI needs a TTY.
 
 ## Getting Started
@@ -38,11 +38,11 @@ Storywarden is moving towards two ways to play on one engine. Only the OpenAI an
 ```sh
 nvm use
 npm ci
-npx codex login   # the Codex CLI that @openai/codex-sdk bundles; skip it in openai_api and anthropic_api mode
+cp .env.example .env   # then set CODEX_DM_PROVIDER and the API key it needs
 npm run dev
 ```
 
-`npm run dev` builds the TUI and the MCP server bundles, then starts the TUI. Create a campaign with `/campaign create`, then play by typing free text; slash commands control everything else.
+`npm run dev` builds the TUI bundle, then starts the TUI. Create a campaign with `/campaign create`, then play by typing free text; slash commands control everything else.
 
 `main` only changes through squash-merged pull requests. After cloning, run `git config core.hooksPath .githooks` once to enable the `pre-push` hook that blocks pushes to `main`.
 
@@ -90,16 +90,16 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 ## Environment
 
-- `CODEX_DM_PROVIDER` defaults to `codex_subscription`, which runs the GM through Codex on your ChatGPT login. `openai_api` runs it directly on the OpenAI API (the Responses API, with the GM's tools in process) and bills your API key; `anthropic_api` runs it on the Claude API (the Messages API, with the GM's tools in process) and bills your Anthropic API key
+- `CODEX_DM_PROVIDER` chooses the AI provider the GM runs on, and has no default: `anthropic_api` runs it on the Claude API (the Messages API) and bills your Anthropic API key; `openai_api` runs it on the OpenAI API (the Responses API) and bills your OpenAI API key. Either way the GM's tools run in the app's own process. Without it, the TUI stops at startup with a message that names the variable, its values and the key each needs
 - `OPENAI_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=openai_api`
-- `OPENAI_MODEL` defaults to `gpt-6.2-sol` in both modes
-- `OPENAI_REASONING_EFFORT` defaults to `medium`. With `codex_subscription` it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`); with `openai_api` the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` rejects `none`
+- `OPENAI_MODEL` defaults to `gpt-6.2-sol`
+- `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` rejects `none`
 - `ANTHROPIC_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=anthropic_api`
 - `ANTHROPIC_MODEL` defaults to `claude-opus-5-5`
 - `ANTHROPIC_EFFORT` defaults to `medium`; it accepts the levels `@anthropic-ai/sdk` knows (`low`, `medium`, `high`, `xhigh`, `max`), but each model supports only some of them
 - `CODEX_DM_DATA_DIR` names the data directory; without it, the apps use the per-user one (see Local database)
 
-The TUI reads them from its environment, and from a `.env` file in the folder it starts in when there is one; a variable set in the environment wins over the file. The file is optional, so an installed TUI starts in any folder with its settings in the shell, and a `.env` that exists but cannot be read stops it with an error that names the file. The MCP server reads no `.env`: its settings come from the environment and the arguments its client launches it with. `.env.example` lists the variables; copy it to `.env` to start from it. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
+The TUI reads them from its environment, and from a `.env` file in the folder it starts in when there is one; a variable set in the environment wins over the file. The file is optional, so an installed TUI starts in any folder with its settings in the shell, and a `.env` that exists but cannot be read stops it with an error that names the file. The MCP server reads no `.env` and needs no provider, because it runs no GM: its settings come from the environment and the arguments its client launches it with. `.env.example` lists the variables; copy it to `.env` to start from it. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
 
 ### Local database
 
@@ -111,27 +111,24 @@ The TUI and the MCP server keep their data in one data directory per user, so a 
 
 `CODEX_DM_DATA_DIR` names another folder instead, and a relative path is resolved against the folder the app starts in. `.env.example` sets it to `.codex-dm-data`, so a development checkout keeps its data in the repository. Without that variable, a `.codex-dm-data` folder in the working directory is not picked up: point `CODEX_DM_DATA_DIR` at it, or move its contents into the per-user folder. The MCP server finds the data directory the same way, and the system modules in the `systems/` folder of its install (three folders above its bundle, `apps/mcp-server/dist/main.js`); its `--data-file` and `--systems-root` arguments override them, so a package with another layout passes `--systems-root`.
 
-Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and, with `codex_subscription`, the MCP server process the GM's tools run in write to it at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/20261128124509_baseline/migration.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and the MCP server may have it open at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/20261128124509_baseline/migration.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
 
 The migrations are Drizzle's, in drizzle-kit's folder format, and each one applied is recorded in the database's `__drizzle_migrations` table. A database from before Drizzle took over, whose history is the baseline in `schema_migrations`, is adopted the first time a newer version opens it: the baseline is recorded as applied and no data changes. A version of the app from before that change can no longer open an adopted database; it fails with `table campaigns already exists` and changes no data. A database that a newer version migrated is refused with an error that names its unknown migrations.
 
 ### Default model
 
-The default is `gpt-6.2-sol` with `medium` reasoning effort in both modes. Game mechanics run in deterministic tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning.
-
-- With `codex_subscription` it was chosen on 2026-11-25 from the model catalog of the Codex CLI bundled with `@openai/codex-sdk` 0.172, where it is the fast default model; `medium` keeps turns responsive and cheaper than the previous `gpt-5.4` + `xhigh` default (`gpt-5.4` is no longer in the catalog). `npx codex debug models` lists the models and reasoning levels the bundled Codex CLI knows.
-- With `openai_api` it was checked on 2026-11-29 against the OpenAI API's model list, which recommends `gpt-6.2-sol` for balanced everyday use: it serves the Responses API with function calling and structured outputs, a 1.05M-token context, and costs $2/$10 per million input/output tokens, against $8/$40 for `gpt-6.2-astra`. Above 272k input tokens a request costs more, so the adapter compacts long sessions before they get there.
+With `CODEX_DM_PROVIDER=openai_api` the default is `gpt-6.2-sol` with `medium` reasoning effort. Game mechanics run in deterministic tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning. It was checked on 2026-11-29 against the OpenAI API's model list, which recommends `gpt-6.2-sol` for balanced everyday use: it serves the Responses API with function calling and structured outputs, a 1.05M-token context, and costs $2/$10 per million input/output tokens, against $8/$40 for `gpt-6.2-astra`. Above 272k input tokens a request costs more, so the adapter compacts long sessions before they get there.
 
 For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capable model, slower) or raise `OPENAI_REASONING_EFFORT`. Both cost more per turn.
 
 With `CODEX_DM_PROVIDER=anthropic_api` the default is `claude-opus-5-5` at `medium` effort, for the same reason: the mechanics run in deterministic tools, and the player waits for every turn. `medium` is Anthropic's recommended starting level for that model; raise `ANTHROPIC_EFFORT` for deeper narrative reasoning at a higher cost per turn. The model always thinks, so effort is the only control over how much. Any model that takes adaptive thinking and an effort level works; `docs/architecture/ai-adapters.md` (section 9) describes how the adapter keeps a long session's history inside the context window.
 
-See `docs/billing-and-auth.md` for the exact split between ChatGPT subscription-backed Codex usage and API-key-backed usage.
+See `docs/billing-and-auth.md` for the provider modes and what each one bills.
 See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.
 
 ## Features
 
-- live GM runtime on the Codex SDK with your ChatGPT login, or directly on the OpenAI or Claude API with your API key and the tools in process
+- live GM runtime on the Claude or OpenAI API with your own API key, and the tools in process
 - deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, combat and time, and narrative state
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`
@@ -155,16 +152,16 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 
 ## Architecture
 
-The repo is an [Nx](https://nx.dev) workspace of TypeScript projects. Runnable programs live in `apps/`: the ink TUI (`apps/tui/`), the MCP stdio server that Codex launches for each GM session (`apps/mcp-server/`), and the module checker (`apps/module-check/`). The code lives in `libs/`, one library per bounded context (audit, rules, characters, combat, checks, campaigns, narrative, game-systems and play), plus `core` and `shared` and the system-specific plugins in `libs/plugins/`.
+The repo is an [Nx](https://nx.dev) workspace of TypeScript projects. Runnable programs live in `apps/`: the ink TUI (`apps/tui/`), the MCP stdio server for one session (`apps/mcp-server/`), which only its specs start until it becomes the way to play from an MCP client, and the module checker (`apps/module-check/`). The code lives in `libs/`, one library per bounded context (audit, rules, characters, combat, checks, campaigns, narrative, game-systems and play), plus `core` and `shared` and the system-specific plugins in `libs/plugins/`.
 
-Each library is a NestJS module, and each app runs on a Nest application context of its own root module. Inside a library the code sits in four layers, `domain/`, `application/`, `infrastructure/` and `presenters/mcp/`, and lint enforces both which project may import which and the direction between layers. Every context follows CQRS: each write is a command, each read a query, with the rules in aggregates, entities and value objects; a session's combat is an event-sourced aggregate. Persistence is Drizzle on SQLite, with the migrations in `libs/core/src/database/migrations/`. The GM's tools are methods of tool classes in each library's `presenters/mcp/`, served in process to the live session and over stdio to Codex by the MCP server.
+Each library is a NestJS module, and each app runs on a Nest application context of its own root module. Inside a library the code sits in four layers, `domain/`, `application/`, `infrastructure/` and `presenters/mcp/`, and lint enforces both which project may import which and the direction between layers. Every context follows CQRS: each write is a command, each read a query, with the rules in aggregates, entities and value objects; a session's combat is an event-sourced aggregate. Persistence is Drizzle on SQLite, with the migrations in `libs/core/src/database/migrations/`. The GM's tools are methods of tool classes in each library's `presenters/mcp/`, served in process to the live session's GM and over stdio by the MCP server.
 
 Each app is bundled with rolldown into `apps/<app>/dist/` and runs from that bundle. Nx runs every script as a cached target: `npx nx test @storywarden/combat` runs the specs of one library, and arguments after `--` go to Vitest, with paths relative to the project (`npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`).
 
 - `docs/architecture/overview.md`: the runtime shape, the subsystems and who owns which data
 - `docs/architecture/design.md`: the code design, from the Nx layout and the layer rule to NestJS modules, CQRS, persistence, the MCP tools, the tests and the toolchain
 - `docs/architecture/invariants.md`: the constraints that must hold
-- `docs/architecture/ai-adapters.md`: how to add an AI provider next to Codex
+- `docs/architecture/ai-adapters.md`: how to add an AI provider next to the OpenAI and Claude adapters
 
 ## Limits And Next Steps
 
@@ -172,6 +169,7 @@ What is not done yet:
 
 - D&D content beyond the `dnd5e-basic` slice: more classes, species, backgrounds, spells, monsters, items and progression
 - manual live-play proof of the `dnd5e-basic` slice through the GM runtime
+- a live call through the Claude or OpenAI API runtime: their specs run on fake clients so far
 - broader D&D semantics such as spellbooks and known-spell classes, attunement, charges, containers and full condition automation
 - vector retrieval
 - loading code that a system module ships at runtime: `libs/plugins/` holds only built-in provider code, compiled into the apps
@@ -184,7 +182,6 @@ The next step is to validate the `dnd5e-basic` slice in live play, then grow its
 - `docs/roadmap.md`: what comes next
 - `docs/testing.md`: the test layout, the test helpers and the targeted runs
 - `docs/architecture/`: the architecture documents listed above
-- `docs/codex-runtime-notes.md`: what the Codex runtime does and does not guarantee
 - `docs/claude-desktop-extension.md`: how the MCP server can ship as a one-click Claude Desktop extension, from the spike that checked it
 - `systems/README.md`: how system modules are laid out and authored
 - `CLAUDE.md` (`AGENTS.md` links to it): instructions for coding agents working in this repo

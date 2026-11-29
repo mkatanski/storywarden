@@ -76,8 +76,8 @@ also on `forwardRef` injections.
 
 The rolldown config of each app comes from `defineAppBundle` in `tools/build/app-bundle.ts`.
 `tui` and `module-check` keep the third-party packages in their `package.json` external;
-`mcp-server` bundles them for a fast start, except better-sqlite3 (a native addon) and
-`@openai/codex-sdk` (it finds its own binary). Workspace code is always bundled from source.
+`mcp-server` bundles them for a fast start, except better-sqlite3 (a native addon). Workspace
+code is always bundled from source.
 
 ## Imports without the `.js` suffix
 
@@ -96,10 +96,11 @@ Neither is what this repo uses.
 
 - `tsx` is esbuild-based (no metadata), and Node's type stripping rejects decorators and
   parameter properties (`ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`), so nothing runs the sources.
-- `npm run dev` builds the TUI (and through its `implicitDependencies` the MCP server) with Nx,
-  then runs `node apps/tui/dist/main.js` as npm's direct child, so ink owns the terminal. Nx's
-  terminal UI would take the keystrokes of a task it runs, so the build runs with `--tui=false`.
-- Codex launches `node <workspace>/apps/mcp-server/dist/main.js` with the session's arguments.
+- `npm run dev` builds the TUI with Nx, then runs `node apps/tui/dist/main.js` as npm's direct
+  child, so ink owns the terminal. Nx's terminal UI would take the keystrokes of a task it runs,
+  so the build runs with `--tui=false`.
+- The MCP server runs as `node apps/mcp-server/dist/main.js` with the session's arguments; today
+  only its e2e specs start it.
 - `reflect-metadata` is a peer dependency of `@nestjs/common` and `@nestjs/core`. The root
   `package.json` installs it, and both Nest packages import it in their entry points, so it loads
   once, before any decorated class; the repo's code never imports it.

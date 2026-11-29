@@ -118,7 +118,7 @@ More naming rules:
 - React components and hooks in the TUI keep React names, without Nest suffixes.
 - Repository ports end in `Repository`; other ports are named for what they provide, with no
   `I` prefix or `Port` suffix (`AgentRuntime`, `CombatantRemoval`). Adapters are prefixed by
-  their technology or source (`Drizzle…`, `FileSystem…`, `Registry…`, `Codex…`).
+  their technology or source (`Drizzle…`, `FileSystem…`, `Registry…`, `Claude…`, `OpenAi…`).
 
 ## Splitting a large file
 

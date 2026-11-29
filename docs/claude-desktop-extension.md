@@ -100,7 +100,7 @@ Drizzle's node:sqlite driver is the same synchronous `SQLiteAsyncDatabase<'sync'
 - **No `--data-file`.** After SW-121 the server opens the database in the per-user data directory when no `--data-file` is given (`~/Library/Application Support/Storywarden/` on macOS), so the manifest names no data path.
 - **Nothing writes into the extension folder.** Desktop replaces it on every update and reinstall, so campaign data lives in the user data directory of SW-121. The throwaway breaks this rule on purpose: its seeded database sits inside the bundle.
 - **Size.** The throwaway packs to 9.2 MB (20.5 MB unpacked, 118 files): the server bundle 3.2 MB, the system modules 0.2 MB, and `better-sqlite3`'s eight prebuilds 16.5 MB. With `node:sqlite` and the Codex SDK gone, about 3.5 MB unpacked remains.
-- **The Codex SDK.** Today's bundle imports `@openai/codex-sdk` at load time, because `PlayModule` brings the Codex adapter, so the extension has to carry the SDK's JavaScript (92 KB). The server never starts Codex, so the Codex binary is not needed. The Codex removal drops this.
+- **The Codex SDK.** The bundle the spike packed imported `@openai/codex-sdk` at load time, because `PlayModule` brought the Codex adapter, so the throwaway carried the SDK's JavaScript (92 KB). [SW-123](https://linear.app/indust-software/issue/SW-123) removed the Codex runtime, so today's bundle needs no package but `better-sqlite3`.
 
 ### What Claude Desktop Shows of Tool Calls
 
@@ -128,8 +128,7 @@ storywarden-spike.mcpb
 │   └── migrations/             # apps/mcp-server/dist/migrations/
 ├── systems/                    # systems/, without examples/
 ├── node_modules/
-│   ├── better-sqlite3/         # package.json, LICENSE, lib/, prebuilds/
-│   └── @openai/codex-sdk/      # package.json, dist/
+│   └── better-sqlite3/         # package.json, LICENSE, lib/, prebuilds/
 └── spike-data/
     ├── codex-dm.sqlite         # migrated, one campaign and one open session
     └── campaigns/spike-campaign/policy/policy.v1.yaml
@@ -188,7 +187,7 @@ It names no `runtimes.node`, so with the setting on Desktop runs it on its built
 To build it again, from the repo root, into an empty folder `bundle/` that holds the manifest above:
 
 1. `npx nx run @storywarden/mcp-server:build`.
-2. Copy `apps/mcp-server/dist/main.js` and `apps/mcp-server/dist/migrations/` into `bundle/server/`, `systems/` without `examples/` into `bundle/systems/`, `package.json`, `LICENSE`, `lib/` and `prebuilds/` of `node_modules/better-sqlite3` into `bundle/node_modules/better-sqlite3/`, and `package.json` and `dist/` of `node_modules/@openai/codex-sdk` into `bundle/node_modules/@openai/codex-sdk/`.
+2. Copy `apps/mcp-server/dist/main.js` and `apps/mcp-server/dist/migrations/` into `bundle/server/`, `systems/` without `examples/` into `bundle/systems/`, and `package.json`, `LICENSE`, `lib/` and `prebuilds/` of `node_modules/better-sqlite3` into `bundle/node_modules/better-sqlite3/`.
 3. Run `node bundle/server/main.js` with the manifest's arguments, `${__dirname}` replaced by the path of `bundle/`. It migrates `bundle/spike-data/codex-dm.sqlite` and stops with `Missing campaign: spike-campaign`.
 4. Seed the database, for example with `node:sqlite`, then write `buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 })` (`libs/campaigns/src/domain/policy/default-policy.ts`) to `bundle/spike-data/campaigns/spike-campaign/policy/policy.v1.yaml`:
 
@@ -215,7 +214,7 @@ What was verified without Claude Desktop:
 
 ## Recommendation for SW-127
 
-1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`), and ideally the Codex removal, which takes `@openai/codex-sdk` out of the bundle.
+1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`), and the Codex removal (SW-123, done), which took `@openai/codex-sdk` out of the bundle.
 2. **An Nx target on the MCP server** that builds the bundle, assembles the extension folder (the manifest with the version from `package.json`, `server/main.js`, `server/migrations/`, `systems/` without `examples/`, an icon), and runs `mcpb validate` and `mcpb pack` with `@anthropic-ai/mcpb` pinned as a dev dependency. CI keeps the `.mcpb` as an artifact.
 3. **The manifest.**
    - `manifest_version` `0.3` and `server.type` `node`.

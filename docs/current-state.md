@@ -18,8 +18,8 @@ The repo is therefore in this state:
 
 ## Platform Architecture
 
-- an Nx workspace: the apps in `apps/` (the ink TUI, the MCP stdio server that
-  Codex launches, the module checker) and one library per bounded context in
+- an Nx workspace: the apps in `apps/` (the ink TUI, the MCP stdio server for
+  one session, which only its specs start for now, the module checker) and one library per bounded context in
   `libs/` (audit, rules, characters, combat, checks, campaigns, narrative,
   game-systems, play), plus `core`, `shared` and the system-specific plugins in
   `libs/plugins/`
@@ -40,7 +40,7 @@ The repo is therefore in this state:
 
 ### Live GM Runtime
 
-- run a persistent live GM session through the Codex SDK (`codex_subscription`), directly on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`)
+- run a persistent live GM session on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`), with the GM's tools in the app's own process; `CODEX_DM_PROVIDER` chooses the provider and has no default, so without it the TUI stops at startup with a message that names the variable, its values and the key each needs
 - in `openai_api` mode, run the GM's tools in process and keep the session's whole history client-side, sent with `store: false` and compacted by the API once it passes 200k tokens; no live API call has been made yet, only specs with a fake client
 - in `anthropic_api` mode, run the GM's tools in process and keep one append-only history per session, compacted by the API once a request reaches 150k input tokens; no live API call has been made yet, only specs with a fake client
 - keep durable campaign and session state in SQLite, in one data directory per
@@ -264,7 +264,11 @@ What is still missing:
   progression data outside the focused level 1-3 slice
 - manual live-play proof through the GM runtime
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
-  run only against fake clients so far
+  run only against fake clients so far, and since the Codex runtime was removed they are the only
+  ones the TUI has
+- turns in the MCP server process: it serves its session without a turn, so its tool events
+  carry none, its combat tools refuse, and it does not list `record_narrative_influence`, until
+  it serves sessions an external GM drives
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot

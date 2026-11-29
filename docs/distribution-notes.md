@@ -25,9 +25,10 @@ This project must be described and operated as a bring-your-own-auth application
 
 That means:
 
-- `codex_subscription` users authenticate with their own ChatGPT / Codex account locally
-- `openai_api` users provide their own `OPENAI_API_KEY`
 - `anthropic_api` users provide their own `ANTHROPIC_API_KEY`
+- `openai_api` users provide their own `OPENAI_API_KEY`
+
+The app has no default provider: each user chooses one (`CODEX_DM_PROVIDER`) and brings its key.
 
 The project itself does not provide AI entitlement.
 
@@ -35,11 +36,10 @@ The project itself does not provide AI entitlement.
 
 To stay within the intended model, Storywarden should not:
 
-- route other users through the maintainer's personal ChatGPT subscription
 - proxy requests through the maintainer's personal API key
-- market itself as bundled with OpenAI access
+- market itself as bundled with OpenAI or Anthropic access
 - hide from users which provider mode they are using
-- silently mix subscription-backed and API-backed usage in the same runtime
+- silently mix providers in the same runtime
 
 ## Safe Distribution Framing
 
@@ -47,14 +47,14 @@ Good framing:
 
 - "Local terminal app"
 - "Uses your own OpenAI or Anthropic authentication"
-- "Supports your own ChatGPT/Codex login, or your own OpenAI or Anthropic API key"
+- "Runs on your own OpenAI or Anthropic API key"
 - "Usage remains subject to your provider's plan limits and terms"
 
 Bad framing:
 
 - "Includes OpenAI access"
-- "Use my subscription through this app"
-- "Shared Codex access for all users"
+- "Use my API key through this app"
+- "Shared model access for all users"
 - "Free OpenAI usage included"
 
 ## Open Source Distribution
@@ -81,11 +81,10 @@ then this document is no longer sufficient and the auth/billing model must be re
 ## Relationship To Other Docs
 
 - `docs/billing-and-auth.md` explains runtime provider modes
-- `docs/codex-runtime-notes.md` explains Codex prompt/runtime limitations
 
 ## Short Version
 
 You can distribute Storywarden as long as it stays a user-owned-auth app:
 
-- user brings their own ChatGPT/Codex login or API key
+- user brings their own OpenAI or Anthropic API key
 - project does not share or proxy someone else's entitlement

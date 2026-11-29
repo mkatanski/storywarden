@@ -7,9 +7,9 @@ Claude Code and Codex read the same text.
 
 Storywarden is a local, terminal-first AI game master platform: one strong GM voice on top of
 deterministic mechanics, persistent state and auditable tool use. It is written in TypeScript on
-NestJS and Nx, stores its state in SQLite through Drizzle, runs the GM through the Codex SDK or
-directly on the OpenAI or Claude API, and serves the GM's deterministic tools from a local MCP
-server.
+NestJS and Nx, stores its state in SQLite through Drizzle, and runs the GM on the OpenAI or Claude
+API with the player's own key, with the GM's deterministic tools in the same process. A local MCP
+server serves the same tools over stdio.
 
 The npm package, the MCP server name, the environment variables (`CODEX_DM_*`) and the database
 file (`codex-dm.sqlite`) keep the project's earlier name, `codex-dm`. The per-user data directory
@@ -21,12 +21,14 @@ is already named `Storywarden` (`~/Library/Application Support/Storywarden` on m
 
 Done:
 
-- the Codex SDK live GM runtime and the deterministic MCP tool bridge
+- the deterministic tools, which the GM runs in process and the MCP server serves over stdio
 - the OpenAI API runtime (`CODEX_DM_PROVIDER=openai_api`): the GM and the campaign studio on the
   Responses API, with the tools in process and the session history kept client-side
 - the Claude API runtime (`CODEX_DM_PROVIDER=anthropic_api`): the GM and the campaign studio on
   an Anthropic API key, tools in process, one append-only history per session, server-side
   compaction
+- no Codex: the Codex runtime and its turn context file are gone, and `CODEX_DM_PROVIDER` has no
+  default, so the TUI stops at startup without it, naming its values and the key each needs
 - SQLite persistence with versioned migrations
 - versioned system modules in `systems/<system-id>/<version>/`, with starter character templates
 - campaign pinning to one exact system module version
@@ -49,7 +51,10 @@ Not done:
 
 - D&D content beyond that slice: more classes, species, spells, monsters, items and progression
 - a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
-- a live API call through the OpenAI or Claude API runtime; their specs run on fake clients
+- a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
+  they are the TUI's only runtimes
+- turns in the MCP server process: it serves its session without a turn (no turn on its tool
+  events, no combat tools, no `record_narrative_influence`) until host mode
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -60,8 +65,8 @@ narrow D&D slice. `docs/current-state.md` has the details.
 
 ## Direction
 
-This is where the project is heading. Only the OpenAI and Claude API runtimes are built so far.
-New work should move towards it:
+This is where the project is heading. Only the API-key runtimes are built so far. New work should
+move towards it:
 
 - **Two ways to play on one engine.**
   - The MCP server becomes a complete way to play on its own. A player installs it in an MCP
@@ -76,11 +81,10 @@ New work should move towards it:
   client; never duplicate logic in a client. Flows that call our own GM in the middle (the GM
   turn, the session opening and wrap-up, campaign drafts) are being split into operations that an
   external GM can drive: a brief, then a command that records the result.
-- **API-key runtimes instead of Codex.** The Codex subprocess will be removed. The TUI's GM will
-  run on an OpenAI or Anthropic API key, chosen by the player, with its tools in process. Each
-  runtime keeps its session's conversation history itself. Both exist
-  (`libs/core/src/ai/adapters/openai/` and `libs/core/src/ai/adapters/claude/`). Do not add new
-  Codex-specific code.
+- **API-key runtimes (done).** The Codex subprocess is gone. The TUI's GM runs on an OpenAI or
+  Anthropic API key, chosen by the player with `CODEX_DM_PROVIDER` (no default), with its tools in
+  process. Each runtime keeps its session's conversation history itself
+  (`libs/core/src/ai/adapters/openai/` and `libs/core/src/ai/adapters/claude/`).
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
   one click.
 - **MCP mode is tools only.** It does not rely on MCP prompts, resources or client-specific
@@ -156,8 +160,9 @@ The `storywarden-architecture` skill's `references/context-map.md` has each proj
 ports, commands and queries.
 
 - `apps/tui/` (`scope:tui`): the ink terminal app, a thin client of play (`npm run dev`)
-- `apps/mcp-server/` (`scope:mcp-server`): the stdio MCP server Codex launches, one process per
-  session
+- `apps/mcp-server/` (`scope:mcp-server`): the stdio MCP server, one process per session, which
+  parses its own arguments and serves the session without a turn; only its specs and the e2e
+  specs start it until host mode
 - `apps/module-check/` (`scope:module-check`): validates the system modules
   (`npm run module:check`)
 - `apps/mcp-server-e2e/` (`type:e2e`): specs that drive the built MCP server, with the
@@ -183,8 +188,8 @@ ports, commands and queries.
   authoring checks, `GameSystemRegistry`, and the adapters that serve every context's system
   port
 - `libs/core/` (`scope:core`): entry points `/database` (connection, Drizzle schema, migrations,
-  transactions), `/config`, `/ai` (the `AgentRuntime` port, the Codex, OpenAI and Claude
-  adapters), `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
+  transactions), `/config`, `/ai` (the `AgentRuntime` port, the OpenAI and Claude adapters),
+  `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
   `/util` and `/testing`
 - `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only
@@ -262,13 +267,14 @@ ports, commands and queries.
 The npm scripts run Nx targets, which Nx caches; add `--skip-nx-cache` to a target to run it
 again.
 
-- `npm run dev`: builds the TUI and MCP server bundles, then runs the TUI with `node` as npm's
-  direct child, so ink owns the terminal. `nx run @storywarden/tui:serve --tui=false` does the
-  same through Nx; without `--tui=false`, Nx's terminal UI takes the keystrokes
-- `npm test`: `nx run-many -t test e2e`, every project's specs and the end-to-end specs. Play's
-  `test` and the `e2e` target build the MCP server bundle first. One project:
-  `npx nx test @storywarden/combat`. Everything after `--` goes to Vitest, with paths relative to
-  the project: `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`
+- `npm run dev`: builds the TUI bundle, then runs the TUI with `node` as npm's direct child, so
+  ink owns the terminal. It needs `CODEX_DM_PROVIDER` and its API key, in the environment or in
+  `.env`. `nx run @storywarden/tui:serve --tui=false` does the same through Nx; without
+  `--tui=false`, Nx's terminal UI takes the keystrokes
+- `npm test`: `nx run-many -t test e2e`, every project's specs and the end-to-end specs. The
+  `e2e` target builds the MCP server bundle first. One project: `npx nx test @storywarden/combat`.
+  Everything after `--` goes to Vitest, with paths relative to the project:
+  `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`
 - `npm run check`: `nx run-many -t typecheck`, `tsc --build` per project on the declarations of
   the projects it imports. After adding or removing a dependency between projects, run
   `npx nx sync`; CI runs `nx sync:check`
@@ -320,8 +326,7 @@ exports stable, and move the internals into a folder named after the file, as
   context, tools, CQRS, persistence, tests, toolchain)
 - `docs/architecture/overview.md`, `invariants.md`, `ai-adapters.md`: the runtime flow, the
   invariants, adding an AI provider
-- `docs/testing.md`, `docs/codex-runtime-notes.md`, `docs/billing-and-auth.md`,
-  `docs/distribution-notes.md`
+- `docs/testing.md`, `docs/billing-and-auth.md`, `docs/distribution-notes.md`
 - `docs/claude-desktop-extension.md`: the Claude Desktop extension spike (SW-122): the `.mcpb`
   format, the Node that Claude Desktop runs a server on, the SQLite driver choice and the plan
   for packaging
@@ -331,5 +336,6 @@ exports stable, and move the internals into a folder named after the file, as
 - `systems/README.md`: the system module format
 
 Historical records, with the paths and names of their time: `docs/architecture/history/` (how
-the code moved to Nx, NestJS, Drizzle and CQRS, and the toolchain spike) and
+the code moved to Nx, NestJS, Drizzle and CQRS, the toolchain spike, and the notes on the removed
+Codex runtime) and
 `docs/superpowers/` (the original design specs and implementation plans).

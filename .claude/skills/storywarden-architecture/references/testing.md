@@ -34,10 +34,10 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   match `src/**/*.spec.{ts,tsx}`, files run in parallel on two forked workers, a test times out
   after 20 seconds, and `FORCE_COLOR` is `0`, because Nx forces colours and the TUI specs compare
   plain text.
-- Play's `test` target and the `e2e` target build the MCP server first
-  (`@storywarden/mcp-server:build`): the launch, stdio and golden-session specs start
-  `apps/mcp-server/dist/main.js` as Codex does. `npm run test:watch` builds it once; rebuild it
-  (`npx nx run @storywarden/mcp-server:build`) after changing code the server runs.
+- The `e2e` target builds the MCP server first (`@storywarden/mcp-server:build`): its specs start
+  `apps/mcp-server/dist/main.js` as an MCP client does; no `test` target needs it.
+  `npm run test:watch` builds it once; rebuild it (`npx nx run @storywarden/mcp-server:build`)
+  after changing code the server runs.
 
 ## Rules for every spec
 
@@ -142,9 +142,8 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
   contexts for the GM input specs. `tool-fixtures/`: an input and output for every tool.
 
 The MCP server's own helpers (`apps/mcp-server/src/testing/`): `openToolRegistry(options)`, the
-registry the process serves, from a context of `McpServerModule` without stdio;
-`openMcpProcessRegistry(spec)`, the registry a GM session's launch would serve, with the turn read
-from the turn context file; `seedCampaignSession()`, a session's arguments on a temporary database.
+registry the process serves, from a context of `McpServerModule` without stdio, without a turn;
+`seedCampaignSession()`, a session's arguments on a temporary database.
 
 ## Core and shared helpers
 
@@ -155,9 +154,9 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
   `parseStructuredOutput`, so a bad output rejects with `StructuredOutputError` as an adapter's
   does; `rawReply(text)` scripts a reply that is not JSON. It records everything and fails loudly
   on an unscripted run.
-  Every use-case spec drives the GM with it, except one turn in
-  `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` that runs on the Codex
-  adapter with a stand-in client, to show that an empty reply fails the turn.
+  Every use-case spec drives the GM with it. A context built with neither it nor
+  `CODEX_DM_PROVIDER` gets `UnconfiguredAgentRuntime`, which rejects every run: enough for a spec
+  whose GM never runs.
 - `drizzleDatabaseOn(db)`, `transactionRunnerOn(db)` and `PassThroughTransactionRunner`: what
   `DatabaseModule` provides, on a connection the spec opened, or a runner for writes that go to
   fakes.
@@ -222,13 +221,15 @@ then dispatches a command or calls a tool on the real adapters.
 
 ## End-to-end specs
 
-`apps/mcp-server-e2e` (target `e2e`, built server first) launches the real MCP server process from
-the launch config the Codex adapter hands to Codex:
+`apps/mcp-server-e2e` (target `e2e`, built server first) launches the built MCP server process
+directly, with every argument named (`stdioServerLaunch` in `support/mcp-stdio.ts`). The server
+serves its session without a turn for now, so the events it writes carry none:
 
 - `mcp-stdio.spec.ts`: the real MCP SDK client over stdio, against a temporary dnd5e campaign, and
   the `tools/list` snapshot in `src/__snapshots__/tools-list.json`.
-- `golden-session.spec.ts`: a session played end to end through the live session and the MCP
-  server; only the model is scripted (`support/scripted-codex.ts`).
+- `golden-session.spec.ts`: a session played end to end through the live session; only the model
+  is scripted, and its tool calls go over stdio to the built server
+  (`support/scripted-stdio-gm.ts`).
 - `legacy-database.spec.ts`: a turn on a database the runner before Drizzle created.
 - `shutdown.spec.ts`: the process closes its database when stdin closes and on SIGTERM, SIGHUP and
   SIGINT.
@@ -240,7 +241,7 @@ Call `releaseStdioResources` (`support/mcp-stdio.ts`) in `afterEach`.
 
 ## Regression guards
 
-These pin what Codex, the GM and stored data see. A change that has to edit one of them changes
+These pin what the GM, an MCP client and stored data see. A change that has to edit one of them changes
 behaviour; do it only on purpose, and say so in the pull request.
 
 - **Tool order:** `libs/play/src/application/tool-server/tool-providers.spec.ts` pins the
@@ -249,10 +250,9 @@ behaviour; do it only on purpose, and say so in the pull request.
   idempotently and converts to JSON Schema.
 - **Tool contracts:** the `tools/list` snapshot. It sorts tools by name, so it does not pin order.
   Re-baseline it with `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u` and
-  review the diff: it is exactly what Codex will see.
-- **Golden session and corrupt turn context:** `golden-session.spec.ts`, and
-  `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`, which pins which tools read the
-  turn and fail when its file is corrupt.
+  review the diff: it is exactly what an MCP client sees. It holds the 56 tools the MCP server
+  serves without a turn.
+- **Golden session:** `golden-session.spec.ts`.
 - **Tool events in their turn:**
   `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool in
   one GM turn and checks that each event they append carries the turn; a tool it does not call

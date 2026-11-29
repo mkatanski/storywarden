@@ -2,8 +2,7 @@
 
 How the GM's deterministic tools are written, ordered, gated and served. Read it before you add
 or change a tool, its schema or its availability, or touch the MCP server or the tool registry.
-The design is section 6 of `docs/architecture/design.md`; `docs/codex-runtime-notes.md` covers
-what Codex sees and how it launches the server.
+The design is section 6 of `docs/architecture/design.md`, and 5.6 covers the MCP server process.
 
 ## Contents
 
@@ -79,7 +78,8 @@ applyEffect(
 - A method that does synchronous work wraps it in `promiseTry` (`@storywarden/shared/util`), so a
   thrown error becomes a rejected promise with the same text.
 - A tool holds no state and never reads the repositories. It reads `session.turn` only if it
-  passes the turn on; in the MCP server that read opens the turn context file.
+  passes the turn on; the turn comes from the live session's memory, and the MCP server process
+  has none.
 - A method without `@Tool` is not a tool. Helpers are private methods or module-level functions.
 - Schemas several areas share live in `@storywarden/core/mcp` (`common.dto.ts`) or the area's
   `dto/` folder; a schema another area reuses stays exported from the area that owns it.
@@ -134,12 +134,13 @@ A gated tool passes `isAvailable`, a predicate over the registry's options
 Both paths serve the same registry, so the tools, their order and their contract cannot drift:
 
 - **In process**: the live session builds its registry with `turnContextAvailable: true` and
-  hands `forSession(session)`'s tools to the agent runtime (`AgentToolAccess.tools`); the
-  scripted runtime in specs calls them the same way.
-- **Over stdio**: Codex launches `node apps/mcp-server/dist/main.js` with the campaign, pin,
-  session and paths as arguments. `SessionTools` builds the registry (with a turn context only
-  when the arguments name a turn context file), and `StdioServer` registers each tool in order
-  on the MCP SDK's server and connects the stdio transport. Its logger writes to stderr, because
+  hands `forSession(session)`'s tools to the agent runtime (`AgentToolAccess.tools`), the only
+  way the internal GM reaches them; the scripted runtime in specs calls them the same way.
+- **Over stdio**: `node apps/mcp-server/dist/main.js` with the campaign, pin, session and,
+  optionally, the paths as arguments; today only its specs and the e2e specs start it.
+  `SessionTools` builds the registry without a turn (`turnContextAvailable: false`, so 56 tools,
+  and a combat change refuses), and `StdioServer` registers each tool in order on the MCP SDK's
+  server and connects the stdio transport. Its logger writes to stderr, because
   stdout carries the protocol.
 
 The repo keeps its own decorator and registry instead of `@nestjs/mcp`, which registers tools by

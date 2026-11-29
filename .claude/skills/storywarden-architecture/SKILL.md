@@ -15,8 +15,9 @@ too when you write framework code or configuration.
 ## The repo in one screen
 
 - **Apps** (`apps/`): `tui`, the ink terminal app and a thin client of play; `mcp-server`, the
-  stdio MCP server Codex launches for one session; `module-check`, which validates the system
-  modules in `systems/`; `mcp-server-e2e`, the specs that drive the built server.
+  stdio MCP server for one session, served without a turn until host mode; `module-check`, which
+  validates the system modules in `systems/`; `mcp-server-e2e`, the specs that drive the built
+  server.
 - **Context libraries** (`libs/`), one per bounded context, each an Nx project
   `@storywarden/<name>`. Each may import only the ones before it in this chain:
   `audit ← rules ← characters ← {combat, checks, campaigns} ← narrative ← game-systems ← play`
@@ -50,8 +51,8 @@ too when you write framework code or configuration.
    value, never with `import type`, or the emitted metadata says `Object` and the context fails
    at bootstrap with "Nest can't resolve dependencies".
 3. **No provider holds a campaign or session.** A method that needs one takes it as its first
-   parameter. Read `session.turn` only where you use it: in the MCP server process it reads the
-   turn context file.
+   parameter. Read `session.turn` only where you use it, at the append: it reads the live
+   session's turn in progress from memory, and the MCP server process has none.
 4. **Tools dispatch, handlers work.** A handler that writes more than once loads, applies the
    rule and writes inside one synchronous `TransactionRunner.run(...)` (it refuses async work,
    because writes after an `await` would escape the transaction), appends the audit entry with

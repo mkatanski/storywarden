@@ -183,7 +183,7 @@ await app.close();
 
 - An `HttpException` (`NotFoundException`, `BadRequestException`, ...) becomes an `isError: true`
   result with its message. Any other error becomes "Internal server error" and is logged, so
-  this repo's domain errors ("Character not found: nope") would no longer reach Codex verbatim.
+  this repo's domain errors ("Character not found: nope") would no longer reach the GM verbatim.
 - `tools/list` follows the module structure: root providers first, then imported modules, then
   the `providers` order, then method order. It is deterministic but implied, while this repo
   pins an explicit order (`TOOL_PROVIDERS`, pinned by `tool-providers.spec.ts`). Registration happens once, by scanning at module
@@ -201,7 +201,7 @@ snapshot (byte for byte), and the tool-order spec
 - the order in which tools are listed (discovery order versus the registry's `TOOL_PROVIDERS`
   order);
 - the JSON Schema each library produces from the same Zod schema;
-- the protocol revision and handshake Codex uses (the `stdio.legacy` option; Codex 0.172 opens
-  with `2025-06-18`, which SDK v2 supports);
+- the protocol revision and handshake the target MCP clients use (the `stdio.legacy` option), and
+  that SDK v2 supports them;
 - that the name `@Tool` does not clash with the repo's own `@Tool` decorator in
   `libs/core/src/mcp/tool.decorator.ts` (a legacy method decorator; see `toolchain.md`).
