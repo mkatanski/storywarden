@@ -149,8 +149,9 @@ ports, commands and queries.
 - `apps/mcp-server-e2e/` (`type:e2e`): specs that drive the built MCP server, with the
   `tools/list` snapshot and the golden session
 - `libs/play/` (`scope:play`): the use cases and the facade (`StorywardenService`), the live
-  session and the GM turn (`PlayTurnHandler`), the GM agent, the campaign draft agent, the tool
-  order (`TOOL_PROVIDERS`), `PlayModule` (the runtime's root module) and `ContextPortsModule`
+  session and the GM turn (`PlayTurnHandler`), the GM agent, the campaign studio (the draft's
+  brief, its submission and the draft agent), the tool order (`TOOL_PROVIDERS`), `PlayModule`
+  (the runtime's root module) and `ContextPortsModule`
 - `libs/campaigns/` (`scope:campaigns`): campaigns and their pin, canon, policy versions,
   sessions, scene and recap, checkpoints, campaign drafts; the scene tools
 - `libs/characters/` (`scope:characters`): characters, creation, sheets, resources, effects,

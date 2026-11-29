@@ -46,13 +46,15 @@ The port never passes conversation history. A stateful adapter may keep its own 
 
 ## 6. Structured output
 
-`generate` gets the zod schema in `request.output`. Convert it to the provider's schema format (the Codex adapter uses `z.toJSONSchema` without the `$schema` key, `toCodexOutputSchema`), send it with the request, then parse the reply and validate it with `request.output.parse`. A reply that is not valid JSON or does not match the schema must reject: the studio then promotes nothing. Prepend `request.instructions`, when given, in whatever way the provider expects.
+`generate` gets the zod schema in `request.output`. Convert it to the provider's schema format (the Codex adapter uses `z.toJSONSchema` without the `$schema` key, `toCodexOutputSchema`), send it with the request, then read the reply's text with `parseStructuredOutput(text, request.output)` from `libs/core/src/ai/structured-output.ts`, which runs `JSON.parse` and the schema. Prepend `request.instructions`, when given, in whatever way the provider expects.
+
+A reply that is not the requested output rejects with `StructuredOutputError`, the port's one error for "the model replied, but there is no usable output". `parseStructuredOutput` throws it for a reply that is not JSON or does not match the schema. When the SDK parses the reply itself or reports a refusal or a cut-off reply (a `max_tokens` stop), map that to `StructuredOutputError` too, with the SDK's error as `cause` and the reply text as `reply` when there is one. Every other rejection (transport, a malformed stream event, auth, API errors) stays the runtime's own failure and must not be a `StructuredOutputError`. Callers key on the class alone: the campaign studio reads `StructuredOutputError` as "no draft" and promotes nothing, and passes any other error to the owner (`libs/play/src/application/studio/draft-agent.ts`).
 
 ## 7. Testing
 
-- Unit-test the adapter with a fake provider client, as `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, that it writes nothing in `workDir` outside its own subdirectory, the empty reply passed through, and `generate` with a valid and an invalid reply.
+- Unit-test the adapter with a fake provider client, as `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts` does through the `CreateCodexClient` seam: the client config, the instructions the model receives, thread or session reuse, that it writes nothing in `workDir` outside its own subdirectory, the empty reply passed through, and `generate` with a valid reply and with a reply that is not JSON and one that fails the schema, each rejecting with `StructuredOutputError` (`rejects.toBeInstanceOf`), plus any SDK refusal or parse error the adapter maps.
 - Test the config reader like `libs/core/src/config/env.spec.ts`.
-- Use-case tests do not need the adapter: they run on `libs/core/src/testing/scripted-agent-runtime.ts`, which they pass as `agentRuntime`; `AiModule` then provides it instead of the configured adapter.
+- Use-case tests do not need the adapter: they run on `libs/core/src/testing/scripted-agent-runtime.ts`, which they pass as `agentRuntime`; `AiModule` then provides it instead of the configured adapter. Its `generate` reads each scripted output through `parseStructuredOutput` too; `rawReply(text)` scripts a reply that is not JSON.
 - If the adapter uses `mcpStdio`, an end-to-end test like `apps/mcp-server-e2e/src/golden-session.spec.ts` can drive it through the real MCP process with a scripted client.
 
 ## 8. Mapping notes (untested pointers)
