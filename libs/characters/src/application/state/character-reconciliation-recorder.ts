@@ -70,8 +70,7 @@ export class CharacterReconciliationRecorder {
         characterId,
         ...reconciliation
       },
-      visibility,
-      session.turn
+      { visibility, turn: session.turn }
     );
   }
 }

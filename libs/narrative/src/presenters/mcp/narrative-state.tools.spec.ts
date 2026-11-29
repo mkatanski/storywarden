@@ -250,8 +250,7 @@ describe('narrative tools', () => {
       sessionId,
       'gm_response',
       { text: 'The omen changes the party route.' },
-      'public',
-      { turnId: turn.id, policyVersionId: turn.policyVersionId }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
 
     await expect(

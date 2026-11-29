@@ -33,10 +33,12 @@ export class CreateCharacterHandler implements ICommandHandler<CreateCharacterCo
         const written = this.newCharacters.fromDraft(campaign, draft);
 
         if (session) {
-          this.eventLog.append(session.sessionId, 'character_created', {
-            characterId: written.characterId,
-            draftId: draft.draftId
-          });
+          this.eventLog.append(
+            session.sessionId,
+            'character_created',
+            { characterId: written.characterId, draftId: draft.draftId },
+            { visibility: 'public', turn: session.turn }
+          );
           this.recorder.record(session, {
             characterId: written.characterId,
             reconciliation: written.reconciliation

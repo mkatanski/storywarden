@@ -11,10 +11,11 @@ import { WrapUpSessionCommand } from './wrap-up-session.command';
 
 /**
  * Resolves `already_ended` for a closed session. Otherwise logs `session_wrap_up_started`, has the
- * GM narrate the wrap-up from the session's lifecycle context, without turn metadata, and logs
- * `session_wrap_up_completed`, or `session_wrap_up_failed` and reports the failure as data; then
- * ends the session in the campaigns context. The narration runs before the end, so two handles
- * that end one session at the same moment both narrate, and the session closes once.
+ * GM narrate the wrap-up from the session's lifecycle context, and logs
+ * `session_wrap_up_completed`, or `session_wrap_up_failed` and reports the failure as data, all
+ * outside any GM turn and so without turn metadata; then ends the session in the campaigns
+ * context. The narration runs before the end, so two handles that end one session at the same
+ * moment both narrate, and the session closes once.
  */
 @CommandHandler(WrapUpSessionCommand)
 export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionCommand> {
@@ -54,7 +55,12 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
     const { eventLog } = this;
     const { sessionId } = session;
 
-    eventLog.append(sessionId, 'session_wrap_up_started', {});
+    eventLog.append(
+      sessionId,
+      'session_wrap_up_started',
+      {},
+      { visibility: 'public', turn: undefined }
+    );
 
     try {
       const text = await gm.runLifecycle(
@@ -67,11 +73,21 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
         )
       );
 
-      eventLog.append(sessionId, 'session_wrap_up_completed', { text });
+      eventLog.append(
+        sessionId,
+        'session_wrap_up_completed',
+        { text },
+        { visibility: 'public', turn: undefined }
+      );
 
       return { text };
     } catch (error) {
-      eventLog.append(sessionId, 'session_wrap_up_failed', { message: toErrorMessage(error) });
+      eventLog.append(
+        sessionId,
+        'session_wrap_up_failed',
+        { message: toErrorMessage(error) },
+        { visibility: 'public', turn: undefined }
+      );
 
       throw error;
     }

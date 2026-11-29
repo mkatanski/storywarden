@@ -203,7 +203,7 @@ describe('character tools', () => {
         kind: 'character_state_reconciled',
         payload: { characterId: 'pc-1', ...reconciliation },
         visibility: 'gm_hidden',
-        metadata: undefined
+        turn: undefined
       }
     ]);
   });

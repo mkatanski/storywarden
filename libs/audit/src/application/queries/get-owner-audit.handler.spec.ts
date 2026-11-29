@@ -11,21 +11,30 @@ describe('GetOwnerAuditHandler', () => {
     const turn = turns.start({ sessionId: session.sessionId, policyVersionId: 1 });
     const metadata = { turnId: turn.id, policyVersionId: 1 };
 
-    eventLog.append(session.sessionId, 'gm_response', { text: 'Narration' }, 'public', metadata);
+    eventLog.append(
+      session.sessionId,
+      'gm_response',
+      { text: 'Narration' },
+      { visibility: 'public', turn: metadata }
+    );
     const explainedEventId = eventLog.append(
       session.sessionId,
       'dc_assigned',
       { dc: 15 },
-      'owner_audit',
-      metadata
+      { visibility: 'owner_audit', turn: metadata }
     );
     const unexplainedEventId = eventLog.append(
       session.sessionId,
       'policy_activated',
       { version: 2 },
-      'owner_audit'
+      { visibility: 'owner_audit', turn: undefined }
     );
-    eventLog.append(otherSession.sessionId, 'gm_roll', { total: 3 }, 'gm_hidden');
+    eventLog.append(
+      otherSession.sessionId,
+      'gm_roll',
+      { total: 3 },
+      { visibility: 'gm_hidden', turn: undefined }
+    );
     explanations.create({
       explanationRef: 'exp-1',
       eventId: explainedEventId,
@@ -44,7 +53,12 @@ describe('GetOwnerAuditHandler', () => {
 
   it('answers an empty audit for a session without hidden mechanics', async () => {
     const { queryBus, eventLog, session } = await openAudit();
-    eventLog.append(session.sessionId, 'gm_response', { text: 'Narration' });
+    eventLog.append(
+      session.sessionId,
+      'gm_response',
+      { text: 'Narration' },
+      { visibility: 'public', turn: undefined }
+    );
 
     await expect(queryBus.execute(new GetOwnerAuditQuery(session))).resolves.toEqual([]);
   });

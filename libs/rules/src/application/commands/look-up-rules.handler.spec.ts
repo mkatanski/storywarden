@@ -37,7 +37,7 @@ describe('LookUpRulesHandler', () => {
         kind: 'rules_lookup',
         payload: { query: 'grapple' },
         visibility: 'public',
-        metadata: undefined
+        turn: undefined
       }
     ]);
   });
@@ -50,9 +50,7 @@ describe('LookUpRulesHandler', () => {
       .get(LookUpRulesHandler)
       .execute(new LookUpRulesCommand({ ...session, turn }, 'initiative'));
 
-    expect(eventLog.events).toEqual([
-      expect.objectContaining({ kind: 'rules_lookup', metadata: turn })
-    ]);
+    expect(eventLog.events).toEqual([expect.objectContaining({ kind: 'rules_lookup', turn })]);
   });
 
   it('never returns sections of another pack', async () => {

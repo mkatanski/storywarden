@@ -10,10 +10,12 @@ afterEach(closeAudit);
 
 /** Appends a public event of `kind` to the fixture's session, in `turnId` under policy 1. */
 function appendInTurn(fixture: AuditFixture, kind: string, turnId: string): number {
-  return fixture.eventLog.append(fixture.session.sessionId, kind, {}, 'public', {
-    turnId,
-    policyVersionId: 1
-  });
+  return fixture.eventLog.append(
+    fixture.session.sessionId,
+    kind,
+    {},
+    { visibility: 'public', turn: { turnId, policyVersionId: 1 } }
+  );
 }
 
 describe('the turn commands', () => {

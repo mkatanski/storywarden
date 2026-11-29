@@ -55,8 +55,9 @@ export function collectOwnerAuditEntries<
 }
 
 /**
- * The owner audit of a session: its structured explanations, plus the hidden events that no
- * explanation covers (policy changes, for example), newest first and without public entries.
+ * The owner audit of a session or of one of its turns: its structured explanations, plus the
+ * hidden events that no explanation covers (policy changes and hidden rolls, for example), newest
+ * first and without public entries.
  */
 export function ownerAuditOf(
   explanations: OwnerAuditEntry[],

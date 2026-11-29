@@ -45,7 +45,7 @@ describe('ResolveSaveHandler', () => {
         kind: 'resolution_resolved',
         payload: result,
         visibility: 'public',
-        metadata: { turnId: 'turn-1', policyVersionId: 1 }
+        turn: { turnId: 'turn-1', policyVersionId: 1 }
       }
     ]);
     expect(published).toEqual([new SaveResolvedEvent('session-1', result)]);

@@ -66,8 +66,7 @@ export class InstantiateEncounterEntityHandler implements ICommandHandler<Instan
           summary: row.summary,
           ...(row.sideKey ? { sideKey: row.sideKey } : {})
         },
-        'public',
-        session.turn
+        { visibility: 'public', turn: session.turn }
       );
 
       return { entity: instantiated, stored: row };

@@ -267,11 +267,12 @@ the packet projection for the GM, and narrative influences; the narrative tools.
 
 - `StartTurnCommand`, `RecordGmResponseCommand`, `CompleteTurnCommand` and `FailTurnCommand`
   (play's GM turn); `GetOwnerAuditQuery` and `GetTurnExplanationQuery` (`/audit`,
-  `/explain-turn`).
+  `/explain-turn`), which list one owner audit (`ownerAuditOf`), of the session and of one turn:
+  the structured explanations and the hidden events no explanation covers.
 - `AuditModule` binds `EventLogRepository`, `TurnRepository` and `ExplanationRepository`,
   provides the handlers, and exports the event log and explanation ports. Every other context
   appends to the event log inside its own transaction, so an audit entry commits or rolls back
-  with the change it records.
+  with the change it records; `append` takes the visibility and the turn as required options.
 
 ## `game-systems`
 

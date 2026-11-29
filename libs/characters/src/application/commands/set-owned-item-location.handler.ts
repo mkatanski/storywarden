@@ -55,8 +55,7 @@ export class SetOwnedItemLocationHandler implements ICommandHandler<SetOwnedItem
             ...(existing.assignmentKey ? { fromAssignmentKey: existing.assignmentKey } : {}),
             ...(updated.assignmentKey ? { toAssignmentKey: updated.assignmentKey } : {})
           },
-          'public',
-          session.turn
+          { visibility: 'public', turn: session.turn }
         );
 
         return { result: updated, collection, characterId: updated.owner.id };

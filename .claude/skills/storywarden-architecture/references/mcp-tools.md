@@ -158,6 +158,8 @@ module scanning (no explicit order, no availability filter) and turns domain err
    `libs/play/src/application/tool-server/tool-providers.spec.ts` (and the counts), and its input
    and output fixture to `libs/play/src/testing/tool-fixtures/` (narrative outputs go to
    `libs/narrative/src/testing/narrative-tool-outputs.ts`).
+   Add a call that succeeds to the GM turn of `tool-providers.turn-events.spec.ts` next to it,
+   which fails until every tool is called and checks that each event carries the turn.
 4. Test it in its area's `<area>.tools.spec.ts`.
 5. Update the `tools/list` snapshot and review the diff:
    `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u`.

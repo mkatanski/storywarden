@@ -34,8 +34,7 @@ export class PreparePowerHandler implements ICommandHandler<PreparePowerCommand>
           session.sessionId,
           'power_prepared',
           { owner: prepared.owner, powerRef: prepared.powerRef },
-          'public',
-          session.turn
+          { visibility: 'public', turn: session.turn }
         );
 
         return { result: prepared, collection, characterId: prepared.owner.id };

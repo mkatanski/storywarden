@@ -180,7 +180,12 @@ describe('createLiveSession', () => {
     });
 
     for (let index = 1; index <= 21; index++) {
-      eventLog.append(session.session.id, 'public_noise', { index });
+      eventLog.append(
+        session.session.id,
+        'public_noise',
+        { index },
+        { visibility: 'public', turn: undefined }
+      );
     }
 
     await expect(session.getAudit()).resolves.toEqual([
@@ -235,7 +240,7 @@ describe('createLiveSession', () => {
         turnId: latestTurn.id,
         policyVersionId: latestTurn.policyVersionId,
         currentActivePolicyVersion: 2,
-        explanations: [
+        audit: [
           expect.objectContaining({
             decisionKind: 'passive_notice',
             stateIds: ['state-passive-search']
@@ -306,8 +311,21 @@ describe('createLiveSession', () => {
     });
 
     await expect(session.getAudit()).resolves.toEqual(expect.arrayContaining([influenceEntry]));
+    // The turn's audit also lists the hidden ref registrations no explanation covers, newest first.
     await expect(session.explainTurn('latest')).resolves.toEqual(
-      expect.objectContaining({ explanations: [influenceEntry] })
+      expect.objectContaining({
+        audit: [
+          influenceEntry,
+          expect.objectContaining({
+            kind: 'narrative_ref_registered',
+            payload: expect.objectContaining({ refId: 'oracle' })
+          }),
+          expect.objectContaining({
+            kind: 'narrative_ref_registered',
+            payload: expect.objectContaining({ refId: 'seer' })
+          })
+        ]
+      })
     );
 
     const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
@@ -389,21 +407,13 @@ describe('createLiveSession', () => {
       'default-campaign-session',
       'player_input',
       { text: 'Follow the omen.' },
-      'public',
-      {
-        turnId: turn.id,
-        policyVersionId: turn.policyVersionId
-      }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
     const gmResponseEventId = eventLog.append(
       'default-campaign-session',
       'gm_response',
       { text: 'The omen points onward.' },
-      'public',
-      {
-        turnId: turn.id,
-        policyVersionId: turn.policyVersionId
-      }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
 
     turns.complete({
@@ -437,7 +447,7 @@ describe('createLiveSession', () => {
 
     await expect(session.getAudit()).resolves.toEqual(expect.arrayContaining([recoveredEntry]));
     await expect(session.explainTurn('latest')).resolves.toEqual(
-      expect.objectContaining({ turnId: turn.id, explanations: [recoveredEntry] })
+      expect.objectContaining({ turnId: turn.id, audit: [recoveredEntry] })
     );
 
     expect(explanations.listByTurn(turn.id)).toEqual([
@@ -450,7 +460,69 @@ describe('createLiveSession', () => {
     ]);
   });
 
-  it('returns a dossier with no explanations when a turn has none', async () => {
+  it('lists a hidden check the GM rolled during the turn in the turn explanation', async () => {
+    const dataDir = await createTempDir();
+    let hiddenCheck: unknown;
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns(async ({ callTool }) => {
+      hiddenCheck = await callTool('resolve_check', {
+        profileId: 'stealth',
+        actorSubject: { kind: 'character', id: 'pc-1' },
+        actor: { source: 'hidden_roll', seed: 7 },
+        target: { kind: 'dc', value: 12, visibility: 'hidden' }
+      });
+
+      return 'Nothing stirs.';
+    });
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    runMigrations(db);
+    db.prepare(
+      `INSERT INTO runtime_characters (
+         id, campaign_id, system_module_id, system_module_version, kind, sheet_version,
+         module_sheet_json, derived_cache_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      'pc-1',
+      'default-campaign',
+      'example-fantasy',
+      '0.2.0',
+      'player',
+      1,
+      '{}',
+      JSON.stringify({ checks: { stealth: { total: 5 } } })
+    );
+
+    await session.runGmTurn('I sneak past the sentry.');
+
+    const turn = new DrizzleTurnRepository(drizzleDatabaseOn(db)).getLatestForSession(
+      session.session.id
+    );
+
+    // No explanation covers the roll, so the dossier lists the hidden event itself, as /audit does.
+    await expect(session.explainTurn('latest')).resolves.toEqual(
+      expect.objectContaining({
+        turnId: turn?.id,
+        audit: [
+          expect.objectContaining({
+            kind: 'resolution_resolved',
+            payload: hiddenCheck,
+            visibility: 'gm_hidden',
+            turnId: turn?.id
+          })
+        ]
+      })
+    );
+    db.close();
+  });
+
+  it('returns a dossier with an empty audit when a turn has no hidden mechanics', async () => {
     const dataDir = await createTempDir();
     const session = await createLiveSession(
       {
@@ -469,7 +541,7 @@ describe('createLiveSession', () => {
       currentActivePolicyVersion: 1,
       playerInputEventId: expect.any(Number),
       gmResponseEventId: expect.any(Number),
-      explanations: []
+      audit: []
     });
   });
 
@@ -510,7 +582,7 @@ describe('createLiveSession', () => {
     }
 
     await expect(firstSession.explainTurn(foreignTurn.id)).resolves.toEqual(
-      expect.objectContaining({ turnId: foreignTurn.id, explanations: [] })
+      expect.objectContaining({ turnId: foreignTurn.id, audit: [] })
     );
     await expect(secondSession.explainTurn(foreignTurn.id)).resolves.toBeNull();
     await expect(secondSession.explainTurn('latest')).resolves.toBeNull();

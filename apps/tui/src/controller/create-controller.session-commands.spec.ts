@@ -91,7 +91,7 @@ describe('the TUI controller in a session', () => {
       currentActivePolicyVersion: 2,
       playerInputEventId: 10,
       gmResponseEventId: 11,
-      explanations: []
+      audit: []
     };
 
     session.getAudit.mockResolvedValueOnce([entry]);

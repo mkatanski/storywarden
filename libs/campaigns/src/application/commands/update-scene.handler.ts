@@ -36,7 +36,10 @@ export class UpdateSceneHandler implements ICommandHandler<UpdateSceneCommand> {
         this.sessions.setSceneState(sessionId, updated);
         // The turn is read at the append: a refused update never reads the turn context file, and
         // a turn that cannot be read rolls the saved scene back.
-        this.eventLog.append(sessionId, 'scene_updated', updated, undefined, context.turn);
+        this.eventLog.append(sessionId, 'scene_updated', updated, {
+          visibility: 'public',
+          turn: context.turn
+        });
 
         return { session: updating, scene: updated };
       });

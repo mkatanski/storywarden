@@ -175,16 +175,14 @@ describe('DrizzleExplanationRepository', () => {
       sessionId,
       'dc_assigned',
       { dc: 15, label: 'Survival' },
-      'owner_audit',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'owner_audit', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     const outcomeEventId = events.append(
       sessionId,
       'gm_response',
       { text: 'The swollen wood gives way.' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     explanations.create({
@@ -270,8 +268,7 @@ describe('DrizzleExplanationRepository', () => {
       sessionId,
       'dc_assigned',
       { dc: 15, label: 'Survival' },
-      'owner_audit',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'owner_audit', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     db.prepare(

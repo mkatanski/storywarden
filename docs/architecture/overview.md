@@ -205,4 +205,4 @@ Every event log entry carries a visibility tag:
 
 `/audit` should surface durable non-public entries for the current session.
 
-`/explain-turn` should surface durable explanation entries for a specific recorded turn, including linked state ids when available.
+`/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.

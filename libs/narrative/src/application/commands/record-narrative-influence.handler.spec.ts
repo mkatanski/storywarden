@@ -45,11 +45,7 @@ describe('RecordNarrativeInfluenceHandler', () => {
       sessionId,
       'gm_response',
       { text: 'On.' },
-      'public',
-      {
-        turnId: turn.id,
-        policyVersionId: turn.policyVersionId
-      }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
 
     const influence = await fixture.moduleRef.get(RecordNarrativeInfluenceHandler).execute(

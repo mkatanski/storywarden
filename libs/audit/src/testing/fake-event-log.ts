@@ -1,14 +1,14 @@
-import type { Visibility } from '@storywarden/shared/domain';
+import type { TurnMetadata, Visibility } from '@storywarden/shared/domain';
 import { notStubbed } from '@storywarden/shared/testing';
 import { EventLogRepository } from '../application/ports/event-log.repository';
-import type { AuditEventEntry, EventMetadata } from '../domain/audit.types';
+import type { AppendEventOptions, AuditEventEntry } from '../domain/audit.types';
 
 type FakeEvent = {
   sessionId: string;
   kind: string;
   payload: unknown;
-  visibility: Visibility | undefined;
-  metadata: EventMetadata | undefined;
+  visibility: Visibility;
+  turn: TurnMetadata | undefined;
 };
 
 /**
@@ -22,10 +22,9 @@ export class FakeEventLog extends EventLogRepository {
     sessionId: string,
     kind: string,
     payload: unknown,
-    visibility?: Visibility,
-    metadata?: EventMetadata
+    { visibility, turn }: AppendEventOptions
   ): number {
-    this.events.push({ sessionId, kind, payload, visibility, metadata });
+    this.events.push({ sessionId, kind, payload, visibility, turn });
     return this.events.length;
   }
 
@@ -35,6 +34,10 @@ export class FakeEventLog extends EventLogRepository {
 
   override listOwnerAudit(): AuditEventEntry[] {
     return notStubbed('FakeEventLog.listOwnerAudit')();
+  }
+
+  override listOwnerAuditOfTurn(): AuditEventEntry[] {
+    return notStubbed('FakeEventLog.listOwnerAuditOfTurn')();
   }
 
   override hasEvent(): boolean {

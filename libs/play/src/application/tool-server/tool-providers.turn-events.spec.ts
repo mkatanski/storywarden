@@ -1,0 +1,395 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import type { INestApplicationContext } from '@nestjs/common';
+import { afterAll, describe, it } from 'vitest';
+import { z } from 'zod';
+import { EventLogRepository, TurnRepository } from '@storywarden/audit';
+import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
+import { CharacterDerivedStateRepository, CharacterRepository } from '@storywarden/characters';
+import { expect } from '@storywarden/shared/testing';
+import {
+  createCapabilityEnabledSystem,
+  createSpellGrantRulesLookups
+} from '../../testing/capability-enabled-system';
+import { createPlayApplication } from '../../testing/play-application';
+import { SessionStartup } from '../live-session/session-startup';
+import { campaignContextOf, sessionContextOf } from '../play-contexts';
+import { ToolRegistries } from './tool-registries';
+
+/**
+ * Every event a tool appends during a GM turn carries that turn. One GM turn calls every tool of
+ * the registry, in an order where each call succeeds, on a module with every capability the tools
+ * need; then every event the turn appended must name the turn. A tool the scenario does not call
+ * fails the spec, so a new tool joins the scenario, and its events join the check.
+ */
+
+const SESSION_ID = 'session-1';
+/** Reloaded by the sheet tools, which recompile its derived cache and set up its stamina. */
+const SCOUT = 'pc_scout';
+/** The actor of the checks, the owner of the items and spells, and a combatant. */
+const CLERIC = 'pc_cleric';
+/** The opponent of the attack and the contest, and a combatant. */
+const BANDIT = 'npc_bandit';
+
+const openApps: INestApplicationContext[] = [];
+const tempDirs: string[] = [];
+
+afterAll(async () => {
+  await Promise.all(openApps.splice(0).map((app) => app.close()));
+  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+});
+
+const withId = z.looseObject({ id: z.string() });
+const savedCheckpoint = z.object({ checkpointId: z.string() });
+const appliedEffect = z.looseObject({ effectStateId: z.string() });
+
+function moduleSheet(name: string, archetype: string) {
+  return {
+    identity: { name, archetype },
+    narrative: { origin: 'Temple watch' },
+    mechanics: { core: { focus: 'awareness' }, advancement: { tracks: [] } }
+  };
+}
+
+/**
+ * A session of a campaign on the capability-enabled module, with the scout, the cleric, who may
+ * prepare `bless`, and the bandit, and a turn in progress; its registry serves every tool to the
+ * session in that turn.
+ */
+async function openScenario() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tool-turn-events-'));
+  tempDirs.push(dir);
+  const systemsRoot = path.join(dir, 'systems');
+  const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
+  const app = await createPlayApplication({
+    env: {},
+    dataFile: path.join(dir, 'codex-dm.sqlite'),
+    systemsRoot,
+    characterRulesLookups: createSpellGrantRulesLookups('bless')
+  });
+  openApps.push(app);
+
+  const pin = { systemModuleId: systemId, systemModuleVersion: systemVersion };
+  const campaignId = app
+    .get<CampaignRepository>(CampaignRepository)
+    .create({ name: 'Every tool', playMode: 'solo', ...pin });
+  app
+    .get<SessionRepository>(SessionRepository)
+    .ensure({ id: SESSION_ID, campaignId, title: 'Session' });
+  const campaign = campaignContextOf({ id: campaignId, ...pin });
+  // Indexes the pinned pack, whose compendium holds the wolf blueprint, before any character
+  // exists, so the startup reconciliation leaves the seeded derived caches alone.
+  await app.get(SessionStartup).run(sessionContextOf(campaign, SESSION_ID, () => undefined));
+
+  const characters = app.get<CharacterRepository>(CharacterRepository);
+  const character = { campaignId, ...pin, sheetVersion: 1 };
+  characters.upsert({
+    ...character,
+    id: SCOUT,
+    kind: 'player',
+    moduleSheet: moduleSheet('Nim', 'Scout'),
+    derivedCache: {}
+  });
+  // The checks read these derived-cache values; the attack reads the opponent's armor class from
+  // its module sheet.
+  characters.upsert({
+    ...character,
+    id: CLERIC,
+    kind: 'player',
+    moduleSheet: moduleSheet('Seren', 'Cleric'),
+    derivedCache: {
+      checks: { stealth: { total: 5 }, athletics: { total: 3 } },
+      saves: { dex: { total: 2 } },
+      attacks: { longsword: { hit_bonus: 4 } }
+    }
+  });
+  characters.upsert({
+    ...character,
+    id: BANDIT,
+    kind: 'npc',
+    moduleSheet: { ...moduleSheet('Bandit', 'Thief'), defense: { armor_class: 12 } },
+    derivedCache: { checks: { acrobatics: { total: 2, passive: 12 } } }
+  });
+  app.get<CharacterDerivedStateRepository>(CharacterDerivedStateRepository).upsert({
+    characterId: CLERIC,
+    advancementState: { tracks: [] },
+    document: {
+      providerId: 'dnd5e_srd_v1',
+      providerVersion: '1',
+      sourceSheetVersion: 1,
+      compiledAt: '2026-04-22T12:00:00.000Z',
+      outputs: [{ kind: 'access_ref', id: 'prepared_spell', ref: { kind: 'spell', id: 'bless' } }]
+    }
+  });
+
+  const turn = app
+    .get<TurnRepository>(TurnRepository)
+    .start({ sessionId: SESSION_ID, policyVersionId: 1 });
+  const session = sessionContextOf(campaign, SESSION_ID, () => ({
+    turnId: turn.id,
+    policyVersionId: turn.policyVersionId
+  }));
+  const registry = app.get(ToolRegistries).create({ turnContextAvailable: true });
+
+  return { app, turn, tools: registry.tools, registry: registry.forSession(session) };
+}
+
+describe('the tools in a GM turn', () => {
+  it('log every event in the turn they were called in', async () => {
+    const { app, turn, tools, registry } = await openScenario();
+    const eventLog = app.get<EventLogRepository>(EventLogRepository);
+    const latestEventId = () => eventLog.listRecent(SESSION_ID, 1).at(0)?.eventId ?? 0;
+    const lastEventBeforeTurn = latestEventId();
+    const called = new Set<string>();
+    const call = (name: string, input: Record<string, unknown>) => {
+      called.add(name);
+      return registry.execute(name, input);
+    };
+    const cleric = { kind: 'character', id: CLERIC };
+    const bandit = { kind: 'character', id: BANDIT };
+
+    // Dice, rules, compendium, characters, scene and checkpoints.
+    await call('roll_dice', { notation: '1d20', seed: 7 });
+    await call('lookup_rules', { query: 'initiative' });
+    await call('get_compendium_entry', { kind: 'creature', idOrName: 'wolf' });
+    await call('search_compendium', { kind: 'creature', query: 'wolf' });
+    await call('get_related_compendium', { ref: { kind: 'class', id: 'fighter' } });
+    await call('build_play_rules_bundle', {
+      recipeId: 'starter_class_reference',
+      focusRefs: [{ kind: 'class', id: 'fighter' }]
+    });
+    await call('list_characters', {});
+    await call('export_character_yaml', { characterId: SCOUT });
+    await call('reload_character_yaml', { characterId: SCOUT });
+    await call('get_scene_state', {});
+    await call('update_scene_state', { title: 'The Iron Gate' });
+    const { checkpointId } = savedCheckpoint.parse(
+      await call('save_checkpoint', { label: 'gate' })
+    );
+    await call('load_checkpoint', { checkpointId });
+
+    // Owned items and powers.
+    await call('list_owned_items', { owner: cleric });
+    const mace = withId.parse(
+      await call('grant_owned_item', {
+        owner: cleric,
+        itemRef: { kind: 'item', id: 'mace' },
+        quantity: 1
+      })
+    );
+    await call('set_owned_item_location', {
+      itemInstanceId: mace.id,
+      location: 'assigned',
+      assignmentKey: 'main_hand'
+    });
+    const bless = { owner: cleric, powerRef: { kind: 'spell', id: 'bless' } };
+    await call('list_power_state', { owner: cleric });
+    await call('prepare_power', bless);
+    await call('unprepare_power', bless);
+
+    // Resources, effects and recovery.
+    await call('get_character_runtime_state', { characterId: SCOUT });
+    const stamina = { characterId: SCOUT, resourceId: 'stamina' };
+    await call('spend_resource', { ...stamina, amount: 2, reasonCode: 'sprint' });
+    await call('restore_resource', { ...stamina, amount: 1, reasonCode: 'catch_breath' });
+    await call('set_resource_value', { ...stamina, value: 3, reasonCode: 'gm_adjustment' });
+    const focus = { characterId: SCOUT, effectId: 'watchful_focus', reasonCode: 'focus' };
+    const dropped = appliedEffect.parse(await call('apply_effect', focus));
+    await call('remove_effect', { effectStateId: dropped.effectStateId, reasonCode: 'dropped' });
+    const expiring = appliedEffect.parse(await call('apply_effect', focus));
+    await call('evaluate_effect_expiry', {
+      characterId: SCOUT,
+      context: { kind: 'step_advanced', counter: 'round', amount: 1 }
+    });
+    await call('expire_effects', {
+      effectStateIds: [expiring.effectStateId],
+      durationUpdates: [],
+      reasonCode: 'duration_elapsed'
+    });
+    await call('apply_recovery', {
+      characterId: SCOUT,
+      recoveryId: 'breather',
+      context: { elapsed: { unit: 'minute', amount: 10 }, interrupted: false },
+      reasonCode: 'short_rest'
+    });
+
+    // Narrative state, and an influence recorded at once and one left pending for the response.
+    const seer = { kind: 'npc', id: 'seer' };
+    await call('register_narrative_ref', { refKind: 'npc', refId: 'seer', displayName: 'Seer' });
+    await call('register_narrative_ref', {
+      refKind: 'npc',
+      refId: 'oracle',
+      displayName: 'Oracle'
+    });
+    const relationship = withId.parse(
+      await call('upsert_relationship_state', {
+        kind: 'trust',
+        source: seer,
+        target: { kind: 'npc', id: 'oracle' },
+        summary: 'The seer trusts the oracle.'
+      })
+    );
+    const consequence = withId.parse(
+      await call('record_narrative_consequence', {
+        kind: 'favor_owed',
+        subject: cleric,
+        target: seer,
+        scope: 'campaign',
+        summary: 'Seren owes the seer a favor.',
+        detail: { debt: 'a safe passage' }
+      })
+    );
+    const thread = withId.parse(
+      await call('advance_narrative_thread', {
+        kind: 'unresolved_debt',
+        title: 'Repay the seer',
+        subject: cleric,
+        target: seer,
+        summary: 'Seren has yet to repay the seer.'
+      })
+    );
+    await call('promote_narrative_state', {
+      stateType: 'relationship',
+      stateId: relationship.id,
+      promotion: 'gm_context'
+    });
+    await call('record_narrative_influence', {
+      stateIds: [relationship.id],
+      outcomeEventId: latestEventId(),
+      summary: 'The seer vouches for the party.'
+    });
+    await call('record_narrative_influence', {
+      stateIds: [thread.id],
+      summary: 'The debt steers the party toward the seer.'
+    });
+    await call('resolve_narrative_state', {
+      stateType: 'consequence',
+      stateId: consequence.id,
+      terminalStatus: 'resolved',
+      reasonCode: 'investigated'
+    });
+    await call('list_narrative_state', {});
+
+    // Checks, saves, attacks and contests.
+    await call('resolve_check', {
+      profileId: 'stealth',
+      actorSubject: cleric,
+      actor: { source: 'hidden_roll', seed: 7 },
+      target: { kind: 'dc', value: 12, visibility: 'hidden' }
+    });
+    await call('resolve_save', {
+      profileId: 'dex_save',
+      actorSubject: cleric,
+      actor: { source: 'rolled', seed: 7 },
+      target: { kind: 'dc', value: 13, visibility: 'public' }
+    });
+    await call('resolve_attack', {
+      profileId: 'longsword_attack',
+      actorSubject: cleric,
+      opponentSubject: bandit,
+      actor: { source: 'rolled', seed: 7 }
+    });
+    await call('resolve_contest', {
+      profileId: 'grapple_contest',
+      actorSubject: cleric,
+      opponentSubject: bandit,
+      actor: { source: 'rolled', seed: 7 },
+      opponent: { source: 'rolled', seed: 8 }
+    });
+
+    // Combat and encounter entities.
+    await call('get_cadence_state', {});
+    const encounterId = 'enc_1';
+    const combatant = (
+      subject: { kind: string; id: string },
+      displayName: string,
+      side: string
+    ) => ({
+      combatantId: subject.id,
+      displayName,
+      subject,
+      sideKey: side
+    });
+    await call('start_combat', {
+      encounterId,
+      counterKey: 'round',
+      combatants: [combatant(cleric, 'Seren', 'party')],
+      initiativeOrder: [{ combatantId: CLERIC, rank: 1, score: 14 }],
+      activeCombatantId: CLERIC
+    });
+    await call('add_combatant', { encounterId, ...combatant(bandit, 'Bandit', 'foes') });
+    await call('set_initiative_order', {
+      encounterId,
+      order: [
+        { combatantId: CLERIC, rank: 1, score: 14 },
+        { combatantId: BANDIT, rank: 2, score: 9 }
+      ]
+    });
+    await call('start_combat_turn', { encounterId, combatantId: CLERIC, turnNumber: 1 });
+    await call('consume_action_slot', { encounterId, combatantId: CLERIC, slotKey: 'main' });
+    await call('end_combat_turn', { encounterId, combatantId: CLERIC, turnNumber: 1 });
+    await call('advance_round', { encounterId, counterKey: 'round', amount: 1 });
+    const wolf = withId.parse(
+      await call('instantiate_encounter_entity', {
+        encounterId,
+        blueprintRef: { kind: 'creature', id: 'wolf' },
+        sideKey: 'foes'
+      })
+    );
+    await call('remove_encounter_entity', { entityId: wolf.id, reasonCode: 'fled' });
+    await call('remove_combatant', { encounterId, combatantId: BANDIT });
+    await call('end_combat', { encounterId });
+
+    // Time, travel and rest.
+    await call('advance_time', { unit: 'minute', amount: 10 });
+    await call('set_travel_pace', { travelStateId: 'travel_1', paceId: 'steady' });
+    const breather = { restKindId: 'breather', subjects: [{ kind: 'character', id: SCOUT }] };
+    await call('start_rest', { restStateId: 'rest_1', ...breather });
+    await call('complete_rest', {
+      restStateId: 'rest_1',
+      elapsed: { unit: 'minute', amount: 10 },
+      interrupted: false
+    });
+    await call('start_rest', { restStateId: 'rest_2', ...breather });
+    await call('interrupt_rest', { restStateId: 'rest_2' });
+
+    expect([...called].sort()).toEqual(tools.map((tool) => tool.name).sort());
+
+    const eventsInTurn = eventLog
+      .listRecent(SESSION_ID, 1000)
+      .filter((event) => event.eventId > lastEventBeforeTurn);
+
+    // The kinds show that the scenario reached every tool that logs; the read-only ones log nothing.
+    expect([...new Set(eventsInTurn.map((event) => event.kind))].sort()).toEqual([
+      'character_state_reconciled',
+      'checkpoint_saved',
+      'effect_state_changed',
+      'effects_expired',
+      'encounter_entity_instantiated',
+      'encounter_entity_removed',
+      'narrative_consequence_recorded',
+      'narrative_influence_recorded',
+      'narrative_ref_registered',
+      'narrative_state_promoted',
+      'narrative_state_resolved',
+      'narrative_thread_changed',
+      'owned_item_granted',
+      'owned_item_location_changed',
+      'power_prepared',
+      'power_unprepared',
+      'progression_committed',
+      'recovery_applied',
+      'relationship_state_changed',
+      'resolution_resolved',
+      'resource_state_changed',
+      'rules_lookup',
+      'scene_updated'
+    ]);
+    expect(
+      eventsInTurn
+        .filter((event) => event.turnId !== turn.id || event.policyVersionId !== 1)
+        .map((event) => `${event.kind} (event ${String(event.eventId)})`)
+    ).toEqual([]);
+  });
+});

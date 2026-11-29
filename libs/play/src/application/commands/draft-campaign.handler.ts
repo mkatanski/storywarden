@@ -12,7 +12,8 @@ import { DraftCampaignCommand } from './draft-campaign.command';
 /**
  * Has the draft agent draft a seed in the campaign's play mode, then has the campaigns context
  * write it under `<dataDir>/campaigns/<campaignId>/` and promote it to the campaign's canon
- * (`WriteCampaignDraftCommand`, with its rollback and errors), then logs `campaign_drafted`.
+ * (`WriteCampaignDraftCommand`, with its rollback and errors), then logs `campaign_drafted`. The
+ * owner drafts between turns, so the entry belongs to no turn.
  */
 @CommandHandler(DraftCampaignCommand)
 export class DraftCampaignHandler implements ICommandHandler<DraftCampaignCommand> {
@@ -36,14 +37,19 @@ export class DraftCampaignHandler implements ICommandHandler<DraftCampaignComman
       })
     );
 
-    this.eventLog.append(sessionId, 'campaign_drafted', {
-      canonEntryId: written.canonEntryId,
-      canonPromoted: written.canonPromoted,
-      files: written.files,
-      slug: written.slug,
-      theme,
-      title: written.title
-    });
+    this.eventLog.append(
+      sessionId,
+      'campaign_drafted',
+      {
+        canonEntryId: written.canonEntryId,
+        canonPromoted: written.canonPromoted,
+        files: written.files,
+        slug: written.slug,
+        theme,
+        title: written.title
+      },
+      { visibility: 'public', turn: undefined }
+    );
 
     return {
       title: written.title,

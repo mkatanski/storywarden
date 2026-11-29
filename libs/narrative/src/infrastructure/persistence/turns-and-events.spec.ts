@@ -50,16 +50,14 @@ describe('turn, event log and pending influence repositories', () => {
       sessionId,
       'player_input',
       { text: 'I push the door open.' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     const gmResponseEventId = eventLog.append(
       sessionId,
       'gm_response',
       { text: 'The swollen wood gives way.' },
-      'public',
-      { turnId: turn.id }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     turns.complete({
@@ -165,15 +163,13 @@ describe('turn, event log and pending influence repositories', () => {
       sessionId,
       'player_input',
       { text: 'I ask about the omen.' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
     const outcomeEventId = events.append(
       sessionId,
       'gm_response',
       { text: 'The omen redirects the party.' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     turns.complete({
@@ -334,35 +330,38 @@ describe('turn, event log and pending influence repositories', () => {
     });
 
     expect(() =>
-      eventLog.append(sessionId, 'gm_response', { text: 'Missing turn' }, 'public', {
-        turnId: 'missing-turn'
-      })
+      eventLog.append(
+        sessionId,
+        'gm_response',
+        { text: 'Missing turn' },
+        { visibility: 'public', turn: { turnId: 'missing-turn', policyVersionId: 1 } }
+      )
     ).toThrow(/turn/i);
 
     expect(() =>
-      eventLog.append(sessionId, 'gm_response', { text: 'Policy mismatch' }, 'public', {
-        turnId: turn.id,
-        policyVersionId: 2
-      })
+      eventLog.append(
+        sessionId,
+        'gm_response',
+        { text: 'Policy mismatch' },
+        { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 2 } }
+      )
     ).toThrow(/policy version/i);
-
-    expect(() =>
-      eventLog.append(sessionId, 'gm_response', { text: 'Standalone policy metadata' }, 'public', {
-        policyVersionId: 1
-      })
-    ).toThrow(/turn/i);
 
     const playerInputEventId = eventLog.append(
       sessionId,
       'player_input',
       { text: 'I push the door open.' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
-    const unlinkedEventId = eventLog.append(sessionId, 'gm_response', {
-      text: 'Not linked to the turn.'
-    });
+    const unlinkedEventId = eventLog.append(
+      sessionId,
+      'gm_response',
+      {
+        text: 'Not linked to the turn.'
+      },
+      { visibility: 'public', turn: undefined }
+    );
 
     expect(() => {
       turns.complete({
@@ -384,8 +383,7 @@ describe('turn, event log and pending influence repositories', () => {
       sessionId,
       'gm_response',
       { text: 'Linked but wrong policy' },
-      'public',
-      { turnId: turn.id, policyVersionId: 1 }
+      { visibility: 'public', turn: { turnId: turn.id, policyVersionId: 1 } }
     );
 
     turns.complete({
