@@ -76,7 +76,7 @@ describe('owned collection commands', () => {
     expect(published).toEqual([]);
   });
 
-  it("refuses to move another campaign's item, and writes, logs and publishes nothing", async () => {
+  it('finds no item of another campaign to move, as for a missing id, and writes, logs and publishes nothing', async () => {
     const { commandBus, session, sessionId, eventLog, published, providers } = await setup();
     const { item } = providers.ownedCollections.grantItem({
       owner: { kind: 'character', id: 'pc_2' },
@@ -88,7 +88,7 @@ describe('owned collection commands', () => {
       commandBus.execute(
         new SetOwnedItemLocationCommand(session, { itemInstanceId: item.id, location: 'equipped' })
       )
-    ).rejects.toThrow('Character not found: pc_2');
+    ).rejects.toThrow(`Owned item not found: ${item.id}`);
 
     expect(providers.ownedItems.get(item.id)?.location).toBe('carried');
     expect(eventLog.listRecent(sessionId, 10)).toEqual([]);

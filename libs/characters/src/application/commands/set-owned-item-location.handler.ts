@@ -5,13 +5,13 @@ import { OwnedItemNotFoundError } from '../../domain/owned-item-not-found.error'
 import type { OwnedItemInstance } from '../../domain/owned-collection.types';
 import { CharacterScope } from '../characters/character-scope';
 import { OwnedCollections } from '../owned-collections/owned-collections';
-import { assertScopedCollectionOwner } from '../runtime-subjects';
 import { CollectionChanges } from './collection-changes';
 import { SetOwnedItemLocationCommand } from './set-owned-item-location.command';
 
 /**
  * Moves an owned item of a character in the campaign's scope and logs
  * `owned_item_location_changed`, then refreshes the character's projection (`CollectionChanges`).
+ * An item of another campaign's character is not found.
  */
 @CommandHandler(SetOwnedItemLocationCommand)
 export class SetOwnedItemLocationHandler implements ICommandHandler<SetOwnedItemLocationCommand> {
@@ -30,11 +30,14 @@ export class SetOwnedItemLocationHandler implements ICommandHandler<SetOwnedItem
       this.changes.run(session, () => {
         const existing = this.ownedCollections.getOwnedItem(itemInstanceId);
 
-        if (!existing) {
+        // An item of a character out of scope reads as a missing one, and names no owner.
+        if (
+          !existing ||
+          existing.owner.kind !== 'character' ||
+          !this.scope.find(session, existing.owner.id)
+        ) {
           throw new OwnedItemNotFoundError(itemInstanceId);
         }
-
-        assertScopedCollectionOwner(this.scope, session, existing.owner);
 
         const { item: updated, collection } = this.ownedCollections.setItemLocation({
           itemInstanceId,
