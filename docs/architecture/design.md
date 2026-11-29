@@ -344,7 +344,9 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   would add the edges `checks` → `combat` and `combat` → `rules` and split the runtime-subject
   model in two. The cost is two ports, which characters owns and combat implements (5.4):
   `CombatantRemoval`, because removing an entity removes its combatants, which are combat state,
-  and `SessionEncounters`, because an entity belongs to the session whose encounter it joined.
+  and `SessionEncounters`, because an entity may join only an encounter of its own session that has
+  not ended. An entity belongs to the session that instantiated it, not to combat: it may serve as
+  a check subject, a social NPC or a trap, and combat may start its encounter later or never.
 - **Checkpoint saving is `campaigns`'.** A checkpoint needs the session, the checkpoints, the event
   log and the campaign's party, and no live-session state, so `SaveCheckpointCommand` is a
   campaigns command, which the scene tools and the session handle dispatch. A checkpoint is saved
@@ -950,8 +952,8 @@ A rule that spans two contexts belongs to the context whose state it changes, as
 with its own tests. Removing an encounter entity also removes its combatants, which are combat
 state, so combat owns `CombatantRemover`; characters, which removes the entity and may not import
 combat, owns the port `CombatantRemoval`. Likewise characters asks combat, through its port
-`SessionEncounters`, which session started an encounter, because that decides the session an
-encounter entity belongs to (5.8). A step that only calls two contexts in sequence and owns no
+`SessionEncounters`, which session started an encounter and whether it ended, before it brings an
+entity into it (5.8). A step that only calls two contexts in sequence and owns no
 state belongs to the play command that runs it. A rule never sits in play's wiring.
 
 A repository writes only its own context's tables. It may read other contexts' tables in SQL, for
@@ -1085,23 +1087,24 @@ except where a new id would collide with another session's (an encounter, travel
 is unique across sessions). The context value is trusted (the live session and the MCP server
 process build it from the campaign and session they checked); every id inside a request is not.
 
-| What a tool names                                  | Its scope                | Where the check lives                                                                                                                                                                       |
-| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a character                                        | the campaign and its pin | `CharacterScope` (characters): a character of another campaign or another module version is not found                                                                                       |
-| an owned item, or the owner of items and powers    | the campaign             | the owner through `CharacterScope` (`assertScopedCollectionOwner`)                                                                                                                          |
-| an encounter entity                                | the session              | `EncounterEntityScope` (characters): an entity belongs to the session whose encounter it was brought into                                                                                   |
-| an encounter to instantiate an entity into         | the session              | `EncounterEntityScope.requireEncounter`, over characters' `SessionEncounters` port, which combat's `CombatSessionEncounters` implements                                                     |
-| a runtime subject, or an effect by its id          | campaign or session      | `RuntimeSubjectScope` (characters), for the resource, effect, recovery and expiry handlers and a rest's characters; checks find subjects through `RuntimeSubjectSheets` with the same scope |
-| an encounter, combatant, travel or rest            | the session              | combat's `CombatSession` aggregate, one per session; a travel or rest id of another session is refused (`StateOfAnotherSessionError`)                                                       |
-| a narrative ref, relationship, consequence, thread | the campaign             | `NarrativeRefResolver` (characters through `CharacterScope`) and `NarrativeStateStore`                                                                                                      |
-| the outcome event of a narrative influence         | the session              | `EventLogRepository.includes(sessionId, eventId)`                                                                                                                                           |
-| a checkpoint                                       | the campaign             | saved with its campaign and session; `GetCheckpointQuery(campaign, id)` reads the campaign's only, and `load_checkpoint` answers `null` for another campaign's, as for a missing id         |
-| a rules section or compendium record               | the pinned module's pack | every rules handler takes the pack id from the pin (`pinnedRulesPackId`); a request cannot name another pack                                                                                |
+| What a tool names                                  | Its scope                | Where the check lives                                                                                                                                                                             |
+| -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a character                                        | the campaign and its pin | `CharacterScope` (characters): a character of another campaign or another module version is not found                                                                                             |
+| an owned item, or the owner of items and powers    | the campaign             | the owner through `CharacterScope` (`assertScopedCollectionOwner`); an item of another campaign is not found                                                                                      |
+| an encounter entity                                | the session              | `EncounterEntityScope` (characters): an entity belongs to the session that instantiated it (`instantiated_encounter_entities.session_id`)                                                         |
+| an encounter to instantiate an entity into         | the session              | `EncounterEntityScope.assertJoinable`, over characters' `SessionEncounters` port, which combat's `CombatSessionEncounters` implements: one no combat started yet, or an active one of the session |
+| a combatant's or a resting character's subject     | campaign or session      | `RuntimeSubjectScope` in `start_combat`, `add_combatant` and `start_rest`; an entity may join any encounter of its session                                                                        |
+| a runtime subject, or an effect by its id          | campaign or session      | `RuntimeSubjectScope` (characters), for the resource, effect, recovery and expiry handlers; checks find subjects through `RuntimeSubjectSheets` with the same scope                               |
+| an encounter, combatant, travel or rest            | the session              | combat's `CombatSession` aggregate, one per session; a travel or rest id of another session is refused (`StateOfAnotherSessionError`)                                                             |
+| a narrative ref, relationship, consequence, thread | the campaign             | `NarrativeRefResolver` (characters through `CharacterScope`) and `NarrativeStateStore`                                                                                                            |
+| the outcome event of a narrative influence         | the session              | `EventLogRepository.includes(sessionId, eventId)`                                                                                                                                                 |
+| a checkpoint                                       | the campaign             | saved with its campaign and session; `GetCheckpointQuery(campaign, id)` reads the campaign's only, and `load_checkpoint` answers `null` for another campaign's, as for a missing id               |
+| a rules section or compendium record               | the pinned module's pack | every rules handler takes the pack id from the pin (`pinnedRulesPackId`); a request cannot name another pack                                                                                      |
 
 The database backs the rule where a row can name its owner: `checkpoints` has `campaign_id` and
-`session_id`, and `instantiated_encounter_entities.encounter_id` references `encounter_states`, so
-an entity cannot name an encounter no session started. One gap is open: the combatants of
-`start_combat` and `add_combatant` name subjects that nothing checks yet.
+`session_id`, and `instantiated_encounter_entities` has `session_id`. An effect, an item or an
+entity out of scope answers as a missing one and names no other object: `findScopedEffect` asks
+`RuntimeSubjectScope.includes` before it reads further.
 
 ---
 
@@ -1988,9 +1991,9 @@ no top-level `tests/` folder.
   (every migration of this version, the history of a database brought up to date), and
   `seedCampaign`, `seedSession` and `seedEncounter`, which write campaign, session and encounter
   rows for specs in libraries that may not import campaigns or combat (1.4). Characters'
-  `testing/` adds `seedEncounterEntity`, an entity in a new encounter of a session, and
-  `SeededSessionEncounters`, the `SessionEncounters` adapter `CharactersPortsModule.forSpec` binds,
-  which reads those rows.
+  `testing/` adds `seedEncounterEntity`, an entity of a session, and `SeededSessionEncounters`, the
+  `SessionEncounters` adapter `CharactersPortsModule.forSpec` binds, which reads the encounter
+  rows.
 - **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`).
 - **Play:** `testing/play-application.ts` (`createPlayApplication`) creates an application context
   of `PlayModule` for specs; `createLiveSession` (a live session on a context of its own, closed by

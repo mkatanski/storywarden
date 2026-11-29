@@ -155,9 +155,9 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
   fakes.
 - `openTracedDatabase()`, `migrateTheLegacyWay(db)`, `migrationNames()`, `seedCampaign(db, input?)`,
   `seedSession(db, { campaignId })` and `seedEncounter(db, { sessionId })`: see `persistence.md`.
-  Characters' `seedEncounterEntity(db, entities, { sessionId, id })` brings an entity into a new
-  encounter of a session, and `SeededSessionEncounters`, which `CharactersPortsModule.forSpec`
-  binds, answers the `SessionEncounters` port from those rows.
+  Characters' `seedEncounterEntity(db, { sessionId, id, encounterId? })` writes an entity of a
+  session, and `SeededSessionEncounters`, which `CharactersPortsModule.forSpec` binds, answers the
+  `SessionEncounters` port from the encounter rows.
 - `@storywarden/shared/testing`: `defined(value, description)` instead of a non-null assertion;
   `expect`, Vitest's `expect` with its asymmetric matchers typed `unknown` instead of `any`, for a
   matcher inside an expected object; `notStubbed(path)`, a method that throws until a spec replaces

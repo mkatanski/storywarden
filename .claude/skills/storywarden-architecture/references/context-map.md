@@ -176,15 +176,15 @@ tools.
   repair and reconciliation, `ListCharactersQuery`; spend, restore and set a resource, apply,
   remove and expire effects, apply a recovery, the runtime state and expiry queries; grant and
   move an item, prepare and unprepare a power, `ListOwnedItemsQuery`, `GetPowerStateQuery`;
-  instantiate an encounter entity into an encounter the session started, and remove one of the
-  session's (the removal also removes its combatants through the `CombatantRemoval` port and
+  instantiate an encounter entity of the session (into an encounter no combat started yet, or an
+  active one of the session), and remove one of the session's (the removal also removes its combatants through the `CombatantRemoval` port and
   discards its runtime state).
 - Collaborators of the handlers, in `application/`: `characters/` (`NewCharacters`,
   `CampaignSheets`, `CharacterProjections`, `CharacterScope`), `owned-collections/`
   (`OwnedCollections`, which runs a collection change inside the caller's transaction),
   `state/` (`CharacterEffectExpiry`, `RecoveryStateService` and the other services combat calls
   inside its own transaction), `advancement/`, `encounter-entities/` (`EncounterEntityScope`,
-  an entity belongs to the session of its encounter, and `CompendiumBlueprints`),
+  an entity belongs to the session that instantiated it, and `CompendiumBlueprints`),
   `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
   subject, which combat also uses) and `commands/collection-changes.ts`. Design doc 5.8 lists
   every scope check.
@@ -216,7 +216,8 @@ the combat tools. The one event-sourced context (design doc 7.4).
   (which serves characters' `CombatantRemoval` and records the removal as a `combatants_detached`
   progression record) and `CombatSessionEncounters` (which serves characters'
   `SessionEncounters`) and `CombatTools`, exports those three, and injects `CombatSystemSource`.
-  `start_rest` checks its characters through characters' `RuntimeSubjectScope`.
+  `start_combat`, `add_combatant` and `start_rest` check their subjects through characters'
+  `RuntimeSubjectScope`.
 
 ## `checks`
 

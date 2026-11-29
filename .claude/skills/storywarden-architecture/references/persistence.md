@@ -196,7 +196,7 @@ To change the schema:
    `NOT NULL` column that references another table, and drizzle-kit still writes an `ALTER TABLE
 ADD`; rewrite it as a rebuild. Data steps (a backfill, dropping rows the new constraint refuses)
    go into the generated file, as in `scope_checkpoints_to_their_campaign` and
-   `reference_the_encounter_of_each_encounter_entity`.
+   `scope_encounter_entities_to_their_session`.
 4. A migration that moves rows (a rebuilt table, a new constraint) gets a test in
    `libs/core/src/database/migrations.spec.ts`: `migrateUpTo(db, migration)` builds the database
    it finds, the test writes rows, `runMigration(db, migration)` runs it and no later one, and the

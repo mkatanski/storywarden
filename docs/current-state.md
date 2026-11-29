@@ -84,8 +84,8 @@ The repo is therefore in this state:
 - expose GM-facing inventory and power-state reads from runtime-owned
   collections joined with pack-scoped compendium refs
 - instantiate authored blueprints into light encounter entities with stable
-  source refs, summaries, and auditable runtime mutations, inside an encounter
-  the session has started; an entity belongs to that session
+  source refs, summaries, and auditable runtime mutations; an entity belongs
+  to the session that instantiated it and may exist before or without combat
 - route shared mechanics hooks through explicit runtime subjects for:
   - characters
   - encounter entities
