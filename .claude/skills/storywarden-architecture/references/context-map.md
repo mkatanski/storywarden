@@ -232,7 +232,9 @@ the packet projection for the GM, and narrative influences; the narrative tools.
 
 - Aggregates: `RegisteredNarrativeRef`, and `RelationshipState`, `NarrativeConsequence` and
   `NarrativeThread` on the base `NarrativeState`, which guards the lifecycle (a terminal status
-  never changes again, though promotion still can; a retired ref is not registered again).
+  never changes again, though promotion still can; a retired ref is not registered again). A
+  campaign has at most one active relationship per kind and endpoints; after one ends, the same
+  kind and endpoints start a new relationship.
 - Seven commands for the tools; `ListNarrativeStateQuery` and `GetNarrativeContextQuery` (the
   GM's context packet). Play's turn finalizes and discards its pending influences and the live
   session drains those a crash left, with `FinalizeNarrativeInfluencesCommand`,

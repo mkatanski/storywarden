@@ -152,8 +152,8 @@ from the turn context file; `seedCampaignSession()`, a session's arguments on a 
 - `drizzleDatabaseOn(db)`, `transactionRunnerOn(db)` and `PassThroughTransactionRunner`: what
   `DatabaseModule` provides, on a connection the spec opened, or a runner for writes that go to
   fakes.
-- `openTracedDatabase()`, `migrateTheLegacyWay(db)`, `seedCampaign(db, input?)` and
-  `seedSession(db, { campaignId })`: see `persistence.md`.
+- `openTracedDatabase()`, `migrateTheLegacyWay(db)`, `migrationNames()`, `seedCampaign(db, input?)`
+  and `seedSession(db, { campaignId })`: see `persistence.md`.
 - `@storywarden/shared/testing`: `defined(value, description)` instead of a non-null assertion;
   `expect`, Vitest's `expect` with its asymmetric matchers typed `unknown` instead of `any`, for a
   matcher inside an expected object; `notStubbed(path)`, a method that throws until a spec replaces

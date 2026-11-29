@@ -193,7 +193,10 @@ To change the schema:
 3. Review the generated SQL. A rebuild of `encounter_states` or `combatant_slot_states`
    (`__new_<table>`) drops `DEFERRABLE`, and FTS5 tables are not in the schema, so write those
    migrations by hand (`npx drizzle-kit generate --custom --name <change>`).
-4. Run `npx nx test @storywarden/core -- src/database`; the schema spec fails until the newest
+4. A migration that moves rows (a rebuilt table, a new constraint) gets a test in
+   `libs/core/src/database/migrations.spec.ts`: rows on a database the baseline built, the
+   migrations run, the rows kept.
+5. Run `npx nx test @storywarden/core -- src/database`; the schema spec fails until the newest
    snapshot matches the schema.
 
 `runMigrations(db, folder?)` applies them, not Drizzle's `migrate()`: SQLite ignores
@@ -212,8 +215,14 @@ from before it cannot open an adopted database.
 
 ## Specs
 
-- `libs/core/src/database/schema/schema.spec.ts`: the schema's DDL against the baseline, table by
-  table (columns, keys, indexes, checks), and the newest snapshot against the schema.
+- `libs/core/src/database/schema/schema.spec.ts`: the schema's DDL against the database the
+  migrations build, table by table (columns, keys, indexes, checks), and the newest snapshot
+  against the schema.
+- `libs/core/src/database/migrations.spec.ts`: each migration after the baseline, on a database
+  the baseline built with rows in it.
+- A spec that checks a migrated database's history compares it with `migrationNames()`
+  (`@storywarden/core/testing`), the name of every migration folder, so a new migration changes
+  none of them.
 - `libs/core/src/database/migration-runner.spec.ts`: a new database, adoption, a second start that
   writes nothing, a newer history, a rebuild that keeps child rows, and a migration that leaves an
   orphan row rolled back; it shows how to test a migration on a copy of the folder.

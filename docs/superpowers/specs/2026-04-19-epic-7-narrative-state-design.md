@@ -475,6 +475,8 @@ Why explicit registration is required:
 
 Creates or updates one relationship edge. An update sets the summary and values; it may repeat the edge's visibility and promotion but not change them, and a `retired` or `superseded` edge is not updated.
 
+> Note, 2026-11-29 (SW-106): a `retired` or `superseded` edge no longer blocks its kind and endpoints. The upsert creates a new edge, with its own id, next to the ended one, which stays as it was for the audit; only one active edge per kind and endpoints exists. `docs/architecture/design.md` (7.7) holds the current rule.
+
 ### 11.3 `record_narrative_consequence`
 
 Creates one durable consequence.
