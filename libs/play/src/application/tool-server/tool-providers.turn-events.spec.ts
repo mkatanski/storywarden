@@ -7,6 +7,8 @@ import { z } from 'zod';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import { CharacterDerivedStateRepository, CharacterRepository } from '@storywarden/characters';
+import { GameDatabase } from '@storywarden/core/database';
+import type { TurnMetadata } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import {
   createCapabilityEnabledSystem,
@@ -22,6 +24,12 @@ import { ToolRegistries } from './tool-registries';
  * the registry, in an order where each call succeeds, on a module with every capability the tools
  * need; then every event the turn appended must name the turn. A tool the scenario does not call
  * fails the spec, so a new tool joins the scenario, and its events join the check.
+ *
+ * A read-only tool changes nothing, so it may run outside any turn, where an external GM's call
+ * of it opens no implicit turn. The second scenario calls every read-only tool with no turn in
+ * progress and checks that no row changed but the rules lookup's entry in the event log, which
+ * carries no turn. A tool marked read-only joins that scenario too, so a tool that writes and says
+ * it does not fails it.
  */
 
 const SESSION_ID = 'session-1';
@@ -41,6 +49,7 @@ afterAll(async () => {
 });
 
 const withId = z.looseObject({ id: z.string() });
+const tableNames = z.array(z.object({ name: z.string() }));
 const savedCheckpoint = z.object({ checkpointId: z.string() });
 const appliedEffect = z.looseObject({ effectStateId: z.string() });
 
@@ -53,9 +62,30 @@ function moduleSheet(name: string, archetype: string) {
 }
 
 /**
+ * Every row of every table but the event log, by table, to compare before and after the calls.
+ * SQLite's own tables are left out, because the event log's appends move its id sequence.
+ */
+function rowsOutsideEventLog(app: INestApplicationContext) {
+  const { connection } = app.get(GameDatabase);
+  const tables = tableNames.parse(
+    connection
+      .prepare(
+        `SELECT name FROM sqlite_master
+         WHERE type = 'table' AND name NOT LIKE 'sqlite%' AND name <> 'event_log'
+         ORDER BY name`
+      )
+      .all()
+  );
+
+  return Object.fromEntries(
+    tables.map(({ name }) => [name, connection.prepare(`SELECT * FROM "${name}"`).all()])
+  );
+}
+
+/**
  * A session of a campaign on the capability-enabled module, with the scout, the cleric, who may
- * prepare `bless`, and the bandit, and a turn in progress; its registry serves every tool to the
- * session in that turn.
+ * prepare `bless`, and the bandit. `registryIn(turn)` serves every tool to the session, with
+ * `turn` in progress or none.
  */
 async function openScenario() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tool-turn-events-'));
@@ -123,21 +153,23 @@ async function openScenario() {
     }
   });
 
-  const turn = app
-    .get<TurnRepository>(TurnRepository)
-    .start({ sessionId: SESSION_ID, policyVersionId: 1 });
-  const session = sessionContextOf(campaign, SESSION_ID, () => ({
-    turnId: turn.id,
-    policyVersionId: turn.policyVersionId
-  }));
   const registry = app.get(ToolRegistries).create({ turnContextAvailable: true });
 
-  return { app, turn, tools: registry.tools, registry: registry.forSession(session) };
+  return {
+    app,
+    tools: registry.tools,
+    registryIn: (turn: TurnMetadata | undefined) =>
+      registry.forSession(sessionContextOf(campaign, SESSION_ID, () => turn))
+  };
 }
 
 describe('the tools in a GM turn', () => {
   it('log every event in the turn they were called in', async () => {
-    const { app, turn, tools, registry } = await openScenario();
+    const { app, tools, registryIn } = await openScenario();
+    const turn = app
+      .get<TurnRepository>(TurnRepository)
+      .start({ sessionId: SESSION_ID, policyVersionId: 1 });
+    const registry = registryIn({ turnId: turn.id, policyVersionId: turn.policyVersionId });
     const eventLog = app.get<EventLogRepository>(EventLogRepository);
     const latestEventId = () => eventLog.listRecent(SESSION_ID, 1).at(0)?.eventId ?? 0;
     const lastEventBeforeTurn = latestEventId();
@@ -360,7 +392,8 @@ describe('the tools in a GM turn', () => {
       .listRecent(SESSION_ID, 1000)
       .filter((event) => event.eventId > lastEventBeforeTurn);
 
-    // The kinds show that the scenario reached every tool that logs; the read-only ones log nothing.
+    // The kinds show that the scenario reached every tool that logs; of the read-only ones, only
+    // the rules lookup logs.
     expect([...new Set(eventsInTurn.map((event) => event.kind))].sort()).toEqual([
       'character_state_reconciled',
       'checkpoint_saved',
@@ -391,5 +424,61 @@ describe('the tools in a GM turn', () => {
         .filter((event) => event.turnId !== turn.id || event.policyVersionId !== 1)
         .map((event) => `${event.kind} (event ${String(event.eventId)})`)
     ).toEqual([]);
+  });
+});
+
+describe('the read-only tools outside a turn', () => {
+  it('change no row but the event log, where only the rules lookup logs, with no turn', async () => {
+    const { app, tools, registryIn } = await openScenario();
+    const registry = registryIn(undefined);
+    const eventLog = app.get<EventLogRepository>(EventLogRepository);
+    // A checkpoint for `load_checkpoint` to find, saved before the rows are compared.
+    const { checkpointId } = savedCheckpoint.parse(
+      await registry.execute('save_checkpoint', { label: 'gate' })
+    );
+    const lastEventBefore = eventLog.listRecent(SESSION_ID, 1).at(0)?.eventId ?? 0;
+    const rowsBefore = rowsOutsideEventLog(app);
+    const called = new Set<string>();
+    const call = (name: string, input: Record<string, unknown>) => {
+      called.add(name);
+      return registry.execute(name, input);
+    };
+    const cleric = { kind: 'character', id: CLERIC };
+
+    await call('roll_dice', { notation: '1d20', seed: 7 });
+    await call('lookup_rules', { query: 'initiative' });
+    await call('get_compendium_entry', { kind: 'creature', idOrName: 'wolf' });
+    await call('search_compendium', { kind: 'creature', query: 'wolf' });
+    await call('get_related_compendium', { ref: { kind: 'class', id: 'fighter' } });
+    await call('build_play_rules_bundle', {
+      recipeId: 'starter_class_reference',
+      focusRefs: [{ kind: 'class', id: 'fighter' }]
+    });
+    await call('list_characters', {});
+    await call('get_scene_state', {});
+    await call('load_checkpoint', { checkpointId });
+    await call('list_owned_items', { owner: cleric });
+    await call('list_power_state', { owner: cleric });
+    await call('get_character_runtime_state', { characterId: SCOUT });
+    await call('evaluate_effect_expiry', {
+      characterId: SCOUT,
+      context: { kind: 'step_advanced', counter: 'round', amount: 1 }
+    });
+    await call('list_narrative_state', {});
+    await call('get_cadence_state', {});
+
+    expect([...called].sort()).toEqual(
+      tools
+        .filter((tool) => tool.readOnly)
+        .map((tool) => tool.name)
+        .sort()
+    );
+    expect(rowsOutsideEventLog(app)).toEqual(rowsBefore);
+    expect(
+      eventLog
+        .listRecent(SESSION_ID, 1000)
+        .filter((event) => event.eventId > lastEventBefore)
+        .map(({ kind, turnId }) => ({ kind, turnId }))
+    ).toEqual([{ kind: 'rules_lookup', turnId: null }]);
   });
 });

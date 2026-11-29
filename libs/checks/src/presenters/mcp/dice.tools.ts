@@ -26,7 +26,8 @@ export class DiceTools {
     name: 'roll_dice',
     description: 'Roll deterministic dice using a provided seed.',
     input: rollDiceInput,
-    output: rollDiceOutput
+    output: rollDiceOutput,
+    readOnly: true
   })
   rollDice({
     notation,

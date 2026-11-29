@@ -169,7 +169,9 @@ const buildPlayRulesBundleOutput = z.object({
 /**
  * The tools for rules sections and compendium entries, each scoped to the rules pack of the
  * module the session's campaign is pinned to. A rules lookup is a command, because it logs the
- * lookup in the session's event log; the compendium tools dispatch queries.
+ * lookup in the session's event log; the compendium tools dispatch queries. Every one is
+ * read-only: the lookup's log entry records the read and changes no state, so outside a turn it
+ * carries none.
  */
 @Injectable()
 export class RulesTools {
@@ -182,7 +184,8 @@ export class RulesTools {
     name: 'lookup_rules',
     description: 'Look up exact local rules entries.',
     input: lookupRulesInput,
-    output: lookupRulesOutput
+    output: lookupRulesOutput,
+    readOnly: true
   })
   async lookupRules(
     { query }: z.output<typeof lookupRulesInput>,
@@ -195,7 +198,8 @@ export class RulesTools {
     name: 'get_compendium_entry',
     description: 'Look up one pack-scoped compendium entry by exact id, name, or alias.',
     input: getCompendiumEntryInput,
-    output: getCompendiumEntryOutput
+    output: getCompendiumEntryOutput,
+    readOnly: true
   })
   async getCompendiumEntry(
     input: z.output<typeof getCompendiumEntryInput>,
@@ -208,7 +212,8 @@ export class RulesTools {
     name: 'search_compendium',
     description: 'Search pack-scoped compendium entries by text and scalar facet filters.',
     input: searchCompendiumInput,
-    output: searchCompendiumOutput
+    output: searchCompendiumOutput,
+    readOnly: true
   })
   async searchCompendium(
     input: z.output<typeof searchCompendiumInput>,
@@ -221,7 +226,8 @@ export class RulesTools {
     name: 'get_related_compendium',
     description: 'Traverse pack-scoped compendium relationships from a typed ref.',
     input: getRelatedCompendiumInput,
-    output: getRelatedCompendiumOutput
+    output: getRelatedCompendiumOutput,
+    readOnly: true
   })
   async getRelatedCompendium(
     input: z.output<typeof getRelatedCompendiumInput>,
@@ -234,7 +240,8 @@ export class RulesTools {
     name: 'build_play_rules_bundle',
     description: 'Assemble a bounded pack-scoped play bundle from a named recipe and focus refs.',
     input: buildPlayRulesBundleInput,
-    output: buildPlayRulesBundleOutput
+    output: buildPlayRulesBundleOutput,
+    readOnly: true
   })
   async buildPlayRulesBundle(
     input: z.output<typeof buildPlayRulesBundleInput>,
