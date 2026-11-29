@@ -15,4 +15,6 @@ export abstract class EventLogRepository {
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   /** Every non-public event of the session, oldest first. */
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+  /** Whether the session logged at least one event of `kind`, whatever its visibility. */
+  abstract hasEvent(sessionId: string, kind: string): boolean;
 }

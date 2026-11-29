@@ -36,6 +36,10 @@ export class FakeEventLog extends EventLogRepository {
   override listOwnerAudit(): AuditEventEntry[] {
     return notStubbed('FakeEventLog.listOwnerAudit')();
   }
+
+  override hasEvent(): boolean {
+    return notStubbed('FakeEventLog.hasEvent')();
+  }
 }
 
 /** A fake event log; its `events` hold every append in order. */

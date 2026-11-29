@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   DrizzleDatabase,
   eventLog,
   parseJsonColumn,
   runStatement,
+  selectExists,
   selectRow,
   selectRows,
   turns,
@@ -121,6 +122,15 @@ export class DrizzleEventLogRepository extends EventLogRepository {
         .orderBy(eventLog.id),
       eventRow
     ).map(toAuditEventEntry);
+  }
+
+  override hasEvent(sessionId: string, kind: string): boolean {
+    return selectExists(
+      this.db
+        .select({ found: sql`1` })
+        .from(eventLog)
+        .where(and(eq(eventLog.sessionId, sessionId), eq(eventLog.kind, kind)))
+    );
   }
 
   /** Checks that the turn belongs to the session and fills in the turn's policy version. */
