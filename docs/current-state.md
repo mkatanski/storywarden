@@ -3,8 +3,9 @@
 ## Summary
 
 Storywarden has a completed platform layer and a focused first
-`dnd5e-basic` module slice. (The npm package, the MCP server name and the
-default data folder still carry the earlier name, `codex-dm`.)
+`dnd5e-basic` module slice. (The npm package, the MCP server name, the
+environment variables and the database file still carry the earlier name,
+`codex-dm`.)
 
 The platform-readiness epics are done. The first real D&D system module now
 exists as a narrow SRD-backed slice rather than a broad D&D implementation.
@@ -39,9 +40,12 @@ The repo is therefore in this state:
 
 ### Live GM Runtime
 
-- run a persistent live GM session through Codex SDK, or through the Claude Messages API (`anthropic_api`)
-- work in `codex_subscription`, `openai_api` or `anthropic_api` mode
-- keep durable campaign and session state in SQLite
+- run a persistent live GM session through the Codex SDK (`codex_subscription`), directly on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`)
+- in `openai_api` mode, run the GM's tools in process and keep the session's whole history client-side, sent with `store: false` and compacted by the API once it passes 200k tokens; no live API call has been made yet, only specs with a fake client
+- in `anthropic_api` mode, run the GM's tools in process and keep one append-only history per session, compacted by the API once a request reaches 150k input tokens; no live API call has been made yet, only specs with a fake client
+- keep durable campaign and session state in SQLite, in one data directory per
+  user that the TUI and the MCP server share (`Storywarden` in the operating
+  system's data folder, or the folder `CODEX_DM_DATA_DIR` names)
 - recover recap, scene state, checkpoints, event history, and audit state after restart
 - build a bounded GM context packet with:
   - rules
@@ -254,8 +258,8 @@ What is still missing:
 - broader D&D classes, species, backgrounds, items, spells, monsters, and
   progression data outside the focused level 1-3 slice
 - manual live-play proof through the GM runtime
-- a live call to the Claude API: the `anthropic_api` runtime has run only against a fake
-  client so far
+- a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
+  run only against fake clients so far
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot

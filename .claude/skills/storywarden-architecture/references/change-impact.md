@@ -24,6 +24,7 @@ find every heading that matches what you touched, run the specs it lists
 - A plugin, the advancement provider contract or the provider registry
 - Projects and import rules
 - The toolchain
+- Where an app finds its data directory and system modules
 - Docs that change with the code
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
@@ -142,19 +143,22 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 ## The AI runtime port, its config or an adapter
 
-Includes an update of `@anthropic-ai/sdk`.
+Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
-  `StructuredOutputError`), `adapters/claude/config.spec.ts` (fails type checking when the SDK
-  adds or removes an effort level) and `adapters/claude/claude-client.spec.ts` (the real SDK
-  client on a fake `fetch`), and `libs/core/src/testing/scripted-agent-runtime.spec.ts`
+  `StructuredOutputError`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+  `libs/core/src/config/env.spec.ts` for a config or env reader;
+  `libs/core/src/ai/adapters/openai/config.spec.ts` and `adapters/claude/config.spec.ts` fail type
+  checking when an SDK update adds or removes an effort level, and
+  `adapters/claude/claude-client.spec.ts` runs the real Anthropic SDK client on a fake `fetch`
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
   fails the turn)
 - `libs/play/src/application/studio/*.spec.ts`, and the campaign draft handlers' specs,
   `libs/play/src/application/commands/{draft-campaign,submit-campaign-draft}.handler.spec.ts`
 - `apps/mcp-server-e2e/src/*.spec.ts`
-- `docs/architecture/ai-adapters.md`
+- `docs/architecture/ai-adapters.md`, and for a provider or an environment variable
+  `docs/billing-and-auth.md`, the README's Environment section and `.env.example`
 
 ## The Drizzle schema, migrations, the transaction runner, the query helpers
 
@@ -215,6 +219,20 @@ Adding, moving or renaming a project, or changing the import rules.
   which start or check the MCP server bundle
 - `npm run module:check`, which runs the module-check bundle
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
+
+## Where an app finds its data directory and system modules
+
+`resolveDataDir`, `resolveDatabaseFile`, `databaseFileIn` and `bundledSystemsRoot` in
+`libs/core/src/config/`, play's `machine` option, or the MCP server's path arguments.
+
+- `libs/core/src/config/*.spec.ts` (every platform's default, with injected values)
+- `libs/play/src/play.module.spec.ts`, `apps/tui/src/tui.module.spec.ts` and
+  `libs/play/src/application/tool-server/launch.spec.ts`
+- `apps/mcp-server-e2e/src/default-paths.spec.ts`, which starts the built server without path
+  arguments under a temporary home folder
+- `npm run module:check`, whose bundle finds `systems/` the same way
+- README "Local database", `.env.example`, `CLAUDE.md` (which names the data directory) and
+  design doc 4.1 ("Data directory") and section 10
 
 ## Docs that change with the code
 

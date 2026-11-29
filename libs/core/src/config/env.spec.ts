@@ -7,17 +7,15 @@ describe('loadConfig', () => {
 
     expect(config.ai).toEqual({
       provider: 'codex',
-      auth: { kind: 'subscription' },
       model: 'gpt-6.2-sol',
       reasoningEffort: 'medium'
     });
   });
 
-  it('uses stable defaults for model and data directory', () => {
+  it('uses stable defaults for model and reasoning effort', () => {
     const config = loadConfig({});
 
     expect(config.ai).toMatchObject({ model: 'gpt-6.2-sol', reasoningEffort: 'medium' });
-    expect(config.dataDir).toBe('.codex-dm-data');
   });
 
   it('accepts every reasoning effort the Codex SDK supports', () => {
@@ -55,22 +53,29 @@ describe('loadConfig', () => {
     );
   });
 
-  it('accepts OPENAI_API_KEY for the explicit API provider', () => {
+  it('hands the explicit API provider to the OpenAI adapter with OPENAI_API_KEY', () => {
     const config = loadConfig({
       CODEX_DM_PROVIDER: 'openai_api',
       OPENAI_API_KEY: 'test-key'
     });
 
-    expect(config.ai).toMatchObject({
-      provider: 'codex',
-      auth: { kind: 'api_key', apiKey: 'test-key' }
+    expect(config.ai).toEqual({
+      provider: 'openai',
+      apiKey: 'test-key',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'medium'
     });
   });
 
-  it('ignores OPENAI_API_KEY in subscription mode', () => {
-    const config = loadConfig({ OPENAI_API_KEY: 'test-key' });
+  it("checks the reasoning effort against the OpenAI API's levels for the explicit API provider", () => {
+    const env = { CODEX_DM_PROVIDER: 'openai_api', OPENAI_API_KEY: 'test-key' };
 
-    expect(config.ai).toMatchObject({ auth: { kind: 'subscription' } });
+    expect(loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'none' }).ai).toMatchObject({
+      reasoningEffort: 'none'
+    });
+    expect(() => loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'persistent' })).toThrow(
+      'OPENAI_REASONING_EFFORT must be one of none, minimal, low, medium, high, xhigh, max; got "persistent"'
+    );
   });
 
   it('hands CODEX_DM_PROVIDER=anthropic_api to the Claude adapter, which needs ANTHROPIC_API_KEY', () => {
@@ -87,7 +92,13 @@ describe('loadConfig', () => {
     });
   });
 
-  it('reads the data directory independently of the AI provider', () => {
-    expect(loadConfig({ CODEX_DM_DATA_DIR: ' /tmp/data ' }).dataDir).toBe('/tmp/data');
+  it('ignores OPENAI_API_KEY in subscription mode', () => {
+    const config = loadConfig({ OPENAI_API_KEY: 'test-key' });
+
+    expect(config.ai).toEqual({
+      provider: 'codex',
+      model: 'gpt-6.2-sol',
+      reasoningEffort: 'medium'
+    });
   });
 });

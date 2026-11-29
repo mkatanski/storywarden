@@ -2,43 +2,47 @@ import { describe, it } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { invokeTool } from '../mcp/tool-contract';
-import type { AgentTool } from './agent-runtime.port';
 import { callAgentTool } from './agent-tool-call';
+import type { AgentTool } from './agent-runtime.port';
 
-const rollInput = z.object({ dice: z.string().min(1) });
+const rollInput = z.object({ sides: z.number().int().min(2) });
 const rollOutput = z.object({ total: z.number() });
 
-/** A tool built on the registry's own contract, so input validation runs as it does in play. */
-function rollTool(roll: (dice: string) => Promise<number>): AgentTool {
-  const tool = { name: 'roll_dice', input: rollInput, output: rollOutput };
+const rollDice: AgentTool = {
+  name: 'roll_dice',
+  description: 'Rolls one die.',
+  input: rollInput,
+  output: rollOutput,
+  invoke: (rawInput) =>
+    invokeTool({ name: 'roll_dice', input: rollInput, output: rollOutput }, rawInput, (input) =>
+      Promise.resolve({ total: input.sides })
+    )
+};
 
-  return {
-    ...tool,
-    description: 'Rolls dice.',
-    invoke: (rawInput) =>
-      invokeTool(tool, rawInput, async ({ dice }) => ({ total: await roll(dice) }))
-  };
-}
+const brokenTool: AgentTool = {
+  name: 'broken',
+  description: 'Always fails.',
+  input: z.object({}),
+  output: z.object({}),
+  invoke: () => Promise.reject(new Error('The scene is closed'))
+};
 
 describe('callAgentTool', () => {
-  it("returns the tool's output", async () => {
-    const tools = [rollTool(() => Promise.resolve(7))];
-
-    await expect(callAgentTool(tools, 'roll_dice', { dice: '2d6' })).resolves.toEqual({
-      ok: true,
-      output: { total: 7 }
-    });
+  it("returns the tool's output for a valid call", async () => {
+    await expect(callAgentTool([brokenTool, rollDice], 'roll_dice', { sides: 6 })).resolves.toEqual(
+      { ok: true, output: { total: 6 } }
+    );
   });
 
-  it('reports an unknown tool instead of throwing', async () => {
-    await expect(callAgentTool([], 'open_portal', {})).resolves.toEqual({
+  it('reports an unknown tool without calling any', async () => {
+    await expect(callAgentTool([rollDice], 'cast_spell', {})).resolves.toEqual({
       ok: false,
-      error: 'Unknown tool: open_portal'
+      error: 'Unknown tool: cast_spell'
     });
   });
 
-  it("reports input the tool's schema rejects instead of throwing", async () => {
-    const result = await callAgentTool([rollTool(() => Promise.resolve(7))], 'roll_dice', {});
+  it('reports input the tool rejects with its validation message', async () => {
+    const result = await callAgentTool([rollDice], 'roll_dice', { sides: 1 });
 
     expect(result.ok).toBe(false);
     expect(result).toMatchObject({
@@ -46,12 +50,10 @@ describe('callAgentTool', () => {
     });
   });
 
-  it('reports an error the tool throws instead of throwing', async () => {
-    const tools = [rollTool(() => Promise.reject(new Error('The dice tower is closed')))];
-
-    await expect(callAgentTool(tools, 'roll_dice', { dice: '1d20' })).resolves.toEqual({
+  it('reports an error the tool throws instead of throwing it', async () => {
+    await expect(callAgentTool([brokenTool], 'broken', {})).resolves.toEqual({
       ok: false,
-      error: 'The dice tower is closed'
+      error: 'The scene is closed'
     });
   });
 });

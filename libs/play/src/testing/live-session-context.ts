@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { INestApplicationContext } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { databaseFileIn } from '@storywarden/core/config';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import {
@@ -10,7 +11,6 @@ import {
   type OpenedLiveSession,
   type OpenLiveSessionRequest
 } from '../application/commands/open-live-session.command';
-import { databaseFileIn } from '../application/live-session/live-session-target';
 import { createPlayApplication } from './play-application';
 import { openPlayStorage, type PlayStorage } from './play-storage';
 

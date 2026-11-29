@@ -60,38 +60,41 @@ shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
 ## Apps
 
 **`apps/tui/`** (`scope:tui`, `npm run dev`): the ink terminal app, a thin client of play.
-`src/main.tsx` resolves `AppPaths` (the `systems/` folder and the built MCP server) from its
-own location, three folders below the workspace root in `src/` and in its bundle alike, and
-creates the application context of `TuiModule` (`src/tui.module.ts`, which imports
-`PlayModule.forRoot` with `process.env` and those paths; no use case computes a path from its
-own file). It takes the facade from the context (`StorywardenService.open()`), renders the app,
-and closes the context when the TUI exits, on the forced exit (a second Ctrl+C while the GM
-thinks) and on SIGTERM, SIGHUP or SIGINT. Folders: `commands/` (parser and command catalog),
-`controller/` (`createTuiController(storywarden)`: state machine, routing, dialog),
-`presenters/` (all player-facing text), components and hooks. React files keep React names,
-not Nest suffixes.
+`src/main.tsx` resolves `AppPaths` (the `systems/` folder, with `bundledSystemsRoot`, and the built
+MCP server) from its own location, three folders below the workspace root in `src/` and in its
+bundle alike, reads the user's machine (`process.platform`, `os.homedir()`), and creates the
+application context of `TuiModule` (`src/tui.module.ts`, which imports `PlayModule.forRoot` with
+`process.env`, the machine and those paths; no use case computes a path from its own file). It takes
+the facade from the context (`StorywardenService.open()`), renders the app, and closes the context
+when the TUI exits, on the forced exit (a second Ctrl+C while the GM thinks) and on SIGTERM, SIGHUP
+or SIGINT. Folders: `commands/` (parser and command catalog), `controller/`
+(`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all
+player-facing text), components and hooks. React files keep React names, not Nest suffixes.
 
-**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process
-per session. `src/main.ts` parses the arguments (`parseMcpServerArgs` from play), starts the
-server and closes its context when Codex closes stdin and on SIGTERM, SIGHUP and SIGINT.
-`server.ts` creates the context of `McpServerModule.forSession(args)` (`mcp-server.module.ts`,
-which imports `PlayModule` on the session's database file) with `StderrLogger`, because stdout
-carries the protocol. Providers: `McpServerArgs`; `SessionTools`, which checks the campaign, its
-pin and the session through the campaigns queries, runs the startup step and builds the
-session's registry with the turn read from the turn context file at each call; `StdioServer`,
-the thin wrapper over the MCP SDK that registers the registry's tools in order. Its
-`src/testing/` has `openToolRegistry` and `openMcpProcessRegistry`, the registry without stdio.
+**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process per
+session. `src/main.ts` parses the arguments (`parseMcpServerArgs` from play), where a left-out
+`--data-file` or `--systems-root` defaults to what core's resolver finds (the database in the user's
+data directory, the modules of the install), starts the server and closes its context when Codex
+closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
+`McpServerModule.forSession(args)` (`mcp-server.module.ts`, which imports `PlayModule` on the
+session's database file) with `StderrLogger`, because stdout carries the protocol. Providers:
+`McpServerArgs`; `SessionTools`, which checks the campaign, its pin and the session through the
+campaigns queries, runs the startup step and builds the session's registry with the turn read from
+the turn context file at each call; `StdioServer`, the thin wrapper over the MCP SDK that registers
+the registry's tools in order. Its `src/testing/` has `openToolRegistry` and
+`openMcpProcessRegistry`, the registry without stdio.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
-(`GameSystemsModule.forRoot` on the systems root it resolves from its own location, plus
-`CqrsModule.forRoot()` because it runs without play), dispatches `CheckModulesQuery`, prints the
-report and closes the context. No database, no environment.
+(`GameSystemsModule.forRoot` on the systems root it resolves from its own location with
+`bundledSystemsRoot`, plus `CqrsModule.forRoot()` because it runs without play), dispatches
+`CheckModulesQuery`, prints the report and closes the context. No database, no environment.
 
 **`apps/mcp-server-e2e/`** (`type:e2e`, target `e2e`): specs that drive the built server bundle:
 `golden-session.spec.ts`, `mcp-stdio.spec.ts` with the `tools/list` snapshot in
 `src/__snapshots__/tools-list.json`, `shutdown.spec.ts` (the process closes its database when it
-stops) and `legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated).
+stops), `default-paths.spec.ts` (the database and the modules it finds without path arguments)
+and `legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated).
 
 ## `play`
 
@@ -132,7 +135,8 @@ slash syntax, and the root module of the runtime.
 - `application/module-examples/`: runs module examples. Only specs import it, so authoring
   examples never reach the runtime.
 - `play.module.ts`: `PlayModule.forRoot(options)`, whose options are `env`, `systemsRoot`, and
-  the optional `dataFile`, `mcpServerEntry`, `agentRuntime` and `characterRulesLookups`. It
+  the optional `dataFile`, `machine` (the user's platform and home folder, for the default data
+  directory), `mcpServerEntry`, `agentRuntime` and `characterRulesLookups`. It
   imports `ConfigModule`, `AiModule`, `DatabaseModule` (after the agent runtime, see
   `modules-and-ports.md`), `CqrsModule.forRoot()`, every context module,
   `GameSystemsModule.forRoot({ systemsRoot })` and
@@ -321,12 +325,17 @@ validation, the capability contract, and module authoring.
   `DrizzleDatabase`, and `TransactionRunner`, and closes it with the context), the Drizzle schema
   of every table (`src/database/schema/`), the query helpers, row parsing, and the migrations
   (`persistence.md`).
-- `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`.
+- `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`, and where
+  an app finds its files: `resolveDataDir(env, machine?)` (`CODEX_DM_DATA_DIR`, or the per-user
+  `Storywarden` folder of the `UserMachine`), `databaseFileIn(dataDir)`,
+  `resolveDatabaseFile(env, machine?)` and `bundledSystemsRoot(bundleUrl)` (the `systems/` folder
+  installed with an app's bundle).
 - `/ai`: the provider-neutral `AgentRuntime` port, `StructuredOutputError` and
   `parseStructuredOutput` (`structured-output.ts`, how every adapter reads a structured reply), the
-  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, the adapters (the
-  Codex SDK in `adapters/codex/`, the Claude Messages API in `adapters/claude/`), and the helpers
-  an in-process adapter shares (`agent-tool-call.ts`, `json-schema.ts`).
+  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, the helpers every
+  adapter may use (`json-schema.ts`, `agent-tool-call.ts`), the Codex SDK adapter in
+  `adapters/codex/` (`codex_subscription`), the OpenAI API adapter in `adapters/openai/`
+  (`openai_api`) and the Claude API adapter in `adapters/claude/` (`anthropic_api`).
   `docs/architecture/ai-adapters.md` explains how to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.

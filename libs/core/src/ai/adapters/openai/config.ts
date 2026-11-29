@@ -1,0 +1,57 @@
+import { z } from 'zod';
+import { readEnvChoice } from '../../../config/env-choice';
+import type { EnvInput } from '../../../config/env-input';
+
+// Mirrors `ReasoningEffort` from the `openai` SDK without its `null`; a type test fails when they
+// drift. Which levels a model actually accepts is the API's call: gpt-6.2-sol rejects `none`.
+export const openAiReasoningEffortSchema = z.enum([
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max'
+]);
+
+export type OpenAiReasoningEffort = z.infer<typeof openAiReasoningEffortSchema>;
+
+/**
+ * gpt-6.2-sol, which the OpenAI API docs recommend for balanced everyday use: GPT-6.2 Astra
+ * reasons more and costs four times as much, while game mechanics run in deterministic tools, so
+ * a GM turn needs reliable tool calls and good prose more than the deepest reasoning.
+ */
+export const OPENAI_DEFAULT_MODEL = 'gpt-6.2-sol';
+
+export const openAiConfigSchema = z.object({
+  provider: z.literal('openai'),
+  apiKey: z.string().min(1),
+  model: z.string().min(1),
+  reasoningEffort: openAiReasoningEffortSchema
+});
+
+export type OpenAiConfig = z.infer<typeof openAiConfigSchema>;
+
+/** The `CODEX_DM_PROVIDER` values the OpenAI adapter owns. */
+export const OPENAI_PROVIDER_ENV_VALUES = ['openai_api'] as const;
+
+/** Reads the OpenAI API config from the environment; `OPENAI_API_KEY` is required. */
+export function openAiConfigFromEnv(env: EnvInput): OpenAiConfig {
+  const apiKey = env.OPENAI_API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
+  }
+
+  return openAiConfigSchema.parse({
+    provider: 'openai',
+    apiKey,
+    model: env.OPENAI_MODEL?.trim() || OPENAI_DEFAULT_MODEL,
+    reasoningEffort: readEnvChoice(
+      env,
+      'OPENAI_REASONING_EFFORT',
+      openAiReasoningEffortSchema.options,
+      'medium'
+    )
+  });
+}

@@ -82,12 +82,7 @@ async function startGoldenSession() {
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
     agentRuntime: new CodexRuntime(
-      {
-        provider: 'codex',
-        auth: { kind: 'subscription' },
-        model: 'gpt-6.2-sol',
-        reasoningEffort: 'medium'
-      },
+      { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' },
       codex.createClient
     )
   });

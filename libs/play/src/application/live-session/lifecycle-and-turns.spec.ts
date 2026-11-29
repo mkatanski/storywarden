@@ -617,12 +617,7 @@ describe('createLiveSession', () => {
       // The real Codex adapter; only the Codex SDK client is a stand-in, whose thread answers
       // every run with an empty final response.
       agentRuntime: new CodexRuntime(
-        {
-          provider: 'codex',
-          auth: { kind: 'subscription' },
-          model: 'gpt-6.2-sol',
-          reasoningEffort: 'medium'
-        },
+        { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' },
         () => ({
           startThread: () => ({
             run: (input) => {

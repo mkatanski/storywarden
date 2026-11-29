@@ -92,7 +92,10 @@ export function generateRequest<S extends z.ZodType>(
     thinking: { type: 'adaptive' },
     output_config: {
       effort: config.effort,
-      format: { type: 'json_schema', schema: transformJSONSchema(toJsonSchema(request.output)) }
+      format: {
+        type: 'json_schema',
+        schema: transformJSONSchema(toJsonSchema(request.output, 'output'))
+      }
     }
   };
 }
