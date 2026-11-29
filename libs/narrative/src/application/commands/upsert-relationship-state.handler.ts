@@ -15,9 +15,9 @@ import { UpsertRelationshipStateCommand } from './upsert-relationship-state.comm
 /**
  * Checks the endpoints and values against the relationship kind, then updates the active
  * relationship with the same kind and endpoints or adds a new one, saves it and logs it in one
- * transaction, and publishes `RelationshipStateChangedEvent`. A retired or superseded relationship
- * with that kind and those endpoints stays as it is: the request starts a new relationship, with
- * its own id, next to it.
+ * transaction, and publishes `RelationshipStateChangedEvent`. The request leaves a retired or
+ * superseded relationship with that kind and those endpoints as it is, and starts a new
+ * relationship, with its own id, next to it.
  */
 @CommandHandler(UpsertRelationshipStateCommand)
 export class UpsertRelationshipStateHandler implements ICommandHandler<UpsertRelationshipStateCommand> {

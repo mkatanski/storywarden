@@ -28,7 +28,7 @@ export type RelationshipChange = {
  * An edge between two refs of a campaign, of one kind. It is `active` until it ends `retired` or
  * `superseded`; an ended relationship is not updated again. A campaign has at most one active
  * relationship of a kind between the same endpoints, and a new relationship may take the kind
- * and endpoints of an ended one, which stays as it was. An update sets its summary and values: a
+ * and endpoints of an ended one without changing it. An update sets its summary and values: a
  * value the update leaves out is cleared.
  */
 export class RelationshipState extends NarrativeState<

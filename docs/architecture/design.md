@@ -1533,8 +1533,9 @@ Some aggregates and rules worth knowing:
 - A campaign has at most one active relationship of a kind between the same endpoints, its
   natural key. `UpsertRelationshipStateCommand` updates the active relationship with that key, or
   adds a new one, with a new id, when there is none. That includes a key whose relationship was
-  retired or superseded: the ended relationship stays as it was, for the audit and the influences
-  that name it, and only the new one reaches the GM's packet, which shows active relationships.
+  retired or superseded: the upsert leaves the ended relationship as it was, for the audit and the
+  influences that name it, and only the new one reaches the GM's packet, which shows active
+  relationships.
   `RelationshipState.update` still refuses an ended relationship. The partial unique index
   `idx_relationship_states_one_active_per_key` holds the rule in the database too, so a write that
   gets past the handler's lookup still cannot add a second active relationship. Because the new
@@ -1859,8 +1860,8 @@ lands. A rebuild of `encounter_states` or `combatant_slot_states` (`__new_<table
 `DEFERRABLE`, and FTS5 tables are not in the schema, so those migrations are written by hand
 (`--custom`). The schema spec fails until the newest snapshot matches the schema, and the migration
 runner's spec shows how to test a migration on a copy of the folder. `migrations.spec.ts` runs each
-migration after the baseline on a database the baseline built with rows in it, and checks the rows
-it keeps. Specs that check a migrated database's history compare it with `migrationNames()`, so a
+migration after the baseline alone, on a database the migrations before it built with rows in it,
+and checks the rows it keeps; a later migration changes neither side. Specs that check a migrated database's history compare it with `migrationNames()`, so a
 new migration needs none of them changed.
 
 ---

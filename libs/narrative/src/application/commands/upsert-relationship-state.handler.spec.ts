@@ -103,7 +103,7 @@ describe('UpsertRelationshipStateHandler', () => {
   });
 
   it.each(['retired', 'superseded'] as const)(
-    'adds a new relationship when the one with the same kind and endpoints is %s, which stays as it was',
+    'adds a new relationship when the one with the same kind and endpoints is %s, and leaves that one as it was',
     async (terminalStatus) => {
       const fixture = await openWithNpcs();
       const { campaignId, session } = fixture;
