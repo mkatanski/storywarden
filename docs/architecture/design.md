@@ -866,8 +866,8 @@ ports live in `ContextPortsModule` (5.4).
 Some ports point "up" the dependency graph: the system ports above, `AdvancementProviders` (2.4)
 and `CharacterRulesLookups` are implemented by `game-systems`, and `CombatantRemoval` and
 `SessionEncounters` (owned by `characters`) by combat's `CombatantRemover` and
-`CombatSessionEncounters`. A Nest module cannot import a module that imports it
-without `forwardRef`, and the TypeScript import would be a cycle anyway.
+`CombatSessionEncounters`. A Nest module cannot import a module that imports it without
+`forwardRef`, and the TypeScript import would be a cycle anyway.
 
 Decision: **`ContextPortsModule`**, a `@Global()` module in `libs/play/src/context-ports.module.ts`
 that holds only bindings. `play` already depends on every context, and each context module stays
@@ -915,7 +915,8 @@ export class ContextPortsModule {
 
 `CombatModule` is a static module, one instance however often it is imported, so the aliases hand
 characters the remover and the session encounters that `PlayModule`'s `CombatModule` provides;
-`play.module.spec.ts` checks that, and that the advancement port resolves to the one `BuiltInAdvancementProviders`.
+`play.module.spec.ts` checks that, and that the advancement port resolves to the one
+`BuiltInAdvancementProviders`.
 `GameSystemsModule` binds `AdvancementProviders` a second time for its own handlers, because a
 module cannot export a provider of a module it imports and module-check runs without
 `ContextPortsModule`.
@@ -944,8 +945,8 @@ with its own tests. Removing an encounter entity also removes its combatants, wh
 state, so combat owns `CombatantRemover`; characters, which removes the entity and may not import
 combat, owns the port `CombatantRemoval`. Likewise characters asks combat, through its port
 `SessionEncounters`, which session started an encounter, because that decides the session an
-encounter entity belongs to (5.8). A step that only calls two contexts in sequence and owns
-no state belongs to the play command that runs it. A rule never sits in play's wiring.
+encounter entity belongs to (5.8). A step that only calls two contexts in sequence and owns no
+state belongs to the play command that runs it. A rule never sits in play's wiring.
 
 A repository writes only its own context's tables. It may read other contexts' tables in SQL, for
 joins and reference checks, without an edge: audit's turn repository reads `sessions` and
