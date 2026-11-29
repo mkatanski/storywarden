@@ -81,7 +81,7 @@ describe('createClaudeClient', () => {
     });
     expect(requests).toHaveLength(1);
     // The base URL is the API's own, whatever the environment says.
-    expect(requests[0]?.url).toBe('https://api.anthropic.com/v1/messages?beta=true');
+    expect(requests[0]?.url).toBe('https://api.anthropic.com/v1/messages');
     // SDK 1.x sends an API key as a bearer token.
     expect(requests[0]?.headers.get('authorization')).toBe('Bearer test-key');
     expect(requests[0]?.headers.get('anthropic-beta')).toBe('compact-2026-01-12');
