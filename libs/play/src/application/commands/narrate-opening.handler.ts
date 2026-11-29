@@ -5,7 +5,7 @@ import { toErrorMessage } from '@storywarden/shared/util';
 import type { Narration } from '../api/views.types';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { GetLifecycleContextQuery } from '../queries/get-lifecycle-context.query';
-import { NarrateOpeningCommand } from './narrate-opening.command';
+import { NarrateOpeningCommand, SESSION_OPENING_COMPLETED } from './narrate-opening.command';
 
 /**
  * Logs `session_opening_started`, has the GM narrate the opening from the session's lifecycle
@@ -46,7 +46,7 @@ export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningComm
       );
 
       eventLog.append(sessionId, 'session_briefing_generated', { openingKind, text });
-      eventLog.append(sessionId, 'session_opening_completed', { openingKind, text });
+      eventLog.append(sessionId, SESSION_OPENING_COMPLETED, { openingKind, text });
 
       return { text };
     } catch (error) {
