@@ -2,40 +2,10 @@
 -- that references another table, so the table is rebuilt, as drizzle-kit rebuilds one. Each
 -- entity takes its session from the `encounter_entity_instantiated` entry its instantiation
 -- logged, the oldest if there are several. An entity without one, or whose session is gone,
--- belongs to no session that could reach it safely: the rebuild drops it, and the resources and
--- effects of its runtime state go with it, as removing an entity discards them. The runner turns
--- foreign keys off around the migrations, so the pragmas here only mirror drizzle-kit's rebuild.
-DELETE FROM `runtime_subject_resource_states`
-WHERE `subject_kind` = 'encounter_entity'
-	AND `subject_id` IN (
-		SELECT `instantiated_encounter_entities`.`id`
-		FROM `instantiated_encounter_entities`
-		WHERE NOT EXISTS (
-			SELECT 1
-			FROM `event_log`
-			JOIN `sessions` ON `sessions`.`id` = `event_log`.`session_id`
-			WHERE `event_log`.`kind` = 'encounter_entity_instantiated'
-				-- CASE keeps json_extract away from a payload that is not JSON.
-				AND CASE WHEN json_valid(`event_log`.`payload_json`)
-					THEN json_extract(`event_log`.`payload_json`, '$.entityId')
-				END = `instantiated_encounter_entities`.`id`
-		)
-	);--> statement-breakpoint
-DELETE FROM `runtime_subject_effect_states`
-WHERE `subject_kind` = 'encounter_entity'
-	AND `subject_id` IN (
-		SELECT `instantiated_encounter_entities`.`id`
-		FROM `instantiated_encounter_entities`
-		WHERE NOT EXISTS (
-			SELECT 1
-			FROM `event_log`
-			JOIN `sessions` ON `sessions`.`id` = `event_log`.`session_id`
-			WHERE `event_log`.`kind` = 'encounter_entity_instantiated'
-				AND CASE WHEN json_valid(`event_log`.`payload_json`)
-					THEN json_extract(`event_log`.`payload_json`, '$.entityId')
-				END = `instantiated_encounter_entities`.`id`
-		)
-	);--> statement-breakpoint
+-- belongs to no session that could reach it safely: the copy leaves it out, and the resources and
+-- effects of its runtime state go with it, as removing an entity discards them. The deletes read
+-- what the copy kept, so both follow the one attribution rule. The runner turns foreign keys off
+-- around the migrations, so the pragmas here only mirror drizzle-kit's rebuild.
 PRAGMA foreign_keys=OFF;--> statement-breakpoint
 CREATE TABLE `__new_instantiated_encounter_entities` (
 	`id` text PRIMARY KEY,
@@ -61,12 +31,21 @@ JOIN `sessions` ON `sessions`.`id` = (
 	SELECT `event_log`.`session_id`
 	FROM `event_log`
 	WHERE `event_log`.`kind` = 'encounter_entity_instantiated'
+		-- CASE keeps json_extract away from a payload that is not JSON.
 		AND CASE WHEN json_valid(`event_log`.`payload_json`)
 			THEN json_extract(`event_log`.`payload_json`, '$.entityId')
 		END = `entities`.`id`
 	ORDER BY `event_log`.`id`
 	LIMIT 1
 );--> statement-breakpoint
+DELETE FROM `runtime_subject_resource_states`
+WHERE `subject_kind` = 'encounter_entity'
+	AND `subject_id` IN (SELECT `id` FROM `instantiated_encounter_entities`)
+	AND `subject_id` NOT IN (SELECT `id` FROM `__new_instantiated_encounter_entities`);--> statement-breakpoint
+DELETE FROM `runtime_subject_effect_states`
+WHERE `subject_kind` = 'encounter_entity'
+	AND `subject_id` IN (SELECT `id` FROM `instantiated_encounter_entities`)
+	AND `subject_id` NOT IN (SELECT `id` FROM `__new_instantiated_encounter_entities`);--> statement-breakpoint
 DROP TABLE `instantiated_encounter_entities`;--> statement-breakpoint
 ALTER TABLE `__new_instantiated_encounter_entities` RENAME TO `instantiated_encounter_entities`;--> statement-breakpoint
 PRAGMA foreign_keys=ON;--> statement-breakpoint

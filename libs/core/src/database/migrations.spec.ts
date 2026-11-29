@@ -365,6 +365,8 @@ describe(SCOPE_ENTITIES, () => {
     seedWolf(db, 'wolf_never_logged', []);
     // The event log names sessions without a foreign key.
     seedWolf(db, 'wolf_of_a_gone_session', ['session-gone']);
+    // Its oldest entry decides, even when a later one names a live session; its state goes too.
+    seedWolf(db, 'wolf_first_logged_in_a_gone_session', ['session-gone', sessionId]);
     // A character's state under the same id as a dropped entity stays.
     db.prepare(
       `INSERT INTO runtime_subject_resource_states
