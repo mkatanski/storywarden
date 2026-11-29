@@ -1,0 +1,23 @@
+import { QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
+import { EventLogRepository } from '@storywarden/audit';
+import { promiseTry } from '@storywarden/shared/util';
+import type { OpeningKind } from '../live-session/live-session.types';
+import { GetOpeningKindQuery } from './get-opening-kind.query';
+
+/**
+ * Looks in the session's event log for the `session_opening_completed` entry that
+ * `NarrateOpeningHandler` logs when an opening completes.
+ */
+@QueryHandler(GetOpeningKindQuery)
+export class GetOpeningKindHandler implements IQueryHandler<GetOpeningKindQuery> {
+  constructor(private readonly eventLog: EventLogRepository) {}
+
+  // The read is synchronous: `promiseTry` turns its throw into the rejection the bus returns.
+  execute({ session }: GetOpeningKindQuery): Promise<OpeningKind> {
+    return promiseTry(() =>
+      this.eventLog.hasEvent(session.sessionId, 'session_opening_completed')
+        ? 'resume'
+        : 'new_session'
+    );
+  }
+}
