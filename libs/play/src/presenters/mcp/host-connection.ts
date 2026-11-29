@@ -128,6 +128,22 @@ export class HostConnection {
       : write(characters);
   }
 
+  /**
+   * Runs `call`, a call of the owner's tool `tool`, on the open session's value, as an external
+   * GM's call of a tool that holds nothing a turn holds: one turn change, after the calls queued
+   * before it and in the turn in progress if there is one, but outside a turn in none, and refused
+   * once the session ended. The owner's reads hold nothing, and neither does a policy change:
+   * campaigns logs it in no turn, because the owner changes the policy between turns, so an implicit
+   * turn opened for it would hold nothing but its own entry.
+   */
+  runOwnerCall<T>(tool: string, call: (session: SessionContext) => Promise<T>): Promise<T> {
+    const { session } = this.requireSession();
+
+    return this.services.turnChanges.runToolCall(session, { name: tool, readOnly: true }, () =>
+      call(session)
+    );
+  }
+
   private play(played: HostCampaign): HostCampaign {
     this.played.set(played.campaign.id, played);
     this.current = played;

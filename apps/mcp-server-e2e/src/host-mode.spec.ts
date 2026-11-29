@@ -16,7 +16,8 @@ import {
  * The server as Claude Desktop starts it: no argument, the folder `/`, a home folder with no data
  * yet, and no session. The client's model creates a campaign, imports a character, opens a session and runs a
  * mechanic, all over stdio; the session's events, read back from the per-user database, carry the
- * implicit turn the server opened for the mechanic.
+ * implicit turn the server opened for the mechanic, and the owner's audit tool shows a hidden
+ * mechanic with that turn.
  */
 
 afterEach(releaseStdioResources);
@@ -27,8 +28,19 @@ const openedSession = z.object({
   session: z.object({ id: z.string(), title: z.string(), resumed: z.boolean() })
 });
 const templateList = z.object({ templates: z.array(z.object({ id: z.string() })) });
+const ownerAudit = z.object({ entries: z.array(z.object({ turnId: z.string().nullable() })) });
 const eventRows = z.array(z.object({ kind: z.string(), turnId: z.string().nullable() }));
 const turnRows = z.array(z.object({ id: z.string(), status: z.string() }));
+
+/** A hidden ability check of the character, against a public DC. */
+function hiddenCheckOf(characterId: string) {
+  return {
+    profileId: 'ability_check',
+    actorSubject: { kind: 'character', id: characterId },
+    actor: { source: 'hidden_roll', seed: 7 },
+    target: { kind: 'dc', value: 12, visibility: 'public' }
+  };
+}
 
 /**
  * Starts the built server as Claude Desktop does: with no argument at all, in the folder `/`, and
@@ -92,12 +104,7 @@ describe('the MCP server in host mode', () => {
     expect(session).toMatchObject({ title: 'Session 1', resumed: false });
 
     await expect(
-      callTool(client, 'resolve_check', {
-        profileId: 'ability_check',
-        actorSubject: { kind: 'character', id: characterId },
-        actor: { source: 'hidden_roll', seed: 7 },
-        target: { kind: 'dc', value: 12, visibility: 'public' }
-      })
+      callTool(client, 'resolve_check', hiddenCheckOf(characterId))
     ).resolves.toMatchObject({ kind: 'check', rollVisibility: 'hidden' });
     await expect(callTool(client, 'get_play_status', {})).resolves.toMatchObject({
       campaign: { id: campaign.id, name: 'Briarwood' },
@@ -112,5 +119,49 @@ describe('the MCP server in host mode', () => {
       { kind: 'implicit_turn_opened', turnId },
       { kind: 'resolution_resolved', turnId }
     ]);
+  });
+
+  it('shows the owner a hidden check in the audit, with the turn that explain_turn explains', async () => {
+    const { client } = await startWithoutArguments();
+    await callTool(client, 'create_campaign', {
+      systemId: 'dnd5e-basic',
+      systemVersion: '1.0.0',
+      name: 'Briarwood',
+      playMode: 'solo'
+    });
+    const { characterId } = importedCharacter.parse(
+      await callTool(client, 'import_character', { templateId: FIGHTER_TEMPLATE_ID })
+    );
+    await callTool(client, 'open_session', {});
+    const check = await callTool(client, 'resolve_check', hiddenCheckOf(characterId));
+
+    const audit = await callTool(client, 'get_owner_audit', {});
+    const turnId = defined(ownerAudit.parse(audit).entries[0]?.turnId, 'the implicit turn');
+
+    // The audit reveals the hidden roll, with the implicit turn its call ran in.
+    const entries = [
+      expect.objectContaining({
+        kind: 'resolution_resolved',
+        turnId,
+        payload: check,
+        visibility: 'gm_hidden'
+      }),
+      expect.objectContaining({
+        kind: 'implicit_turn_opened',
+        turnId,
+        payload: { tool: 'resolve_check' },
+        visibility: 'owner_audit'
+      })
+    ];
+    expect(audit).toEqual({ entries });
+    await expect(callTool(client, 'explain_turn', { turn: turnId })).resolves.toEqual({
+      explanation: expect.objectContaining({
+        turnId,
+        sequence: 1,
+        playerInputEventId: null,
+        gmResponseEventId: null,
+        audit: entries
+      })
+    });
   });
 });

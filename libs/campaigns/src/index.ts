@@ -59,6 +59,7 @@ export { buildCampaignDir, toDirectoryUrl } from './infrastructure/campaign-file
 export type { PolicyDiffEntry } from './domain/policy/policy-diff';
 export { buildGmEnginePolicy, buildGmPolicySummary } from './domain/policy/policy-summary';
 export type { CampaignPolicy, GmEnginePolicy, GmPolicySummary } from './domain/policy/policy.types';
+export { campaignPolicySchema } from './domain/policy/policy.types';
 export { listCheckpointLabels, listRecentDialogue } from './application/session-records';
 export type { SceneState } from './domain/scene.types';
 export { playModeSchema } from './domain/play-mode.types';

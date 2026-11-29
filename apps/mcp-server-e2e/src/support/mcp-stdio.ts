@@ -158,12 +158,17 @@ export async function importCharacter(session: LiveSession, templateId: string) 
 
 /**
  * The hidden-mechanics entries of the live session's audit, as the audit presenter shows them:
- * structured explanations as they are, other events as their kind, payload and visibility.
+ * structured explanations as they are, other events as their kind, their turn if they belong to
+ * one, their payload and their visibility.
  */
 export async function readOwnerAudit(session: LiveSession) {
-  return (await session.getAudit()).map((entry) =>
-    'explanationRef' in entry
-      ? entry
-      : { kind: entry.kind, payload: entry.payload, visibility: entry.visibility }
-  );
+  return (await session.getAudit()).map((entry) => {
+    if ('explanationRef' in entry) {
+      return entry;
+    }
+
+    const { kind, turnId, payload, visibility } = entry;
+
+    return turnId === null ? { kind, payload, visibility } : { kind, turnId, payload, visibility };
+  });
 }

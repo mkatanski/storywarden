@@ -1,0 +1,212 @@
+import fs from 'node:fs/promises';
+import { afterEach, describe, it } from 'vitest';
+import { z } from 'zod';
+import { EndSessionCommand } from '@storywarden/campaigns';
+import type { SessionToolRegistry } from '@storywarden/core/mcp';
+import { defined, expect } from '@storywarden/shared/testing';
+import {
+  closeHostConnections,
+  openHostConnection,
+  type HostConnectionContext
+} from '../../testing/host-connection';
+import { sessionEvents } from '../../testing/session-records';
+
+afterEach(closeHostConnections);
+
+/** Play's owner tools, the use cases of the TUI's owner commands, each with an input it takes. */
+const ownerToolInputs: [string, Record<string, unknown>][] = [
+  ['get_owner_audit', {}],
+  ['explain_turn', { turn: 'latest' }],
+  ['get_campaign_policy', {}],
+  ['diff_campaign_policy', { fromVersion: 1, toVersion: 1 }],
+  ['set_campaign_policy', { path: 'engine.showDcs', value: 'true' }],
+  ['activate_campaign_policy', { version: 1 }],
+  ['export_first_character', {}],
+  ['reload_first_character', {}]
+];
+
+const PIN = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+
+const created = z.object({ campaign: z.object({ id: z.string() }) });
+const imported = z.object({ characterId: z.string() });
+const opened = z.object({ session: z.object({ id: z.string() }) });
+const audit = z.object({ entries: z.array(z.object({ turnId: z.string().nullable() })) });
+
+/** A hidden ability check of the fighter, against a public DC. */
+function hiddenCheckOf(characterId: string) {
+  return {
+    profileId: 'ability_check',
+    actorSubject: { kind: 'character', id: characterId },
+    actor: { source: 'hidden_roll', seed: 7 },
+    target: { kind: 'dc', value: 12, visibility: 'public' }
+  };
+}
+
+/** Creates a `dnd5e-basic` campaign on the connection, which chooses it. */
+async function createCampaign(tools: SessionToolRegistry) {
+  return created.parse(
+    await tools.execute('create_campaign', {
+      systemId: PIN.systemModuleId,
+      systemVersion: PIN.systemModuleVersion,
+      name: 'Briarwood',
+      playMode: 'solo'
+    })
+  ).campaign;
+}
+
+/** A connection that created a `dnd5e-basic` campaign, imported a fighter and opened its session. */
+async function startPlaying() {
+  const context = await openHostConnection();
+  const { tools } = context;
+  const campaign = await createCampaign(tools);
+  const { characterId } = imported.parse(
+    await tools.execute('import_character', { templateId: 'ironvale-fighter' })
+  );
+  const { session } = opened.parse(await tools.execute('open_session', {}));
+
+  return { ...context, campaignId: campaign.id, characterId, sessionId: session.id };
+}
+
+function turnsOf({ storage }: HostConnectionContext, sessionId: string) {
+  return storage.db.prepare('SELECT id, status FROM turns WHERE session_id = ?').all(sessionId);
+}
+
+describe('HostOwnerTools', () => {
+  it.each(ownerToolInputs)(
+    '%s needs an open session, as its TUI command does, and names open_session',
+    async (name, input) => {
+      const { tools } = await openHostConnection();
+      await createCampaign(tools);
+
+      await expect(tools.execute(name, input)).rejects.toThrow(
+        'No session is open: call open_session first.'
+      );
+    }
+  );
+
+  it('lists a hidden check in the audit with its turn id, which explain_turn explains, and opens no turn to read', async () => {
+    const context = await startPlaying();
+    const { tools, sessionId, characterId } = context;
+
+    await expect(tools.execute('get_owner_audit', {})).resolves.toEqual({ entries: [] });
+    expect(turnsOf(context, sessionId)).toEqual([]);
+
+    const check = await tools.execute('resolve_check', hiddenCheckOf(characterId));
+    const result = await tools.execute('get_owner_audit', {});
+    const turnId = defined(audit.parse(result).entries[0]?.turnId, 'the implicit turn');
+
+    // The audit reveals the hidden roll, with the turn the check ran in: the implicit turn its
+    // call opened.
+    const expected = [
+      expect.objectContaining({
+        kind: 'resolution_resolved',
+        payload: check,
+        visibility: 'gm_hidden',
+        turnId
+      }),
+      expect.objectContaining({
+        kind: 'implicit_turn_opened',
+        payload: { tool: 'resolve_check' },
+        visibility: 'owner_audit',
+        turnId
+      })
+    ];
+    expect(result).toEqual({ entries: expected });
+    const explanation = {
+      turnId,
+      sequence: 1,
+      policyVersionId: 1,
+      currentActivePolicyVersion: 1,
+      playerInputEventId: null,
+      gmResponseEventId: null,
+      audit: expected
+    };
+    await expect(tools.execute('explain_turn', { turn: turnId })).resolves.toEqual({
+      explanation
+    });
+    await expect(tools.execute('explain_turn', {})).resolves.toEqual({ explanation });
+    await expect(tools.execute('explain_turn', { turn: 'turn-of-nobody' })).resolves.toEqual({
+      explanation: null
+    });
+    // The reads ran in the turn in progress and left it in progress; no other turn opened.
+    expect(turnsOf(context, sessionId)).toEqual([{ id: turnId, status: 'in_progress' }]);
+  });
+
+  it('shows, diffs, drafts and activates the campaign policy, each change logged in no turn', async () => {
+    const context = await startPlaying();
+    const { tools, storage, sessionId } = context;
+
+    await expect(tools.execute('get_campaign_policy', {})).resolves.toEqual({
+      version: 1,
+      enginePolicy: { locale: 'en', showDcs: false, allowHiddenRolls: true },
+      policySummary: expect.objectContaining({ version: 1, failForward: 'off' })
+    });
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' })
+    ).resolves.toEqual({ version: 2 });
+    await expect(
+      tools.execute('diff_campaign_policy', { fromVersion: 1, toVersion: 2 })
+    ).resolves.toEqual({ changes: [{ path: 'engine.showDcs', from: false, to: true }] });
+    // A draft applies only once activated.
+    await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({ version: 1 });
+    await expect(tools.execute('activate_campaign_policy', { version: 2 })).resolves.toEqual({
+      version: 2
+    });
+    await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({
+      version: 2,
+      enginePolicy: { showDcs: true }
+    });
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'engine.nope', value: 'true' })
+    ).rejects.toThrow('Invalid policy path: engine.nope');
+
+    // The owner changes the policy between turns: no implicit turn opens for it.
+    expect(
+      sessionEvents(storage, sessionId).map(({ kind, turnId, payload }) => [kind, turnId, payload])
+    ).toEqual([
+      [
+        'policy_change',
+        null,
+        { changeKind: 'version_created', path: 'engine.showDcs', version: 2 }
+      ],
+      ['policy_change', null, { changeKind: 'version_activated', version: 2 }]
+    ]);
+    expect(turnsOf(context, sessionId)).toEqual([]);
+  });
+
+  it("exports the first character's YAML and reloads it, in a turn as every host character write", async () => {
+    const { tools, storage, sessionId, characterId } = await startPlaying();
+
+    const exported = z
+      .object({ characterId: z.string(), filePath: z.string() })
+      .parse(await tools.execute('export_first_character', {}));
+    expect(exported.characterId).toBe(characterId);
+    await expect(fs.readFile(exported.filePath, 'utf8')).resolves.toContain('Rowan Ironvale');
+    await expect(tools.execute('reload_first_character', {})).resolves.toEqual({
+      characterId,
+      displayName: 'Rowan Ironvale'
+    });
+
+    const events = sessionEvents(storage, sessionId);
+    const turnId = defined(events[0]?.turnId, 'the implicit turn');
+    expect(events.map(({ kind, turnId: eventTurn }) => [kind, eventTurn])).toEqual([
+      ['implicit_turn_opened', turnId],
+      ['character_exported', turnId],
+      ['character_reloaded', turnId],
+      ['character_state_reconciled', turnId]
+    ]);
+    expect(events[0]?.payload).toEqual({ tool: 'export_first_character' });
+  });
+
+  it('refuses the owner tools once the session ended elsewhere, policy changes too', async () => {
+    const { tools, commandBus, campaignId, sessionId } = await startPlaying();
+    await commandBus.execute(new EndSessionCommand({ campaignId, system: PIN, sessionId }));
+
+    await expect(tools.execute('get_owner_audit', {})).rejects.toThrow(
+      `Session ${sessionId} has ended`
+    );
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' })
+    ).rejects.toThrow(`Session ${sessionId} has ended`);
+  });
+});
