@@ -71,8 +71,10 @@ export abstract class AgentRuntime {
   abstract openSession(spec: AgentSessionSpec): AgentSession;
   /**
    * One-shot structured generation without tools. The adapter sends `request.output` to the
-   * provider in its schema format, then parses and validates the reply with it; it throws when
-   * the reply does not validate.
+   * provider in its schema format, then reads the reply with `parseStructuredOutput`. A reply
+   * that is not JSON or does not validate, or that the provider marks as unusable (a refusal, a
+   * cut-off), rejects with `StructuredOutputError`; any other rejection (transport, API, auth) is
+   * the runtime's own failure.
    */
   abstract generate<S extends z.ZodType>(request: StructuredRequest<S>): Promise<z.output<S>>;
 }

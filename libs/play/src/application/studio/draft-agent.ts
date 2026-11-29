@@ -1,5 +1,5 @@
-import { z } from 'zod';
-import type { AgentRuntime } from '@storywarden/core/ai';
+import type * as z from 'zod';
+import { StructuredOutputError, type AgentRuntime } from '@storywarden/core/ai';
 import { campaignDraftSchema } from './campaign-draft';
 import type { CampaignDraftBrief } from './campaign-draft-brief';
 import { NoCampaignDraftError } from './no-campaign-draft.error';
@@ -16,10 +16,9 @@ export async function generateCampaignDraft(
   try {
     return await runtime.generate({ input: brief.instructions, output: campaignDraftSchema });
   } catch (error) {
-    // The runtime reads the reply with `JSON.parse`, then with the schema. A reply that is not
-    // JSON, or not a draft, is no draft, as a submission would be; any other error is the
-    // runtime's own failure and passes through.
-    if (error instanceof SyntaxError || error instanceof z.ZodError) {
+    // The model replied, but not with a usable draft: no draft, as a bad submission would be. Any
+    // other error is the runtime's own failure and passes through.
+    if (error instanceof StructuredOutputError) {
       throw new NoCampaignDraftError({ cause: error });
     }
 

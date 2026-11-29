@@ -80,6 +80,39 @@ describe('SubmitCampaignDraftHandler', () => {
     expect(scripted.generateRequests).toEqual([]);
   });
 
+  it('logs the trimmed theme', async () => {
+    const context = await openLiveSessionContext();
+
+    await context.commandBus.execute(
+      new SubmitCampaignDraftCommand(context.session, ' mysterious ruins  ', {
+        title: 'The Bell of Tides',
+        synopsis: 'A ruined abbey.'
+      })
+    );
+
+    expect(campaignDraftedEvents(context)).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ theme: 'mysterious ruins' }) })
+    ]);
+  });
+
+  it('refuses a blank theme, and promotes, writes and logs nothing', async () => {
+    const context = await openLiveSessionContext();
+    const { dataDir, storage, commandBus, session } = context;
+    const campaignFilesBefore = await listCampaignFiles(dataDir);
+
+    await expect(
+      commandBus.execute(
+        new SubmitCampaignDraftCommand(session, '  ', {
+          title: 'The Bell of Tides',
+          synopsis: 'A ruined abbey.'
+        })
+      )
+    ).rejects.toThrow('Campaign draft theme cannot be blank');
+    expect(storage.campaign.canon.listByCampaign('default-campaign')).toEqual([]);
+    await expect(listCampaignFiles(dataDir)).resolves.toEqual(campaignFilesBefore);
+    expect(campaignDraftedEvents(context)).toEqual([]);
+  });
+
   it.each<{ submission: string; draft: unknown }>([
     { submission: 'reply text that is not JSON', draft: 'Title: The Bell of Tides' },
     { submission: 'a draft without a synopsis', draft: { title: 'The Bell of Tides' } },

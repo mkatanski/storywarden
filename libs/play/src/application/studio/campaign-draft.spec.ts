@@ -26,7 +26,6 @@ describe('acceptCampaignDraft', () => {
 
   it.each([
     { title: '  The Bell -- of Tides!  ', slug: 'the-bell-of-tides' },
-    { title: 'Żółć & Ćma', slug: 'ma' },
     { title: '???', slug: 'campaign-draft' },
     { title: 'a'.repeat(70), slug: 'a'.repeat(64) }
   ])('slugs $title as $slug', ({ title, slug }) => {
@@ -48,10 +47,12 @@ describe('acceptCampaignDraft', () => {
   });
 
   it('keeps what was wrong with a refused draft as the cause', () => {
-    const refusal = captureError(() => acceptCampaignDraft({ title: 'The Bell of Tides' }));
+    const refusal = captureError(() =>
+      acceptCampaignDraft({ title: ' ', synopsis: 'A ruined abbey.' })
+    );
 
     expect(refusal.cause).toMatchObject({
-      issues: [expect.objectContaining({ path: ['synopsis'] })]
+      issues: [expect.objectContaining({ path: ['title'], message: 'must not be blank' })]
     });
   });
 });

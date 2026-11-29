@@ -3,6 +3,7 @@ import type { CampaignDraft } from '@storywarden/campaigns';
 import { NoCampaignDraftError } from './no-campaign-draft.error';
 
 const notBlank = (text: string) => text.trim().length > 0;
+const notBlankText = () => z.string().min(1).refine(notBlank, { error: 'must not be blank' });
 
 /**
  * A campaign draft as a model writes it: a title and a short synopsis. Every model sees its JSON
@@ -10,8 +11,8 @@ const notBlank = (text: string) => text.trim().length > 0;
  * refinements; a submission must pass both.
  */
 export const campaignDraftSchema = z.object({
-  title: z.string().min(1).refine(notBlank),
-  synopsis: z.string().min(1).refine(notBlank)
+  title: notBlankText(),
+  synopsis: notBlankText()
 });
 
 function slugifyTitle(title: string) {

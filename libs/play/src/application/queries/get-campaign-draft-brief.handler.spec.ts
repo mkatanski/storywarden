@@ -9,15 +9,23 @@ import { GetCampaignDraftBriefQuery } from './get-campaign-draft-brief.query';
 afterEach(closeLiveSessionContexts);
 
 describe('GetCampaignDraftBriefHandler', () => {
-  it("briefs a draft of the theme in the campaign's play mode, without the runtime", async () => {
+  it("briefs a draft of the trimmed theme in the campaign's play mode, without the runtime", async () => {
     const { queryBus, session, scripted } = await openLiveSessionContext({
       request: { playMode: 'mixed' }
     });
 
     await expect(
-      queryBus.execute(new GetCampaignDraftBriefQuery(session, 'storm frontier'))
+      queryBus.execute(new GetCampaignDraftBriefQuery(session, '  storm frontier\n'))
     ).resolves.toEqual(buildCampaignDraftBrief({ theme: 'storm frontier', playMode: 'mixed' }));
     expect(scripted.generateRequests).toEqual([]);
+  });
+
+  it.each(['', '  \t'])('refuses a blank theme (%j)', async (theme) => {
+    const { queryBus, session } = await openLiveSessionContext();
+
+    await expect(queryBus.execute(new GetCampaignDraftBriefQuery(session, theme))).rejects.toThrow(
+      'Campaign draft theme cannot be blank'
+    );
   });
 
   it('refuses a campaign that does not exist', async () => {

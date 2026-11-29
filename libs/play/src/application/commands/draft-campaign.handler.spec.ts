@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expectTypeOf, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { WrittenCampaignDraft } from '@storywarden/campaigns';
+import { rawReply } from '@storywarden/core/testing';
 import type { CampaignDraftResult } from '../api/views.types';
 import {
   closeLiveSessionContexts,
@@ -80,10 +81,20 @@ describe('DraftCampaignHandler', () => {
     ]);
   });
 
+  it('refuses a blank theme before it asks the model', async () => {
+    const { commandBus, session, scripted } = await openLiveSession({
+      title: 'The Bell of Tides',
+      synopsis: 'A ruined abbey.'
+    });
+
+    await expect(commandBus.execute(new DraftCampaignCommand(session, ' '))).rejects.toThrow(
+      'Campaign draft theme cannot be blank'
+    );
+    expect(scripted.generateRequests).toEqual([]);
+  });
+
   it.each<{ reply: string; generate: () => unknown }>([
-    // A runtime reads the reply with `JSON.parse` before it checks the draft schema.
-    { reply: 'a reply that is not JSON', generate: (): unknown => JSON.parse('The Bell of Tides') },
-    // `generate` rejects these replies, because they fail the draft schema.
+    { reply: 'a reply that is not JSON', generate: () => rawReply('The Bell of Tides') },
     { reply: 'a reply without a synopsis', generate: () => ({ title: 'The Bell of Tides' }) },
     { reply: 'a blank title and synopsis', generate: () => ({ title: ' ', synopsis: ' ' }) }
   ])('promotes, writes and logs nothing when the model returns $reply', async ({ generate }) => {

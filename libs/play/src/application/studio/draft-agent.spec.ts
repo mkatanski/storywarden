@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toCodexOutputSchema } from '@storywarden/core/ai';
-import { createScriptedAgentRuntime } from '@storywarden/core/testing';
+import { createScriptedAgentRuntime, rawReply } from '@storywarden/core/testing';
 import { campaignDraftSchema } from './campaign-draft';
 import { buildCampaignDraftBrief } from './campaign-draft-brief';
 import { generateCampaignDraft } from './draft-agent';
@@ -24,8 +24,7 @@ describe('generateCampaignDraft', () => {
   });
 
   it.each<{ reply: string; generate: () => unknown }>([
-    // A runtime parses the reply as JSON before it checks the schema.
-    { reply: 'a reply that is not JSON', generate: (): unknown => JSON.parse('The Bell of Tides') },
+    { reply: 'a reply that is not JSON', generate: () => rawReply('The Bell of Tides') },
     { reply: 'a reply without a synopsis', generate: () => ({ title: 'The Bell of Tides' }) },
     { reply: 'an empty title', generate: () => ({ title: '', synopsis: 'x' }) },
     { reply: 'a blank title', generate: () => ({ title: '  ', synopsis: 'x' }) }
@@ -37,16 +36,18 @@ describe('generateCampaignDraft', () => {
     await expect(generated).rejects.toThrow(/^Campaign studio did not return a draft$/);
   });
 
-  it('passes errors other than an unreadable reply through unchanged', async () => {
+  it.each([
+    new Error('Codex is not logged in'),
+    // A transport failure, such as a malformed stream event, is not the model's reply.
+    new SyntaxError('Unexpected end of JSON input')
+  ])('passes the runtime failing ($message) through unchanged', async (failure) => {
     const scripted = createScriptedAgentRuntime({
       generate: () => {
-        throw new Error('Codex is not logged in');
+        throw failure;
       }
     });
 
-    await expect(generateCampaignDraft(scripted.runtime, brief)).rejects.toThrow(
-      'Codex is not logged in'
-    );
+    await expect(generateCampaignDraft(scripted.runtime, brief)).rejects.toBe(failure);
   });
 
   it('sends the campaign draft schema to Codex as a strict JSON schema', () => {
