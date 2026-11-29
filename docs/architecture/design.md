@@ -323,7 +323,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 - **`core`**: the technical base. `/config` (the environment, `ConfigModule`), `/database` (the
   connection, the Drizzle client, the transaction runner, the schema of every table, the query
   helpers and the migrations), `/ai` (the provider-neutral `AgentRuntime` port, its
-  `StructuredOutputError` and `parseStructuredOutput`, and the Codex adapter), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
+  `StructuredOutputError` and `parseStructuredOutput`, and the Codex and OpenAI API adapters), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
   contract, the schemas every tool area shares) and `/testing`.
 - **`shared`**: the shared kernel and the domain bases (`/domain`, 1.5), errors, JSON Schema and
   JSON pointer helpers (`/util`), and spec helpers (`/testing`).
@@ -608,9 +608,13 @@ Bootstrap and shutdown:
   registers none. In the TUI, ink reads the terminal in raw mode, so Ctrl+C stays a key press that
   the app handles, and the TUI closes its context on exit and on the forced exit too.
 - **Configuration.** `ConfigModule.forRoot(env)` provides `AppConfig`, a class built by
-  `loadConfig(env)` from the environment it is given. Only the TUI's entry passes `process.env`;
-  the MCP server process passes an empty environment (its data file comes from its arguments or
-  its entry, and it runs no agent), and specs pass their own.
+  `loadConfig(env)` from the environment it is given. Only the TUI's entry passes `process.env`,
+  into which it first loads the `.env` file of the folder it starts in, if there is one
+  (`loadOptionalEnvFile` in `apps/tui/src/env-file.ts`). The file is optional, so an installed TUI
+  starts in any folder; a variable already set wins over the file, and a file that exists but
+  cannot be read fails the start with an error that names it. The MCP server process passes an
+  empty environment (its data file comes from its arguments or its entry, and it runs no agent),
+  and specs pass their own.
 - **Data directory.** One data directory per user holds the database and the campaign files, so
   the TUI and the MCP server open the same database by default. `resolveDataDir(env, machine)` in
   core's `/config` finds it: the folder `CODEX_DM_DATA_DIR` names, or else `Storywarden` in the

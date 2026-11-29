@@ -62,7 +62,8 @@ shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
 **`apps/tui/`** (`scope:tui`, `npm run dev`): the ink terminal app, a thin client of play.
 `src/main.tsx` resolves `AppPaths` (the `systems/` folder, with `bundledSystemsRoot`, and the built
 MCP server) from its own location, three folders below the workspace root in `src/` and in its
-bundle alike, reads the user's machine (`process.platform`, `os.homedir()`), and creates the
+bundle alike, loads the optional `.env` of the folder it starts in into `process.env`
+(`src/env-file.ts`), reads the user's machine (`process.platform`, `os.homedir()`), and creates the
 application context of `TuiModule` (`src/tui.module.ts`, which imports `PlayModule.forRoot` with
 `process.env`, the machine and those paths; no use case computes a path from its own file). It takes
 the facade from the context (`StorywardenService.open()`), renders the app, and closes the context
@@ -333,9 +334,10 @@ validation, the capability contract, and module authoring.
   installed with an app's bundle).
 - `/ai`: the provider-neutral `AgentRuntime` port, `StructuredOutputError` and
   `parseStructuredOutput` (`structured-output.ts`, how every adapter reads a structured reply), the
-  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, and the Codex SDK
-  adapter in `adapters/codex/`.
-  `docs/architecture/ai-adapters.md` explains how to add a provider.
+  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, the helpers every
+  adapter may use (`json-schema.ts`, `agent-tool-call.ts`), the Codex SDK adapter in
+  `adapters/codex/` (`codex_subscription`) and the OpenAI API adapter in `adapters/openai/`
+  (`openai_api`). `docs/architecture/ai-adapters.md` explains how to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.
 - `/filesystem`: contained paths, for every path built from an id or locale.

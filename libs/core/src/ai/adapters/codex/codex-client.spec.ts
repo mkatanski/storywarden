@@ -1,11 +1,10 @@
 import type { ModelReasoningEffort as SdkModelReasoningEffort } from '@openai/codex-sdk';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { createCodexClient, buildCodexClientOptions } from './codex-client';
+import { createCodexClient } from './codex-client';
 import type { CodexAiConfig, CodexReasoningEffort } from './config';
 
-const subscriptionConfig: CodexAiConfig = {
+const config: CodexAiConfig = {
   provider: 'codex',
-  auth: { kind: 'subscription' },
   model: 'gpt-6.2-sol',
   reasoningEffort: 'medium'
 };
@@ -17,45 +16,6 @@ describe('CodexReasoningEffort', () => {
   });
 });
 
-describe('buildCodexClientOptions', () => {
-  it('uses stored Codex/ChatGPT credentials in subscription mode', () => {
-    expect(buildCodexClientOptions(subscriptionConfig)).toEqual({});
-  });
-
-  it('merges additional CLI config overrides for custom runtimes', () => {
-    expect(
-      buildCodexClientOptions(subscriptionConfig, {
-        config: {
-          mcp_servers: {
-            codex_dm: {
-              args: ['server.js', '--stdio'],
-              command: 'node'
-            }
-          }
-        }
-      })
-    ).toEqual({
-      config: {
-        mcp_servers: {
-          codex_dm: {
-            args: ['server.js', '--stdio'],
-            command: 'node'
-          }
-        }
-      }
-    });
-  });
-
-  it('passes apiKey through in explicit API mode', () => {
-    expect(
-      buildCodexClientOptions({
-        ...subscriptionConfig,
-        auth: { kind: 'api_key', apiKey: 'test-key' }
-      })
-    ).toEqual({ apiKey: 'test-key' });
-  });
-});
-
 describe('createCodexClient', () => {
   it('starts threads with model and reasoning defaults from app config', () => {
     const startThread = vi.fn();
@@ -64,7 +24,7 @@ describe('createCodexClient', () => {
       startThread,
       resumeThread
     }));
-    const client = createCodexClient(subscriptionConfig, makeCodex);
+    const client = createCodexClient(config, makeCodex);
 
     client.startThread({
       networkAccessEnabled: false,
@@ -81,5 +41,16 @@ describe('createCodexClient', () => {
       skipGitRepoCheck: true,
       workingDirectory: '/tmp/codex-dm'
     });
+  });
+
+  it("passes the session's CLI config overrides to the SDK and never an API key", () => {
+    const makeCodex = vi.fn(() => ({ startThread: vi.fn(), resumeThread: vi.fn() }));
+    const overrides = {
+      config: { mcp_servers: { codex_dm: { command: 'node', args: ['server.js', '--stdio'] } } }
+    };
+
+    createCodexClient(config, overrides, makeCodex);
+
+    expect(makeCodex).toHaveBeenCalledWith(overrides);
   });
 });

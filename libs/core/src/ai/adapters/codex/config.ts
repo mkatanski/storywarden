@@ -19,10 +19,6 @@ export type CodexReasoningEffort = z.infer<typeof codexReasoningEffortSchema>;
 
 export const codexAiConfigSchema = z.object({
   provider: z.literal('codex'),
-  auth: z.discriminatedUnion('kind', [
-    z.object({ kind: z.literal('subscription') }),
-    z.object({ kind: z.literal('api_key'), apiKey: z.string().min(1) })
-  ]),
   model: z.string().min(1),
   reasoningEffort: codexReasoningEffortSchema
 });
@@ -30,29 +26,15 @@ export const codexAiConfigSchema = z.object({
 export type CodexAiConfig = z.infer<typeof codexAiConfigSchema>;
 
 /** The `CODEX_DM_PROVIDER` values the Codex adapter owns. */
-export const CODEX_PROVIDER_ENV_VALUES = ['codex_subscription', 'openai_api'] as const;
+export const CODEX_PROVIDER_ENV_VALUES = ['codex_subscription'] as const;
 
 /**
- * Reads the Codex config from the environment. `codex_subscription` uses the stored Codex or
- * ChatGPT login; `openai_api` uses `OPENAI_API_KEY`, which subscription mode ignores.
+ * Reads the Codex config from the environment. Codex runs on the stored Codex or ChatGPT login;
+ * an API key belongs to the OpenAI adapter (`openai_api`), so this reader ignores it.
  */
 export function codexConfigFromEnv(env: EnvInput): CodexAiConfig {
-  const providerEnvValue = readEnvChoice(
-    env,
-    'CODEX_DM_PROVIDER',
-    CODEX_PROVIDER_ENV_VALUES,
-    'codex_subscription'
-  );
-  const apiKey = env.OPENAI_API_KEY?.trim() || undefined;
-
-  if (providerEnvValue === 'openai_api' && !apiKey) {
-    throw new Error('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
-  }
-
   return codexAiConfigSchema.parse({
     provider: 'codex',
-    auth:
-      providerEnvValue === 'openai_api' ? { kind: 'api_key', apiKey } : { kind: 'subscription' },
     model: env.OPENAI_MODEL?.trim() || 'gpt-6.2-sol',
     reasoningEffort: readEnvChoice(
       env,
