@@ -276,12 +276,13 @@ that runs it. A rule never sits in a module file or in play's wiring.
 One process creates one application context, from its app's root module:
 
 - **TUI**: `TuiModule` imports `PlayModule.forRoot` with the TUI's environment and paths, and
-  `requireAiProvider: true`, so the context refuses to start without `CODEX_DM_PROVIDER`; every
-  onboarding handle, session handle and studio of the facade shares the context and its agent
-  runtime. It closes on exit, on the forced exit, and on SIGTERM, SIGHUP or SIGINT.
+  `ai: AiModule` (from `@storywarden/play/ai-providers`), the configured provider's adapter, so
+  the context refuses to start without `CODEX_DM_PROVIDER`; every onboarding handle, session
+  handle and studio of the facade shares the context and its agent runtime. It closes on exit, on the forced exit, and on SIGTERM, SIGHUP or SIGINT.
 - **MCP server**: `McpServerModule.forRoot(paths)` imports `PlayModule` on the database file and
-  systems root of its paths, with an empty environment: the client's model is the GM, so its agent
-  runtime is `UnconfiguredAgentRuntime`, which rejects every run. Its `StdioServer` injects play's
+  systems root of its paths, with an empty environment: the client's model is the GM, so it passes
+  `ai: AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())`, which rejects every run and
+  keeps every provider SDK out of its bundle. Its `StdioServer` injects play's
   exported `HostToolRegistries` and holds the tools of its one connection; the connection, which
   holds the campaign and session the client plays, is a value, never a provider. It closes when
   the client closes stdin, on SIGTERM, SIGHUP or SIGINT, or when it cannot serve, and closes the
@@ -290,7 +291,7 @@ One process creates one application context, from its app's root module:
 - **Specs**: play's `testing/` creates contexts (`testing.md`).
 
 Bootstrap order matters because Nest closes nothing when a provider fails at bootstrap:
-`PlayModule` builds the agent runtime before the database opens, so a missing (where required)
-or bad AI configuration never leaves a connection open. The connection is the one resource a context
+`PlayModule` builds the agent runtime before the database opens, so a missing (where `AiModule`
+needs one) or bad AI configuration never leaves a connection open. The connection is the one resource a context
 holds; `SqliteGameDatabase` closes it in `onModuleDestroy`, and closing a context twice is safe.
 Keep new fallible work out of bootstrap after the database, or make it close what it opened.

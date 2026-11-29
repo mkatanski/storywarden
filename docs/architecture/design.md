@@ -67,37 +67,39 @@ drizzle.config.ts         drizzle-kit's view of the schema and the migrations fo
 
 There is no top-level `src/` or `tests/` folder: specs sit next to their subjects (9.1).
 
-Not every library has all four layers, and four keep a layout of their own:
+Not every library has all four layers, and five keep a layout of their own:
 
 - `audit` has no `presenters/`: it has no tools of its own.
-- `libs/core/src/` has one folder per entry point (`config/`, `database/`, `ai/`, `filesystem/`,
-  `mcp/`, `testing/`), and `libs/shared/src/` has `domain/`, `util/` and `testing/`. Neither is a
-  bounded context, so neither has the layer folders.
+- `libs/core/src/` has one folder per entry point (`config/`, `database/`, `ai/`, `ai-providers/`,
+  `filesystem/`, `mcp/`, `testing/`), and `libs/shared/src/` has `domain/`, `util/` and
+  `testing/`. Neither is a bounded context, so neither has the layer folders.
 - `libs/plugins/dnd5e-srd-v1/src/` is flat: one provider and its data.
 - `libs/game-systems/src/bundled-systems/` holds only specs (2.2).
+- `libs/play/src/ai-providers/` holds only the `index.ts` of play's `/ai-providers` entry point,
+  which re-exports core's `AiModule` for the TUI (1.4).
 
 ### 1.2 Projects
 
-| Project folder              | Nx project name                    | Tags                                 | Entry points (import paths)                                                       |
-| --------------------------- | ---------------------------------- | ------------------------------------ | --------------------------------------------------------------------------------- |
-| `apps/tui`                  | `@storywarden/tui`                 | `scope:tui`, `type:app`              | none                                                                              |
-| `apps/mcp-server`           | `@storywarden/mcp-server`          | `scope:mcp-server`, `type:app`       | none                                                                              |
-| `apps/mcp-server-e2e`       | `@storywarden/mcp-server-e2e`      | `scope:mcp-server`, `type:e2e`       | none                                                                              |
-| `apps/module-check`         | `@storywarden/module-check`        | `scope:module-check`, `type:app`     | none                                                                              |
-| `libs/audit`                | `@storywarden/audit`               | `scope:audit`, `type:feature`        | `@storywarden/audit`, `@storywarden/audit/testing`                                |
-| `libs/rules`                | `@storywarden/rules`               | `scope:rules`, `type:feature`        | `@storywarden/rules`, `/testing`                                                  |
-| `libs/characters`           | `@storywarden/characters`          | `scope:characters`, `type:feature`   | `@storywarden/characters`, `/testing`                                             |
-| `libs/combat`               | `@storywarden/combat`              | `scope:combat`, `type:feature`       | `@storywarden/combat`, `/testing`                                                 |
-| `libs/checks`               | `@storywarden/checks`              | `scope:checks`, `type:feature`       | `@storywarden/checks`, `/testing`                                                 |
-| `libs/campaigns`            | `@storywarden/campaigns`           | `scope:campaigns`, `type:feature`    | `@storywarden/campaigns`, `/testing`                                              |
-| `libs/narrative`            | `@storywarden/narrative`           | `scope:narrative`, `type:feature`    | `@storywarden/narrative`, `/testing`                                              |
-| `libs/game-systems`         | `@storywarden/game-systems`        | `scope:game-systems`, `type:feature` | `@storywarden/game-systems`, `/testing`                                           |
-| `libs/play`                 | `@storywarden/play`                | `scope:play`, `type:feature`         | `@storywarden/play`, `/testing`                                                   |
-| `libs/core`                 | `@storywarden/core`                | `scope:core`, `type:core`            | `@storywarden/core/config`, `/database`, `/ai`, `/filesystem`, `/mcp`, `/testing` |
-| `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/util`, `/testing`                                 |
-| `libs/plugins/dnd5e-srd-v1` | `@storywarden/plugin-dnd5e-srd-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-dnd5e-srd-v1`                                                |
-| `tools/architecture`        | `@storywarden/architecture`        | `scope:tooling`, `type:tooling`      | none                                                                              |
-| `.` (the workspace root)    | `codex-dm`                         | `scope:tooling`, `type:tooling`      | none                                                                              |
+| Project folder              | Nx project name                    | Tags                                 | Entry points (import paths)                                                                        |
+| --------------------------- | ---------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `apps/tui`                  | `@storywarden/tui`                 | `scope:tui`, `type:app`              | none                                                                                               |
+| `apps/mcp-server`           | `@storywarden/mcp-server`          | `scope:mcp-server`, `type:app`       | none                                                                                               |
+| `apps/mcp-server-e2e`       | `@storywarden/mcp-server-e2e`      | `scope:mcp-server`, `type:e2e`       | none                                                                                               |
+| `apps/module-check`         | `@storywarden/module-check`        | `scope:module-check`, `type:app`     | none                                                                                               |
+| `libs/audit`                | `@storywarden/audit`               | `scope:audit`, `type:feature`        | `@storywarden/audit`, `@storywarden/audit/testing`                                                 |
+| `libs/rules`                | `@storywarden/rules`               | `scope:rules`, `type:feature`        | `@storywarden/rules`, `/testing`                                                                   |
+| `libs/characters`           | `@storywarden/characters`          | `scope:characters`, `type:feature`   | `@storywarden/characters`, `/testing`                                                              |
+| `libs/combat`               | `@storywarden/combat`              | `scope:combat`, `type:feature`       | `@storywarden/combat`, `/testing`                                                                  |
+| `libs/checks`               | `@storywarden/checks`              | `scope:checks`, `type:feature`       | `@storywarden/checks`, `/testing`                                                                  |
+| `libs/campaigns`            | `@storywarden/campaigns`           | `scope:campaigns`, `type:feature`    | `@storywarden/campaigns`, `/testing`                                                               |
+| `libs/narrative`            | `@storywarden/narrative`           | `scope:narrative`, `type:feature`    | `@storywarden/narrative`, `/testing`                                                               |
+| `libs/game-systems`         | `@storywarden/game-systems`        | `scope:game-systems`, `type:feature` | `@storywarden/game-systems`, `/testing`                                                            |
+| `libs/play`                 | `@storywarden/play`                | `scope:play`, `type:feature`         | `@storywarden/play`, `/ai-providers`, `/testing`                                                   |
+| `libs/core`                 | `@storywarden/core`                | `scope:core`, `type:core`            | `@storywarden/core/config`, `/database`, `/ai`, `/ai-providers`, `/filesystem`, `/mcp`, `/testing` |
+| `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/util`, `/testing`                                                  |
+| `libs/plugins/dnd5e-srd-v1` | `@storywarden/plugin-dnd5e-srd-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-dnd5e-srd-v1`                                                                 |
+| `tools/architecture`        | `@storywarden/architecture`        | `scope:tooling`, `type:tooling`      | none                                                                                               |
+| `.` (the workspace root)    | `codex-dm`                         | `scope:tooling`, `type:tooling`      | none                                                                                               |
 
 Rules for names and paths:
 
@@ -200,7 +202,10 @@ What the edges are for:
 - `game-systems` loads modules whose sections each context defines, so it depends on every context
   that owns a section's shape, and it alone imports a plugin (2.4).
 - `play` composes every context; the TUI imports only `play` and `shared`; module-check imports
-  only `game-systems`; the MCP server, the root of its own process, imports `play`.
+  only `game-systems`; the MCP server, the root of its own process, imports `play`. Where the TUI
+  needs something of core, play re-exports it: `bundledSystemsRoot` from its main entry point, and
+  `AiModule` from `@storywarden/play/ai-providers`, an entry point of its own, so that the MCP
+  server, which imports play's main entry point, bundles no provider SDK (4.1).
 
 A new edge is one tag in one constraint and must keep the graph acyclic;
 `@nx/enforce-module-boundaries` reports a cycle with the file chain.
@@ -328,8 +333,10 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 - **`core`**: the technical base. `/config` (the environment, `ConfigModule`), `/database` (the
   connection, the Drizzle client, the transaction runner, the schema of every table, the query
   helpers and the migrations), `/ai` (the provider-neutral `AgentRuntime` port, its
-  `StructuredOutputError` and `parseStructuredOutput`, and the OpenAI API and Claude API
-  adapters), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
+  `StructuredOutputError` and `parseStructuredOutput`, the provider config, `AgentRuntimeModule`
+  and `UnconfiguredAgentRuntime`, none of which imports a provider SDK), `/ai-providers` (the
+  OpenAI API and Claude API adapters, which import the SDKs, and `AiModule`, which provides the
+  configured one), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
   contract, the schemas every tool area shares) and `/testing`.
 - **`shared`**: the shared kernel and the domain bases (`/domain`, 1.5), errors, JSON Schema and
   JSON pointer helpers (`/util`), and spec helpers (`/testing`).
@@ -580,13 +587,13 @@ Root modules:
   `CqrsModule.forRoot()`, every context module, `GameSystemsModule.forRoot({ systemsRoot })`,
   `ContextPortsModule` and play's own providers. `PlayModule.forRoot` takes the environment, an
   optional database file, the user's machine for the default data directory (`machine`), the
-  path the app resolves (`systemsRoot`), `requireAiProvider`, which the TUI sets (see
-  "Configuration" below), and two replacements only specs pass: `agentRuntime` and
-  `characterRulesLookups`. It exports what the MCP server's root module injects:
-  `HostToolRegistries`.
+  path the app resolves (`systemsRoot`), the module that provides the agent runtime (`ai`, see
+  "The AI provider" below), and a replacement only specs pass: `characterRulesLookups`. It
+  exports what the MCP server's root module injects: `HostToolRegistries`.
 - **Each app** has one root module next to its `main.ts`: `TuiModule.forRoot(env, paths, machine)`
-  imports `PlayModule.forRoot`; `McpServerModule.forRoot(paths)` imports `PlayModule.forRoot` on
-  the database file and system modules of its paths (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
+  imports `PlayModule.forRoot` with `AiModule`; `McpServerModule.forRoot(paths)` imports
+  `PlayModule.forRoot` on the database file and system modules of its paths, with
+  `UnconfiguredAgentRuntime` (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
   `GameSystemsModule.forRoot` and, because it does not import `PlayModule`, `CqrsModule.forRoot()`
   for the queries it dispatches.
 - **`GameSystemsModule` imports no context module**, only what core provides globally, so
@@ -624,14 +631,19 @@ Bootstrap and shutdown:
   cannot be read fails the start with an error that names it. The MCP server process passes an
   empty environment (its data file comes from its arguments or its entry, and it runs no agent),
   and specs pass their own.
-- **The AI provider.** `CODEX_DM_PROVIDER` has no default. `loadAiConfig` reads no AI config when
-  it is unset or blank, and `AiModule` then decides: with `requireProvider` (`PlayModule`'s
-  `requireAiProvider`, which `TuiModule` sets, because every session the TUI opens runs the
-  internal GM) the bootstrap fails, before the database opens, with a message that names the
-  variable, its values (`anthropic_api`, `openai_api`) and the key each needs; without it the
-  context gets `UnconfiguredAgentRuntime`, whose sessions open and whose every run and generation
-  rejects with that message. The MCP server process runs no GM and starts that way, and so do the
-  specs that pass neither a provider nor `agentRuntime`.
+- **The AI provider.** The app chooses the module that provides the `AgentRuntime` and passes it
+  to `PlayModule.forRoot` as `ai`, because the provider adapters bring their SDKs into a bundle,
+  over 2 MB, and only a process that runs a GM needs them. Core keeps them out of `/ai` in an
+  entry point of their own, `/ai-providers`. `TuiModule` passes `AiModule`, the adapter of the
+  provider `CODEX_DM_PROVIDER` names, because every session the TUI opens runs the internal GM.
+  The variable has no default: `loadAiConfig` reads no AI config when it is unset or blank, and
+  `AiModule` then fails the bootstrap, before the database opens, with a message that names the
+  variable, its values (`anthropic_api`, `openai_api`) and the key each needs. The MCP server
+  process runs no GM and passes `AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())`:
+  sessions open, and every run and generation rejects with that message.
+  `apps/mcp-server-e2e/src/bundle-contents.spec.ts` fails when a provider SDK reaches the server's
+  bundle. Play's spec helpers pass a scripted runtime, or `UnconfiguredAgentRuntime` when the spec
+  passes none (`createPlayApplication`).
 - **Data directory.** One data directory per user holds the database and the campaign files, so
   the TUI and the MCP server open the same database by default. `resolveDataDir(env, machine)` in
   core's `/config` finds it: the folder `CODEX_DM_DATA_DIR` names, or else `Storywarden` in the
@@ -1063,8 +1075,9 @@ provider (5.1); stdio carries one client, so the process serves one connection.
   and without colours, because stdout carries the protocol. `startMcpServer` calls `serve()`, and
   closes the context before rethrowing when the server cannot serve.
 - **`McpServerModule.forRoot(paths)`** imports `PlayModule.forRoot` on the paths' data file and
-  systems root, with an empty environment, so its agent runtime is `UnconfiguredAgentRuntime`
-  (4.1): the client's model is the GM. It provides `StdioServer`.
+  systems root, with an empty environment and `UnconfiguredAgentRuntime` as its agent runtime
+  (4.1): the client's model is the GM, so the bundle carries no provider SDK. It provides
+  `StdioServer`.
 - **`StdioServer`**, a thin wrapper over the MCP SDK (6.3), takes the tools of one new connection
   from `HostToolRegistries.connect()` and holds them for as long as it serves: play's host tools,
   then every session tool, all listed from the start, because Claude Desktop ignores
@@ -2481,6 +2494,7 @@ The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 | `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                   |
 | `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                            |
 | `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                           |
+| `src/bundle-contents.spec.ts` | that the built bundle neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                                                                  |
 | `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                 |
 
 They launch the built MCP server process directly, most with both paths named

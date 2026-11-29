@@ -91,7 +91,8 @@ built so far. New work should move towards it:
 - **API-key runtimes (done).** The Codex subprocess is gone. The TUI's GM runs on an OpenAI or
   Anthropic API key, chosen by the player with `CODEX_DM_PROVIDER` (no default), with its tools in
   process. Each runtime keeps its session's conversation history itself
-  (`libs/core/src/ai/adapters/openai/` and `libs/core/src/ai/adapters/claude/`).
+  (`libs/core/src/ai-providers/adapters/openai/` and `adapters/claude/`). Only the TUI's
+  bundle carries the provider SDKs; the MCP server runs no GM and binds none.
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
   one click.
 - **MCP mode is tools only.** It does not rely on MCP prompts, resources or client-specific
@@ -197,8 +198,11 @@ ports, commands and queries.
   authoring checks, `GameSystemRegistry`, and the adapters that serve every context's system
   port
 - `libs/core/` (`scope:core`): entry points `/database` (connection, Drizzle schema, migrations,
-  transactions), `/config`, `/ai` (the `AgentRuntime` port, the OpenAI and Claude adapters),
-  `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
+  transactions), `/config`, `/ai` (the `AgentRuntime` port, `AgentRuntimeModule`,
+  `UnconfiguredAgentRuntime`; no provider SDK), `/ai-providers` (the OpenAI and Claude adapters
+  and `AiModule`, which provides the configured one; only the TUI imports it, through play's
+  `/ai-providers`), `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and
+  `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
   `/util` and `/testing`
 - `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only

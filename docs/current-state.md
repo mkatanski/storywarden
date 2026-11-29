@@ -96,6 +96,9 @@ The repo is therefore in this state:
 - switch campaigns within one connection, keeping each campaign's open session
   and its turn for when it is chosen again, and drop a session that ended,
   telling the model to open the next one
+- ship as one self-contained bundle of about 3.5 MB that carries no AI provider
+  SDK: the server runs no GM of its own, so it binds no provider adapter, and an
+  end-to-end spec fails when an SDK reaches its bundle
 
 ### Campaign And Prompting
 

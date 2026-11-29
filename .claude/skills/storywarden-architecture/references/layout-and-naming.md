@@ -161,10 +161,15 @@ and a new tool contract.
 
 ## Exceptions to the layout
 
-- `libs/core/src/` has one folder per entry point (`ai/`, `config/`, `database/`, `filesystem/`,
-  `mcp/`, `testing/`) instead of layers.
+- `libs/core/src/` has one folder per entry point (`ai/`, `ai-providers/`, `config/`,
+  `database/`, `filesystem/`, `mcp/`, `testing/`) instead of layers. `/ai-providers` holds the
+  AI provider adapters, which import the SDKs, apart from `/ai`, so a bundle that never imports
+  it carries no SDK.
 - `libs/shared/src/` has `domain/`, `util/` and `testing/`, also entry points.
 - `libs/plugins/dnd5e-srd-v1/src/` is flat: one provider and its helpers.
 - `libs/game-systems/src/bundled-systems/` holds only specs of other libraries' classes on real
   system modules.
 - `audit` has no `presenters/`: it has no tools.
+- `libs/play/src/ai-providers/` holds only the `index.ts` of play's `/ai-providers` entry point,
+  which re-exports core's `AiModule` for the TUI, which imports only play. It is apart from
+  play's main entry point because the MCP server imports that one and must bundle no SDK.
