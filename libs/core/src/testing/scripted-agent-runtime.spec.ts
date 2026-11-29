@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, it } from 'vitest';
 import * as z from 'zod';
-import { createScriptedAgentRuntime } from './scripted-agent-runtime';
+import { expect } from '@storywarden/shared/testing';
+import { createScriptedAgentRuntime, rawReply } from './scripted-agent-runtime';
 import type { AgentSessionSpec, AgentTool } from '../ai/agent-runtime.port';
 
 const echoInput = z.object({ text: z.string() });
@@ -114,23 +115,42 @@ describe('createScriptedAgentRuntime', () => {
     await expect(session.run('two')).rejects.toThrow('Unknown tool: fail');
   });
 
-  it('validates generated output with the request schema', async () => {
+  it('reads generated output as an adapter does: JSON text through the request schema', async () => {
     const scripted = createScriptedAgentRuntime({ generate: ({ input }) => ({ title: input }) });
     const output = z.object({ title: z.string(), tags: z.array(z.string()).default([]) });
 
-    scripted.queueOutputs({ title: 'Queued', tags: ['a'] }, { title: 3 });
+    scripted.queueOutputs({ title: 'Queued', tags: ['a'] }, { title: 3 }, rawReply('Not JSON'));
 
     await expect(scripted.runtime.generate({ input: 'one', output })).resolves.toEqual({
       title: 'Queued',
       tags: ['a']
     });
-    await expect(scripted.runtime.generate({ input: 'two', output })).rejects.toBeInstanceOf(
-      z.ZodError
-    );
+    await expect(scripted.runtime.generate({ input: 'two', output })).rejects.toMatchObject({
+      name: 'StructuredOutputError',
+      cause: expect.any(z.ZodError)
+    });
+    await expect(scripted.runtime.generate({ input: 'three', output })).rejects.toMatchObject({
+      name: 'StructuredOutputError',
+      reply: 'Not JSON',
+      cause: expect.any(SyntaxError)
+    });
     await expect(scripted.runtime.generate({ input: 'Fallback', output })).resolves.toEqual({
       title: 'Fallback',
       tags: []
     });
+  });
+
+  it('passes a throw of the scripted generate through as the runtime failing', async () => {
+    const failure = new SyntaxError('Unexpected end of stream');
+    const scripted = createScriptedAgentRuntime({
+      generate: () => {
+        throw failure;
+      }
+    });
+
+    await expect(scripted.runtime.generate({ input: 'x', output: z.object({}) })).rejects.toBe(
+      failure
+    );
   });
 
   it('fails loudly on an unscripted generate', async () => {

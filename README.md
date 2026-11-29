@@ -172,6 +172,7 @@ The next step is to validate the `dnd5e-basic` slice in live play, then grow its
 - `docs/testing.md`: the test layout, the test helpers and the targeted runs
 - `docs/architecture/`: the architecture documents listed above
 - `docs/codex-runtime-notes.md`: what the Codex runtime does and does not guarantee
+- `docs/claude-desktop-extension.md`: how the MCP server can ship as a one-click Claude Desktop extension, from the spike that checked it
 - `systems/README.md`: how system modules are laid out and authored
 - `CLAUDE.md` (`AGENTS.md` links to it): instructions for coding agents working in this repo
 

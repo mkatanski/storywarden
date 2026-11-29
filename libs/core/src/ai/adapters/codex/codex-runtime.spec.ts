@@ -8,6 +8,7 @@ import type { CodexAiConfig } from './config';
 import { CodexRuntime, type CreateCodexClient } from './codex-runtime';
 import { CODEX_PREAMBLE } from './preamble';
 import type { AgentSessionSpec } from '../../agent-runtime.port';
+import { StructuredOutputError } from '../../structured-output';
 
 const config: CodexAiConfig = {
   provider: 'codex',
@@ -173,14 +174,18 @@ describe('CodexRuntime generate', () => {
     expect(run.mock.calls[0]?.[0]).toBe('A\n\nB');
   });
 
-  it('rejects a generated reply that is not JSON or does not match the schema', async () => {
+  it('rejects a generated reply that is not JSON or does not match the schema with StructuredOutputError', async () => {
     const notJson = new CodexRuntime(config, fakeClient(['not json']).createClient);
     const missingField = new CodexRuntime(
       config,
       fakeClient([JSON.stringify({ title: 'Only a title' })]).createClient
     );
 
-    await expect(notJson.generate({ input: 'x', output: draftSchema })).rejects.toThrow();
-    await expect(missingField.generate({ input: 'x', output: draftSchema })).rejects.toThrow();
+    await expect(notJson.generate({ input: 'x', output: draftSchema })).rejects.toBeInstanceOf(
+      StructuredOutputError
+    );
+    await expect(missingField.generate({ input: 'x', output: draftSchema })).rejects.toBeInstanceOf(
+      StructuredOutputError
+    );
   });
 });

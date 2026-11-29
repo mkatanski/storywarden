@@ -25,7 +25,7 @@ The workspace layout is in `docs/architecture/design.md`, section 1. Which proje
 - `libs/play/src/play.module.ts` (`PlayModule`, the root Nest module of the runtime: the core modules, every context module, the context port bindings and play's own providers); the apps import it into their own root modules, and specs create its application context with `createPlayApplication` (`libs/play/src/testing/play-application.ts`)
 - `libs/play/src/application/play-contexts.ts` (the campaign and session context values the services and tools take)
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
-- `libs/play/src/application/studio/` (the campaign draft agent, which `DraftCampaignCommand` runs)
+- `libs/play/src/application/studio/` (the campaign studio: the draft's schema and check, its brief, and the draft agent; `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` let any model write a draft, and `DraftCampaignCommand` runs them with the draft agent)
 - `libs/play/src/application/api/` (contract types)
 - `libs/play/src/application/tool-server/` (the MCP server process launch, `TOOL_PROVIDERS` and `ToolRegistries`) and `libs/play/src/infrastructure/turn-context-file.ts` (the turn context file)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
@@ -56,12 +56,12 @@ Responsibilities:
 
 ### AI Runtime And Agents
 
-- `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
+- `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`) and `libs/core/src/ai/structured-output.ts` (`StructuredOutputError`, the port's error for a reply without usable output, and `parseStructuredOutput`, which every adapter reads a structured reply with)
 - `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice), and `libs/core/src/ai/ai.module.ts` (`AiModule`, which provides the configured runtime to the application context)
 - `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
 - `libs/core/src/ai/adapters/openai/` (the OpenAI API adapter on the Responses API: its config and env reader, the session's tool loop and client-side history, and structured `generate`), with the provider-neutral helpers `libs/core/src/ai/json-schema.ts` and `libs/core/src/ai/agent-tool-call.ts`
 - `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)
-- `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent)
+- `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent, which writes the draft from the same brief an external model gets)
 - `libs/play/src/application/tool-server/launch.ts` and `libs/play/src/infrastructure/turn-context-file.ts` (the MCP server launch and the turn context file)
 
 Responsibilities:

@@ -5,6 +5,7 @@ import {
   type AgentSessionSpec,
   type StructuredRequest
 } from '../ai/agent-runtime.port';
+import { parseStructuredOutput } from '../ai/structured-output';
 
 export type ScriptedToolCall = {
   name: string;
@@ -39,10 +40,30 @@ export type ScriptedRun =
 
 export type ScriptedGenerateRequest = { instructions?: string; input: string };
 
+/**
+ * A `generate` reply scripted as the model's own text rather than a value, for a reply that is not
+ * JSON. `rawReply` builds one.
+ */
+export class ScriptedRawReply {
+  readonly text: string;
+
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
+/** The model's reply to a `generate`, as text: queue it, or return it from `generate`. */
+export function rawReply(text: string): ScriptedRawReply {
+  return new ScriptedRawReply(text);
+}
+
 export type ScriptedAgentRuntimeOptions = {
   /** Answers every run once the queue is empty. */
   respond?: (run: ScriptedRunContext) => string | Promise<string>;
-  /** Answers every `generate` once the output queue is empty. */
+  /**
+   * Answers every `generate` once the output queue is empty, with a value or a `rawReply`. A throw
+   * is the runtime's own failure.
+   */
   generate?: (request: ScriptedGenerateRequest) => unknown;
   model?: string;
 };
@@ -51,7 +72,7 @@ export type ScriptedAgentRuntime = {
   runtime: AgentRuntime;
   /** Queues the next runs; each run, in any session, takes the oldest. */
   queueRuns(...runs: ScriptedRun[]): void;
-  /** Queues the next `generate` outputs; each call takes the oldest. */
+  /** Queues the next `generate` outputs, values or `rawReply`s; each call takes the oldest. */
   queueOutputs(...outputs: unknown[]): void;
   /** Every session spec opened, in order. */
   sessions: AgentSessionSpec[];
@@ -89,8 +110,10 @@ class ScriptedRuntime extends AgentRuntime {
 
 /**
  * An `AgentRuntime` with no model. Sessions replay queued runs and call their tools in process
- * through `spec.toolAccess.tools`; `generate` replays queued outputs through the request schema.
- * An unscripted run or `generate` fails with the input in the error message.
+ * through `spec.toolAccess.tools`; `generate` sends each queued output through
+ * `parseStructuredOutput` as the JSON text a model would reply with (a `rawReply` as its own
+ * text), so a reply that is not JSON or fails the schema rejects with `StructuredOutputError`, as
+ * an adapter's does. An unscripted run or `generate` fails with the input in the error message.
  */
 export function createScriptedAgentRuntime(
   options: ScriptedAgentRuntimeOptions = {}
@@ -169,8 +192,9 @@ export function createScriptedAgentRuntime(
     generateRequests.push(recorded);
 
     const value: unknown = await nextOutput(recorded);
+    const text = value instanceof ScriptedRawReply ? value.text : JSON.stringify(value);
 
-    return request.output.parse(value);
+    return parseStructuredOutput(text, request.output);
   }
 
   const runtime = new ScriptedRuntime(
