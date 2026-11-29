@@ -16,7 +16,7 @@ import {
   STDIO_CAMPAIGN_ID
 } from './support/mcp-stdio';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { CodexRuntime, codexConfigFromEnv } from '@storywarden/core/ai';
+import { CodexRuntime } from '@storywarden/core/ai';
 import { runtimeStateEnvelopeSchema } from '@storywarden/characters/testing';
 
 /**
@@ -58,15 +58,23 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
-    agentRuntime: new CodexRuntime(codexConfigFromEnv(env), (_config, overrides) => {
-      launchConfig = overrides?.config;
+    agentRuntime: new CodexRuntime(
+      {
+        provider: 'codex',
+        auth: { kind: 'subscription' },
+        model: 'gpt-6.2-sol',
+        reasoningEffort: 'medium'
+      },
+      (_config, overrides) => {
+        launchConfig = overrides?.config;
 
-      return {
-        startThread: () => ({
-          run: () => Promise.reject(new Error('The stdio test never starts a Codex turn'))
-        })
-      };
-    })
+        return {
+          startThread: () => ({
+            run: () => Promise.reject(new Error('The stdio test never starts a Codex turn'))
+          })
+        };
+      }
+    )
   });
   const client = await connectMcpClient(parseMcpLaunchConfig(launchConfig), options);
 

@@ -10,7 +10,7 @@ import {
 } from './support/mcp-stdio';
 import { createScriptedCodexClient, type ScriptedGmRun } from './support/scripted-codex';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
-import { CodexRuntime, codexConfigFromEnv } from '@storywarden/core/ai';
+import { CodexRuntime } from '@storywarden/core/ai';
 
 /**
  * A short solo session played end to end. Only the model is scripted: a stand-in for the Codex SDK
@@ -81,7 +81,15 @@ async function startGoldenSession() {
     ...testAppPaths,
     campaignId: STDIO_CAMPAIGN_ID,
     dataDir,
-    agentRuntime: new CodexRuntime(codexConfigFromEnv(env), codex.createClient)
+    agentRuntime: new CodexRuntime(
+      {
+        provider: 'codex',
+        auth: { kind: 'subscription' },
+        model: 'gpt-6.2-sol',
+        reasoningEffort: 'medium'
+      },
+      codex.createClient
+    )
   });
 
   return { session, codex };
