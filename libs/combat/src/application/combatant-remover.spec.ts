@@ -1,91 +1,174 @@
 import { describe, it } from 'vitest';
-import { expect } from '@storywarden/shared/testing';
-import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
-import { CombatantRemover } from './combatant-remover';
-import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
+import {
+  drizzleDatabaseOn,
+  seedCampaign,
+  seedSession,
+  transactionRunnerOn
+} from '@storywarden/core/testing';
+import type { RuntimeSubjectRef, SessionContext, TurnMetadata } from '@storywarden/shared/domain';
+import { expect } from '@storywarden/shared/testing';
+import { ActionSlotOpenedEvent } from '../domain/events/action-slot-opened.event';
+import { CombatStartedEvent } from '../domain/events/combat-started.event';
+import { CombatTurnStartedEvent } from '../domain/events/combat-turn-started.event';
+import { CombatantAddedEvent } from '../domain/events/combatant-added.event';
+import { DrizzleCombatSessionRepository } from '../infrastructure/persistence/drizzle-combat-session.repository';
+import { DrizzleCombatStateRepository } from '../infrastructure/persistence/drizzle-combat-state.repository';
+import { DrizzleProgressionRepository } from '../infrastructure/persistence/drizzle-progression.repository';
+import { combatPin } from '../testing/combat-systems';
+import { CombatantRemover } from './combatant-remover';
 
 const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 const hero = { kind: 'character', id: 'pc_1' } as const;
 
-function combatant(combatantId: string, subject: typeof wolf | typeof hero) {
-  return {
-    combatantId,
-    subject,
-    displayName: combatantId,
-    sideKey: null,
-    participationStatus: 'active' as const,
-    initiativeRank: null,
-    initiativeScore: null,
-    tieBreaker: null
-  };
+function profile(combatantId: string, subject: RuntimeSubjectRef) {
+  return { combatantId, displayName: combatantId, subject };
 }
 
 /**
- * An encounter with the hero and the wolf as combatants, each with an open main slot. The roster
- * keys are deferred foreign keys, so `remove` runs in a transaction, as the encounter tools do.
+ * A session in a turn whose encounter `enc_1` has the hero and the wolf as combatants, `active`
+ * taking the turn with its `main` slot open, stored as progression records; `outsideTurn` is the
+ * same session without the turn. `remove` runs the remover in a transaction, as characters'
+ * removal of an encounter entity does, with the turn of the call unless it is given another.
  */
-function createEncounter(activeCombatantId: string | null) {
+function createEncounter(active: 'hero' | 'wolf') {
   const db = createDatabase(':memory:');
   runMigrations(db);
-  const database = drizzleDatabaseOn(db);
+  const drizzle = drizzleDatabaseOn(db);
   const campaignId = seedCampaign(db, {
     name: 'Ashfall',
     playMode: 'solo',
-    systemModuleId: 'example-fantasy',
-    systemModuleVersion: '0.2.0'
+    systemModuleId: combatPin.systemModuleId,
+    systemModuleVersion: combatPin.systemModuleVersion
   });
   const sessionId = seedSession(db, { campaignId, title: 'Session 1' });
-  const state = new DrizzleCombatStateRepository(database);
-  const encounter = {
-    encounterId: 'enc_1',
-    sessionId,
-    status: 'active' as const,
-    activeCombatantId: null,
-    activeTurnNumber: 1,
-    initiativeOrderVersion: null
-  };
+  const turn = new DrizzleTurnRepository(drizzle).start({ sessionId, policyVersionId: 1 });
+  const state = new DrizzleCombatStateRepository(drizzle);
+  const progression = new DrizzleProgressionRepository(drizzle);
+  const sessions = new DrizzleCombatSessionRepository(progression, state, transactionRunnerOn(db));
+  const origin = { turnId: turn.id, policyVersionId: 1 };
+  const outsideTurn: SessionContext = { campaignId, system: combatPin, sessionId };
+  const session: SessionContext = { ...outsideTurn, turn: origin };
+  const combat = sessions.load(sessionId);
 
-  state.upsertEncounter(encounter);
-  state.replaceCombatants('enc_1', [combatant('hero', hero), combatant('wolf', wolf)]);
-  state.replaceCombatantSlots('enc_1', 'hero', [{ slotKey: 'main', state: 'open' }]);
-  state.replaceCombatantSlots('enc_1', 'wolf', [{ slotKey: 'main', state: 'open' }]);
-  state.upsertEncounter({ ...encounter, activeCombatantId });
+  for (const event of [
+    new CombatStartedEvent(sessionId, 'enc_1'),
+    new CombatantAddedEvent(sessionId, 'enc_1', profile('hero', hero)),
+    new CombatantAddedEvent(sessionId, 'enc_1', profile('wolf', wolf)),
+    new CombatTurnStartedEvent(sessionId, 'enc_1', active, 2),
+    new ActionSlotOpenedEvent(sessionId, 'enc_1', active, 'main')
+  ]) {
+    combat.apply(event);
+  }
 
-  const remover = new CombatantRemover(state);
+  sessions.save(combat, origin);
+
+  const remover = new CombatantRemover(sessions);
   const remove = (
+    call: SessionContext,
     encounterId: string,
-    subject: { kind: 'character' | 'encounter_entity'; id: string }
-  ) => runInTransaction(db, () => remover.removeSubjectCombatants(encounterId, subject));
+    subject: RuntimeSubjectRef,
+    turnOfRemoval: TurnMetadata | undefined = call.turn
+  ): string[] =>
+    runInTransaction(db, () =>
+      remover.removeSubjectCombatants(call, turnOfRemoval, encounterId, subject)
+    );
 
-  return { state, remove };
+  return {
+    state,
+    progression,
+    sessions,
+    session,
+    outsideTurn,
+    origin,
+    sessionId,
+    turnId: turn.id,
+    remove
+  };
 }
 
 describe('CombatantRemover', () => {
-  it("removes the subject's combatants and their slots, and keeps the other combatants", () => {
-    const { state, remove } = createEncounter('hero');
+  it("records the subject's combatants as detached, and takes them out of the projected state", () => {
+    const { state, progression, sessions, session, sessionId, turnId, remove } =
+      createEncounter('hero');
 
-    expect(remove('enc_1', wolf)).toEqual(['wolf']);
+    expect(remove(session, 'enc_1', wolf)).toEqual(['wolf']);
+    expect(progression.listBySession(sessionId).at(-1)).toMatchObject({
+      sequence: 6,
+      scopeType: 'encounter',
+      scopeId: 'enc_1',
+      kind: 'combatants_detached',
+      payload: { combatantIds: ['wolf'], activeCombatantCleared: false },
+      originTurnId: turnId
+    });
     expect(state.listEncounterCombatants('enc_1').map((entry) => entry.combatantId)).toEqual([
       'hero'
     ]);
-    expect(state.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
     expect(state.listCombatantSlots('enc_1', 'hero')).toEqual([{ slotKey: 'main', state: 'open' }]);
-    expect(state.getEncounter('enc_1')?.activeCombatantId).toBe('hero');
+    expect(state.getEncounter('enc_1')).toMatchObject({
+      activeCombatantId: 'hero',
+      activeTurnNumber: 2
+    });
+    expect(state.getSession(sessionId)).toMatchObject({ lastProgressionSequence: 6 });
+    expect(
+      sessions
+        .load(sessionId)
+        .encounter('enc_1')
+        ?.combatants.map((combatant) => combatant.id)
+    ).toEqual(['hero']);
   });
 
-  it('clears the active combatant when it was removed', () => {
-    const { state, remove } = createEncounter('wolf');
+  it('empties the active place the detached combatant held, and keeps the turn number', () => {
+    const { state, progression, sessionId, session, remove } = createEncounter('wolf');
 
-    expect(remove('enc_1', wolf)).toEqual(['wolf']);
-    expect(state.getEncounter('enc_1')?.activeCombatantId).toBeNull();
+    expect(remove(session, 'enc_1', wolf)).toEqual(['wolf']);
+    expect(progression.listBySession(sessionId).at(-1)?.payload).toEqual({
+      combatantIds: ['wolf'],
+      activeCombatantCleared: true
+    });
+    expect(state.listCombatantSlots('enc_1', 'wolf')).toEqual([]);
+    expect(state.getEncounter('enc_1')).toMatchObject({
+      activeCombatantId: null,
+      activeTurnNumber: 2
+    });
   });
 
-  it('removes nothing for a subject without combatants, or an unknown encounter', () => {
-    const { state, remove } = createEncounter(null);
+  it('records nothing for a subject without combatants, an unknown encounter, or another session', () => {
+    const { state, progression, sessionId, session, remove } = createEncounter('hero');
 
-    expect(remove('enc_1', { kind: 'encounter_entity', id: 'bear' })).toEqual([]);
-    expect(remove('enc_missing', wolf)).toEqual([]);
+    expect(remove(session, 'enc_1', { kind: 'encounter_entity', id: 'bear' })).toEqual([]);
+    expect(remove(session, 'enc_missing', wolf)).toEqual([]);
+    expect(remove({ ...session, sessionId: 'session_other' }, 'enc_1', wolf)).toEqual([]);
+    expect(progression.listBySession(sessionId)).toHaveLength(5);
+    expect(state.listEncounterCombatants('enc_1')).toHaveLength(2);
+  });
+
+  it('records the turn it is given, and never reads the turn of the session', () => {
+    const { progression, outsideTurn, origin, sessionId, remove } = createEncounter('hero');
+    const turnNotToRead: SessionContext = {
+      ...outsideTurn,
+      get turn(): TurnMetadata | undefined {
+        throw new Error('The remover read session.turn');
+      }
+    };
+
+    expect(remove(turnNotToRead, 'enc_1', wolf, origin)).toEqual(['wolf']);
+    expect(progression.listBySession(sessionId).at(-1)).toMatchObject({
+      kind: 'combatants_detached',
+      originTurnId: origin.turnId,
+      originPolicyVersionId: origin.policyVersionId
+    });
+  });
+
+  it('refuses to detach combatants outside a turn, and writes nothing', () => {
+    const { state, progression, sessionId, outsideTurn, remove } = createEncounter('hero');
+
+    expect(() => remove(outsideTurn, 'enc_1', wolf)).toThrow(
+      'Cadence mutations require active turn metadata'
+    );
+    expect(remove(outsideTurn, 'enc_1', { kind: 'encounter_entity', id: 'bear' })).toEqual([]);
+    expect(progression.listBySession(sessionId)).toHaveLength(5);
     expect(state.listEncounterCombatants('enc_1')).toHaveLength(2);
   });
 });

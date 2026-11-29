@@ -56,6 +56,7 @@ import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
+import { GetOpeningKindHandler } from './application/queries/get-opening-kind.handler';
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
@@ -181,7 +182,12 @@ describe('PlayModule', () => {
     expect(combatantRemoval).toBeInstanceOf(CombatantRemoval);
     expect(combatantRemoval).toBe(app.get(CombatantRemover));
     expect(
-      combatantRemoval.removeSubjectCombatants('missing-encounter', { kind: 'character', id: 'pc' })
+      combatantRemoval.removeSubjectCombatants(
+        { campaignId: 'campaign_1', system: pin, sessionId: 'session_1' },
+        undefined,
+        'missing-encounter',
+        { kind: 'character', id: 'pc' }
+      )
     ).toEqual([]);
     expect(app.get(CharacterStateProjectionService)).toBeInstanceOf(
       CharacterStateProjectionService
@@ -305,7 +311,8 @@ describe('PlayModule', () => {
       ExplainTurnHandler,
       GetRuntimeResourcesHandler,
       GetTurnContextHandler,
-      GetLifecycleContextHandler
+      GetLifecycleContextHandler,
+      GetOpeningKindHandler
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);
     }

@@ -244,14 +244,14 @@ describe('CombatSession replay', () => {
     expect(combat.encounter('enc_1')?.combatant('wolf_1')?.actionSlots.size).toBe(0);
   });
 
-  it('clears an active combatant that joined again after it was detached', () => {
+  it('keeps the active place empty when the detached active combatant joins again', () => {
     const combat = givenHistory(
       new CombatStartedEvent(session, 'enc_1'),
       new CombatantAddedEvent(session, 'enc_1', nim),
       new CombatantAddedEvent(session, 'enc_1', wolf),
       new CombatTurnStartedEvent(session, 'enc_1', 'wolf_1', 2),
-      new CombatantAddedEvent(session, 'enc_1', wolf),
-      new CombatantsDetachedEvent(session, 'enc_1', [], true)
+      new CombatantsDetachedEvent(session, 'enc_1', ['wolf_1'], true),
+      new CombatantAddedEvent(session, 'enc_1', wolf)
     );
     const encounter = combat.encounter('enc_1');
 

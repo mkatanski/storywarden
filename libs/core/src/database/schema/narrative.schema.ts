@@ -6,7 +6,7 @@ import {
   primaryKey,
   sqliteTable,
   text,
-  unique
+  uniqueIndex
 } from 'drizzle-orm/sqlite-core';
 import { turns } from './audit.schema';
 import { campaigns } from './campaigns.schema';
@@ -100,15 +100,18 @@ export const relationshipStates = sqliteTable(
       .default(sql`CURRENT_TIMESTAMP`)
   },
   (table) => [
-    // drizzle-kit pull drops an unnamed table-level UNIQUE, so it is declared by hand.
-    unique().on(
-      table.campaignId,
-      table.kind,
-      table.sourceRefKind,
-      table.sourceRefId,
-      table.targetRefKind,
-      table.targetRefId
-    ),
+    // One active relationship per kind and endpoints. A retired or superseded one keeps its row
+    // for the audit and leaves the key free for a new relationship.
+    uniqueIndex('idx_relationship_states_one_active_per_key')
+      .on(
+        table.campaignId,
+        table.kind,
+        table.sourceRefKind,
+        table.sourceRefId,
+        table.targetRefKind,
+        table.targetRefId
+      )
+      .where(sql`status = 'active'`),
     check('relationship_states_visibility_check', sql`visibility ${VISIBILITIES}`),
     check('relationship_states_promotion_check', sql`promotion ${PROMOTIONS}`),
     check('relationship_states_status_check', sql`status IN ('active', 'retired', 'superseded')`),

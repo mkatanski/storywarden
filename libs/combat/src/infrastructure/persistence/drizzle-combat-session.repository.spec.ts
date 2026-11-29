@@ -1,14 +1,13 @@
 import type { IEvent } from '@nestjs/cqrs';
 import { describe, expect, it } from 'vitest';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
-import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
+import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   drizzleDatabaseOn,
   seedCampaign,
   seedSession,
   transactionRunnerOn
 } from '@storywarden/core/testing';
-import { CombatantRemover } from '../../application/combatant-remover';
 import { readCombatSnapshot } from '../../application/queries/read-combat-snapshot';
 import type { CombatDefinitionsDocument } from '../../domain/combat.types';
 import { ActionSlotOpenedEvent } from '../../domain/events/action-slot-opened.event';
@@ -330,8 +329,26 @@ describe('DrizzleCombatSessionRepository', () => {
     expect([...session.elapsed]).toEqual([['minute', 10]]);
   });
 
-  it('loads a session without the combatants that left with their encounter entity', () => {
-    const { save, db, combatState, sessions, sessionId } = openSessions('Session 7');
+  it('loads a session from its records alone, whatever the projected state holds', () => {
+    const { save, db, sessions, sessionId } = openSessions('Session 7');
+
+    save([
+      new CombatStartedEvent(sessionId, 'enc_1'),
+      new CombatantAddedEvent(sessionId, 'enc_1', nim),
+      new CombatTurnStartedEvent(sessionId, 'enc_1', 'pc_1', 1)
+    ]);
+    db.prepare('UPDATE encounter_states SET active_combatant_id = NULL').run();
+    db.prepare('DELETE FROM encounter_combatant_states').run();
+
+    const encounter = sessions.load(sessionId).encounter('enc_1');
+
+    expect(encounter?.combatants.map((combatant) => combatant.id)).toEqual(['pc_1']);
+    expect(encounter?.activeCombatantId).toBe('pc_1');
+  });
+
+  it('saves a detachment as a record that replays at its place, and takes the rows out', () => {
+    const { save, combatState, progression, sessions, sessionId, origin } =
+      openSessions('Session 8');
     const wolf = {
       combatantId: 'wolf_1',
       displayName: 'Wolf',
@@ -342,11 +359,30 @@ describe('DrizzleCombatSessionRepository', () => {
       new CombatStartedEvent(sessionId, 'enc_1'),
       new CombatantAddedEvent(sessionId, 'enc_1', nim),
       new CombatantAddedEvent(sessionId, 'enc_1', wolf),
-      new CombatTurnStartedEvent(sessionId, 'enc_1', 'wolf_1', 3)
+      new CombatTurnStartedEvent(sessionId, 'enc_1', 'wolf_1', 3),
+      new ActionSlotOpenedEvent(sessionId, 'enc_1', 'wolf_1', 'main')
     ]);
-    runInTransaction(db, () =>
-      new CombatantRemover(combatState).removeSubjectCombatants('enc_1', wolf.subject)
-    );
+
+    const combat = sessions.load(sessionId);
+
+    combat.detachSubjectCombatants('enc_1', wolf.subject);
+    expect(sessions.save(combat, origin)).toEqual([
+      expect.objectContaining({
+        sequence: 6,
+        scopeType: 'encounter',
+        scopeId: 'enc_1',
+        kind: 'combatants_detached',
+        payload: { combatantIds: ['wolf_1'], activeCombatantCleared: true }
+      })
+    ]);
+    expect(combatState.listEncounterCombatants('enc_1').map((row) => row.combatantId)).toEqual([
+      'pc_1'
+    ]);
+    expect(combatState.listCombatantSlots('enc_1', 'wolf_1')).toEqual([]);
+    expect(combatState.getEncounter('enc_1')).toMatchObject({
+      activeCombatantId: null,
+      activeTurnNumber: 3
+    });
 
     const encounter = sessions.load(sessionId).encounter('enc_1');
 
@@ -358,15 +394,18 @@ describe('DrizzleCombatSessionRepository', () => {
 
     const rejoined = sessions.load(sessionId).encounter('enc_1');
 
-    // The wolf is back in the roster, but not in the active place the removal emptied.
+    // The wolf is back in the roster, but not in the active place the detachment emptied.
     expect(rejoined?.combatants.map((combatant) => combatant.id)).toEqual(['pc_1', 'wolf_1']);
     expect(rejoined?.activeCombatantId).toBeNull();
     expect(combatState.getEncounter('enc_1')?.activeCombatantId).toBeNull();
+    expect(progression.listBySession(sessionId).map((record) => record.kind)).toContain(
+      'combatants_detached'
+    );
   });
 
   it('refuses to save a session that another save overtook, and stores nothing of it', () => {
     const { save, combatState, progression, sessions, sessionId, origin } =
-      openSessions('Session 8');
+      openSessions('Session 9');
 
     save([new TimeAdvancedEvent(sessionId, 'minute', 10)]);
 

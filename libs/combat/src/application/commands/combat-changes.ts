@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { EventPublisher } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
-import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
 import type { CombatSession } from '../../domain/combat-session';
 import type {
@@ -16,24 +16,11 @@ import { CombatSessionRepository } from '../ports/combat-session.repository';
 import { CombatStateRepository } from '../ports/combat-state.repository';
 import { CombatSystemSource } from '../ports/combat-system-source.port';
 import { readCombatSnapshot } from '../queries/read-combat-snapshot';
+import { requireTurn } from '../require-turn';
 import { ProgressionSideEffects } from './progression-side-effects';
 
 /** One change of a session's combat: a domain method of the session, given the definitions. */
 export type CombatChange = (combat: CombatSession, definitions: CombatDefinitionsDocument) => void;
-
-/**
- * The turn the records and their event belong to; a mutation outside a turn is refused. The turn
- * is read once, because reading it may read the session's turn context file.
- */
-function requireTurn(session: SessionContext): TurnMetadata {
-  const { turn } = session;
-
-  if (!turn) {
-    throw new Error('Cadence mutations require active turn metadata');
-  }
-
-  return turn;
-}
 
 function deriveContexts(records: readonly ProgressionRecord[]): CombatDerivedContext[] {
   const contexts: CombatDerivedContext[] = [];
@@ -113,7 +100,7 @@ export class CombatChanges {
     combat: CombatSession,
     definitions: CombatDefinitionsDocument
   ): CombatMutationResult {
-    const turn = requireTurn(session);
+    const turn = requireTurn(session.turn);
     const committed = this.sessions.save(combat, turn);
     const committedRecords = committed.map((record) => ({
       id: record.id,

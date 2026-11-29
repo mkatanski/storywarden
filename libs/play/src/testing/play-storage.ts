@@ -14,7 +14,11 @@ import { DrizzleRulesRepository } from '@storywarden/rules/testing';
 import { createCharacterProviders } from '@storywarden/characters/testing';
 import { createCampaignProviders } from '@storywarden/campaigns/testing';
 import { CombatantRemover } from '@storywarden/combat';
-import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
+import {
+  DrizzleCombatSessionRepository,
+  DrizzleCombatStateRepository,
+  DrizzleProgressionRepository
+} from '@storywarden/combat/testing';
 import {
   BuiltInAdvancementProviders,
   RegistryCharacterRulesLookups,
@@ -40,7 +44,11 @@ export function openPlayStorage(dataFile: string) {
   const advancementProviders = new BuiltInAdvancementProviders();
   const rulesLookups = new RegistryCharacterRulesLookups(systems, advancementProviders);
   const explanations = new DrizzleExplanationRepository(drizzle);
-  const combatState = new DrizzleCombatStateRepository(drizzle);
+  const combatSessions = new DrizzleCombatSessionRepository(
+    new DrizzleProgressionRepository(drizzle),
+    new DrizzleCombatStateRepository(drizzle),
+    transaction
+  );
   const characters = createCharacterProviders({
     database: drizzle,
     databaseOptions,
@@ -50,7 +58,7 @@ export function openPlayStorage(dataFile: string) {
     systems: new RegistryCharactersSystemSource(systems),
     advancementProviders,
     rulesLookups,
-    combatantRemoval: new CombatantRemover(combatState)
+    combatantRemoval: new CombatantRemover(combatSessions)
   });
   const campaign = createCampaignProviders({ drizzle, databaseOptions });
 

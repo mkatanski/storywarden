@@ -10,18 +10,19 @@ export type RelationshipNaturalKey = {
 };
 
 /**
- * The relationships between narrative refs of every campaign. A relationship is unique by its
- * natural key: campaign, kind, and the source and target refs.
+ * The relationships between narrative refs of every campaign. At most one relationship per natural
+ * key (campaign, kind, and the source and target refs) is active; the retired and superseded ones
+ * with that key stay stored for the audit.
  */
 export abstract class RelationshipStateRepository {
   abstract get(id: string): RelationshipStateRow | null;
   /** Most recently updated first, then by id, descending. */
   abstract listByCampaign(campaignId: string): RelationshipStateRow[];
   abstract load(id: string): RelationshipState | null;
-  abstract loadByNaturalKey(key: RelationshipNaturalKey): RelationshipState | null;
-  /**
-   * Inserts the relationship, or updates the summary, visibility, promotion, status and values of
-   * the one with the same natural key.
-   */
+  /** The active relationship with the natural key, if there is one. */
+  abstract loadActiveByNaturalKey(key: RelationshipNaturalKey): RelationshipState | null;
+  /** Stores a relationship just created. Its natural key must have no active relationship. */
+  abstract add(relationship: RelationshipState): void;
+  /** Stores the summary, promotion, status and values of a stored relationship. */
   abstract save(relationship: RelationshipState): void;
 }

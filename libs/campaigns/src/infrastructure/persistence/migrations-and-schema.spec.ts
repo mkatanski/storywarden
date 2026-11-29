@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { DrizzleCampaignRepository } from './drizzle-campaign.repository';
-import { drizzleDatabaseOn } from '@storywarden/core/testing';
+import { drizzleDatabaseOn, migrationNames } from '@storywarden/core/testing';
 
 const tempDirs: string[] = [];
 
@@ -15,12 +15,13 @@ async function createTempDatabasePath() {
   return path.join(dir, 'codex-dm.sqlite');
 }
 
+/** The migrations a history table records, in the order they were recorded. */
 function listAppliedMigrations(
   db: ReturnType<typeof createDatabase>,
   table = '__drizzle_migrations'
 ) {
   return (
-    db.prepare(`SELECT name FROM ${table} ORDER BY name`).all() as Array<{ name: string }>
+    db.prepare(`SELECT name FROM ${table} ORDER BY rowid`).all() as Array<{ name: string }>
   ).map((row) => row.name);
 }
 
@@ -43,18 +44,18 @@ afterEach(async () => {
 });
 
 describe('migrations and the schema', () => {
-  it('creates a new database from the single baseline migration', () => {
+  it('creates a new database from every migration', () => {
     const db = createDatabase(':memory:');
 
     runMigrations(db);
 
-    expect(listAppliedMigrations(db)).toEqual(['20261128124509_baseline']);
+    expect(listAppliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).toEqual(
       expect.arrayContaining(['campaigns', 'sessions', 'turns', 'event_log', 'runtime_characters'])
     );
   });
 
-  it('does nothing when the baseline is already applied', () => {
+  it('does nothing when every migration is already applied', () => {
     const db = createDatabase(':memory:');
 
     runMigrations(db);
@@ -63,7 +64,7 @@ describe('migrations and the schema', () => {
     expect(() => {
       runMigrations(db);
     }).not.toThrow();
-    expect(listAppliedMigrations(db)).toEqual(['20261128124509_baseline']);
+    expect(listAppliedMigrations(db)).toEqual(migrationNames());
     expect(listTables(db)).toEqual(tablesAfterFirstRun);
   });
 
@@ -190,11 +191,12 @@ describe('migrations and the schema', () => {
       'relationship_states'
     ]);
 
+    // drizzle-kit wrote this table when it rebuilt it, without a space after CHECK.
     expect(relationshipSchema.sql).toContain(
-      "CHECK (promotion IN ('none', 'gm_context', 'mechanical_candidate'))"
+      "CHECK(promotion IN ('none', 'gm_context', 'mechanical_candidate'))"
     );
     expect(relationshipSchema.sql).toContain(
-      "CHECK (status IN ('active', 'retired', 'superseded'))"
+      "CHECK(status IN ('active', 'retired', 'superseded'))"
     );
     expect(relationshipSchema.sql).not.toContain('source_ref_kind IN');
     expect(relationshipSchema.sql).not.toContain('target_ref_kind IN');

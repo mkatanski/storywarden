@@ -628,6 +628,7 @@ export abstract class EventLogRepository {
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
   abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
+  abstract hasEvent(sessionId: string, kind: string): boolean;
 }
 
 // libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.ts
@@ -971,7 +972,10 @@ Decision: **explicit values everywhere, no async-local context.**
   turn context file, a tool that needs no turn answers even when that file is corrupt, and a write
   with a corrupt file fails at its append with nothing saved
   (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts` pins which tools read it). A
-  handler reads the turn once per write (`requireTurn` in combat's `CombatChanges`).
+  handler reads the turn once per write and hands that read to whatever writes with it, so every
+  row of the write names the same turn: combat's `CombatChanges` checks it with `requireTurn`, and
+  characters' `RemoveEncounterEntityHandler` passes it to the `CombatantRemoval` port, whose
+  `CombatantRemover` never reads `session.turn`.
 - **`turnContextAvailable`** (gates `record_narrative_influence`) is an option of the registry,
   given when the registry is built for a process or a session (6.4).
 
@@ -1303,7 +1307,9 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   own session's encounters.
 - **Events:** one event class per progression record kind, one to one (`combat_started` →
   `CombatStartedEvent`; `turn_started` → `CombatTurnStartedEvent`, because a bare "turn" names the
-  GM's turn in audit), each carrying the `sessionId`. The progression records are the event store:
+  GM's turn in audit), each carrying the `sessionId`. The progression records are the event store
+  and the whole truth of combat: loading a session replays its records alone and never reads the
+  read model, so the read model can be rebuilt from them.
   `infrastructure/persistence/progression-event.mapper.ts` maps records to events and back.
   Loading a session reads every record strictly, so a record that no longer matches its kind fails
   every combat command of its session.
@@ -1315,7 +1321,8 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   appends the new events as records and writes the rows of the projected state those events
   change, in one transaction (`writeReadModelChanges`, the rows mapped by
   `combat-session.mapper.ts`). A combatant is one upsert, so a roster change touches only the
-  combatants it changes. The upserts of encounters, travels and rests carry
+  combatants it changes; a detachment rewrites its encounter's roster, which deletes the detached
+  combatants with their action slots. The upserts of encounters, travels and rests carry
   `WHERE <table>.session_id = excluded.session_id`, so a conflict never updates another session's
   row.
 - **Read model:** the projected state tables, read through `CombatStateRepository`, are the read
@@ -1335,15 +1342,20 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   save, the side effects, the `progression_committed` audit entry and the snapshot, then the
   events published after the commit (7.3).
 
-The known exception to event sourcing: characters' removal of an encounter entity
-(`RemoveEncounterEntityCommand`) removes the entity's combatants through the `CombatantRemoval`
-port, and `CombatantRemover` deletes them from the projected state without writing a progression
-record. Replaying the records alone would keep them. So `load` compares the replayed session with
-each encounter's stored state and replays one `CombatantsDetachedEvent` per encounter the removals
-changed, last and at the session's version: the combatants missing from the stored roster, and
-whether the stored active combatant was cleared
-(`drizzle-combat-session-repository/detached-combatants.ts`). Giving the removal a progression
-record of its own would remove the exception.
+Characters' removal of an encounter entity (`RemoveEncounterEntityCommand`) is the one change of
+combat that starts in another context. It removes the entity's combatants through the
+`CombatantRemoval` port, inside the removal's transaction: `CombatantRemover` loads the call's
+session, `CombatSession.detachSubjectCombatants` applies one `CombatantsDetachedEvent` with the
+combatants and whether the active place was emptied, and the save appends it as a
+`combatants_detached` record of the turn the handler read for the removal (5.5), the turn of its
+audit entry too. The combatants leave the roster without a trace, an active one leaves the active
+place empty and the turn number as it is, and a combatant that joins again with one of their ids
+does not get the place back. A removal outside a turn that would detach a combatant is refused
+before anything is written, as every combat change is (`libs/play/src/context-ports.module.spec.ts`
+drives it through both contexts). The removal's audit entry is characters'
+`encounter_entity_removed`, which names the combatants, so the remover appends no
+`progression_committed` entry; it publishes nothing either, because the characters transaction is
+still open, and characters' own events record the removal.
 
 `VersionedAggregateRoot` (`libs/shared/src/domain/versioned-aggregate-root.ts`) has `version`,
 the position of the last event it replayed, and `loadFromHistory(history)`, which replays recorded
@@ -1360,14 +1372,15 @@ bus. The rules:
   `EventLogRepository`, with `session.turn` as their turn, read at the append (5.5). Every
   context appends to it directly, and so do play's handlers (`player_input` and `gm_response` in
   the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`). Play
-  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context. A
-  command dispatched to audit could not share the caller's transaction, so the event log is a
-  shared port, not a command.
-- **Every append states its visibility and its turn.** `append(sessionId, kind, payload,
-{ visibility, turn })` takes both as required options, so a new handler cannot forget the turn:
-  it passes `session.turn`, which holds the turn in progress if there is one. Only an event that by
-  its nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which
-  run outside any GM turn, and the owner's policy changes and campaign drafts, made between turns.
+  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
+  and for whether a session's opening completed (`GetOpeningKindQuery`). A command dispatched to
+  audit could not share the caller's transaction, so the event log is a shared port, not a
+  command.
+- **Every append states its visibility and its turn.** `append` takes `{ visibility, turn }` as
+  one required options object, so a new handler cannot forget the turn: it passes
+  `session.turn`, which holds the turn in progress if there is one. Only an event that by its
+  nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which run
+  outside any GM turn, and the owner's policy changes and campaign drafts, made between turns.
   `tool-providers.turn-events.spec.ts` in play calls every tool in one GM turn and checks that every
   event they append carries that turn; a tool it does not call fails it.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
@@ -1525,7 +1538,7 @@ state back with `toData()` or `toRecord()`, and a new one comes from a static fa
 | `characters` | `OwnedCollection` (`OwnedItem`, and the prepared power refs): one per character                                                                                            | one statement per uncommitted event, in order                                                                        |
 | `characters` | `EncounterEntity`                                                                                                                                                          | its state                                                                                                            |
 | `combat`     | `CombatSession` (`Encounter`, `Combatant`)                                                                                                                                 | its events, as progression records, with the projected state (7.4)                                                   |
-| `narrative`  | `RegisteredNarrativeRef`; `RelationshipState`, `NarrativeConsequence` and `NarrativeThread` on the base `NarrativeState`                                                   | its state: `load` and `save` (`add` for a new consequence or thread); the row reads stay on the port for the queries |
+| `narrative`  | `RegisteredNarrativeRef`; `RelationshipState`, `NarrativeConsequence` and `NarrativeThread` on the base `NarrativeState`                                                   | its state: `load` and `save` (`add` for a new relationship, consequence or thread); the port keeps the row reads too |
 | `checks`     | none                                                                                                                                                                       | a resolution writes its audit entry only                                                                             |
 | `play`       | none: its commands are flows across the contexts                                                                                                                           | nothing of its own                                                                                                   |
 
@@ -1548,6 +1561,17 @@ Some aggregates and rules worth knowing:
   `CharacterCreation`; a draft is not saved, the campaign's handle keeps it.
 - `NarrativeState` guards the lifecycle: once a state reaches a terminal status, its status never
   changes again (promotion still can), and a retired ref is not registered again.
+- A campaign has at most one active relationship of a kind between the same endpoints, its
+  natural key. `UpsertRelationshipStateCommand` updates the active relationship with that key, or
+  adds a new one, with a new id, when there is none. That includes a key whose relationship was
+  retired or superseded: the upsert leaves the ended relationship as it was, for the audit and the
+  influences that name it, and only the new one reaches the GM's packet, which shows active
+  relationships.
+  `RelationshipState.update` still refuses an ended relationship. The partial unique index
+  `idx_relationship_states_one_active_per_key` holds the rule in the database too, so a write that
+  gets past the handler's lookup still cannot add a second active relationship. Because the new
+  relationship exists only after the old one ended, `resolve_narrative_state` cannot name it as the
+  old one's replacement.
 - `Session.end()` closes an open session once; `EndSessionCommand` on a closed session writes and
   publishes nothing. `Session` applies the recap rule (the last twelve lines) through the `Recap`
   value object.
@@ -1555,9 +1579,10 @@ Some aggregates and rules worth knowing:
   (ensure the campaign and the session, drain the pending influences, run the startup step, open
   the GM), `NarrateOpeningCommand`, `PlayTurnCommand` (7.6), `WrapUpSessionCommand` and
   `DraftCampaignCommand`; its queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`,
-  `GetTurnContextQuery` and `GetLifecycleContextQuery`. Where another context has the command or
-  query, the facade dispatches that one; resuming a campaign stays the facade's composition of
-  dispatches, because its result is a handle. Play publishes no domain events.
+  `GetTurnContextQuery`, `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Where another
+  context has the command or query, the facade dispatches that one; resuming a campaign stays the
+  facade's composition of dispatches, because its result is a handle. Play publishes no domain
+  events.
 
 **Value objects** extend `ValueObject` and carry a rule each: `DiceExpression` parses notation and
 rolls from a seed, `Modifier` refuses a term that reads no number, `ResourcePool` keeps a spend
@@ -1866,7 +1891,10 @@ the workspace root (`drizzle.config.ts`), which writes the next folder. Review i
 lands. A rebuild of `encounter_states` or `combatant_slot_states` (`__new_<table>`) drops
 `DEFERRABLE`, and FTS5 tables are not in the schema, so those migrations are written by hand
 (`--custom`). The schema spec fails until the newest snapshot matches the schema, and the migration
-runner's spec shows how to test a migration on a copy of the folder.
+runner's spec shows how to test a migration on a copy of the folder. `migrations.spec.ts` runs each
+migration after the baseline alone, on a database the migrations before it built with rows in it,
+and checks the rows it keeps; a later migration changes neither side. Specs that check a migrated database's history compare it with `migrationNames()`, so a
+new migration needs none of them changed.
 
 ---
 
@@ -1915,9 +1943,10 @@ no top-level `tests/` folder.
 - **Core:** `@storywarden/core/testing` has the scripted `AgentRuntime`
   (`createScriptedAgentRuntime`), `drizzleDatabaseOn(db)` and the transaction runners for a
   connection a spec opened, `openTracedDatabase` (a migrated in-memory database that records every
-  statement it runs, transaction statements included), `migrateTheLegacyWay`, and `seedCampaign`
-  and `seedSession`, which write campaign and session rows for specs in libraries that may not
-  import campaigns (1.4).
+  statement it runs, transaction statements included), `migrateTheLegacyWay`, `migrationNames`
+  (every migration of this version, the history of a database brought up to date), and
+  `seedCampaign` and `seedSession`, which write campaign and session rows for specs in libraries
+  that may not import campaigns (1.4).
 - **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`).
 - **Play:** `testing/play-application.ts` (`createPlayApplication`) creates an application context
   of `PlayModule` for specs; `createLiveSession` (a live session on a context of its own, closed by

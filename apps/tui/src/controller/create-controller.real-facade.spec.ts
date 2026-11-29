@@ -205,7 +205,7 @@ describe('the TUI controller on the real facade', () => {
       system('Error: opening failed')
     ]);
     expect(storage.campaign.sessions.listByCampaign(campaignId).map((row) => row.status)).toEqual([
-      'closed'
+      'open'
     ]);
     expect(controller.getView()).toEqual({
       phase: 'idle',
@@ -227,14 +227,11 @@ describe('the TUI controller on the real facade', () => {
 
     const sessions = storage.campaign.sessions.listByCampaign(campaignId);
 
-    expect(sessions.map((row) => [row.title, row.status])).toEqual([
-      ['Session 2', 'open'],
-      ['Session 1', 'closed']
-    ]);
+    expect(sessions.map((row) => [row.title, row.status])).toEqual([['Session 1', 'open']]);
     expect(controller.getView()).toMatchObject({
       phase: 'session',
       activeCampaign: { id: campaignId, name: 'Ashfall' },
-      activeSession: { id: sessions[0]?.id, title: 'Session 2' }
+      activeSession: { id: sessions[0]?.id, title: 'Session 1' }
     });
   });
 });

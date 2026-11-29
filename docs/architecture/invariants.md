@@ -28,6 +28,7 @@ These are the constraints that should not be broken casually.
 - `scene.openThreads` remain ephemeral scene framing.
 - Durable narrative state must flow through the semantic mutations of the narrative tools (relationships, consequences, threads, refs), not freeform recap text or arbitrary patches.
 - Core resolution must not consult narrative tables directly in `v1`; narrative-to-mechanical influence must stay explicit and auditable.
+- A campaign has at most one active relationship of a kind between the same endpoints. A retired or superseded relationship keeps its row, its status, its summary and its values; only its promotion can still change, through `promote_narrative_state`. `upsert_relationship_state` with its kind and endpoints starts a new relationship next to it (`UpsertRelationshipStateHandler`), and the partial unique index `idx_relationship_states_one_active_per_key` refuses a second active one.
 
 ## Rules Retrieval
 

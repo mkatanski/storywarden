@@ -165,6 +165,30 @@ describe('DrizzleEventLogRepository', () => {
     db.close();
   });
 
+  it('tells whether a session logged an event of a kind, whatever its visibility', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const events = new DrizzleEventLogRepository(drizzleDatabaseOn(db));
+
+    events.append(
+      'session_1',
+      'session_opening_completed',
+      { text: 'Dawn.' },
+      { visibility: 'public', turn: undefined }
+    );
+    events.append(
+      'session_1',
+      'gm_roll',
+      { total: 18 },
+      { visibility: 'gm_hidden', turn: undefined }
+    );
+
+    expect(events.hasEvent('session_1', 'session_opening_completed')).toBe(true);
+    expect(events.hasEvent('session_1', 'gm_roll')).toBe(true);
+    expect(events.hasEvent('session_1', 'session_opening_failed')).toBe(false);
+    expect(events.hasEvent('session_2', 'session_opening_completed')).toBe(false);
+  });
+
   it('names the event log rows when a stored event does not match its schema', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

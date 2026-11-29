@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/payload/sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
-import { migrateTheLegacyWay } from '../../testing/legacy-databases';
 import { createDatabase, type GameDb } from '../database';
+import { runMigrations } from '../migration-runner';
 import * as audit from './audit.schema';
 import * as campaigns from './campaigns.schema';
 import * as characters from './characters.schema';
@@ -196,20 +196,20 @@ afterEach(() => {
 });
 
 describe('the Drizzle schema', () => {
-  it("matches the baseline's tables, columns, keys, indexes and checks", async () => {
-    const baselineDb = openDatabase();
-    migrateTheLegacyWay(baselineDb);
+  it('matches the tables, columns, keys, indexes and checks the migrations build', async () => {
+    const migratedDb = openDatabase();
+    runMigrations(migratedDb);
 
-    const baseline = describeSchema(baselineDb);
+    const migrated = describeSchema(migratedDb);
     const fromSchema = describeSchema(await createFromSchema());
 
     expect(Object.keys(fromSchema.tables)).toHaveLength(35);
-    expect(withoutDeferrable(fromSchema.tables)).toEqual(withoutDeferrable(baseline.tables));
+    expect(withoutDeferrable(fromSchema.tables)).toEqual(withoutDeferrable(migrated.tables));
 
     // What Drizzle cannot declare, and the baseline migration keeps in hand-written SQL.
-    expect(baseline.virtualTables).toEqual(['compendium_records_fts', 'rules_sections_fts']);
+    expect(migrated.virtualTables).toEqual(['compendium_records_fts', 'rules_sections_fts']);
     expect(fromSchema.virtualTables).toEqual([]);
-    expect(deferrableTables(baseline.tables)).toEqual([
+    expect(deferrableTables(migrated.tables)).toEqual([
       ['combatant_slot_states', 1],
       ['encounter_states', 1]
     ]);

@@ -7,18 +7,26 @@ import type {
 import type { ParsedCommand } from '../commands/parse-command';
 import { presentUseCaseError } from '../presenters/errors';
 import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages';
-import { ONBOARDING_CHARACTER_ACTIONS, ONBOARDING_CHARACTER_USAGE } from './character-actions';
+import {
+  ONBOARDING_CHARACTER_ACTIONS,
+  ONBOARDING_CHARACTER_USAGE,
+  type CharacterActionReply
+} from './character-actions';
 import { answer, errorReply, gmReply, systemReply, type RouteResult } from './state';
 
 /**
- * Starts the first session once a character operation produced a playable character. The
- * character reply comes first, then the opening. A failed opening returns the TUI to idle.
+ * Starts the first session after a character action that added a character; any other reply,
+ * such as a usage line or a draft step, leaves onboarding as it is. `startSession` checks for a
+ * playable character itself, and its `no_playable_character` keeps onboarding. The character reply
+ * comes first, then the opening. A failed opening returns the TUI to idle.
  */
-async function startSessionIfReady(
+async function startSessionAfter(
   onboarding: CampaignOnboarding,
-  characterReply: string
+  character: CharacterActionReply
 ): Promise<RouteResult> {
-  if (!(await onboarding.characters.hasPlayableCharacter())) {
+  const characterReply = character.text;
+
+  if (!character.addedCharacter) {
     return answer(characterReply);
   }
 
@@ -72,5 +80,5 @@ export async function routeOnboarding(
     return answer(ONBOARDING_CHARACTER_USAGE);
   }
 
-  return startSessionIfReady(onboarding, await runAction(onboarding.characters, rest));
+  return startSessionAfter(onboarding, await runAction(onboarding.characters, rest));
 }

@@ -63,6 +63,8 @@ Includes `CharactersModule`.
   resource, effect and recovery commands) and `libs/play/src/play.module.spec.ts`
 - the module specs of the libraries that import `CharactersModule`,
   `libs/{combat,checks,campaigns,narrative}/src/*.module.spec.ts`
+- For the removal of an encounter entity or the `CombatantRemoval` port:
+  `libs/play/src/context-ports.module.spec.ts`, which drives it through characters and combat
 
 ## A combat or checks command, query, handler, aggregate, port or adapter
 
@@ -75,6 +77,8 @@ Includes `CombatModule` and `ChecksModule`.
   and `libs/play/src/application/live-session/*.spec.ts`
 - For combat's event store or read model: the replay specs in
   `libs/combat/src/infrastructure/persistence/` and `apps/mcp-server-e2e/src/golden-session.spec.ts`
+- For `CombatantRemover`: `libs/play/src/context-ports.module.spec.ts`, which drives an entity's
+  removal through characters and combat
 
 ## Narrative state
 
@@ -140,8 +144,9 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 Includes the migration runner.
 
-- `libs/core/src/database/*.spec.ts` and `libs/core/src/database/schema/schema.spec.ts` (the
-  schema against the baseline and the newest snapshot)
+- `libs/core/src/database/*.spec.ts`, including `migrations.spec.ts` (each migration after the
+  baseline on rows), and `libs/core/src/database/schema/schema.spec.ts` (the schema against the
+  migrations and the newest snapshot)
 - `libs/campaigns/src/infrastructure/persistence/migrations-and-schema.spec.ts`
 - `apps/mcp-server-e2e/src/legacy-database.spec.ts` and `golden-session.spec.ts`
 - Review every generated migration; write by hand one that rebuilds a table with a `DEFERRABLE`

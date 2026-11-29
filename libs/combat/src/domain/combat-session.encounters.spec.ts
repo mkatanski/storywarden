@@ -15,6 +15,7 @@ import { CombatTurnEndedEvent } from './events/combat-turn-ended.event';
 import { CombatTurnStartedEvent } from './events/combat-turn-started.event';
 import { CombatantAddedEvent } from './events/combatant-added.event';
 import { CombatantRemovedEvent } from './events/combatant-removed.event';
+import { CombatantsDetachedEvent } from './events/combatants-detached.event';
 import { InitiativeOrderSetEvent } from './events/initiative-order-set.event';
 import { RoundAdvancedEvent } from './events/round-advanced.event';
 import { UnknownCombatDefinitionError } from './unknown-combat-definition.error';
@@ -217,6 +218,58 @@ describe('CombatSession encounters', () => {
       expect(() => {
         combat.removeCombatant({ encounterId: 'enc_1', combatantId: 'npc_1' });
       }).toThrow(new EncounterCombatantNotFoundError('npc_1'));
+    });
+  });
+
+  describe('detachSubjectCombatants', () => {
+    const banditSubject = bandit.subject;
+
+    it('detaches every combatant of the subject, removed ones too, and empties the active place it held', () => {
+      const banditTwo = { ...bandit, combatantId: 'npc_1b', displayName: 'Bandit Two' };
+      const combat = givenHistory(
+        ...started,
+        new CombatantAddedEvent(session, 'enc_1', banditTwo),
+        new CombatantRemovedEvent(session, 'enc_1', 'npc_1b'),
+        new CombatTurnStartedEvent(session, 'enc_1', 'npc_1', 2),
+        new ActionSlotOpenedEvent(session, 'enc_1', 'npc_1', 'main')
+      );
+
+      expect(combat.detachSubjectCombatants('enc_1', banditSubject)).toEqual(['npc_1', 'npc_1b']);
+
+      const encounter = combat.encounter('enc_1');
+      expect(combat.getUncommittedEvents()).toStrictEqual([
+        new CombatantsDetachedEvent(session, 'enc_1', ['npc_1', 'npc_1b'], true)
+      ]);
+      expect(encounter?.combatants.map((combatant) => combatant.id)).toEqual(['pc_1']);
+      expect(encounter?.activeCombatantId).toBeNull();
+      expect(encounter?.activeTurnNumber).toBe(2);
+    });
+
+    it("keeps another subject's combatant in the active place, and reaches an ended encounter", () => {
+      const active = givenHistory(...started);
+      const ended = givenHistory(...started, new CombatEndedEvent(session, 'enc_1'));
+
+      expect(active.detachSubjectCombatants('enc_1', banditSubject)).toEqual(['npc_1']);
+      expect(active.getUncommittedEvents()).toStrictEqual([
+        new CombatantsDetachedEvent(session, 'enc_1', ['npc_1'], false)
+      ]);
+      expect(active.encounter('enc_1')?.activeCombatantId).toBe('pc_1');
+
+      expect(ended.detachSubjectCombatants('enc_1', banditSubject)).toEqual(['npc_1']);
+      expect(ended.encounter('enc_1')?.combatants.map((combatant) => combatant.id)).toEqual([
+        'pc_1'
+      ]);
+    });
+
+    it('records nothing for a subject without combatants, or an encounter the session never started', () => {
+      const combat = givenHistory(...started);
+
+      expect(
+        combat.detachSubjectCombatants('enc_1', { kind: 'encounter_entity', id: 'npc_9' })
+      ).toEqual([]);
+      expect(combat.detachSubjectCombatants('enc_2', banditSubject)).toEqual([]);
+      expect(combat.getUncommittedEvents()).toEqual([]);
+      expect(combat.encounter('enc_1')?.combatants).toHaveLength(2);
     });
   });
 
