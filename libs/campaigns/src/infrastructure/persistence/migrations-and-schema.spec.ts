@@ -190,11 +190,12 @@ describe('migrations and the schema', () => {
       'relationship_states'
     ]);
 
+    // drizzle-kit wrote this table when it rebuilt it, without a space after CHECK.
     expect(relationshipSchema.sql).toContain(
-      "CHECK (promotion IN ('none', 'gm_context', 'mechanical_candidate'))"
+      "CHECK(promotion IN ('none', 'gm_context', 'mechanical_candidate'))"
     );
     expect(relationshipSchema.sql).toContain(
-      "CHECK (status IN ('active', 'retired', 'superseded'))"
+      "CHECK(status IN ('active', 'retired', 'superseded'))"
     );
     expect(relationshipSchema.sql).not.toContain('source_ref_kind IN');
     expect(relationshipSchema.sql).not.toContain('target_ref_kind IN');

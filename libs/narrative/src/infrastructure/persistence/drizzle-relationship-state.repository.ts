@@ -39,10 +39,14 @@ export class DrizzleRelationshipStateRepository extends RelationshipStateReposit
     return row && RelationshipState.restore(relationshipDataOf(row));
   }
 
-  override loadByNaturalKey(key: RelationshipNaturalKey): RelationshipState | null {
-    const row = this.queries.getByNaturalKey(key);
+  override loadActiveByNaturalKey(key: RelationshipNaturalKey): RelationshipState | null {
+    const row = this.queries.getActiveByNaturalKey(key);
 
     return row && RelationshipState.restore(relationshipDataOf(row));
+  }
+
+  override add(relationship: RelationshipState): void {
+    this.commands.add(relationship);
   }
 
   override save(relationship: RelationshipState): void {
