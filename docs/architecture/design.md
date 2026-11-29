@@ -321,7 +321,8 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   port, the tool server (the order of the tools, the tools of an external GM and the MCP server
   launch), and the module example harness that only specs use. Its commands are the flows it
   orchestrates across the contexts; it stores no state of its own, and its `domain/` holds the
-  rules of a live session's turn in progress (7.6).
+  rules of what a live session has in progress: its turn and the begun step of its opening or
+  wrap-up (7.6).
 - **`core`**: the technical base. `/config` (the environment, `ConfigModule`), `/database` (the
   connection, the Drizzle client, the transaction runner, the schema of every table, the query
   helpers and the migrations), `/ai` (the provider-neutral `AgentRuntime` port, its
@@ -980,9 +981,9 @@ Decision: **explicit values everywhere, no async-local context.**
   - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
     runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session's
     value, whose `turn` reads the turn in progress;
-  - the tools of a session an external GM drives (`ExternalGmToolRegistries`) run each call on a
-    session value whose `turn` is the one `EnsureTurnCommand` gave the call: the turn in progress,
-    or an implicit turn opened for it (7.6).
+  - the tools of a session an external GM drives (`ExternalGmToolRegistries`) run each call on the
+    live session's value, as one turn change, in the turn in progress or in an implicit turn
+    opened for it (7.6).
 
 - **The turn is lazy.** `sessionContextOf` builds `turn` as a getter over `readTurn`, read at each
   access, not when the session value is built. A tool or handler reads `session.turn` only where it
@@ -1451,7 +1452,8 @@ Every GM narrates the same way: play hands it a **brief**, the GM narrates, and 
 narration. Those steps are engine operations, commands of play that any GM drives. The internal GM
 (the TUI's, an agent on the application context's runtime) drives them through play's
 compositions; an external GM, such as an MCP client's model, dispatches them itself. No client
-repeats a step.
+repeats a step, and the rules of which step may follow which live in play's domain, not in a
+client.
 
 **The brief.** One builder, `libs/play/src/application/live-session/gm/gm-brief.ts`, makes it from
 the GM context of a turn (`GetTurnContextQuery`) or of the opening or wrap-up
@@ -1473,79 +1475,97 @@ byte for byte, as before the brief existed.
 
 **The operations**, in `libs/play/src/application/commands/`:
 
-| Operation      | Command                                                        | Result                                                                          | What it writes                                                                                                                                     |
-| -------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| begin turn     | `BeginGmTurnCommand(session, input)`                           | `BegunGmTurn`: `{ turn, brief }`                                                | audit's `StartTurnCommand` under the active policy version, `player_input` in the turn; the turn becomes the session's turn in progress            |
-| complete turn  | `CompleteGmTurnCommand(session, narration)`                    | `Narration`                                                                     | `gm_response`, `RecordGmResponseCommand`, narrative's `FinalizeNarrativeInfluencesCommand`, campaigns' `UpdateRecapCommand`, `CompleteTurnCommand` |
-| fail turn      | `FailGmTurnCommand(session)`                                   | nothing                                                                         | `FailTurnCommand`, `DiscardNarrativeInfluencesCommand`                                                                                             |
-| begin opening  | `BeginSessionOpeningCommand(session, openingKind)`             | `GmBrief`                                                                       | `session_opening_started`                                                                                                                          |
-| record opening | `RecordSessionOpeningCommand(session, openingKind, narration)` | `Narration`                                                                     | `session_briefing_generated` and `session_opening_completed`, in one transaction                                                                   |
-| begin wrap-up  | `BeginSessionWrapUpCommand(session)`                           | `BegunSessionWrapUp`: `{ kind: 'already_ended' }` or `{ kind: 'begun', brief }` | `session_wrap_up_started`; nothing for a closed session                                                                                            |
-| record wrap-up | `RecordSessionWrapUpCommand(session, narration)`               | `SessionWrappedUp`: `{ kind: 'wrapped_up', wrapUp }`                            | `session_wrap_up_completed`, then campaigns' `EndSessionCommand`                                                                                   |
-| ensure turn    | `EnsureTurnCommand(session, tool)`                             | `TurnMetadata`                                                                  | an implicit turn when none is in progress: `StartTurnCommand`, `implicit_turn_opened`                                                              |
+| Operation      | Command                                            | Result                                                                          | What it writes                                                                                                                                     |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| begin turn     | `BeginGmTurnCommand(session, input)`               | `BegunGmTurn`: `{ turn, brief }`                                                | audit's `StartTurnCommand` under the active policy version, `player_input` in the turn; the turn becomes the session's turn in progress            |
+| complete turn  | `CompleteGmTurnCommand(session, narration)`        | `Narration`                                                                     | `gm_response`, `RecordGmResponseCommand`, narrative's `FinalizeNarrativeInfluencesCommand`, campaigns' `UpdateRecapCommand`, `CompleteTurnCommand` |
+| fail turn      | `FailGmTurnCommand(session, turnId?)`              | nothing                                                                         | `FailTurnCommand`, `DiscardNarrativeInfluencesCommand`                                                                                             |
+| begin opening  | `BeginSessionOpeningCommand(session, openingKind)` | `GmBrief`                                                                       | `session_opening_started`; the opening, of its kind, becomes the session's begun step                                                              |
+| record opening | `RecordSessionOpeningCommand(session, narration)`  | `Narration`                                                                     | `session_briefing_generated` and `session_opening_completed`, with the begun kind, in one transaction                                              |
+| fail opening   | `FailSessionOpeningCommand(session, reason)`       | nothing                                                                         | `session_opening_failed`                                                                                                                           |
+| begin wrap-up  | `BeginSessionWrapUpCommand(session)`               | `BegunSessionWrapUp`: `{ kind: 'already_ended' }` or `{ kind: 'begun', brief }` | `session_wrap_up_started`, and the wrap-up becomes the begun step; nothing for a closed session                                                    |
+| record wrap-up | `RecordSessionWrapUpCommand(session, narration)`   | `SessionWrappedUp`: `{ kind: 'wrapped_up', wrapUp }`                            | `session_wrap_up_completed`, then campaigns' `EndSessionCommand`                                                                                   |
+| fail wrap-up   | `FailSessionWrapUpCommand(session, reason)`        | nothing                                                                         | `session_wrap_up_failed`, then `EndSessionCommand`: a wrap-up ends its session whether or not it succeeded                                         |
+| implicit turn  | `OpenImplicitTurnCommand(session, tool)`           | `TurnMetadata`                                                                  | `StartTurnCommand`, `implicit_turn_opened`; only inside a tool call's turn change (below)                                                          |
 
-When the brief cannot be built, beginning a turn fails the turn, and beginning the opening or the
-wrap-up logs `session_opening_failed` or `session_wrap_up_failed`; each rethrows. A completion that
-fails marks the turn failed: one that fails before its `gm_response` discards the turn's pending
-influences, one that fails after keeps them for the next session opening to drain. The opening's
-and the wrap-up's entries carry no turn (7.5).
+Beginning the opening or the wrap-up builds its brief before it writes anything, so a brief that
+cannot be built rejects with nothing logged or begun. Beginning a turn starts the turn and logs the
+input first, because the brief's recent dialogue carries the input, and fails that turn when the
+brief cannot be built. A completion that fails marks the turn failed: one that fails before its
+`gm_response` discards the turn's pending influences, one that fails after keeps them for the next
+session opening to drain. A record or a failure ends the begun step; recording the opening uses
+the kind it was begun with. The opening's and the wrap-up's entries carry no turn (7.5). Audit
+starts no turn in a session that ended (`Cannot start turn for session <id>: the session has
+ended`), so neither a begun nor an implicit turn opens there.
 
 **The compositions of the internal GM.** They are command handlers, not sagas, because their steps
 run in order and a failure must reach the caller:
 
 - `PlayTurnHandler`: `BeginGmTurnCommand`, the GM's `runTurn(brief, turn)` with the turn in
   progress, so every tool event carries it, then `CompleteGmTurnCommand`. A GM run that fails runs
-  `FailGmTurnCommand` as best-effort cleanup and rethrows the original error.
+  `FailGmTurnCommand` for that turn as best-effort cleanup and rethrows the original error.
 - `NarrateOpeningHandler`: `BeginSessionOpeningCommand`, the GM's `runLifecycle(brief)`, then
-  `RecordSessionOpeningCommand`; a narration or record that fails logs `session_opening_failed`
-  and is rethrown.
-- `WrapUpSessionHandler`: `already_ended` for a closed session; otherwise
-  `BeginSessionWrapUpCommand`, `runLifecycle(brief)`, then `RecordSessionWrapUpCommand`, which
-  ends the session. A wrap-up that fails is logged with `session_wrap_up_failed`, the session
-  ends all the same, and the result is `wrap_up_failed`.
+  `RecordSessionOpeningCommand`; a narration or record that fails runs
+  `FailSessionOpeningCommand` as best-effort cleanup and is rethrown.
+- `WrapUpSessionHandler`: `BeginSessionWrapUpCommand`, which answers `already_ended` for a closed
+  session, `runLifecycle(brief)`, then `RecordSessionWrapUpCommand`, which ends the session. A
+  narration or record that fails runs `FailSessionWrapUpCommand`, which ends the session all the
+  same, and the result is `wrap_up_failed`.
 
 Each write is a command with its own synchronous segment, or an audit append; the compositions
-carry across their awaits only what the steps returned. The GM session still writes the Codex turn
-context file before each run, from the turn `runTurn` takes.
+carry across their awaits only what the steps returned. The GM's run is no turn change, so no
+model call ever holds the queue below. The GM session still writes the Codex turn context file
+before each run, from the turn `runTurn` takes.
 
-**The turn in progress** lives in `LiveSessionRuntimes`, keyed by the live session's value (5.2),
-next to the session's internal GM, which a session an external GM drives does not have
-(`OpenLiveSessionCommand` with `gm: 'external'`). The session value's `turn` reads it. It is an
-`ActiveTurn` (`libs/play/src/domain/active-turn.ts`): a **begun turn**, which holds the player's
-input and its event id for its completion, or an **implicit turn**. Play's domain holds its rules,
-with the errors in `GmTurnError`:
+**What a live session has in progress** lives in `LiveSessionRuntimes`, keyed by the live
+session's value (5.2), next to the session's internal GM, which a session an external GM drives
+does not have (`OpenLiveSessionCommand` with `gm: 'external'`). It is a `SessionProgress`
+(`libs/play/src/domain/session-progress.ts`): the turn in progress, an `ActiveTurn` that is a
+**begun turn** (which holds the player's input and its event id for its completion) or an
+**implicit turn**, and the **begun step** of the opening or the wrap-up (`LifecycleStep`). The
+session value's `turn` reads the turn. Play's domain holds the rules, with the errors in
+`GmTurnError` and `LifecycleStepError`:
 
-- a begun turn in progress refuses beginning another turn, the opening and the wrap-up: the GM
-  completes or fails it first (`Turn <id> is still in progress: complete or fail it first`);
+- a begun turn or a begun step refuses beginning a turn, the opening or the wrap-up: the GM ends
+  it first (`Turn <id> is still in progress: complete or fail it first`,
+  `The session's opening is in progress: record or fail it first`);
+- recording or failing a step needs that step begun
+  (`The session's wrap-up was not begun: begin it first`), and a begun turn refuses it;
+- recording a wrap-up needs the session still open (`Session <id> has ended`);
 - completing needs a begun turn, because the narration answers the player's input
   (`No turn was begun with the player's input: begin a turn first`);
-- failing needs a turn in progress, begun or implicit (`No turn is in progress`);
-- beginning a turn, and each step of the opening and the wrap-up, ends an implicit turn in
-  progress first.
+- failing needs a turn in progress, begun or implicit (`No turn is in progress`), and only the
+  named one when the caller names it (`Turn <id> is not in progress`);
+- beginning a turn, and beginning, recording or failing a step, ends an implicit turn in progress
+  first.
 
-**Turn changes run one at a time.** The handlers of these commands read the turn in progress,
-await their writes through audit's commands, then replace it. The MCP SDK runs concurrent requests
-at every `await`, and a model may call several tools at once, so two such handlers interleaving
-could start two turns and leave one in progress that nothing ends. Each therefore runs as a turn
-change: `TurnChanges.run` queues it on the session's runtime (`LiveSessionRuntimes.changeTurn`),
-after the changes queued before it, and hands it the turn in progress then; `outsideTurns` adds
-the rules of a step outside any turn. A change that fails does not hold up the next.
-`EnsureTurnCommand` is a turn change too, so a tool call outside a turn waits for a turn being
-begun and then runs in it; in a turn it answers that turn and writes nothing. A queue rather than
-one synchronous segment, because the turn row is written through audit's commands, which the bus
-awaits.
+**Changes run one at a time.** The MCP SDK runs concurrent requests at every `await`, and a model
+may call several tools at once. A handler that reads what is in progress, awaits its writes
+through audit's commands, then replaces it, could interleave with another one and start two turns,
+or end a turn while a tool call still writes into it. So every such change runs as a turn change:
+`TurnChanges` (`libs/play/src/application/live-session/turn-changes.ts`) queues it on the
+session's runtime (`LiveSessionRuntimes.changeTurn`), after the changes queued before it, and
+hands it what is in progress then. `beginning` adds the rules of a begin, `endingStep` those of a
+record or failure, and `runToolCall` runs a tool call of an external GM (below). A change that
+fails does not hold up the next, and a session value no live session opened rejects. A queue
+rather than one synchronous segment, because the turn row is written through audit's commands,
+which the bus awaits.
 
 **Implicit turns.** In a session an external GM drives, a tool called while no turn is in progress
 opens an implicit turn, so every event carries a turn and the audit stays complete:
 
-- **Start.** `ExternalGmToolRegistries.forSession(session)` serves every tool, with the turn
-  context available, and dispatches `EnsureTurnCommand` before each call. With no turn in
-  progress, it starts a turn under the active policy version and logs `implicit_turn_opened`,
-  `{ tool }`, with visibility `owner_audit`, in it. It records no player input: the GM acted
-  without one. Consecutive calls share the implicit turn. The call runs on a session value whose
-  `turn` is the one it got, so all its events carry that turn, even when the GM begins or
-  completes a turn while the call runs.
-- **End.** Beginning a turn, and each step of the opening and the wrap-up, completes the implicit
+- **Start.** `ExternalGmToolRegistries.forSession(session)` serves every tool of the contexts' tool
+  classes, with the turn context available. It runs each call as one turn change
+  (`TurnChanges.runToolCall`): with no turn in progress it dispatches `OpenImplicitTurnCommand`
+  first, which starts a turn under the active policy version and logs `implicit_turn_opened`,
+  `{ tool }`, with visibility `owner_audit`, in it; then it runs the call on the live session's
+  value. It records no player input: the GM acted without one. Consecutive calls share the
+  implicit turn.
+- **One call at a time.** Because a call is a turn change, no turn begins or ends while a call
+  writes: a turn begun, completed or failed meanwhile waits for the call, and two calls at once
+  open one implicit turn. One session's calls therefore run one after another, which a session with
+  one GM and one database connection loses little by.
+- **End.** Beginning a turn, and beginning, recording or failing a step, completes the implicit
   turn with neither input nor response (audit's `CompleteTurnCommand` with no event ids) and
   discards its pending influences, as for any turn that ends without a response. The GM may also
   fail it; completing it is refused.
@@ -1557,6 +1577,11 @@ opens an implicit turn, so every event carries a turn and the audit stays comple
   append runs inside the handler's transaction, which a refused request rolls back, so a turn
   started there could vanish while the session still named it. A call that appends nothing opens
   one too.
+- **What the wrapper must not wrap.** Only the tools of the contexts' tool classes run through
+  `ExternalGmToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, and
+  tools that list, open or choose sessions, must not: their commands queue turn changes of the
+  same session, which would wait forever for the call that queued them, and beginning a turn there
+  would open an implicit turn only to end it at once.
 - **Not for the internal GM.** The internal GM runs each turn inside a begun turn, and its tools
   come from `ToolRegistries` directly, so it never opens one. Its opening and wrap-up runs have no
   turn: a combat change there is refused, as before.
@@ -1727,14 +1752,15 @@ Some aggregates and rules worth knowing:
 - Play has no aggregate. Its commands are the flows it orchestrates: `OpenLiveSessionCommand`
   (ensure the campaign and the session, drain the pending influences, run the startup step, open
   the internal GM or, for an external GM, none), the GM's operations `BeginGmTurnCommand`,
-  `CompleteGmTurnCommand`, `FailGmTurnCommand`, `EnsureTurnCommand`,
-  `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`, `BeginSessionWrapUpCommand` and
-  `RecordSessionWrapUpCommand`, the internal GM's compositions `PlayTurnCommand`,
+  `CompleteGmTurnCommand`, `FailGmTurnCommand`, `OpenImplicitTurnCommand`,
+  `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`, `FailSessionOpeningCommand`,
+  `BeginSessionWrapUpCommand`, `RecordSessionWrapUpCommand` and `FailSessionWrapUpCommand`, the
+  internal GM's compositions `PlayTurnCommand`,
   `NarrateOpeningCommand` and `WrapUpSessionCommand` (7.6), and `DraftCampaignCommand`; its
   queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery`,
-  `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Its `domain/` holds the rules of a live
-  session's turn in progress (`active-turn.ts`, `GmTurnError`), which lives in memory, not in an
-  aggregate. Where another context has the command or query, the facade dispatches that one;
+  `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Its `domain/` holds the rules of what a
+  live session has in progress (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`,
+  `GmTurnError`, `LifecycleStepError`), which lives in memory, not in an aggregate. Where another context has the command or query, the facade dispatches that one;
   resuming a campaign stays the facade's composition of dispatches, because its result is a
   handle. Play publishes no domain events.
 - The campaign studio adds `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand`, which
