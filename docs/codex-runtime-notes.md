@@ -22,7 +22,7 @@ The GM runs on the provider-neutral `AgentRuntime` port (`libs/core/src/ai/agent
 
 - put the Codex preamble before the GM's instructions: the model is not acting as a coding assistant, must not inspect files, run shell commands or modify the workspace, should prefer the MCP tools over any local command, and the workspace exists only to run this session
 - inject the GM session instructions (the GM contract and "Respond to the player in immersive plain text.") once per session, and per-turn GM instructions, policy summary, prompt fragments, and the current context packet in each input
-- write a runtime `AGENTS.md` file into the Codex workspace, with the same text as `developer_instructions`
+- write a runtime `AGENTS.md` file into the Codex workspace, with the same text as `developer_instructions`; the workspace is the `codex/` subdirectory of the session's work directory, not the work directory itself, which also holds the GM session's turn context file
 - disable network access
 - use a read-only sandbox
 
@@ -108,7 +108,7 @@ The MCP SDK converts every tool's zod input and output schema to JSON Schema whe
 
 `apps/mcp-server-e2e/src/golden-session.spec.ts` plays a short session through the same path. Only the model is scripted: `apps/mcp-server-e2e/src/support/scripted-codex.ts` replaces the Codex SDK client that the `CodexRuntime` adapter takes as its second constructor argument. Each scripted run launches the MCP server from the launch config the adapter passed to the client, calls the scripted tools over stdio and returns a fixed reply, so the live session, the turn context file, the MCP server process and SQLite all run as in production.
 
-Every other use-case test replaces the whole runtime with `libs/core/src/testing/scripted-agent-runtime.ts`, which calls the tools in process and never touches the Codex adapter or the MCP process.
+`libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` runs one turn on the Codex adapter with a stand-in client whose thread replies with nothing, and checks that the turn fails and is marked failed. Every other use-case test replaces the whole runtime with `libs/core/src/testing/scripted-agent-runtime.ts`, which calls the tools in process and never touches the Codex adapter or the MCP process.
 
 ## Related Docs
 

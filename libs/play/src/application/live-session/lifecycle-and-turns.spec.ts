@@ -1,8 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
-import { expect } from '@storywarden/shared/testing';
+import { defined, expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../testing/live-session';
+import { CodexRuntime } from '@storywarden/core/ai';
+import { loadConfig } from '@storywarden/core/config';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   DrizzleCampaignRepository,
@@ -49,6 +51,17 @@ function readSessionStatus(dataDir: string, sessionId: string) {
 
   try {
     return new DrizzleSessionRepository(drizzleDatabaseOn(db)).get(sessionId)?.status;
+  } finally {
+    db.close();
+  }
+}
+
+function readLatestTurn(dataDir: string, sessionId: string) {
+  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  runMigrations(db);
+
+  try {
+    return new DrizzleTurnRepository(drizzleDatabaseOn(db)).getLatestForSession(sessionId);
   } finally {
     db.close();
   }
@@ -606,6 +619,39 @@ describe('createLiveSession', () => {
     );
   });
 
+  it('fails a turn and marks it failed when Codex replies with nothing', async () => {
+    const dataDir = await createTempDir();
+    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+    const codexInputs: string[] = [];
+    const session = await createLiveSession(env, {
+      ...testAppPaths,
+      // The real Codex adapter; only the Codex SDK client is a stand-in, whose thread answers
+      // every run with an empty final response.
+      agentRuntime: new CodexRuntime(loadConfig(env).ai, () => ({
+        startThread: () => ({
+          run: (input) => {
+            codexInputs.push(input);
+
+            return Promise.resolve({ finalResponse: '' });
+          }
+        })
+      }))
+    });
+
+    await expect(session.runGmTurn('Scout the bridge.')).rejects.toThrow(
+      'GM run completed without a text response'
+    );
+    expect(codexInputs.map((input) => parseGmInput(input).request)).toEqual(['Scout the bridge.']);
+    expect(readLatestTurn(dataDir, session.session.id)).toEqual(
+      expect.objectContaining({
+        status: 'failed',
+        playerInputEventId: expect.any(Number),
+        gmResponseEventId: null
+      })
+    );
+    expect(session.listEvents(20).map((event) => event.kind)).not.toContain('gm_response');
+  });
+
   it('isolates scene context and checkpoint labels across campaigns in the same data directory', async () => {
     const dataDir = await createTempDir();
     const firstSession = await createLiveSession(
@@ -711,14 +757,15 @@ describe('createLiveSession', () => {
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
-    scripted.queueRuns({
-      inputIncludes: ['Player input:\nScout the bridge.', '"Player: Scout the bridge."'],
-      reply: 'Agent runtime response'
-    });
+    scripted.queueRuns({ reply: 'Agent runtime response' });
 
     const result = await session.runGmTurn('Scout the bridge.');
 
     expect(result).toEqual({ text: 'Agent runtime response' });
+    const gmInput = parseGmInput(defined(scripted.inputs[0], 'the turn input'));
+
+    expect(gmInput.request).toBe('Scout the bridge.');
+    expect(gmInput.packet.recentDialogue).toEqual(['Player: Scout the bridge.']);
     expect(scripted.sessions).toHaveLength(1);
     expect(session.model).toBe('scripted-model');
   });
