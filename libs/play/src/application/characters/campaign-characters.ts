@@ -31,7 +31,8 @@ function toDraftView(draft: CharacterCreationDraft): CharacterDraftView {
   return {
     draftId: draft.draftId,
     currentStepId: draft.currentStepId,
-    nextPrompt: draft.nextPrompt
+    nextPrompt: draft.nextPrompt,
+    options: draft.nextOptions
   };
 }
 

@@ -1,5 +1,6 @@
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
+import { EndSessionCommand } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
 import {
   closeHostConnections,
@@ -10,6 +11,9 @@ import {
 afterEach(closeHostConnections);
 
 const createdCampaign = z.object({ campaign: z.object({ id: z.string() }) });
+const openedSession = z.object({ session: z.object({ id: z.string() }) });
+
+const PIN = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
 
 /** A connection that chose a new `example-fantasy` campaign, named `Ashfall`. */
 async function openWithCampaign(): Promise<HostConnectionContext & { campaignId: string }> {
@@ -35,7 +39,7 @@ describe('HostSessionTools', () => {
     const { tools } = await openHostConnection();
 
     await expect(tools.execute('open_session', {})).rejects.toThrow(
-      'No campaign is chosen: call create_campaign or choose_campaign first.'
+      'No campaign is chosen: call create_campaign or choose_campaign first (see list_campaigns).'
     );
   });
 
@@ -43,8 +47,8 @@ describe('HostSessionTools', () => {
     const context = await openWithCampaign();
 
     await expect(context.tools.execute('open_session', {})).rejects.toThrow(
-      'Campaign Ashfall has no playable character yet: add one with import_character or ' +
-        'start_character_draft, then call open_session again.'
+      'Campaign Ashfall has no playable character yet: add one with import_character (see ' +
+        'list_character_templates) or start_character_draft, then call open_session again.'
     );
     expect(countRows(context, 'sessions')).toEqual({ count: 0 });
   });
@@ -83,6 +87,24 @@ describe('HostSessionTools', () => {
     // The second change ran in the implicit turn the first opened: the live session is the same.
     expect(countRows(context, 'turns')).toEqual({ count: 1 });
     expect(countRows(context, 'sessions')).toEqual({ count: 1 });
+  });
+
+  it("opens the campaign's next session when the one it holds ended elsewhere", async () => {
+    const context = await openWithCampaign();
+    await context.tools.execute('import_character', { templateId: 'apprentice-scout' });
+    const first = openedSession.parse(await context.tools.execute('open_session', {}));
+    await context.commandBus.execute(
+      new EndSessionCommand({
+        campaignId: context.campaignId,
+        system: PIN,
+        sessionId: first.session.id
+      })
+    );
+
+    const next = await context.tools.execute('open_session', {});
+
+    expect(next).toMatchObject({ session: { title: 'Session 2', resumed: false } });
+    expect(openedSession.parse(next).session.id).not.toBe(first.session.id);
   });
 
   it('shows nothing played on a new connection', async () => {

@@ -35,6 +35,7 @@ import { OpenLiveSessionHandler } from './application/commands/open-live-session
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
 import { RecordSessionOpeningHandler } from './application/commands/record-session-opening.handler';
 import { RecordSessionWrapUpHandler } from './application/commands/record-session-wrap-up.handler';
+import { SetUpCampaignHandler } from './application/commands/set-up-campaign.handler';
 import { SubmitCampaignDraftHandler } from './application/commands/submit-campaign-draft.handler';
 import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
 import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
@@ -45,6 +46,7 @@ import { TurnChanges } from './application/live-session/turn-changes';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
 import { GetCampaignDraftBriefHandler } from './application/queries/get-campaign-draft-brief.handler';
+import { GetCampaignToPlayHandler } from './application/queries/get-campaign-to-play.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
 import { GetOpeningKindHandler } from './application/queries/get-opening-kind.handler';
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
@@ -184,6 +186,8 @@ export class PlayModule {
         ExternalGmToolRegistries,
         GetCampaignDraftBriefHandler,
         OpenExternalGmSessionHandler,
+        SetUpCampaignHandler,
+        GetCampaignToPlayHandler,
         ...HOST_TOOL_PROVIDERS,
         {
           provide: HostToolRegistries,
@@ -193,20 +197,21 @@ export class PlayModule {
             toolRegistries: ToolRegistries,
             externalGmTools: ExternalGmToolRegistries,
             characterHandles: CharacterHandles,
+            turnChanges: TurnChanges,
             queryBus: QueryBus,
             ...hostTools: ToolProvider[]
           ) =>
             new HostToolRegistries(
               hostTools,
               toolRegistries,
-              externalGmTools,
-              characterHandles,
+              { characterHandles, externalGmTools, turnChanges },
               queryBus
             ),
           inject: [
             ToolRegistries,
             ExternalGmToolRegistries,
             CharacterHandles,
+            TurnChanges,
             QueryBus,
             ...HOST_TOOL_PROVIDERS
           ]

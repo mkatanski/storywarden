@@ -69,7 +69,7 @@ describe('HostCampaignTools', () => {
 
     await expect(
       context.tools.execute('create_campaign', { ...ashfall, systemId: 'nope' })
-    ).rejects.toThrow('Installed system not found: nope@0.2.0');
+    ).rejects.toThrow('Installed system not found: nope@0.2.0; see list_systems.');
     await expect(
       context.tools.execute('create_campaign', { ...ashfall, name: '  ' })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool create_campaign: /);
@@ -82,7 +82,7 @@ describe('HostCampaignTools', () => {
     const other = context.app.get(HostToolRegistries).connect();
 
     await expect(other.execute('choose_campaign', { campaignId: 'nope' })).rejects.toThrow(
-      'Campaign not found: nope'
+      'Campaign not found: nope; see list_campaigns.'
     );
     await expect(other.execute('choose_campaign', { campaignId: campaign.id })).resolves.toEqual({
       campaign: expect.objectContaining({ id: campaign.id, name: 'Ashfall' }),

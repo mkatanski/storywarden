@@ -1,9 +1,10 @@
 import { afterEach, describe, it, vi } from 'vitest';
 import { z } from 'zod';
-import { EndSessionCommand } from '@storywarden/campaigns';
+import { QueryBus } from '@nestjs/cqrs';
+import { EndSessionCommand, GetSessionQuery } from '@storywarden/campaigns';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
 import { defined, expect } from '@storywarden/shared/testing';
-import { TurnChanges } from '../../application/live-session/turn-changes';
+import { ExternalGmToolRegistries } from '../../application/tool-server/external-gm-tool-registries';
 import { ToolRegistries } from '../../application/tool-server/tool-registries';
 import {
   closeHostConnections,
@@ -102,7 +103,20 @@ describe('HostToolRegistries', () => {
 
   it("runs none of play's tools through the external GM's wrapper, whose calls are turn changes", async () => {
     const { app, tools } = await openHostConnection();
-    const runToolCall = vi.spyOn(app.get(TurnChanges), 'runToolCall');
+    const externalGmTools = app.get(ExternalGmToolRegistries);
+    const forSession = externalGmTools.forSession.bind(externalGmTools);
+    const wrapped: string[] = [];
+    vi.spyOn(externalGmTools, 'forSession').mockImplementation((session) => {
+      const registry = forSession(session);
+
+      return {
+        ...registry,
+        execute: (name, input) => {
+          wrapped.push(name);
+          return registry.execute(name, input);
+        }
+      };
+    });
     await startPlaying(tools);
 
     for (const name of ['list_systems', 'list_campaigns', 'list_campaign_characters']) {
@@ -113,7 +127,7 @@ describe('HostToolRegistries', () => {
     await tools.execute('open_session', {});
     await tools.execute('get_scene_state', {});
 
-    expect(runToolCall.mock.calls.map(([, tool]) => tool.name)).toEqual(['get_scene_state']);
+    expect(wrapped).toEqual(['get_scene_state']);
   });
 
   it('fails every session tool before a session is open, naming open_session, and writes nothing', async () => {
@@ -174,12 +188,14 @@ describe('HostToolRegistries', () => {
     });
   });
 
-  it('leaves the open session when the connection chooses another campaign', async () => {
-    const { tools } = await openHostConnection();
+  it('keeps the open session of a campaign it switches away from, and resumes it, with its turn, when chosen again', async () => {
+    const context = await openHostConnection();
+    const { tools } = context;
     const first = await startPlaying(tools);
+    await tools.execute('advance_time', tenMinutes);
     await tools.execute('create_campaign', {
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
+      systemId: PIN.systemModuleId,
+      systemVersion: PIN.systemModuleVersion,
       name: 'Second Wind',
       playMode: 'kids'
     });
@@ -188,9 +204,18 @@ describe('HostToolRegistries', () => {
       'No session is open: call open_session first.'
     );
 
-    await tools.execute('choose_campaign', { campaignId: first.campaignId });
-    const reopened = opened.parse(await tools.execute('open_session', {}));
-    expect(reopened.session.id).toBe(first.sessionId);
+    await expect(
+      tools.execute('choose_campaign', { campaignId: first.campaignId })
+    ).resolves.toMatchObject({ session: { id: first.sessionId } });
+    await tools.execute('advance_time', tenMinutes);
+
+    // One live session, so one implicit turn holds both changes; none is left behind.
+    expect(turnsOf(context, first.sessionId)).toEqual([
+      { id: expect.any(String), status: 'in_progress' }
+    ]);
+    await expect(tools.execute('open_session', {})).resolves.toMatchObject({
+      session: { id: first.sessionId, resumed: true }
+    });
   });
 
   it('drops a session that ended and tells the model to open the next one, which open_session does', async () => {
@@ -211,6 +236,22 @@ describe('HostToolRegistries', () => {
     const next = opened.parse(await tools.execute('open_session', {}));
     expect(next.session.id).not.toBe(sessionId);
     await expect(tools.execute('advance_time', tenMinutes)).resolves.toBeDefined();
+  });
+
+  it("keeps the tool's own error when the session's status cannot be read", async () => {
+    const { app, tools } = await openHostConnection();
+    await startPlaying(tools);
+    const queryBus = app.get(QueryBus);
+    const execute = queryBus.execute.bind(queryBus);
+    vi.spyOn(queryBus, 'execute').mockImplementation((query) =>
+      query instanceof GetSessionQuery
+        ? Promise.reject(new Error('database closed'))
+        : execute(query)
+    );
+
+    await expect(tools.execute('advance_time', { unit: 'minute', amount: -1 })).rejects.toThrow(
+      /^Input validation error: Invalid arguments for tool advance_time: /
+    );
   });
 
   it('keeps the campaign and session of each connection apart', async () => {

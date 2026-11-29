@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { CommandBus } from '@nestjs/cqrs';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { GetSessionQuery } from '@storywarden/campaigns';
 import * as z from 'zod';
-import { Tool } from '@storywarden/core/mcp';
 import { promiseTry } from '@storywarden/shared/util';
 import { toCampaignInfo } from '../../application/campaign-info';
 import { OpenExternalGmSessionCommand } from '../../application/commands/open-external-gm-session.command';
 import { campaignInfoSchema, characterDraftSchema, sessionInfoSchema } from './dto/host.dto';
 import type { HostConnection } from './host-connection';
+import { HostTool } from './host-tool.decorator';
 import { toSessionInfo } from './host-views';
 
 const openSessionInput = z.object({});
@@ -35,9 +36,12 @@ const getPlayStatusOutput = z.object({
  */
 @Injectable()
 export class HostSessionTools {
-  constructor(private readonly commandBus: CommandBus) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus
+  ) {}
 
-  @Tool({
+  @HostTool({
     name: 'open_session',
     description:
       "Open the chosen campaign's session: its open session, or its next one. The campaign needs " +
@@ -51,13 +55,22 @@ export class HostSessionTools {
   ): Promise<z.output<typeof openSessionOutput>> {
     const { campaign, session } = connection.requireCampaign();
 
-    // The connection drives one live session of the campaign; opening it again would leave the
-    // turn of the first one behind.
+    // The connection drives one live session of the campaign while that session is open; opening it
+    // again would leave the turn of the first one behind. A session that ended elsewhere is
+    // dropped, and the campaign's next one opens.
     if (session) {
-      return {
-        campaign: toCampaignInfo(campaign),
-        session: { id: session.session.sessionId, title: session.title, resumed: true }
-      };
+      const { status } = await this.queryBus.execute(
+        new GetSessionQuery(session.session.sessionId)
+      );
+
+      if (status === 'open') {
+        return {
+          campaign: toCampaignInfo(campaign),
+          session: { id: session.session.sessionId, title: session.title, resumed: true }
+        };
+      }
+
+      connection.dropSession();
     }
 
     const opened = await this.commandBus.execute(new OpenExternalGmSessionCommand(campaign));
@@ -65,7 +78,7 @@ export class HostSessionTools {
     if (!opened.ok) {
       throw new Error(
         `Campaign ${campaign.name} has no playable character yet: add one with import_character ` +
-          'or start_character_draft, then call open_session again.'
+          '(see list_character_templates) or start_character_draft, then call open_session again.'
       );
     }
 
@@ -78,7 +91,7 @@ export class HostSessionTools {
     };
   }
 
-  @Tool({
+  @HostTool({
     name: 'get_play_status',
     description:
       'Show what this connection plays: the chosen campaign, its open session and the character ' +

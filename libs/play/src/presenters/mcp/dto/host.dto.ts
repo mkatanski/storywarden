@@ -16,9 +16,13 @@ export const sessionInfoSchema = z.object({
   title: z.string().min(1)
 });
 
-/** Where a character draft stands: the step it waits at, with its prompt, or none once complete. */
+/**
+ * Where a character draft stands: the step it waits at, with its prompt and the options an answer
+ * names by id (none at a step that takes a freeform value), or no step once complete.
+ */
 export const characterDraftSchema = z.object({
   draftId: z.string().min(1),
   currentStepId: z.string().nullable(),
-  nextPrompt: z.string().nullable()
+  nextPrompt: z.string().nullable(),
+  options: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }))
 });

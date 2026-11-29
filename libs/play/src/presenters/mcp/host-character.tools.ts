@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
-import { ListCharacterTemplatesQuery } from '@storywarden/characters';
 import {
-  characterSummaryOutputSchema,
-  nonEmptyStringInputSchema,
-  Tool
-} from '@storywarden/core/mcp';
+  CharacterTemplateNotFoundError,
+  ListCharacterTemplatesQuery
+} from '@storywarden/characters';
+import { characterSummaryOutputSchema, nonEmptyStringInputSchema } from '@storywarden/core/mcp';
 import { campaignContextOf } from '../../application/play-contexts';
 import { characterDraftSchema } from './dto/host.dto';
 import type { HostConnection } from './host-connection';
+import { HostTool } from './host-tool.decorator';
 
 const listCampaignCharactersInput = z.object({});
 
@@ -19,14 +19,20 @@ const listCampaignCharactersOutput = z.object({
 
 const listCharacterTemplatesInput = z.object({});
 
+const templateSourceSchema = z.enum(['bundled', 'library']);
+
 const listCharacterTemplatesOutput = z.object({
   templates: z.array(
     z.object({
       id: z.string().min(1),
-      source: z.enum(['bundled', 'library']),
+      source: templateSourceSchema,
       displayName: z.string().min(1),
       summary: z.array(z.string())
     })
+  ),
+  /** Template files that do not read, each with an error that names the file. */
+  unreadable: z.array(
+    z.object({ id: z.string().min(1), source: templateSourceSchema, error: z.string().min(1) })
   )
 });
 
@@ -57,14 +63,15 @@ const answerCharacterDraftOutput = z.object({
 /**
  * The host tools for the characters of the campaign the connection plays, before its first session
  * and during one: list them and the templates, import a template, and step through a character
- * draft. They run on the campaign's character handle, as the TUI's character commands do, so a
- * write logs its events in the open session, and in none before one is open.
+ * draft. They run on the campaign's character handle, as the TUI's character commands do. A write
+ * in an open session runs as an external GM's write, in the turn in progress or an implicit turn
+ * (`HostConnection.writeCharacters`); before the first session it logs nothing.
  */
 @Injectable()
 export class HostCharacterTools {
   constructor(private readonly queryBus: QueryBus) {}
 
-  @Tool({
+  @HostTool({
     name: 'list_campaign_characters',
     description: 'List the characters of the chosen campaign, also before its first session.',
     input: listCampaignCharactersInput,
@@ -78,9 +85,11 @@ export class HostCharacterTools {
     return { characters: await connection.requireCampaign().characters.list() };
   }
 
-  @Tool({
+  @HostTool({
     name: 'list_character_templates',
-    description: 'List the character templates the chosen campaign can import, by id.',
+    description:
+      'List the character templates the chosen campaign can import, by id, and any template ' +
+      'file that does not read.',
     input: listCharacterTemplatesInput,
     output: listCharacterTemplatesOutput,
     readOnly: true
@@ -91,14 +100,10 @@ export class HostCharacterTools {
   ): Promise<z.output<typeof listCharacterTemplatesOutput>> {
     const { campaign } = connection.requireCampaign();
 
-    return {
-      templates: await this.queryBus.execute(
-        new ListCharacterTemplatesQuery(campaignContextOf(campaign))
-      )
-    };
+    return this.queryBus.execute(new ListCharacterTemplatesQuery(campaignContextOf(campaign)));
   }
 
-  @Tool({
+  @HostTool({
     name: 'import_character',
     description:
       'Import a character template (see list_character_templates) as a new player character.',
@@ -109,14 +114,24 @@ export class HostCharacterTools {
     { templateId }: z.output<typeof importCharacterInput>,
     connection: HostConnection
   ): Promise<z.output<typeof newCharacterOutput>> {
-    return await connection.requireCampaign().characters.importTemplate(templateId);
+    try {
+      return await connection.writeCharacters('import_character', (characters) =>
+        characters.importTemplate(templateId)
+      );
+    } catch (error) {
+      if (error instanceof CharacterTemplateNotFoundError) {
+        throw new Error(`${error.message}; see list_character_templates.`, { cause: error });
+      }
+
+      throw error;
+    }
   }
 
-  @Tool({
+  @HostTool({
     name: 'start_character_draft',
     description:
       "Start creating a new player character step by step, from the system module's creation " +
-      'steps. Answer each step with answer_character_draft.',
+      "steps. Answer each step with answer_character_draft, by one of the step's option ids.",
     input: startCharacterDraftInput,
     output: characterDraftOutput
   })
@@ -125,10 +140,14 @@ export class HostCharacterTools {
     connection: HostConnection
   ): Promise<z.output<typeof characterDraftOutput>> {
     // No draft agent reads a seed prompt in host mode: the client's model is the one talking.
-    return { draft: await connection.requireCampaign().characters.startDraft('') };
+    const draft = await connection.writeCharacters('start_character_draft', (characters) =>
+      characters.startDraft('')
+    );
+
+    return { draft };
   }
 
-  @Tool({
+  @HostTool({
     name: 'answer_character_draft',
     description:
       "Answer the character draft's current step: an option id, or the value itself at a step " +
@@ -140,7 +159,9 @@ export class HostCharacterTools {
     { answer }: z.output<typeof answerCharacterDraftInput>,
     connection: HostConnection
   ): Promise<z.output<typeof answerCharacterDraftOutput>> {
-    const chosen = await connection.requireCampaign().characters.choose(answer);
+    const chosen = await connection.writeCharacters('answer_character_draft', (characters) =>
+      characters.choose(answer)
+    );
 
     if (!chosen.ok) {
       throw new Error('No character draft is in progress: call start_character_draft first.');

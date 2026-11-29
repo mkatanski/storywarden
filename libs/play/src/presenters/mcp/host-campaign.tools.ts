@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
-import { CreateCampaignCommand, GetCampaignQuery, playModeSchema } from '@storywarden/campaigns';
-import { nonEmptyStringInputSchema, Tool } from '@storywarden/core/mcp';
-import { GetSystemModuleQuery, ListInstalledSystemsQuery } from '@storywarden/game-systems';
+import { playModeSchema } from '@storywarden/campaigns';
+import { nonEmptyStringInputSchema } from '@storywarden/core/mcp';
+import { ListInstalledSystemsQuery } from '@storywarden/game-systems';
 import { toCampaignInfo } from '../../application/campaign-info';
+import { SetUpCampaignCommand } from '../../application/commands/set-up-campaign.command';
+import { GetCampaignToPlayQuery } from '../../application/queries/get-campaign-to-play.query';
 import { listCampaignSummaries } from '../../application/storywarden/campaign-records';
 import { toSystemSummaries } from '../../application/storywarden/systems';
 import { campaignInfoSchema, sessionInfoSchema } from './dto/host.dto';
 import type { HostConnection } from './host-connection';
+import { HostTool } from './host-tool.decorator';
 import { toSessionInfo } from './host-views';
 
 const listSystemsInput = z.object({});
@@ -53,8 +56,10 @@ const chosenCampaignOutput = z.object({
 
 /**
  * The host tools for the installed system modules and the campaigns: list them, create a campaign
- * and choose the campaign the connection plays. Creating and choosing change which campaign the
- * connection plays; choosing another campaign than the one it plays leaves its open session.
+ * and choose the campaign the connection plays, through the use cases the TUI's facade runs
+ * (`SetUpCampaignCommand`, `GetCampaignToPlayQuery`). Creating and choosing change which campaign
+ * the connection plays; the campaign it played before keeps its open session for when it is
+ * chosen again.
  */
 @Injectable()
 export class HostCampaignTools {
@@ -63,7 +68,7 @@ export class HostCampaignTools {
     private readonly queryBus: QueryBus
   ) {}
 
-  @Tool({
+  @HostTool({
     name: 'list_systems',
     description: 'List the installed system modules a new campaign can be pinned to.',
     input: listSystemsInput,
@@ -76,7 +81,7 @@ export class HostCampaignTools {
     };
   }
 
-  @Tool({
+  @HostTool({
     name: 'list_campaigns',
     description: "List the player's campaigns, each with its most recent session.",
     input: listCampaignsInput,
@@ -87,35 +92,40 @@ export class HostCampaignTools {
     return { campaigns: await listCampaignSummaries(this.queryBus) };
   }
 
-  @Tool({
+  @HostTool({
     name: 'create_campaign',
     description:
-      'Create a campaign pinned to an installed system module (see list_systems) and choose it. ' +
-      'Play modes: solo, kids, mixed. Then add a playable character and call open_session.',
+      'Create a campaign pinned to an installed system module (see list_systems) and choose it; ' +
+      'a session open in another campaign stays open for when that one is chosen again. Play ' +
+      'modes: solo, kids, mixed. Then add a playable character and call open_session.',
     input: createCampaignInput,
     output: chosenCampaignOutput
   })
   async createCampaign(
-    { systemId, systemVersion, name, playMode }: z.output<typeof createCampaignInput>,
+    input: z.output<typeof createCampaignInput>,
     connection: HostConnection
   ): Promise<z.output<typeof chosenCampaignOutput>> {
-    const pin = { systemModuleId: systemId, systemModuleVersion: systemVersion };
+    const created = await this.commandBus.execute(new SetUpCampaignCommand(input));
 
-    // A system that is not installed fails here, before anything is written.
-    await this.queryBus.execute(new GetSystemModuleQuery(pin));
+    if (!created.ok) {
+      const { error } = created;
 
-    const campaign = await this.commandBus.execute(
-      new CreateCampaignCommand({ name, playMode, pin })
-    );
+      throw new Error(
+        error.kind === 'system_not_installed'
+          ? `Installed system not found: ${error.systemId}@${error.systemVersion}; see list_systems.`
+          : 'Campaign name cannot be empty.'
+      );
+    }
 
-    return { campaign: toCampaignInfo(connection.choose(campaign).campaign), session: null };
+    return { campaign: toCampaignInfo(connection.choose(created.value).campaign), session: null };
   }
 
-  @Tool({
+  @HostTool({
     name: 'choose_campaign',
     description:
       'Choose the campaign to play (see list_campaigns), to work on its characters and open its ' +
-      'session. Choosing another campaign leaves the open session.',
+      'session. It changes no stored data, only what this connection plays: a session open in ' +
+      'another campaign stays open for when that one is chosen again.',
     input: chooseCampaignInput,
     output: chosenCampaignOutput,
     readOnly: true
@@ -124,21 +134,13 @@ export class HostCampaignTools {
     { campaignId }: z.output<typeof chooseCampaignInput>,
     connection: HostConnection
   ): Promise<z.output<typeof chosenCampaignOutput>> {
-    const campaign = await this.queryBus.execute(new GetCampaignQuery(campaignId));
+    const found = await this.queryBus.execute(new GetCampaignToPlayQuery(campaignId));
 
-    if (!campaign) {
-      throw new Error(`Campaign not found: ${campaignId}`);
+    if (!found.ok) {
+      throw new Error(`Campaign not found: ${campaignId}; see list_campaigns.`);
     }
 
-    // A campaign pinned to a module that is not installed cannot be played.
-    await this.queryBus.execute(
-      new GetSystemModuleQuery({
-        systemModuleId: campaign.systemModuleId,
-        systemModuleVersion: campaign.systemModuleVersion
-      })
-    );
-
-    const chosen = connection.choose(campaign);
+    const chosen = connection.choose(found.value);
 
     return { campaign: toCampaignInfo(chosen.campaign), session: toSessionInfo(chosen.session) };
   }

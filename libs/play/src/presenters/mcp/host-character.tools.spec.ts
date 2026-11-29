@@ -1,7 +1,7 @@
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
-import { expect } from '@storywarden/shared/testing';
+import { defined, expect } from '@storywarden/shared/testing';
 import {
   closeHostConnections,
   openHostConnection,
@@ -57,7 +57,7 @@ describe('HostCharacterTools', () => {
       const { tools } = await openHostConnection();
 
       await expect(tools.execute(name, inputFor(name))).rejects.toThrow(
-        'No campaign is chosen: call create_campaign or choose_campaign first.'
+        'No campaign is chosen: call create_campaign or choose_campaign first (see list_campaigns).'
       );
     }
   );
@@ -73,7 +73,8 @@ describe('HostCharacterTools', () => {
           displayName: 'Tamsin Vale',
           summary: expect.any(Array)
         }
-      ]
+      ],
+      unreadable: []
     });
     const { characterId } = imported.parse(
       await tools.execute('import_character', { templateId: 'apprentice-scout' })
@@ -93,7 +94,7 @@ describe('HostCharacterTools', () => {
     });
   });
 
-  it('logs an import in the open session, as the TUI does outside a GM turn', async () => {
+  it('runs a write in an open session as an external GM write: in an implicit turn its events carry', async () => {
     const { tools, storage } = await openWithCampaign();
     await tools.execute('import_character', { templateId: 'apprentice-scout' });
     const { session } = openedSession.parse(await tools.execute('open_session', {}));
@@ -102,13 +103,22 @@ describe('HostCharacterTools', () => {
       await tools.execute('import_character', { templateId: 'apprentice-scout' })
     );
 
-    expect(sessionEvents(storage, session.id)).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'character_imported',
-          payload: { characterId, templateId: 'apprentice-scout' }
-        })
-      ])
+    const events = sessionEvents(storage, session.id);
+    const turnId = defined(events[0]?.turnId, 'the implicit turn');
+    expect(events.map(({ kind, turnId: eventTurn }) => [kind, eventTurn])).toEqual([
+      ['implicit_turn_opened', turnId],
+      ['character_imported', turnId],
+      ['character_state_reconciled', turnId]
+    ]);
+    expect(events[0]?.payload).toEqual({ tool: 'import_character' });
+    expect(events[1]?.payload).toEqual({ characterId, templateId: 'apprentice-scout' });
+  });
+
+  it('names list_character_templates when no template has the id', async () => {
+    const { tools } = await openWithCampaign();
+
+    await expect(tools.execute('import_character', { templateId: 'nobody' })).rejects.toThrow(
+      'Character template not found: nobody (checked system templates and data library); see list_character_templates.'
     );
   });
 
@@ -119,15 +129,23 @@ describe('HostCharacterTools', () => {
       draft: {
         draftId: expect.any(String),
         currentStepId: 'archetype',
-        nextPrompt: 'Ask the player what kind of wanderer or hero they want to be.'
+        nextPrompt: 'Ask the player what kind of wanderer or hero they want to be.',
+        options: [
+          { id: 'scout', label: 'Scout' },
+          { id: 'hedge-mage', label: 'Hedge Mage' }
+        ]
       }
     });
+    // A wrong option names the ones the step takes.
+    await expect(tools.execute('answer_character_draft', { answer: 'warrior' })).rejects.toThrow(
+      'Unknown option "warrior" for step "archetype"; choose one of: scout, hedge-mage'
+    );
     await expect(tools.execute('get_play_status', {})).resolves.toMatchObject({
       characterDraft: { currentStepId: 'archetype' }
     });
     await expect(tools.execute('answer_character_draft', { answer: 'scout' })).resolves.toEqual({
       status: 'continued',
-      draft: expect.objectContaining({ currentStepId: 'origin' }),
+      draft: expect.objectContaining({ currentStepId: 'origin', options: [] }),
       characterId: null
     });
 
