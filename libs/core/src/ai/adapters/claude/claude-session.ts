@@ -1,5 +1,6 @@
 import type {
   BetaMessageParam,
+  BetaMessageStreamParams,
   BetaToolResultBlockParam,
   BetaToolUseBlock
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
@@ -49,15 +50,52 @@ function assistantTurn(reply: ClaudeReply): BetaMessageParam {
 }
 
 /**
+ * Sends the history until the model answers: runs the tools each reply asks for and appends every
+ * reply it continues from. Returns the answer's text, possibly empty.
+ */
+async function answer(
+  client: ClaudeClient,
+  request: Omit<BetaMessageStreamParams, 'messages'>,
+  tools: readonly AgentTool[],
+  history: BetaMessageParam[]
+): Promise<string> {
+  for (let sent = 0; sent < MAX_REQUESTS_PER_RUN; sent += 1) {
+    const reply = await sendMessage(client, { ...request, messages: [...history] });
+
+    if (reply.stop_reason === 'end_turn') {
+      // A reply without content cannot go back: the API rejects an empty assistant message.
+      if (reply.content.length > 0) {
+        history.push(assistantTurn(reply));
+      }
+
+      return replyText(reply);
+    }
+
+    if (reply.stop_reason !== 'tool_use') {
+      throw unfinishedReplyError(reply);
+    }
+
+    const toolResults = await toolResultsFor(tools, reply);
+    history.push(assistantTurn(reply), toolResults);
+  }
+
+  throw new Error(
+    `Claude was still calling tools after ${MAX_REQUESTS_PER_RUN} requests in one run`
+  );
+}
+
+/**
  * One Claude conversation. The session keeps the history itself, append-only for its whole life:
  * every request sends the history so far, each reply goes back unchanged, and nothing earlier is
  * ever edited, because Claude checks that the conversation behind each thinking block is unchanged.
  * Server-side compaction keeps a long session inside the context window (`sessionRequest`).
  *
- * A run appends only replies it continues from. A refusal, a reply cut off at the token limit or a
- * failed request ends the run with an error and leaves the history ending in the run's input or
- * its last tool results; the next run's input follows them, so the model still sees the tool
- * calls that ran.
+ * A run appends only replies it continues from. A run the model never answered (a refusal, a reply
+ * cut off at the token limit, a failed request, an empty reply) takes its input back out, so later
+ * requests do not send it again and a retry does not repeat it; removing the end of the history
+ * changes no earlier thinking block's conversation. Once a round of tool calls has run, the run
+ * keeps it even if it then fails: the tools changed the game, and the next run's input follows
+ * those rounds, so the model sees what happened.
  */
 export function openClaudeSession(
   client: ClaudeClient,
@@ -69,31 +107,16 @@ export function openClaudeSession(
 
   return {
     async run(input) {
+      const before = history.length;
       history.push({ role: 'user', content: input });
 
-      for (let sent = 0; sent < MAX_REQUESTS_PER_RUN; sent += 1) {
-        const reply = await sendMessage(client, { ...request, messages: [...history] });
-
-        if (reply.stop_reason === 'end_turn') {
-          // A reply without content cannot go back: the API rejects an empty assistant message.
-          if (reply.content.length > 0) {
-            history.push(assistantTurn(reply));
-          }
-
-          return replyText(reply);
+      try {
+        return await answer(client, request, spec.toolAccess.tools, history);
+      } finally {
+        if (history.length === before + 1) {
+          history.splice(before);
         }
-
-        if (reply.stop_reason !== 'tool_use') {
-          throw unfinishedReplyError(reply);
-        }
-
-        const toolResults = await toolResultsFor(spec.toolAccess.tools, reply);
-        history.push(assistantTurn(reply), toolResults);
       }
-
-      throw new Error(
-        `Claude was still calling tools after ${MAX_REQUESTS_PER_RUN} requests in one run`
-      );
     }
   };
 }

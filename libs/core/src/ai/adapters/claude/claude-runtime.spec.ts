@@ -278,7 +278,7 @@ describe('ClaudeRuntime sessions', () => {
     await expect(session.run('Two.')).resolves.toBe('');
   });
 
-  it('keeps a reply without content out of the history', async () => {
+  it('takes an input the model answered with no content back out of the history', async () => {
     const { requests, createClient } = fakeClient(
       reply('end_turn'),
       reply('end_turn', text('The fog lifts.'))
@@ -290,13 +290,10 @@ describe('ClaudeRuntime sessions', () => {
     await expect(session.run('I wait.')).resolves.toBe('');
     await expect(session.run('I wait longer.')).resolves.toBe('The fog lifts.');
 
-    expect(requests[1]?.messages).toEqual([
-      { role: 'user', content: 'I wait.' },
-      { role: 'user', content: 'I wait longer.' }
-    ]);
+    expect(requests[1]?.messages).toEqual([{ role: 'user', content: 'I wait longer.' }]);
   });
 
-  it('rejects a refusal with its category and keeps the refused reply out of the history', async () => {
+  it('rejects a refusal with its category and takes the refused input back out of the history', async () => {
     const { requests, createClient } = fakeClient(
       refusal({ category: 'bio', explanation: 'This touches dual-use biology.' }),
       reply('end_turn', text('The alchemist shrugs.'))
@@ -310,9 +307,32 @@ describe('ClaudeRuntime sessions', () => {
     );
     await expect(session.run('I brew a tea instead.')).resolves.toBe('The alchemist shrugs.');
 
-    expect(requests[1]?.messages).toEqual([
-      { role: 'user', content: 'I brew a plague.' },
-      { role: 'user', content: 'I brew a tea instead.' }
+    expect(requests[1]?.messages).toEqual([{ role: 'user', content: 'I brew a tea instead.' }]);
+  });
+
+  it('keeps the tool rounds that ran when the run then fails, and the next input follows them', async () => {
+    const roll = tool('roll_dice', () => Promise.resolve(12));
+    const toolReply = reply('tool_use', toolUse('call-1', 'roll_dice', { dice: '1d20' }));
+    const { requests, createClient } = fakeClient(
+      toolReply,
+      reply('max_tokens', text('The vault door')),
+      reply('end_turn', text('The vault stands open.'))
+    );
+    const session = new ClaudeRuntime(config, createClient).openSession(
+      sessionSpec(await createTempDir(), [roll])
+    );
+
+    await expect(session.run('I pick the lock.')).rejects.toThrow('64000-token limit');
+    await expect(session.run('I look inside.')).resolves.toBe('The vault stands open.');
+
+    expect(requests[2]?.messages).toEqual([
+      { role: 'user', content: 'I pick the lock.' },
+      { role: 'assistant', content: toolReply.content },
+      {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'call-1', content: '{"total":12}' }]
+      },
+      { role: 'user', content: 'I look inside.' }
     ]);
   });
 
@@ -334,7 +354,7 @@ describe('ClaudeRuntime sessions', () => {
       undefined,
       new Headers()
     );
-    const { createClient } = fakeClient(sdkError);
+    const { requests, createClient } = fakeClient(sdkError, reply('end_turn', text('Welcome.')));
     const session = new ClaudeRuntime(config, createClient).openSession(
       sessionSpec(await createTempDir())
     );
@@ -342,6 +362,9 @@ describe('ClaudeRuntime sessions', () => {
     await expect(session.run('Hello.')).rejects.toThrow(
       'The Anthropic API rejected ANTHROPIC_API_KEY: invalid x-api-key'
     );
+    // The failed input left the history, so trying the turn again does not repeat it.
+    await expect(session.run('Hello.')).resolves.toBe('Welcome.');
+    expect(requests[1]?.messages).toEqual([{ role: 'user', content: 'Hello.' }]);
   });
 
   it('gives up when the model is still calling tools after the request limit', async () => {
