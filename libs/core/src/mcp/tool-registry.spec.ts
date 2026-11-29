@@ -82,6 +82,23 @@ class SessionIdTools {
   }
 }
 
+/** The context of a caller other than a session: a client that counts its calls. */
+type CountingClient = { calls: number };
+
+/** A class whose tool takes a `CountingClient` as the context of each call, not a session. */
+class ClientTools {
+  @Tool({
+    name: 'count_call',
+    description: 'Counts the call.',
+    input: z.object({}),
+    output: z.object({ calls: z.number() })
+  })
+  countCall(_input: Record<string, never>, client: CountingClient): Promise<{ calls: number }> {
+    client.calls += 1;
+    return Promise.resolve({ calls: client.calls });
+  }
+}
+
 /** A class whose only tool is named `class_echo`, like `EchoTools`' first tool. */
 class ClashingTools {
   @Tool({ name: 'class_echo', description: 'Clashes.', input: textInput, output: textOutput })
@@ -225,6 +242,15 @@ describe('createToolRegistry', () => {
     await expect(
       registry.execute('session_id', {}, { ...session, sessionId: 'session-2' })
     ).resolves.toEqual({ text: 'session-2' });
+  });
+
+  it('hands each call the context it names, for tools that take another context than a session', async () => {
+    const registry = createToolRegistry<CountingClient>([new ClientTools()], withTurn);
+    const client = { calls: 0 };
+
+    await expect(registry.execute('count_call', {}, client)).resolves.toEqual({ calls: 1 });
+    await expect(defined(registry.tools[0]).invoke({}, client)).resolves.toEqual({ calls: 2 });
+    expect(client.calls).toBe(2);
   });
 
   describe('forSession', () => {

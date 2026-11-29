@@ -76,6 +76,22 @@ class SessionTools {
   }
 }
 
+/** What a tool class for a caller other than a session takes: the caller's name. */
+type Caller = { readonly name: string };
+
+/** A tool class whose tool takes a `Caller` as the context of each call. */
+class CallerTools {
+  @Tool({
+    name: 'greet_caller',
+    description: 'Greets the caller of the call.',
+    input: emptyInput,
+    output: z.object({ greeting: z.string() })
+  })
+  greetCaller(_input: z.output<typeof emptyInput>, caller: Caller): Promise<{ greeting: string }> {
+    return Promise.resolve({ greeting: `Hello, ${caller.name}` });
+  }
+}
+
 function toolNamed(instance: object, name: string) {
   return defined(
     toolsOf(instance).find((tool) => tool.name === name),
@@ -127,6 +143,12 @@ describe('@Tool', () => {
       turnId: 'turn-1'
     });
     expect(turnReads).toBe(1);
+  });
+
+  it('hands each call the context its method takes, when that is not a session', async () => {
+    const tool = toolNamed(new CallerTools(), 'greet_caller');
+
+    await expect(tool.invoke({}, { name: 'Ada' })).resolves.toEqual({ greeting: 'Hello, Ada' });
   });
 
   it("asks the registry's options whether a tool is available", () => {
