@@ -24,6 +24,8 @@ Put the adapter's config next to it, as `adapters/codex/config.ts` and `adapters
 
 Then register them in `libs/core/src/ai/ai-config.ts`: add the env values to the provider enum and map each value to the reader in `ENV_READERS`. `loadAiConfig(env)` reads `CODEX_DM_PROVIDER` and hands the environment to the reader that owns the value.
 
+A provider SDK may read variables of its own from `process.env`, past the env object the app hands to `loadConfig`. Configure its client from the adapter's config instead. The OpenAI adapter's client (`adapters/openai/openai-client.ts`) passes the API key, sets the base URL, organization and project to `null`, so the SDK keeps the API's defaults instead of reading `OPENAI_BASE_URL`, `OPENAI_ORG_ID` and `OPENAI_PROJECT_ID`, and turns the SDK's logging off, which would otherwise write through `console` into the TUI's terminal and read `OPENAI_LOG`. The SDK still reads `OPENAI_CUSTOM_HEADERS`, which it offers no option to skip; Storywarden never sets it.
+
 ## 3. Add the union member and the factory entry
 
 - Add the adapter's config type to `AiConfig` and its schema to `aiConfigSchema` in `libs/core/src/ai/ai-config.ts`.
@@ -42,7 +44,7 @@ The Codex adapter uses `mcpStdio` and throws when it is missing, because Codex c
 
 The OpenAI adapter uses `tools` and ignores `mcpStdio`. It sends each tool as a function tool with the JSON Schema of its zod input (`toJsonSchema(tool.input, 'input')` from `libs/core/src/ai/json-schema.ts`, so a field with a default may be left out) and runs every call the model makes through `callAgentTool` (`libs/core/src/ai/agent-tool-call.ts`), one at a time in the order the model made them. `callAgentTool` never throws: an unknown tool, input the tool rejects and an error the tool throws come back as a failed result, which the adapter sends back as `{"error": "<message>"}`, so the model can correct the call instead of the run failing. Arguments that are not valid JSON get the same treatment. A run that is still calling tools after 50 rounds stops with an error.
 
-Strict mode is chosen per tool. It makes the model's arguments match the schema exactly, but takes only a subset of JSON Schema: closed objects, every property required, no `oneOf`, no open records. The adapter passes each schema through the SDK's `toStrictJsonSchema`, which rewrites it into that subset or throws when it cannot without changing what the schema accepts. The usual reason is a field that is optional but not nullable: strict mode would have the model send `null` for it, and the zod schema rejects `null`. A tool whose schema converts goes out with `strict: true`; any other tool goes out unchanged with `strict: false`, and `invoke` still validates its input. Of the 57 GM tools, 34 go out strict today.
+Strict mode is chosen per tool. It makes the model's arguments match the schema exactly, but takes only a subset of JSON Schema: closed objects, every property required, no `oneOf`, no open records. The adapter passes each schema through the SDK's `toStrictJsonSchema`, which rewrites it into that subset or throws when it cannot without changing what the schema accepts. The usual reason is a field that is optional but not nullable: strict mode would have the model send `null` for it, and the zod schema rejects `null`. A tool whose schema converts goes out with `strict: true`; any other tool goes out unchanged with `strict: false`, and `invoke` still validates its input.
 
 ## 5. History
 

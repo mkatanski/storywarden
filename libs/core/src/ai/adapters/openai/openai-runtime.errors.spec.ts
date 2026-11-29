@@ -1,5 +1,7 @@
 import {
   APIConnectionError,
+  APIConnectionTimeoutError,
+  APIError,
   AuthenticationError,
   BadRequestError,
   InternalServerError,
@@ -68,6 +70,12 @@ const API_ERRORS: readonly (readonly [Error, string])[] = [
   [
     new APIConnectionError({ message: 'Connection error.' }),
     'Could not reach the OpenAI API: Connection error.'
+  ],
+  // A subclass of APIConnectionError, so it must be told apart before its parent.
+  [new APIConnectionTimeoutError(), 'The OpenAI API did not answer in time.'],
+  [
+    new APIError(418, { message: "I'm a teapot" }, undefined, headers),
+    "OpenAI API error: 418 I'm a teapot"
   ]
 ];
 

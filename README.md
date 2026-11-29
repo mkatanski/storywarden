@@ -93,7 +93,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 - `CODEX_DM_PROVIDER` defaults to `codex_subscription`, which runs the GM through Codex on your ChatGPT login. `openai_api` runs it directly on the OpenAI API (the Responses API, with the GM's tools in process) and bills your API key
 - `OPENAI_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=openai_api`
 - `OPENAI_MODEL` defaults to `gpt-6.2-sol` in both modes
-- `OPENAI_REASONING_EFFORT` defaults to `medium`. With `codex_subscription` it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`); with `openai_api` the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` takes `low` to `max`
+- `OPENAI_REASONING_EFFORT` defaults to `medium`. With `codex_subscription` it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`); with `openai_api` the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` rejects `none`
 - `CODEX_DM_DATA_DIR` defaults to `.codex-dm-data`
 
 `.env.example` lists them. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.

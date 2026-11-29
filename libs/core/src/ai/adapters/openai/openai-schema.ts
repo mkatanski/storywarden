@@ -1,3 +1,7 @@
+// A deliberate deep import of an undocumented SDK module: the public helpers built on
+// `toStrictJsonSchema` (`zodTextFormat`, `zodResponsesFunction`) always force strict mode, and the
+// adapter needs to know when a schema cannot be strict. The SDK is pinned with `~` so that only a
+// patch release reaches it without review, and the specs pin what the adapter expects of it.
 import { toStrictJsonSchema } from 'openai/lib/transform';
 import type * as z from 'zod';
 import { toJsonSchema, type JsonSchemaIo } from '../../json-schema';

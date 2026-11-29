@@ -16,6 +16,17 @@ export type OpenAiResponsesClient = {
 /** Creates the Responses API client; specs pass a fake one. `createOpenAiClient` is the real one. */
 export type CreateOpenAiClient = (config: OpenAiConfig) => OpenAiResponsesClient;
 
-/** The official SDK's client with the configured key, and its default retries and timeout. */
+/**
+ * The official SDK's client with the configured key, and its default retries and timeout. The
+ * SDK would otherwise read its base URL, organization and project from `process.env` and log
+ * through `console`: the nulls keep the API's defaults instead, so the client is configured by
+ * `config` alone, and logging is off, so the SDK never writes into the TUI's terminal.
+ */
 export const createOpenAiClient: CreateOpenAiClient = (config) =>
-  new OpenAI({ apiKey: config.apiKey }).responses;
+  new OpenAI({
+    apiKey: config.apiKey,
+    baseURL: null,
+    organization: null,
+    project: null,
+    logLevel: 'off'
+  }).responses;
