@@ -1,77 +1,39 @@
-import { CommandHandler, QueryBus, type ICommandHandler } from '@nestjs/cqrs';
+import { CommandBus, CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
-import { GetSessionQuery } from '@storywarden/campaigns';
-import { toErrorMessage } from '@storywarden/shared/util';
 import type { Narration } from '../api/views.types';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
-import { GetLifecycleContextQuery } from '../queries/get-lifecycle-context.query';
-import { NarrateOpeningCommand, SESSION_OPENING_COMPLETED } from './narrate-opening.command';
+import { BeginSessionOpeningCommand } from './begin-session-opening.command';
+import { logOpeningFailed } from './lifecycle-entries';
+import { NarrateOpeningCommand } from './narrate-opening.command';
+import { RecordSessionOpeningCommand } from './record-session-opening.command';
 
 /**
- * Logs `session_opening_started`, has the GM narrate the opening from the session's lifecycle
- * context, then logs `session_briefing_generated` and `session_opening_completed` with the
- * narration; a failed narration logs `session_opening_failed` and is rethrown. The opening runs
- * outside any GM turn, so neither the narration nor its entries carry turn metadata.
+ * The opening of the internal GM: the engine's opening operations around the GM's run. It begins
+ * the opening (`BeginSessionOpeningCommand`), has the session's GM narrate it from the brief, and
+ * records the narration (`RecordSessionOpeningCommand`); a narration or a record that fails logs
+ * `session_opening_failed` and is rethrown. An external GM drives the same two commands itself.
  */
 @CommandHandler(NarrateOpeningCommand)
 export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningCommand> {
   constructor(
-    private readonly queryBus: QueryBus,
+    private readonly commandBus: CommandBus,
     private readonly eventLog: EventLogRepository,
     private readonly runtimes: LiveSessionRuntimes
   ) {}
 
   async execute({ session, openingKind }: NarrateOpeningCommand): Promise<Narration> {
-    const { eventLog } = this;
-    const { sessionId } = session;
+    const { commandBus } = this;
     const gm = this.runtimes.gmOf(session);
-    const { recap } = await this.queryBus.execute(new GetSessionQuery(sessionId));
-
-    eventLog.append(
-      sessionId,
-      'session_opening_started',
-      { openingKind },
-      { visibility: 'public', turn: undefined }
-    );
+    const brief = await commandBus.execute(new BeginSessionOpeningCommand(session, openingKind));
 
     try {
-      const prompt =
-        openingKind === 'resume'
-          ? 'Reconnect to the already-open session and brief the player before their next move.'
-          : 'Open the next session of the campaign and set the immediate situation.';
-      const text = await gm.runLifecycle(
-        prompt,
-        await this.queryBus.execute(
-          new GetLifecycleContextQuery(session, {
-            recap,
-            lifecycleKind: 'session_opening',
-            openingKind
-          })
-        )
-      );
+      const narration = await gm.runLifecycle(brief);
 
-      eventLog.append(
-        sessionId,
-        'session_briefing_generated',
-        { openingKind, text },
-        { visibility: 'public', turn: undefined }
+      return await commandBus.execute(
+        new RecordSessionOpeningCommand(session, openingKind, narration)
       );
-      eventLog.append(
-        sessionId,
-        SESSION_OPENING_COMPLETED,
-        { openingKind, text },
-        { visibility: 'public', turn: undefined }
-      );
-
-      return { text };
     } catch (error) {
-      eventLog.append(
-        sessionId,
-        'session_opening_failed',
-        { openingKind, message: toErrorMessage(error) },
-        { visibility: 'public', turn: undefined }
-      );
-
+      logOpeningFailed(this.eventLog, session.sessionId, openingKind, error);
       throw error;
     }
   }

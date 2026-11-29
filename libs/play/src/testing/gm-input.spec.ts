@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildGmLifecycleInput, buildGmTurnInput } from '../application/live-session/gm/gm-input';
+import { buildGmLifecycleBrief, buildGmTurnBrief } from '../application/live-session/gm/gm-brief';
+import { renderGmInput } from '../application/live-session/gm/gm-input';
 import { baseGmLifecycleContext, baseGmRunContext } from './gm-contexts';
 import { parseGmInput } from './gm-input';
 
 describe('parseGmInput', () => {
   it('round-trips a turn input', () => {
     const parsed = parseGmInput(
-      buildGmTurnInput('I step onto the bridge.\n\nCarefully.', baseGmRunContext)
+      renderGmInput(buildGmTurnBrief(baseGmRunContext, 'I step onto the bridge.\n\nCarefully.'))
     );
 
     expect(parsed).toEqual({
@@ -21,13 +22,11 @@ describe('parseGmInput', () => {
   });
 
   it('round-trips a lifecycle input', () => {
-    const parsed = parseGmInput(
-      buildGmLifecycleInput('Open the resumed session.', baseGmLifecycleContext)
-    );
+    const parsed = parseGmInput(renderGmInput(buildGmLifecycleBrief(baseGmLifecycleContext)));
 
     expect(parsed).toEqual({
       kind: 'lifecycle',
-      request: 'Open the resumed session.',
+      request: 'Reconnect to the already-open session and brief the player before their next move.',
       lifecycleKind: 'session_opening',
       openingKind: 'resume',
       playMode: baseGmLifecycleContext.playMode,
@@ -40,12 +39,14 @@ describe('parseGmInput', () => {
 
   it('leaves out the locale and the opening kind when the input has none', () => {
     const parsed = parseGmInput(
-      buildGmLifecycleInput('Wrap up.', {
-        ...baseGmLifecycleContext,
-        lifecycleKind: 'session_wrap_up',
-        openingKind: undefined,
-        enginePolicy: { ...baseGmLifecycleContext.enginePolicy, locale: '' }
-      })
+      renderGmInput(
+        buildGmLifecycleBrief({
+          ...baseGmLifecycleContext,
+          lifecycleKind: 'session_wrap_up',
+          openingKind: undefined,
+          enginePolicy: { ...baseGmLifecycleContext.enginePolicy, locale: '' }
+        })
+      )
     );
 
     expect(parsed.lifecycleKind).toBe('session_wrap_up');

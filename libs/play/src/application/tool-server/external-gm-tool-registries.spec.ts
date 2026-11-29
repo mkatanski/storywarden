@@ -1,0 +1,141 @@
+import { afterEach, describe, it, vi } from 'vitest';
+import { defined, expect } from '@storywarden/shared/testing';
+import {
+  closeLiveSessionContexts,
+  openLiveSessionContext
+} from '../../testing/live-session-context';
+import type { PlayStorage } from '../../testing/play-storage';
+import { sessionEvents } from '../../testing/session-records';
+import { BeginGmTurnCommand } from '../commands/begin-gm-turn.command';
+import { CompleteGmTurnCommand } from '../commands/complete-gm-turn.command';
+import { EnsureTurnHandler } from '../commands/ensure-turn.handler';
+import { ExplainTurnQuery } from '../queries/explain-turn.query';
+import { ExternalGmToolRegistries } from './external-gm-tool-registries';
+
+afterEach(closeLiveSessionContexts);
+
+/** A hidden stealth check of `pc-1`, which `seedScout` makes able to roll one. */
+const hiddenCheck = {
+  profileId: 'stealth',
+  actorSubject: { kind: 'character', id: 'pc-1' },
+  actor: { source: 'hidden_roll', seed: 7 },
+  target: { kind: 'dc', value: 12, visibility: 'hidden' }
+};
+
+/** Ten minutes of game time, a combat change, which needs a turn. */
+const tenMinutes = { unit: 'minute', amount: 10 };
+
+/** Seeds `pc-1`, a character of the default campaign with a stealth total. */
+function seedScout(storage: PlayStorage) {
+  storage.db
+    .prepare(
+      `INSERT INTO runtime_characters (id, campaign_id, system_module_id, system_module_version,
+         kind, sheet_version, module_sheet_json, derived_cache_json)
+       VALUES ('pc-1', 'default-campaign', 'example-fantasy', '0.2.0', 'player', 1, '{}', ?)`
+    )
+    .run(JSON.stringify({ checks: { stealth: { total: 5 } } }));
+}
+
+/** A live session an external GM drives, with its tools. */
+async function openExternalGmSession() {
+  const context = await openLiveSessionContext({ request: { gm: 'external' } });
+  seedScout(context.storage);
+
+  return {
+    ...context,
+    tools: context.app.get(ExternalGmToolRegistries).forSession(context.session)
+  };
+}
+
+function countTurns(storage: PlayStorage, sessionId: string) {
+  return storage.db
+    .prepare('SELECT COUNT(*) AS count FROM turns WHERE session_id = ?')
+    .get(sessionId);
+}
+
+describe('ExternalGmToolRegistries', () => {
+  it('runs tool calls outside any turn in one implicit turn, which every event of theirs carries', async () => {
+    const { tools, storage, session, queryBus } = await openExternalGmSession();
+
+    await tools.execute('resolve_check', hiddenCheck);
+    await tools.execute('advance_time', tenMinutes);
+
+    const turn = defined(storage.turns.getLatestForSession(session.sessionId), 'implicit turn');
+    const events = sessionEvents(storage, session.sessionId);
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 1 });
+    expect(events.map(({ kind }) => kind)).toEqual(
+      expect.arrayContaining(['implicit_turn_opened', 'resolution_resolved'])
+    );
+    expect(events.filter((event) => event.turnId !== turn.id)).toEqual([]);
+
+    // /explain-turn shows the implicit turn: no input, no response, the tool that opened it, and
+    // the hidden roll.
+    const dossier = defined(await queryBus.execute(new ExplainTurnQuery(session, 'latest')));
+    expect(dossier).toMatchObject({
+      turnId: turn.id,
+      playerInputEventId: null,
+      gmResponseEventId: null
+    });
+    expect(dossier.audit).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'implicit_turn_opened',
+          payload: { tool: 'resolve_check' }
+        }),
+        expect.objectContaining({ kind: 'resolution_resolved', visibility: 'gm_hidden' })
+      ])
+    );
+  });
+
+  it('runs a tool call in the turn the GM began, and opens no implicit turn', async () => {
+    const { tools, storage, session, commandBus } = await openExternalGmSession();
+    const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'I sneak past.'));
+
+    await tools.execute('resolve_check', hiddenCheck);
+    await commandBus.execute(new CompleteGmTurnCommand(session, 'Nobody stirs.'));
+
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 1 });
+    expect(
+      sessionEvents(storage, session.sessionId).filter((event) => event.turnId !== turn.turnId)
+    ).toEqual([]);
+    expect(storage.turns.get(turn.turnId)?.status).toBe('completed');
+  });
+
+  it('keeps a call in the turn it got, even when the GM begins a turn before the call runs', async () => {
+    const { app, tools, storage, session, commandBus } = await openExternalGmSession();
+    const ensureTurn = app.get(EnsureTurnHandler);
+    const ensure = ensureTurn.execute.bind(ensureTurn);
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // The call gets its implicit turn, then waits until the GM has begun a turn.
+    vi.spyOn(ensureTurn, 'execute').mockImplementation(async (command) => {
+      const turn = await ensure(command);
+      await released;
+      return turn;
+    });
+
+    const call = tools.execute('advance_time', tenMinutes);
+    const { turn } = await commandBus.execute(new BeginGmTurnCommand(session, 'I wait.'));
+    release();
+    await call;
+
+    const events = sessionEvents(storage, session.sessionId);
+    const implicitTurnId = defined(
+      events.find((event) => event.kind === 'implicit_turn_opened'),
+      'implicit turn'
+    ).turnId;
+    expect(events.filter((event) => event.kind === 'progression_committed')).toEqual([
+      expect.objectContaining({ turnId: implicitTurnId })
+    ]);
+    expect(session.turn).toEqual(turn);
+  });
+
+  it('refuses a tool it does not know, and opens no turn', async () => {
+    const { tools, storage, session } = await openExternalGmSession();
+
+    await expect(tools.execute('summon_dragon', {})).rejects.toThrow('Unknown tool: summon_dragon');
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 0 });
+  });
+});

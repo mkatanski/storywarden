@@ -1,33 +1,21 @@
-import { buildGmInstructions, buildGmLifecycleInstructions } from './instructions';
-import type { GmLifecycleContext, GmRunContext } from './gm.types';
+import type { GmBrief } from './gm-brief';
 
-function buildLocaleSection(enginePolicy: GmRunContext['enginePolicy']) {
-  return typeof enginePolicy.locale === 'string' && enginePolicy.locale.length > 0
-    ? `Session locale: ${enginePolicy.locale}\n\n`
-    : '';
-}
+/**
+ * The internal GM's model input for one step of the session: the brief's standing instructions,
+ * its session packet, its locale and its request, then how to reply in the terminal.
+ */
+export function renderGmInput(brief: GmBrief) {
+  const localeSection = brief.locale ? `Session locale: ${brief.locale}\n\n` : '';
+  const requestHeading = brief.kind === 'turn' ? 'Player input:' : 'Lifecycle request:';
 
-/** The model input for one free-text turn: the GM instructions, the packet and the player input. */
-export function buildGmTurnInput(input: string, context: GmRunContext) {
   return `
-${buildGmInstructions(context)}
+${brief.instructions}
 
-${buildLocaleSection(context.enginePolicy)}Player input:
-${input}
+Current session packet:
+${JSON.stringify(brief.contextPacket, null, 2)}
 
-Respond as the GM in plain text.
-Keep the response immersive and concise enough for terminal play.
-Use tools before stating any durable state change or rule outcome.
-`.trim();
-}
-
-/** The model input for a session opening or wrap-up. */
-export function buildGmLifecycleInput(input: string, context: GmLifecycleContext) {
-  return `
-${buildGmLifecycleInstructions(context)}
-
-${buildLocaleSection(context.enginePolicy)}Lifecycle request:
-${input}
+${localeSection}${requestHeading}
+${brief.request}
 
 Respond as the GM in plain text.
 Keep the response immersive and concise enough for terminal play.

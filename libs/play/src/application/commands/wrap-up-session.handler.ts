@@ -3,19 +3,23 @@ import { EventLogRepository } from '@storywarden/audit';
 import { EndSessionCommand, GetSessionQuery } from '@storywarden/campaigns';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { toErrorMessage } from '@storywarden/shared/util';
-import type { Narration, SessionEndResult } from '../api/views.types';
+import type { SessionEndResult } from '../api/views.types';
 import type { GmSession } from '../live-session/gm/gm-session';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
-import { GetLifecycleContextQuery } from '../queries/get-lifecycle-context.query';
+import { BeginSessionWrapUpCommand } from './begin-session-wrap-up.command';
+import { logWrapUpFailed } from './lifecycle-entries';
+import { RecordSessionWrapUpCommand } from './record-session-wrap-up.command';
 import { WrapUpSessionCommand } from './wrap-up-session.command';
 
 /**
- * Resolves `already_ended` for a closed session. Otherwise logs `session_wrap_up_started`, has the
- * GM narrate the wrap-up from the session's lifecycle context, and logs
- * `session_wrap_up_completed`, or `session_wrap_up_failed` and reports the failure as data, all
- * outside any GM turn and so without turn metadata; then ends the session in the campaigns
- * context. The narration runs before the end, so two handles that end one session at the same
- * moment both narrate, and the session closes once.
+ * The wrap-up of the internal GM: the engine's wrap-up operations around the GM's run. It resolves
+ * `already_ended` for a closed session. Otherwise it begins the wrap-up
+ * (`BeginSessionWrapUpCommand`), has the session's GM narrate it from the brief, and records the
+ * narration, which ends the session (`RecordSessionWrapUpCommand`). A wrap-up that fails is
+ * reported as data, a failed narration or record logged with `session_wrap_up_failed`, and the
+ * session ends all the same. The narration runs before the end, so two handles that end one session
+ * at the same moment both narrate, and the session closes once. An external GM drives the same two
+ * commands itself.
  */
 @CommandHandler(WrapUpSessionCommand)
 export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionCommand> {
@@ -28,67 +32,35 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
 
   async execute({ session }: WrapUpSessionCommand): Promise<SessionEndResult> {
     const gm = this.runtimes.gmOf(session);
-    const { status, recap } = await this.queryBus.execute(new GetSessionQuery(session.sessionId));
+    const { status } = await this.queryBus.execute(new GetSessionQuery(session.sessionId));
 
     if (status === 'closed') {
       return { kind: 'already_ended' };
     }
 
-    let result: SessionEndResult;
-
     try {
-      result = { kind: 'wrapped_up', wrapUp: await this.narrateWrapUp(session, gm, recap) };
+      return await this.wrapUp(session, gm);
     } catch (error) {
-      result = { kind: 'wrap_up_failed', message: toErrorMessage(error) };
+      await this.commandBus.execute(new EndSessionCommand(session));
+
+      return { kind: 'wrap_up_failed', message: toErrorMessage(error) };
     }
-
-    await this.commandBus.execute(new EndSessionCommand(session));
-
-    return result;
   }
 
-  private async narrateWrapUp(
-    session: SessionContext,
-    gm: GmSession,
-    recap: string
-  ): Promise<Narration> {
-    const { eventLog } = this;
-    const { sessionId } = session;
+  private async wrapUp(session: SessionContext, gm: GmSession): Promise<SessionEndResult> {
+    const { commandBus } = this;
+    const begun = await commandBus.execute(new BeginSessionWrapUpCommand(session));
 
-    eventLog.append(
-      sessionId,
-      'session_wrap_up_started',
-      {},
-      { visibility: 'public', turn: undefined }
-    );
+    if (begun.kind === 'already_ended') {
+      return begun;
+    }
 
     try {
-      const text = await gm.runLifecycle(
-        'Close the session, summarize what changed, and apply any system-guided wrap-up through deterministic tools if needed.',
-        await this.queryBus.execute(
-          new GetLifecycleContextQuery(session, {
-            recap,
-            lifecycleKind: 'session_wrap_up'
-          })
-        )
-      );
+      const narration = await gm.runLifecycle(begun.brief);
 
-      eventLog.append(
-        sessionId,
-        'session_wrap_up_completed',
-        { text },
-        { visibility: 'public', turn: undefined }
-      );
-
-      return { text };
+      return await commandBus.execute(new RecordSessionWrapUpCommand(session, narration));
     } catch (error) {
-      eventLog.append(
-        sessionId,
-        'session_wrap_up_failed',
-        { message: toErrorMessage(error) },
-        { visibility: 'public', turn: undefined }
-      );
-
+      logWrapUpFailed(this.eventLog, session.sessionId, error);
       throw error;
     }
   }

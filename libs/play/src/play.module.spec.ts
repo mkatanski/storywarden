@@ -49,10 +49,19 @@ import { NarrativeSystemSource, RegisterNarrativeRefCommand } from '@storywarden
 import { RulesSystemSource } from '@storywarden/rules';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import { CharacterHandles } from './application/characters/campaign-characters';
+import { BeginGmTurnHandler } from './application/commands/begin-gm-turn.handler';
+import { BeginSessionOpeningHandler } from './application/commands/begin-session-opening.handler';
+import { BeginSessionWrapUpHandler } from './application/commands/begin-session-wrap-up.handler';
+import { CompleteGmTurnHandler } from './application/commands/complete-gm-turn.handler';
 import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
+import { EnsureTurnHandler } from './application/commands/ensure-turn.handler';
+import { FailGmTurnHandler } from './application/commands/fail-gm-turn.handler';
 import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
 import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
+import { RecordSessionOpeningHandler } from './application/commands/record-session-opening.handler';
+import { RecordSessionWrapUpHandler } from './application/commands/record-session-wrap-up.handler';
+import { TurnChanges } from './application/commands/turn-changes';
 import { WrapUpSessionHandler } from './application/commands/wrap-up-session.handler';
 import { LiveSessionRuntimes } from './application/live-session/live-session-runtimes';
 import { LiveSessions } from './application/live-session/live-sessions';
@@ -66,6 +75,7 @@ import { GetOpeningKindHandler } from './application/queries/get-opening-kind.ha
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
+import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
 import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
@@ -83,7 +93,8 @@ class PlayConsumer {
     readonly systems: GameSystemRegistry,
     readonly toolRegistries: ToolRegistries,
     readonly startup: SessionStartup,
-    readonly turnContextFiles: TurnContextFiles
+    readonly turnContextFiles: TurnContextFiles,
+    readonly externalGmToolRegistries: ExternalGmToolRegistries
   ) {}
 }
 
@@ -319,7 +330,17 @@ describe('PlayModule', () => {
       GetRuntimeResourcesHandler,
       GetTurnContextHandler,
       GetLifecycleContextHandler,
-      GetOpeningKindHandler
+      GetOpeningKindHandler,
+      TurnChanges,
+      BeginGmTurnHandler,
+      CompleteGmTurnHandler,
+      FailGmTurnHandler,
+      EnsureTurnHandler,
+      BeginSessionOpeningHandler,
+      RecordSessionOpeningHandler,
+      BeginSessionWrapUpHandler,
+      RecordSessionWrapUpHandler,
+      ExternalGmToolRegistries
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);
     }
@@ -331,7 +352,7 @@ describe('PlayModule', () => {
     ).toHaveLength(57);
   });
 
-  it('exports the game system registry, the tool registries, the session startup and the turn context files to the module that imports it', async () => {
+  it('exports the game system registry, the tool registries, the session startup, the turn context files and the tool registries of external GMs to the module that imports it', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         PlayModule.forRoot({
@@ -348,6 +369,7 @@ describe('PlayModule', () => {
     expect(consumer.toolRegistries).toBe(moduleRef.get(ToolRegistries));
     expect(consumer.startup).toBe(moduleRef.get(SessionStartup));
     expect(consumer.turnContextFiles).toBeInstanceOf(FileSystemTurnContextFiles);
+    expect(consumer.externalGmToolRegistries).toBe(moduleRef.get(ExternalGmToolRegistries));
   });
 
   it("keeps the campaigns in the context's database file, on its one connection", async () => {
