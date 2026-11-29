@@ -190,9 +190,10 @@ describe('MCP server over stdio', () => {
     const { tools } = await client.listTools();
     const contracts = [...tools]
       .sort((left, right) => left.name.localeCompare(right.name))
-      .map(({ name, description, inputSchema, outputSchema }) => ({
+      .map(({ name, description, annotations, inputSchema, outputSchema }) => ({
         name,
         description,
+        annotations,
         inputSchema,
         outputSchema
       }));

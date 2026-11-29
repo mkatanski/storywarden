@@ -29,6 +29,9 @@ const hiddenCheck = {
 /** Ten minutes of game time, a combat change, which needs a turn. */
 const tenMinutes = { unit: 'minute', amount: 10 };
 
+/** A rules lookup, a read-only call that still logs `rules_lookup`. */
+const stealthRules = { query: 'stealth' };
+
 /** Seeds `pc-1`, a character of the default campaign with a stealth total. */
 function seedScout(storage: PlayStorage) {
   storage.db
@@ -112,8 +115,15 @@ function countTurns(storage: PlayStorage, sessionId: string) {
     .get(sessionId);
 }
 
+/** The turn of each `rules_lookup` the session logged, oldest first; null for none. */
+function turnsOfRulesLookups(storage: PlayStorage, sessionId: string) {
+  return sessionEvents(storage, sessionId)
+    .filter((event) => event.kind === 'rules_lookup')
+    .map((event) => event.turnId);
+}
+
 describe('ExternalGmToolRegistries', () => {
-  it('runs tool calls outside any turn in one implicit turn, which every event of theirs carries', async () => {
+  it('runs calls of tools that write outside any turn in one implicit turn, which every event of theirs carries', async () => {
     const { tools, storage, session, queryBus } = await openExternalGmSession();
 
     await tools.execute('resolve_check', hiddenCheck);
@@ -155,6 +165,34 @@ describe('ExternalGmToolRegistries', () => {
     ]);
 
     expect(countTurns(storage, session.sessionId)).toEqual({ count: 1 });
+  });
+
+  it('runs a read-only call outside any turn in no turn, and opens none', async () => {
+    const { tools, storage, session } = await openExternalGmSession();
+
+    await tools.execute('get_scene_state', {});
+    await tools.execute('lookup_rules', stealthRules);
+
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 0 });
+    expect(session.turn).toBeUndefined();
+    // The lookup still logs, with no turn: the one kind of tool event that may lack one.
+    expect(turnsOfRulesLookups(storage, session.sessionId)).toEqual([null]);
+    expect(sessionEvents(storage, session.sessionId).map(({ kind }) => kind)).not.toContain(
+      'implicit_turn_opened'
+    );
+  });
+
+  it('runs a read-only call sent with a write after it, in the implicit turn the write opened', async () => {
+    const { tools, storage, session } = await openExternalGmSession();
+
+    await Promise.all([
+      tools.execute('advance_time', tenMinutes),
+      tools.execute('lookup_rules', stealthRules)
+    ]);
+
+    const turn = defined(storage.turns.getLatestForSession(session.sessionId), 'implicit turn');
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 1 });
+    expect(turnsOfRulesLookups(storage, session.sessionId)).toEqual([turn.id]);
   });
 
   it('runs a tool call in the turn the GM began, and opens no implicit turn', async () => {
@@ -238,6 +276,17 @@ describe('ExternalGmToolRegistries', () => {
       `Cannot start turn for session ${session.sessionId}: the session has ended`
     );
     expect(countTurns(storage, session.sessionId)).toEqual({ count: 0 });
+  });
+
+  it('refuses a read-only call in a session that ended, as it refuses every call', async () => {
+    const { tools, storage, session, commandBus } = await openExternalGmSession();
+    await commandBus.execute(new EndSessionCommand(session));
+
+    await expect(tools.execute('lookup_rules', stealthRules)).rejects.toThrow(
+      `Session ${session.sessionId} has ended`
+    );
+    expect(countTurns(storage, session.sessionId)).toEqual({ count: 0 });
+    expect(turnsOfRulesLookups(storage, session.sessionId)).toEqual([]);
   });
 
   it('refuses a tool it does not know, and opens no turn', async () => {

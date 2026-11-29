@@ -69,6 +69,7 @@ export function createToolRegistry(
       description: tool.description,
       input: tool.input,
       output: tool.output,
+      readOnly: tool.readOnly,
       invoke: (rawInput, session) => tool.invoke(rawInput, session)
     }));
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -93,6 +94,7 @@ export function createToolRegistry(
           description: tool.description,
           input: tool.input,
           output: tool.output,
+          readOnly: tool.readOnly,
           invoke: (rawInput) => tool.invoke(rawInput, session)
         })),
         execute: (name, input) => execute(name, input, session)

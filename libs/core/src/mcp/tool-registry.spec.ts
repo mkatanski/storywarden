@@ -18,11 +18,17 @@ const session: SessionContext = {
   sessionId: 'session-1'
 };
 
-/** A tool class with one tool per name; `gated` needs a turn context. */
+/** A tool class with one tool per name; `echo` is read-only, `gated` needs a turn context. */
 class EchoTools {
   constructor(private readonly prefix: string) {}
 
-  @Tool({ name: 'class_echo', description: 'Echo text.', input: textInput, output: textOutput })
+  @Tool({
+    name: 'class_echo',
+    description: 'Echo text.',
+    input: textInput,
+    output: textOutput,
+    readOnly: true
+  })
   echo({ text }: z.output<typeof textInput>): Promise<z.output<typeof textOutput>> {
     return Promise.resolve({ text: `${this.prefix}:${text}` });
   }
@@ -177,16 +183,37 @@ describe('createToolRegistry', () => {
     );
   });
 
-  it('lists the five fields of each tool, with invoke bound', async () => {
+  it('lists the six fields of each tool, with invoke bound', async () => {
     const registry = createToolRegistry([new EchoTools('class')], withTurn);
     const echo = defined(registry.tools[0]);
 
-    expect(Object.keys(echo).sort()).toEqual(['description', 'input', 'invoke', 'name', 'output']);
+    expect(Object.keys(echo).sort()).toEqual([
+      'description',
+      'input',
+      'invoke',
+      'name',
+      'output',
+      'readOnly'
+    ]);
     expect(echo.input).toBe(textInput);
     expect(echo.output).toBe(textOutput);
     await expect(echo.invoke({ text: 'there' }, session)).resolves.toEqual({
       text: 'class:there'
     });
+  });
+
+  it('keeps whether each tool is read-only, in the registry and bound to a session', () => {
+    const registry = createToolRegistry([new EchoTools('class')], withTurn);
+    const readOnly = (tools: readonly { name: string; readOnly: boolean }[]) =>
+      tools.map((tool) => [tool.name, tool.readOnly]);
+    const expected = [
+      ['class_echo', true],
+      ['class_gated', false],
+      ['class_broken', false]
+    ];
+
+    expect(readOnly(registry.tools)).toEqual(expected);
+    expect(readOnly(registry.forSession(session).tools)).toEqual(expected);
   });
 
   it('hands each call the session it names', async () => {
@@ -201,7 +228,7 @@ describe('createToolRegistry', () => {
   });
 
   describe('forSession', () => {
-    it('lists the same tools with the same five fields, bound to the session', async () => {
+    it('lists the same tools with the same six fields, bound to the session', async () => {
       const registry = createToolRegistry([new EchoTools('class'), new SessionIdTools()], withTurn);
       const bound = registry.forSession(session);
       const echo = defined(bound.tools[0]);
@@ -212,7 +239,8 @@ describe('createToolRegistry', () => {
         'input',
         'invoke',
         'name',
-        'output'
+        'output',
+        'readOnly'
       ]);
       expect(echo.input).toBe(textInput);
       await expect(echo.invoke({ text: 'there' })).resolves.toEqual({ text: 'class:there' });

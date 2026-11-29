@@ -27,7 +27,7 @@ The workspace layout is in `docs/architecture/design.md`, section 1. Which proje
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
 - `libs/play/src/application/studio/` (the campaign studio: the draft's schema and check, its brief, and the draft agent; `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` let any model write a draft, and `DraftCampaignCommand` runs them with the draft agent)
 - `libs/play/src/application/api/` (contract types)
-- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, `ToolRegistries`, and `ExternalGmToolRegistries`, the tools of a session an external GM drives, where a call outside any turn opens an implicit turn)
+- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, `ToolRegistries`, and `ExternalGmToolRegistries`, the tools of a session an external GM drives, where a call of a tool that writes outside any turn opens an implicit turn)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
 
 Responsibilities:
@@ -208,4 +208,4 @@ Every event log entry carries a visibility tag:
 
 `/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.
 
-In a session an external GM drives, a tool called outside any turn opens an implicit turn, so its events still carry a turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).
+In a session an external GM drives, a tool that writes, called outside any turn, opens an implicit turn, so its events still carry a turn. A read-only tool opens none: it changes nothing, and only the rules lookup logs, with no turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).

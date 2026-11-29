@@ -209,7 +209,8 @@ export class CombatTools {
     name: 'get_cadence_state',
     description: 'Return the projected cadence state for the active session.',
     input: getCombatStateInput,
-    output: combatSnapshotSchema
+    output: combatSnapshotSchema,
+    readOnly: true
   })
   getCombatState(
     _input: z.output<typeof getCombatStateInput>,

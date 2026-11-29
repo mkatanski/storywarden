@@ -87,7 +87,8 @@ export class RuntimeStateTools {
     name: 'get_character_runtime_state',
     description: 'Return live runtime resources and active effects for one character.',
     input: getCharacterRuntimeStateInput,
-    output: runtimeStateEnvelopeSchema
+    output: runtimeStateEnvelopeSchema,
+    readOnly: true
   })
   getCharacterRuntimeState(
     { characterId }: z.output<typeof getCharacterRuntimeStateInput>,

@@ -219,7 +219,8 @@ export class NarrativeStateTools {
     name: 'list_narrative_state',
     description: 'List the campaign narrative state snapshot.',
     input: listNarrativeStateInput,
-    output: listNarrativeStateOutputSchema
+    output: listNarrativeStateOutputSchema,
+    readOnly: true
   })
   async listNarrativeState(
     _input: z.output<typeof listNarrativeStateInput>,

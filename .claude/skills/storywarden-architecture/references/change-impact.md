@@ -118,9 +118,10 @@ Includes any handler's append: its visibility or its turn.
 - `libs/audit/src/domain/owner-audit.spec.ts` and `libs/audit/src/application/**/*.spec.ts`
 - `libs/play/src/application/live-session/*.spec.ts`
 - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` (every tool's events
-  carry the GM turn), `external-gm-tool-registries.spec.ts` (an external GM's tool calls run in a
-  begun or implicit turn) and `apps/mcp-server/src/session-tools.without-turn.spec.ts` (the MCP
-  server's events carry no turn)
+  carry the GM turn; outside a turn only the read-only rules lookup logs, with no turn),
+  `external-gm-tool-registries.spec.ts` (an external GM's calls of tools that write run in a begun
+  or implicit turn, read-only calls open none) and
+  `apps/mcp-server/src/session-tools.without-turn.spec.ts` (the MCP server's events carry no turn)
 - `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries)
   and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
@@ -139,9 +140,13 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   `mcp-server.module.spec.ts` and the session's specs `session-tools.*.spec.ts`
 - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` with the `tools/list` snapshot in
   `apps/mcp-server-e2e/src/__snapshots__/tools-list.json` (update with `-u`, review the diff)
-- `libs/play/src/application/tool-server/tool-providers.spec.ts` (the order of all 57 tools, and
-  the 56 without a turn context) and `tool-providers.turn-events.spec.ts` (every tool called in one
-  GM turn, each event in that turn)
+- `libs/play/src/application/tool-server/tool-providers.spec.ts` (the order of all 57 tools, the
+  56 without a turn context, and the 15 read-only ones) and `tool-providers.turn-events.spec.ts`
+  (every tool called in one GM turn, each event in that turn; every read-only tool called outside
+  a turn, changing no row but the event log)
+- For a tool's `readOnly` flag:
+  `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` (a read-only call
+  outside a turn opens none) and `apps/mcp-server/src/server.spec.ts` (`readOnlyHint`)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas to the APIs

@@ -230,7 +230,8 @@ describe('startMcpServer', () => {
       {
         description: rollDice.description,
         inputSchema: rollDice.input,
-        outputSchema: rollDice.output
+        outputSchema: rollDice.output,
+        annotations: { readOnlyHint: true }
       },
       expect.any(Function)
     );
@@ -252,5 +253,14 @@ describe('startMcpServer', () => {
 
     expect([...mcpHarness.tools.keys()]).toEqual(names);
     expect(mcpHarness.registerTool).toHaveBeenCalledTimes(56);
+  });
+
+  it('annotates the read-only tools with readOnlyHint, and no other tool', async () => {
+    const app = await startMcpServer(await seedCampaignSession());
+    const tools = app.get(ToolRegistries).create({ turnContextAvailable: false }).tools;
+
+    expect(
+      [...mcpHarness.tools].map(([name, { config }]) => [name, config['annotations']])
+    ).toEqual(tools.map((tool) => [tool.name, tool.readOnly ? { readOnlyHint: true } : undefined]));
   });
 });

@@ -322,8 +322,9 @@ the narration.
   `wrap_up_failed` with the session ended when its brief cannot be built;
   `RecordSessionWrapUpCommand` records it and ends the session, `FailSessionWrapUpCommand` fails
   it and ends the session all the same.
-- `OpenImplicitTurnCommand(session, tool)`: an implicit turn for a tool call of an external GM,
-  dispatched only inside that call's turn change (`TurnChanges.runToolCall`).
+- `OpenImplicitTurnCommand(session, tool)`: an implicit turn for an external GM's call of a tool
+  that writes, dispatched only inside that call's turn change (`TurnChanges.runToolCall`); a
+  read-only call outside a turn opens none.
 - One builder makes the brief, `live-session/gm/gm-brief.ts` (`GmBrief`: kind, instructions,
   context packet, locale, request); the internal GM renders it with `renderGmInput`.
 
@@ -338,12 +339,13 @@ returns, next to the session's internal GM (none with `gm: 'external'`). Every c
 session carries that value, and its `turn` reads the runtime. The key is the value's identity: a
 copy (`{ ...session }`) rejects with `No live session is open for session <id>`. The rules are in
 play's `domain/` (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`; `GmTurnError`,
-`LifecycleStepError`). Anything that changes what is in progress runs through `TurnChanges`
-(`live-session/turn-changes.ts`), which queues it on the session's runtime so no two changes
-interleave across their awaits: `beginning` for a begin, `endingStep` for a record or failure,
-`runToolCall` for an external GM's tool call, which is one change from its implicit turn to its
-last write. Do not set the turn or the step outside a turn change, and never queue a turn change
-from inside one: both would wait forever.
+`LifecycleStepError`, `SessionEndedError`). Anything that changes what is in progress runs
+through `TurnChanges` (`live-session/turn-changes.ts`), which queues it on the session's runtime so
+no two changes interleave across their awaits: `beginning` for a begin, `endingStep` for a record
+or failure, `runToolCall` for an external GM's tool call, which is one change from its implicit
+turn to its last write (a read-only call outside a turn opens no turn, but still queues). Do not
+set the turn or the step outside a turn change, and never queue a turn change from inside one:
+both would wait forever.
 
 The campaign studio's brief and submission, `GetCampaignDraftBriefQuery` and
 `SubmitCampaignDraftCommand`, are play's too; `DraftCampaignCommand` composes them with the draft

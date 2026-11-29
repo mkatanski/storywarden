@@ -113,8 +113,8 @@ slash syntax, and the root module of the runtime.
 - `application/commands/` and `queries/`: play's own flows across the contexts.
   `OpenLiveSessionCommand` (`gm: 'external'` opens a session without an internal GM); the GM's
   operations (design doc 7.6) `BeginGmTurnCommand`, `CompleteGmTurnCommand`,
-  `FailGmTurnCommand`, `OpenImplicitTurnCommand` (an implicit turn for an external GM's tool
-  call), `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`,
+  `FailGmTurnCommand`, `OpenImplicitTurnCommand` (an implicit turn for an external GM's call
+  of a tool that writes), `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`,
   `FailSessionOpeningCommand`, `BeginSessionWrapUpCommand`, `RecordSessionWrapUpCommand`,
   `FailSessionWrapUpCommand`; the internal GM's compositions `PlayTurnCommand`,
   `NarrateOpeningCommand`, `WrapUpSessionCommand`; `DraftCampaignCommand`; `ExplainTurnQuery`,
@@ -126,7 +126,7 @@ slash syntax, and the root module of the runtime.
   them with the draft agent.
 - `domain/`: the rules of what a live session has in progress (`session-progress.ts`): its turn
   (`active-turn.ts`: a begun or an implicit turn) and the begun step of its opening or wrap-up
-  (`lifecycle-step.ts`), with `GmTurnError` and `LifecycleStepError`.
+  (`lifecycle-step.ts`), with `GmTurnError`, `LifecycleStepError` and `SessionEndedError`.
 - `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
 - `application/live-session/`: `LiveSessions` (dispatches `OpenLiveSessionCommand`, then builds
   the handle with `SessionHandles`), `LiveSessionRuntimes` (the in-memory part of each live
@@ -144,7 +144,7 @@ slash syntax, and the root module of the runtime.
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
   `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
   tools of a session an external GM drives: each call is one turn change, in the turn in progress
-  or an implicit turn opened for it).
+  or, for a tool that writes, an implicit turn opened for it).
 - `application/ports/`: `PromptBundles`, with its file-system adapter in `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
   session's `turn` is a getter read at each access.
