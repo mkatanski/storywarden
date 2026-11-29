@@ -14,7 +14,8 @@ import {
 /**
  * Removes the entity's combatants through combat's port, discards its runtime state, marks it
  * removed and logs `encounter_entity_removed`, in one transaction; then publishes the events of its
- * state and of the entity.
+ * state and of the entity. Outside a turn, an entity that still has combatants is refused by the
+ * port, and nothing is written.
  */
 @CommandHandler(RemoveEncounterEntityCommand)
 export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncounterEntityCommand> {
@@ -41,8 +42,13 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
         throw new EncounterEntityNotFoundError(entityId);
       }
 
+      // One read of the turn for the whole removal, after the entity is found: the combatants'
+      // progression record and the audit entry name the same turn, and reading it may read the
+      // session's turn context file.
+      const turn = session.turn;
       const removedCombatantIds = this.combatants.removeSubjectCombatants(
         session,
+        turn,
         loaded.encounterId,
         loaded.subject
       );
@@ -61,7 +67,7 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
         'encounter_entity_removed',
         { ...result, reasonCode },
         'public',
-        session.turn
+        turn
       );
 
       return { entity: loaded, state: discarded, removal: result };

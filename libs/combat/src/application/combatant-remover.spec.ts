@@ -7,7 +7,7 @@ import {
   seedSession,
   transactionRunnerOn
 } from '@storywarden/core/testing';
-import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
+import type { RuntimeSubjectRef, SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
 import { ActionSlotOpenedEvent } from '../domain/events/action-slot-opened.event';
 import { CombatStartedEvent } from '../domain/events/combat-started.event';
@@ -30,7 +30,7 @@ function profile(combatantId: string, subject: RuntimeSubjectRef) {
  * A session in a turn whose encounter `enc_1` has the hero and the wolf as combatants, `active`
  * taking the turn with its `main` slot open, stored as progression records; `outsideTurn` is the
  * same session without the turn. `remove` runs the remover in a transaction, as characters'
- * removal of an encounter entity does.
+ * removal of an encounter entity does, with the turn of the call unless it is given another.
  */
 function createEncounter(active: 'hero' | 'wolf') {
   const db = createDatabase(':memory:');
@@ -68,11 +68,24 @@ function createEncounter(active: 'hero' | 'wolf') {
   const remove = (
     call: SessionContext,
     encounterId: string,
-    subject: RuntimeSubjectRef
+    subject: RuntimeSubjectRef,
+    turnOfRemoval: TurnMetadata | undefined = call.turn
   ): string[] =>
-    runInTransaction(db, () => remover.removeSubjectCombatants(call, encounterId, subject));
+    runInTransaction(db, () =>
+      remover.removeSubjectCombatants(call, turnOfRemoval, encounterId, subject)
+    );
 
-  return { state, progression, sessions, session, outsideTurn, sessionId, turnId: turn.id, remove };
+  return {
+    state,
+    progression,
+    sessions,
+    session,
+    outsideTurn,
+    origin,
+    sessionId,
+    turnId: turn.id,
+    remove
+  };
 }
 
 describe('CombatantRemover', () => {
@@ -129,6 +142,23 @@ describe('CombatantRemover', () => {
     expect(remove({ ...session, sessionId: 'session_other' }, 'enc_1', wolf)).toEqual([]);
     expect(progression.listBySession(sessionId)).toHaveLength(5);
     expect(state.listEncounterCombatants('enc_1')).toHaveLength(2);
+  });
+
+  it('records the turn it is given, and never reads the turn of the session', () => {
+    const { progression, outsideTurn, origin, sessionId, remove } = createEncounter('hero');
+    const turnNotToRead: SessionContext = {
+      ...outsideTurn,
+      get turn(): TurnMetadata | undefined {
+        throw new Error('The remover read session.turn');
+      }
+    };
+
+    expect(remove(turnNotToRead, 'enc_1', wolf, origin)).toEqual(['wolf']);
+    expect(progression.listBySession(sessionId).at(-1)).toMatchObject({
+      kind: 'combatants_detached',
+      originTurnId: origin.turnId,
+      originPolicyVersionId: origin.policyVersionId
+    });
   });
 
   it('refuses to detach combatants outside a turn, and writes nothing', () => {

@@ -100,7 +100,7 @@ export class CombatChanges {
     combat: CombatSession,
     definitions: CombatDefinitionsDocument
   ): CombatMutationResult {
-    const turn = requireTurn(session);
+    const turn = requireTurn(session.turn);
     const committed = this.sessions.save(combat, turn);
     const committedRecords = committed.map((record) => ({
       id: record.id,

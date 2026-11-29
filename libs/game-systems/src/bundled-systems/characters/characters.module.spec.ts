@@ -5,7 +5,7 @@ import { CommandBus, CqrsModule } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
+import type { RuntimeSubjectRef, SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import {
@@ -34,15 +34,21 @@ import { createGameSystemRegistry } from '../../testing/providers';
 /** The combatant removal combat implements, recording each call and removing combatant `wolf`. */
 class RecordingCombatantRemoval extends CombatantRemoval {
   readonly removed = vi.fn<
-    (session: SessionContext, encounterId: string, subject: RuntimeSubjectRef) => string[]
+    (
+      session: SessionContext,
+      turn: TurnMetadata | undefined,
+      encounterId: string,
+      subject: RuntimeSubjectRef
+    ) => string[]
   >(() => ['wolf']);
 
   override removeSubjectCombatants(
     session: SessionContext,
+    turn: TurnMetadata | undefined,
     encounterId: string,
     subject: RuntimeSubjectRef
   ): string[] {
-    return this.removed(session, encounterId, subject);
+    return this.removed(session, turn, encounterId, subject);
   }
 }
 
@@ -171,7 +177,7 @@ describe('CharactersModule', () => {
       entityId: entity.id,
       removedCombatantIds: ['wolf']
     });
-    expect(removeSubjectCombatants).toHaveBeenCalledWith(session, 'enc_1', {
+    expect(removeSubjectCombatants).toHaveBeenCalledWith(session, session.turn, 'enc_1', {
       kind: 'encounter_entity',
       id: entity.id
     });
