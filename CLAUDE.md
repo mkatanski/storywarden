@@ -305,6 +305,9 @@ exports stable, and move the internals into a folder named after the file, as
   invariants, adding an AI provider
 - `docs/testing.md`, `docs/codex-runtime-notes.md`, `docs/billing-and-auth.md`,
   `docs/distribution-notes.md`
+- `docs/claude-desktop-extension.md`: the Claude Desktop extension spike (SW-122): the `.mcpb`
+  format, the Node that Claude Desktop runs a server on, the SQLite driver choice and the plan
+  for packaging
 - `docs/roadmap.md`, `docs/platform-readiness-epics.md`, `docs/reference/dm-toolkit-reference.md`,
   and the D&D planning in `docs/dnd-srd-and-campaign-strategy.md` and
   `docs/dnd-srd-and-campaign-phases-and-epics.md`
