@@ -72,20 +72,22 @@ or SIGINT. Folders: `commands/` (parser and command catalog), `controller/`
 (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all
 player-facing text), components and hooks. React files keep React names, not Nest suffixes.
 
-**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server Codex launches, one process per
-session. `src/main.ts` checks that the Node is 24.15 or newer with `node:sqlite`
+**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server, one process per session, which
+no runtime launches: its specs and the e2e specs start it, until host mode (SW-124) makes it the
+way an MCP client plays. `src/main.ts` checks that the Node is 24.15 or newer with `node:sqlite`
 (`node-runtime-check.ts`) and only then imports `src/launch.ts`, which parses the arguments
-(`parseMcpServerArgs` from play), where a left-out `--data-file` or `--systems-root` defaults to
-what core's resolver finds (the database in the user's data directory, the modules of the
-install), starts the server and closes its context when Codex closes stdin and on SIGTERM, SIGHUP
-and SIGINT. `server.ts` creates the context of
+(`parseMcpServerArgs` in `parse-mcp-server-args.ts`, next to its only user;
+`McpServerProcessOptions` and `McpServerArgs` in `mcp-server-args.ts`), where a left-out
+`--data-file` or `--systems-root` defaults to what core's resolver finds (the database in the
+user's data directory, the modules of the install), starts the server and closes its context when
+the client closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
 `McpServerModule.forSession(args)` (`mcp-server.module.ts`, which imports `PlayModule` on the
 session's database file) with `StderrLogger`, because stdout carries the protocol. Providers:
 `McpServerArgs`; `SessionTools`, which checks the campaign, its pin and the session through the
-campaigns queries, runs the startup step and builds the session's registry with the turn read from
-the turn context file at each call; `StdioServer`, the thin wrapper over the MCP SDK that registers
-the registry's tools in order. Its `src/testing/` has `openToolRegistry` and
-`openMcpProcessRegistry`, the registry without stdio.
+campaigns queries, runs the startup step and builds the session's registry without a turn (its tool
+events carry none, combat tools refuse, `record_narrative_influence` is not listed); `StdioServer`,
+the thin wrapper over the MCP SDK that registers the registry's tools in order. Its `src/testing/`
+has `openToolRegistry`, the registry without stdio.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
@@ -142,24 +144,22 @@ slash syntax, and the root module of the runtime.
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
   `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
   tools of a session an external GM drives: each call is one turn change, in the turn in progress
-  or, for a tool that writes, an implicit turn opened for it), the launch of the MCP server
-  process and its arguments, and `McpServerEntry`, the built server the app resolved.
-- `application/ports/`: `PromptBundles` and `TurnContextFiles`, with file-system adapters in
-  `infrastructure/`.
+  or, for a tool that writes, an implicit turn opened for it).
+- `application/ports/`: `PromptBundles`, with its file-system adapter in `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
   session's `turn` is a getter read at each access.
 - `application/module-examples/`: runs module examples. Only specs import it, so authoring
   examples never reach the runtime.
 - `play.module.ts`: `PlayModule.forRoot(options)`, whose options are `env`, `systemsRoot`, and
   the optional `dataFile`, `machine` (the user's platform and home folder, for the default data
-  directory), `mcpServerEntry`, `agentRuntime` and `characterRulesLookups`. It
-  imports `ConfigModule`, `AiModule`, `DatabaseModule` (after the agent runtime, see
-  `modules-and-ports.md`), `CqrsModule.forRoot()`, every context module,
-  `GameSystemsModule.forRoot({ systemsRoot })` and
+  directory), `requireAiProvider` (the TUI's: fail the bootstrap without `CODEX_DM_PROVIDER`),
+  `agentRuntime` and `characterRulesLookups`. It imports `ConfigModule`, `AiModule`,
+  `DatabaseModule` (after the agent runtime, see `modules-and-ports.md`), `CqrsModule.forRoot()`,
+  every context module, `GameSystemsModule.forRoot({ systemsRoot })` and
   `ContextPortsModule.forRoot(gameSystems, characterRulesLookups)`; it provides play's own
-  providers and handlers, and exports the game systems module, `ToolRegistries`,
-  `SessionStartup`, `TurnContextFiles` and `ExternalGmToolRegistries` for the MCP server's root
-  module. `agentRuntime` and `characterRulesLookups` are replacements only specs pass.
+  providers and handlers, and exports the game systems module, `ToolRegistries` and
+  `SessionStartup` for the MCP server's root module. `agentRuntime` and `characterRulesLookups`
+  are replacements only specs pass.
 - `context-ports.module.ts`: `ContextPortsModule`, the bindings of ports a later library
   implements (`modules-and-ports.md`).
 
@@ -348,9 +348,10 @@ validation, the capability contract, and module authoring.
   installed with an app's bundle).
 - `/ai`: the provider-neutral `AgentRuntime` port, `StructuredOutputError` and
   `parseStructuredOutput` (`structured-output.ts`, how every adapter reads a structured reply), the
-  `AiConfig` union, the adapter choice (`create-agent-runtime.ts`), `AiModule`, the helpers every
-  adapter may use (`json-schema.ts`, `agent-tool-call.ts`), the Codex SDK adapter in
-  `adapters/codex/` (`codex_subscription`), the OpenAI API adapter in `adapters/openai/`
+  `AiConfig` union (`CODEX_DM_PROVIDER` has no default), the adapter choice
+  (`create-agent-runtime.ts`), `AiModule` (which fails a bootstrap that requires a provider when
+  none is set, and otherwise provides `UnconfiguredAgentRuntime`), the helpers every adapter may
+  use (`json-schema.ts`, `agent-tool-call.ts`), the OpenAI API adapter in `adapters/openai/`
   (`openai_api`) and the Claude API adapter in `adapters/claude/` (`anthropic_api`).
   `docs/architecture/ai-adapters.md` explains how to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
@@ -378,8 +379,8 @@ cannot express as data. Only game-systems imports a plugin and registers it in
   configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
 - `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
   each migration's SQL copied to `dist/migrations/<migration>/`), and `vitest-project.ts`, the
-  Vitest config of every project. Codex launches `node apps/mcp-server/dist/main.js`; the TUI's
-  build builds the MCP server first (`implicitDependencies`).
+  Vitest config of every project. The e2e specs launch `node apps/mcp-server/dist/main.js`; the
+  TUI's build does not build the MCP server.
 - `eslint.config.mjs` and `eslint/`: the flat config with the dependency constraints,
   `layers.mjs` (generates the layer rule) and `no-type-import-injection.mjs`.
 - `nx.json`, `tsconfig.base.json` and each project's `package.json`, `tsconfig*.json` and

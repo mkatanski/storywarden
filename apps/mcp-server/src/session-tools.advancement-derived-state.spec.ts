@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
@@ -8,7 +7,6 @@ import {
   DrizzlePolicyVersionRepository,
   DrizzleSessionRepository
 } from '@storywarden/campaigns/testing';
-import { DrizzleCombatStateRepository } from '@storywarden/combat/testing';
 import {
   DrizzleCharacterRepository,
   DrizzleCharacterDerivedStateRepository,
@@ -16,7 +14,6 @@ import {
   DrizzleRuntimeSubjectEffectRepository,
   DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
-import { DrizzleTurnRepository } from '@storywarden/audit/testing';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
 import {
   createCapabilityEnabledSystem,
@@ -218,6 +215,8 @@ describe('SessionTools', () => {
     });
   });
 
+  // The process has no turn, so its combat tools refuse; the session's in-process tools run them in
+  // a turn (`tool-providers.turn-events.spec.ts` in play).
   it('prepares powers, instantiates encounter entities, and cleans them up in the live registry', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'codex-dm.sqlite');
@@ -226,7 +225,6 @@ describe('SessionTools', () => {
     const drizzle = drizzleDatabaseOn(db);
 
     const campaigns = new DrizzleCampaignRepository(drizzle);
-    const combatState = new DrizzleCombatStateRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
     const entities = new DrizzleEncounterEntityRepository(drizzle);
@@ -234,7 +232,6 @@ describe('SessionTools', () => {
     const effects = new DrizzleRuntimeSubjectEffectRepository(drizzle);
     const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
     const sessions = new DrizzleSessionRepository(drizzle);
-    const turns = new DrizzleTurnRepository(drizzle);
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const campaignId = campaigns.create({
@@ -249,7 +246,6 @@ describe('SessionTools', () => {
       campaignId,
       title: 'Current Session'
     });
-    const turnContextFile = path.join(dataDir, 'turn-context.json');
     const characterId = 'pc_cleric_1';
 
     characters.upsert({
@@ -308,18 +304,6 @@ describe('SessionTools', () => {
       status: 'active',
       activatedAt: '2026-04-22T12:00:00.000Z'
     });
-    const turn = turns.start({
-      sessionId,
-      policyVersionId: 1
-    });
-    await fs.writeFile(
-      turnContextFile,
-      JSON.stringify({
-        turnId: turn.id,
-        policyVersionId: 1
-      }),
-      'utf8'
-    );
 
     const registry = await openToolRegistry({
       campaignId,
@@ -328,23 +312,7 @@ describe('SessionTools', () => {
       systemId,
       systemVersion,
       sessionId,
-      turnContextFile,
       characterRulesLookups: createSpellGrantRulesLookups('bless')
-    });
-
-    await registry.execute('start_combat', {
-      encounterId: 'enc_1',
-      counterKey: 'round',
-      combatants: [
-        {
-          combatantId: characterId,
-          displayName: 'Seren',
-          subject: { kind: 'character', id: characterId },
-          sideKey: 'party'
-        }
-      ],
-      initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
-      activeCombatantId: characterId
     });
 
     await expect(
@@ -367,14 +335,6 @@ describe('SessionTools', () => {
       displayName: string;
       moduleState: Record<string, unknown>;
     };
-
-    await registry.execute('add_combatant', {
-      encounterId: 'enc_1',
-      combatantId: entity.id,
-      displayName: entity.displayName,
-      subject: { kind: 'encounter_entity', id: entity.id },
-      sideKey: 'foes'
-    });
 
     resources.upsert({
       subject: { kind: 'encounter_entity', id: entity.id },
@@ -421,7 +381,7 @@ describe('SessionTools', () => {
       })
     ).resolves.toEqual({
       entityId: entity.id,
-      removedCombatantIds: [entity.id]
+      removedCombatantIds: []
     });
 
     expect(entities.get(entity.id)).toMatchObject({
@@ -430,11 +390,5 @@ describe('SessionTools', () => {
     });
     expect(resources.listBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([]);
     expect(effects.listActiveBySubject({ kind: 'encounter_entity', id: entity.id })).toEqual([]);
-    expect(combatState.listEncounterCombatants('enc_1')).toEqual([
-      expect.objectContaining({
-        combatantId: characterId,
-        subject: { kind: 'character', id: characterId }
-      })
-    ]);
   });
 });

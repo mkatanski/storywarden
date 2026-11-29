@@ -1,6 +1,3 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import type {
   ResponseCreateParamsNonStreaming,
   ResponseInputItem
@@ -60,15 +57,12 @@ const noteScene: AgentTool = {
   invoke: () => Promise.reject(new Error('The scene is closed'))
 };
 
-const tempDirs: string[] = [];
-
-afterEach(async () => {
+afterEach(() => {
   rolls.length = 0;
-  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
 });
 
-function sessionSpec(workDir = '/nonexistent/session'): AgentSessionSpec {
-  return { instructions: 'GM rules', toolAccess: { tools: [rollDice, noteScene] }, workDir };
+function sessionSpec(): AgentSessionSpec {
+  return { instructions: 'GM rules', toolAccess: { tools: [rollDice, noteScene] } };
 }
 
 const userInput = (text: string) => ({ role: 'user', content: text });
@@ -263,18 +257,6 @@ describe('OpenAiRuntime sessions', () => {
       `The model was still calling tools after ${String(MAX_TOOL_ROUNDS)} rounds, so the run stopped without a reply.`
     );
     expect(client.requests()).toHaveLength(MAX_TOOL_ROUNDS);
-  });
-
-  it('writes nothing in the work directory', async () => {
-    const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-openai-'));
-    tempDirs.push(workDir);
-    const client = fakeOpenAiClient(completed(message('Ok.')));
-
-    await new OpenAiRuntime(config, client.createClient)
-      .openSession(sessionSpec(workDir))
-      .run('Go.');
-
-    await expect(fs.readdir(workDir)).resolves.toEqual([]);
   });
 
   it('describes provider and model', () => {

@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toCodexOutputSchema } from '@storywarden/core/ai';
 import { createScriptedAgentRuntime, rawReply } from '@storywarden/core/testing';
-import { campaignDraftSchema } from './campaign-draft';
 import { buildCampaignDraftBrief } from './campaign-draft-brief';
 import { generateCampaignDraft } from './draft-agent';
 import { NoCampaignDraftError } from './no-campaign-draft.error';
@@ -37,7 +35,7 @@ describe('generateCampaignDraft', () => {
   });
 
   it.each([
-    new Error('Codex is not logged in'),
+    new Error('The Claude API rejected the API key: check ANTHROPIC_API_KEY'),
     // A transport failure, such as a malformed stream event, is not the model's reply.
     new SyntaxError('Unexpected end of JSON input')
   ])('passes the runtime failing ($message) through unchanged', async (failure) => {
@@ -48,17 +46,5 @@ describe('generateCampaignDraft', () => {
     });
 
     await expect(generateCampaignDraft(scripted.runtime, brief)).rejects.toBe(failure);
-  });
-
-  it('sends the campaign draft schema to Codex as a strict JSON schema', () => {
-    expect(toCodexOutputSchema(campaignDraftSchema)).toEqual({
-      type: 'object',
-      properties: {
-        synopsis: { type: 'string', minLength: 1 },
-        title: { type: 'string', minLength: 1 }
-      },
-      required: ['title', 'synopsis'],
-      additionalProperties: false
-    });
   });
 });

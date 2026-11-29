@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { testAppPaths } from '@storywarden/play/testing';
+import { BUILT_MCP_SERVER_ENTRY } from './support/mcp-stdio';
 
 /**
  * The built server checks the Node it runs on before it loads the code that imports node:sqlite.
@@ -14,7 +14,7 @@ describe('the MCP server process on a Node without node:sqlite', () => {
     // `--no-experimental-sqlite` takes node:sqlite away, as on a Node older than 22.13.
     const result = spawnSync(
       process.execPath,
-      ['--no-experimental-sqlite', testAppPaths.mcpServerEntry, '--stdio'],
+      ['--no-experimental-sqlite', BUILT_MCP_SERVER_ENTRY, '--stdio'],
       { encoding: 'utf8', env: {}, timeout: 10_000 }
     );
 

@@ -1,7 +1,7 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import type { CharacterRulesLookups } from '@storywarden/characters';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
-import type { McpServerProcessOptions } from '@storywarden/play';
+import type { McpServerProcessOptions } from '../mcp-server-args';
 import { createMcpServer } from '../server';
 import { SessionTools } from '../session-tools';
 

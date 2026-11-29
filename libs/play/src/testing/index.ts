@@ -3,8 +3,6 @@
 export { createLiveSession } from './live-session';
 export { openStorywarden } from './storywarden';
 export type { DisposableStorywarden, OpenStorywardenOptions } from './storywarden';
-// The TUI's spec checks that its root module provides the MCP server entry it resolved.
-export { McpServerEntry } from '../application/tool-server/mcp-server-entry';
 export {
   createCapabilityEnabledSystem,
   createSpellGrantRulesLookups

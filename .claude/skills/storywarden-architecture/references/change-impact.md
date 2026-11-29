@@ -16,7 +16,7 @@ find every heading that matches what you touched, run the specs it lists
 - Rules lookups
 - Event log and audit
 - Prompt or policy loading
-- MCP tools, the decorator, the registry, the Codex or MCP SDK
+- MCP tools, the decorator, the registry, the MCP SDK
 - The AI runtime port, its config or an adapter
 - The Drizzle schema, migrations, the transaction runner, the query helpers
 - Module authoring contracts
@@ -55,8 +55,8 @@ Includes `CampaignsModule`.
 - `libs/play/src/application/live-session/*.spec.ts`, `libs/play/src/application/commands/*.spec.ts`,
   `libs/play/src/application/storywarden/storywarden.service.spec.ts` and
   `libs/play/src/play.module.spec.ts`
-- `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts` (which tools read the turn)
-  and `apps/tui/src/controller/*.spec.ts`
+- `apps/mcp-server/src/session-tools.*.spec.ts` (the campaigns queries the MCP server checks its
+  session with) and `apps/tui/src/controller/*.spec.ts`
 
 ## A characters command, query, handler, aggregate, service, port or adapter
 
@@ -121,7 +121,7 @@ Includes any handler's append: its visibility or its turn.
   carry the GM turn; outside a turn only the read-only rules lookup logs, with no turn),
   `external-gm-tool-registries.spec.ts` (an external GM's calls of tools that write run in a begun
   or implicit turn, read-only calls open none) and
-  `apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`
+  `apps/mcp-server/src/session-tools.without-turn.spec.ts` (the MCP server's events carry no turn)
 - `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries)
   and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
@@ -131,12 +131,10 @@ Includes any handler's append: its visibility or its turn.
   `libs/campaigns/src/application/commands/policy-commands.spec.ts`
 - `libs/play/src/infrastructure/prompt-bundle.loader.spec.ts`
 - `libs/play/src/application/live-session/gm/gm-input.spec.ts`
-- `libs/core/src/ai/adapters/codex/codex-runtime.spec.ts`
 
-## MCP tools, the decorator, the registry, the Codex or MCP SDK
+## MCP tools, the decorator, the registry, the MCP SDK
 
-A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/codex-sdk` or
-`@modelcontextprotocol/sdk`.
+A tool schema or class, `@Tool`, the tool registry, or an update of `@modelcontextprotocol/sdk`.
 
 - `apps/mcp-server/src/*.spec.ts`: `server.spec.ts` (the registration loop),
   `mcp-server.module.spec.ts` and the session's specs `session-tools.*.spec.ts`
@@ -151,25 +149,27 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
   outside a turn opens none) and `apps/mcp-server/src/server.spec.ts` (`readOnlyHint`)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
-- `libs/core/src/ai/adapters/codex/*.spec.ts`
-- `docs/codex-runtime-notes.md`
+- `libs/core/src/ai/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas to the APIs
+- design doc section 6
 
 ## The AI runtime port, its config or an adapter
 
 Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
-  `StructuredOutputError`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+  `StructuredOutputError`) and `ai.module.spec.ts` (the message without `CODEX_DM_PROVIDER`),
+  `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
   `libs/core/src/ai/adapters/openai/config.spec.ts` and `adapters/claude/config.spec.ts` fail type
   checking when an SDK update adds or removes an effort level, and
   `adapters/claude/claude-client.spec.ts` runs the real Anthropic SDK client on a fake `fetch`
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
-  `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
-  fails the turn)
+  `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty reply fails the
+  turn)
 - `libs/play/src/application/studio/*.spec.ts`, and the campaign draft handlers' specs,
   `libs/play/src/application/commands/{draft-campaign,submit-campaign-draft}.handler.spec.ts`
-- `apps/mcp-server-e2e/src/*.spec.ts`
+- `apps/tui/src/tui.module.spec.ts` (the TUI refuses to start without a provider) and
+  `libs/play/src/play.module.spec.ts`
 - `docs/architecture/ai-adapters.md`, and for a provider or an environment variable
   `docs/billing-and-auth.md`, the README's Environment section and `.env.example`
 
@@ -229,9 +229,8 @@ Adding, moving or renaming a project, or changing the import rules.
 `rolldown.config.ts`, `tools/build/`, or the Node versions (`engines`, `.nvmrc`, the CI workflow).
 
 - `npm run dev` on a real terminal: the TUI renders and takes keys
-- `apps/mcp-server-e2e/src/*.spec.ts` and `libs/play/src/application/tool-server/launch.spec.ts`,
-  which start or check the MCP server bundle; CI's `e2e-node-24` job runs them on Node 24.15.0, the
-  floor, because Claude Desktop runs the server on Node 24
+- `apps/mcp-server-e2e/src/*.spec.ts`, which start the MCP server bundle; CI's `e2e-node-24` job
+  runs them on Node 24.15.0, the floor, because Claude Desktop runs the server on Node 24
 - `npm run module:check`, which runs the module-check bundle
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
 
@@ -242,7 +241,7 @@ Adding, moving or renaming a project, or changing the import rules.
 
 - `libs/core/src/config/*.spec.ts` (every platform's default, with injected values)
 - `libs/play/src/play.module.spec.ts`, `apps/tui/src/tui.module.spec.ts` and
-  `libs/play/src/application/tool-server/launch.spec.ts`
+  `apps/mcp-server/src/parse-mcp-server-args.spec.ts`
 - `apps/mcp-server-e2e/src/default-paths.spec.ts`, which starts the built server without path
   arguments under a temporary home folder
 - `npm run module:check`, whose bundle finds `systems/` the same way
@@ -257,7 +256,9 @@ environment the TUI's entry passes on.
 - `apps/tui/src/env-file.spec.ts` (no file, a file, the environment winning, an unreadable file)
 - the built TUI (`npx nx run @storywarden/tui:build`) run with `node` from a folder with no
   `.env` and stdin not a terminal: it stops at the TTY check, not on the missing file
-- README "Environment" and design doc 4.1 ("Configuration")
+- `apps/tui/src/tui.module.spec.ts`: without `CODEX_DM_PROVIDER` the context refuses to start,
+  naming the variable, its values and their keys, and opens no database
+- README "Environment" and design doc 4.1 ("Configuration" and "The AI provider")
 
 ## Docs that change with the code
 
@@ -268,4 +269,4 @@ When a change makes one of these wrong, fix it in the same change:
 - `docs/architecture/design.md` for a design decision, `docs/architecture/overview.md` for the
   runtime flow, `docs/architecture/invariants.md` for an invariant
 - `docs/current-state.md` and `README.md` for what the platform can do
-- `docs/codex-runtime-notes.md` for anything Codex sees or launches
+- `docs/architecture/ai-adapters.md` for the AI runtime port and its adapters

@@ -1,4 +1,3 @@
-import packageJson from './package.json' with { type: 'json' };
 import { defineAppBundle } from '../../tools/build/app-bundle.ts';
 
 /**
@@ -16,8 +15,8 @@ const NEST_OPTIONAL_PACKAGES = [
 
 export default defineAppBundle({
   input: 'src/main.ts',
-  // Codex starts this server for every GM thread, so the bundle includes its packages to start
-  // fast. Only the Codex SDK stays an import: it finds its own binary next to itself. The database
-  // driver is Node's own `node:sqlite`.
-  external: [...Object.keys(packageJson.dependencies), ...NEST_OPTIONAL_PACKAGES]
+  // The bundle includes every package the server imports, so it starts fast and needs no
+  // node_modules next to it; the database driver is Node's own `node:sqlite`. Only the packages
+  // Nest loads on demand stay imports.
+  external: NEST_OPTIONAL_PACKAGES
 });

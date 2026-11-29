@@ -3,7 +3,6 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../testing/live-session';
-import { CodexRuntime } from '@storywarden/core/ai';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   DrizzleCampaignRepository,
@@ -20,7 +19,6 @@ import {
 } from '@storywarden/narrative/testing';
 import { DrizzleTurnRepository, DrizzleEventLogRepository } from '@storywarden/audit/testing';
 import { listCheckpointLabels } from '@storywarden/campaigns';
-import { gmSessionPaths } from './gm/paths';
 import { parseGmInput, type ParsedContextPacket } from '../../testing/gm-input';
 import { createScriptedAgentRuntime, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
@@ -149,12 +147,7 @@ describe('createLiveSession', () => {
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
-    const { turnContextFile } = gmSessionPaths(dataDir, session.campaign.id, session.session.id);
-    const turnContexts: string[] = [];
-    scripted.queueRuns(async () => {
-      turnContexts.push(await fs.readFile(turnContextFile, 'utf8'));
-      return 'Opening briefing.';
-    });
+    scripted.queueRuns({ reply: 'Opening briefing.' });
 
     await expect(session.runOpening('resume')).resolves.toEqual({ text: 'Opening briefing.' });
     expect(scripted.sessions).toHaveLength(1);
@@ -165,7 +158,6 @@ describe('createLiveSession', () => {
         openingKind: 'resume'
       })
     ]);
-    expect(turnContexts).toEqual(['{}']);
     expect(
       session
         .listEvents(20)
@@ -608,32 +600,24 @@ describe('createLiveSession', () => {
     );
   });
 
-  it('fails a turn and marks it failed when Codex replies with nothing', async () => {
+  it('fails a turn and marks it failed when the GM replies with nothing', async () => {
     const dataDir = await createTempDir();
-    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
-    const codexInputs: string[] = [];
+    const env = { CODEX_DM_DATA_DIR: dataDir };
+    // An adapter hands an empty reply back as it came (the adapters' specs pin it); the GM decides
+    // that it fails the turn.
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns({ reply: '' });
     const session = await createLiveSession(env, {
       ...testAppPaths,
-      // The real Codex adapter; only the Codex SDK client is a stand-in, whose thread answers
-      // every run with an empty final response.
-      agentRuntime: new CodexRuntime(
-        { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' },
-        () => ({
-          startThread: () => ({
-            run: (input) => {
-              codexInputs.push(input);
-
-              return Promise.resolve({ finalResponse: '' });
-            }
-          })
-        })
-      )
+      agentRuntime: scripted.runtime
     });
 
     await expect(session.runGmTurn('Scout the bridge.')).rejects.toThrow(
       'GM run completed without a text response'
     );
-    expect(codexInputs.map((input) => parseGmInput(input).request)).toEqual(['Scout the bridge.']);
+    expect(scripted.inputs.map((input) => parseGmInput(input).request)).toEqual([
+      'Scout the bridge.'
+    ]);
     expect(readLatestTurn(dataDir, session.session.id)).toEqual(
       expect.objectContaining({
         status: 'failed',

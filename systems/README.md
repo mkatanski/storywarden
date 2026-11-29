@@ -76,7 +76,7 @@ The core app owns:
 
 - persistence
 - deterministic tools
-- Codex runtime setup
+- the AI runtime the GM runs on
 - policy loading
 - context packet assembly
 - audit/event logging

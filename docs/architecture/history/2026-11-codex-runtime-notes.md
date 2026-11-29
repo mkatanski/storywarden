@@ -1,5 +1,7 @@
 # Codex Runtime Notes
 
+This is a historical record: it describes the Codex runtime that SW-123 removed in November 2026, with the paths and names of its time.
+
 ## Purpose
 
 This document clarifies what Storywarden gets from the Codex SDK runtime and what it does not.

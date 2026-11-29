@@ -20,8 +20,8 @@ export function campaignContextOf(campaign: PinnedCampaign): CampaignContext {
 
 /**
  * A session of `campaign` as the services and tools take it. Its `turn` is read at each access:
- * a call that ignores the turn never reads it, so a tool that ignores the turn never reads the
- * turn context file, and an event carries the turn in progress when it is appended.
+ * a call that ignores the turn never reads it, and an event carries the turn in progress when it
+ * is appended.
  */
 export function sessionContextOf(
   campaign: CampaignContext,

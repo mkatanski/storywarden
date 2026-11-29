@@ -7,7 +7,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { AgentRuntime, AiModule, CodexRuntime } from '@storywarden/core/ai';
+import { AgentRuntime, AiModule } from '@storywarden/core/ai';
 import { AppConfig } from '@storywarden/core/config';
 import { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/core/database';
 import { createScriptedAgentRuntime, seedCampaign, seedSession } from '@storywarden/core/testing';
@@ -71,7 +71,6 @@ import { SessionHandles } from './application/live-session/session-handle';
 import { SessionStartup } from './application/live-session/session-startup';
 import { TurnChanges } from './application/live-session/turn-changes';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
-import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
 import { GetCampaignDraftBriefHandler } from './application/queries/get-campaign-draft-brief.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
@@ -80,10 +79,8 @@ import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-re
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
-import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
-import { FileSystemTurnContextFiles } from './infrastructure/file-system-turn-context-files';
 import { createPlayApplication } from './testing/play-application';
 import { PlayModule, type PlayModuleOptions } from './play.module';
 
@@ -96,8 +93,7 @@ class PlayConsumer {
   constructor(
     readonly systems: GameSystemRegistry,
     readonly toolRegistries: ToolRegistries,
-    readonly startup: SessionStartup,
-    readonly turnContextFiles: TurnContextFiles
+    readonly startup: SessionStartup
   ) {}
 }
 
@@ -128,16 +124,25 @@ afterEach(async () => {
 describe('PlayModule', () => {
   it('provides the configuration, the database, its transaction runner and the agent runtime', async () => {
     const dataDir = await createTempDir();
-    const app = await create({ env: { CODEX_DM_DATA_DIR: dataDir, OPENAI_MODEL: 'gpt-test' } });
+    const app = await create({
+      env: {
+        CODEX_DM_DATA_DIR: dataDir,
+        CODEX_DM_PROVIDER: 'openai_api',
+        OPENAI_API_KEY: 'sk-test',
+        OPENAI_MODEL: 'gpt-test'
+      }
+    });
 
-    expect(app.get<AppConfig>(AppConfig).ai.model).toBe('gpt-test');
+    expect(app.get<AppConfig>(AppConfig).ai?.model).toBe('gpt-test');
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
       path.join(dataDir, 'codex-dm.sqlite')
     );
     expect(app.get<GameDatabase>(GameDatabase).connection.isOpen).toBe(true);
     expect(app.get<TransactionRunner>(TransactionRunner).run(() => 'done')).toBe('done');
-    expect(app.get<AgentRuntime>(AgentRuntime)).toBeInstanceOf(CodexRuntime);
-    expect(app.get<AgentRuntime>(AgentRuntime).description.model).toBe('gpt-test');
+    expect(app.get<AgentRuntime>(AgentRuntime).description).toEqual({
+      provider: 'openai',
+      model: 'gpt-test'
+    });
   });
 
   it('provides the audit and rules repositories on the one connection', async () => {
@@ -180,15 +185,14 @@ describe('PlayModule', () => {
     expect(app.get<GameSystemsOptions>(GameSystemsOptions).systemsRoot).toBe(REPO_SYSTEMS_ROOT);
   });
 
-  it('provides the MCP server entry it is given, and none without one', async () => {
-    const withEntry = await create({
-      env: { CODEX_DM_DATA_DIR: await createTempDir() },
-      mcpServerEntry: '/apps/mcp-server/dist/main.js'
-    });
-    const withoutEntry = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+  it('starts without an AI provider, with an agent runtime that rejects every run', async () => {
+    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const runtime = app.get<AgentRuntime>(AgentRuntime);
 
-    expect(withEntry.get(McpServerEntry).path).toBe('/apps/mcp-server/dist/main.js');
-    expect(() => withoutEntry.get(McpServerEntry)).toThrow(McpServerEntry.name);
+    expect(app.get<AppConfig>(AppConfig).ai).toBeUndefined();
+    await expect(
+      runtime.openSession({ instructions: 'GM rules', toolAccess: { tools: [] } }).run('Hello.')
+    ).rejects.toThrow('CODEX_DM_PROVIDER is not set');
   });
 
   it('provides the characters services, with their system source on the registry and their combatant removal and session encounters on combat', async () => {
@@ -311,11 +315,10 @@ describe('PlayModule', () => {
     expect(systems.get(pin)).toBe(app.get<GameSystemRegistry>(GameSystemRegistry).get(pin));
   });
 
-  it("provides play's own use cases and handlers, and binds its prompt bundles and turn context files to the file system", async () => {
+  it("provides play's own use cases and handlers, and binds its prompt bundles to the file system", async () => {
     const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
 
     expect(app.get<PromptBundles>(PromptBundles)).toBeInstanceOf(FileSystemPromptBundles);
-    expect(app.get<TurnContextFiles>(TurnContextFiles)).toBeInstanceOf(FileSystemTurnContextFiles);
     for (const provider of [
       ToolRegistries,
       SessionStartup,
@@ -359,7 +362,7 @@ describe('PlayModule', () => {
     ).toHaveLength(57);
   });
 
-  it('exports the game system registry, the tool registries, the session startup and the turn context files to the module that imports it', async () => {
+  it('exports the game system registry, the tool registries and the session startup to the module that imports it', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         PlayModule.forRoot({
@@ -375,7 +378,6 @@ describe('PlayModule', () => {
     expect(consumer.systems).toBe(moduleRef.get(GameSystemRegistry));
     expect(consumer.toolRegistries).toBe(moduleRef.get(ToolRegistries));
     expect(consumer.startup).toBe(moduleRef.get(SessionStartup));
-    expect(consumer.turnContextFiles).toBeInstanceOf(FileSystemTurnContextFiles);
   });
 
   it("keeps the campaigns in the context's database file, on its one connection", async () => {
@@ -479,6 +481,21 @@ describe('PlayModule', () => {
         systemsRoot: REPO_SYSTEMS_ROOT
       })
     ).rejects.toThrow('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
+    expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
+  });
+
+  it('fails with the provider message and opens no database when it requires an AI provider and the environment names none', async () => {
+    const dataDir = await createTempDir();
+
+    await expect(
+      createPlayApplication({
+        env: { CODEX_DM_DATA_DIR: dataDir, OPENAI_API_KEY: 'sk-test' },
+        systemsRoot: REPO_SYSTEMS_ROOT,
+        requireAiProvider: true
+      })
+    ).rejects.toThrow(
+      'CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
+    );
     expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
   });
 

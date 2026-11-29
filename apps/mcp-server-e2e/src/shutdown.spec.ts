@@ -6,8 +6,7 @@ import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { testAppPaths } from '@storywarden/play/testing';
-import { createTempDir, releaseStdioResources } from './support/mcp-stdio';
+import { BUILT_MCP_SERVER_ENTRY, createTempDir, releaseStdioResources } from './support/mcp-stdio';
 
 /**
  * The MCP server process closes its application context, and with it the database connection,
@@ -39,13 +38,13 @@ async function seedDataFile() {
 }
 
 /**
- * Launches the built server as Codex does and resolves once it answered `initialize`, so it is
- * serving; `exited` settles when the process ends.
+ * Launches the built server as an MCP client does and resolves once it answered `initialize`, so
+ * it is serving; `exited` settles when the process ends.
  */
 async function startServer() {
   const { dataFile, campaignId, sessionId } = await seedDataFile();
   const server = spawn(process.execPath, [
-    testAppPaths.mcpServerEntry,
+    BUILT_MCP_SERVER_ENTRY,
     '--stdio',
     '--campaign-id',
     campaignId,
@@ -110,7 +109,7 @@ describe('the MCP server process', () => {
     }
   );
 
-  it('closes its database and exits when Codex closes stdin', async () => {
+  it('closes its database and exits when the client closes stdin', async () => {
     const { server, exited, walFile } = await startServer();
 
     expect(fs.existsSync(walFile)).toBe(true);

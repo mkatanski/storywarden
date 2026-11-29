@@ -47,9 +47,8 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
         throw new EncounterEntityNotFoundError(entityId);
       }
 
-      // One read of the turn for the whole removal, after the entity is found: the combatants'
-      // progression record and the audit entry name the same turn, and reading it may read the
-      // session's turn context file.
+      // One read of the turn for the whole removal, after the entity is found, so the combatants'
+      // progression record and the audit entry name the same turn.
       const turn = session.turn;
       const removedCombatantIds = this.combatants.removeSubjectCombatants(
         session,

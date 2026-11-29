@@ -1,9 +1,7 @@
-import path from 'node:path';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import type { McpServerProcessOptions } from '@storywarden/play';
-import { McpServerArgs } from './mcp-server-args';
+import { McpServerArgs, type McpServerProcessOptions } from './mcp-server-args';
 import { McpServerModule } from './mcp-server.module';
 import { SessionTools } from './session-tools';
 import { StdioServer } from './stdio-server';
@@ -37,13 +35,11 @@ describe('McpServerModule', () => {
     expect(moduleRef.get(StdioServer)).toBeInstanceOf(StdioServer);
   });
 
-  it('serves every tool of the session with a turn context file, and all but one without', async () => {
+  it('serves every tool of the session but record_narrative_influence, which needs a turn', async () => {
     const args = await seedCampaignSession();
-    const turnContextFile = path.join(path.dirname(args.dataFile), 'turn-context.json');
+    const { tools } = await (await compile(args)).get(SessionTools).open();
 
-    expect(
-      (await (await compile({ ...args, turnContextFile })).get(SessionTools).open()).tools
-    ).toHaveLength(57);
-    expect((await (await compile(args)).get(SessionTools).open()).tools).toHaveLength(56);
+    expect(tools).toHaveLength(56);
+    expect(tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
   });
 });

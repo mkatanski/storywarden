@@ -27,7 +27,7 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   with rolldown (`apps/<app>/rolldown.config.ts` over `tools/build/app-bundle.ts`).
 - **Plugins in `nx.json`**: `@nx/js/typescript` (`typecheck`), `@nx/rolldown/plugin` (`build`),
   `@nx/vitest` twice (`test`, and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`).
-  Play's `test` and the e2e project's `e2e` depend on `@storywarden/mcp-server:build`;
+  The e2e project's `e2e` depends on `@storywarden/mcp-server:build`;
   `module-check` has a `check-modules` target. `"analytics": false`, because without a value Nx 24
   asks for analytics consent on its first run in a terminal and `npm run dev` would stop at the
   prompt.

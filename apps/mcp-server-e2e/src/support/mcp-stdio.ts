@@ -1,10 +1,11 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
+import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import type { createLiveSession } from '@storywarden/play/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
@@ -14,26 +15,27 @@ import {
 import { migrateTheLegacyWay, drizzleDatabaseOn } from '@storywarden/core/testing';
 
 /**
- * Shared harness for tests that run the real MCP server as a child process over stdio, against a
- * temporary data directory, the way Codex launches it in production. Call `releaseStdioResources`
- * in `afterEach`.
+ * Shared harness for tests that run the built MCP server as a child process over stdio, against a
+ * temporary data directory, the way an MCP client launches it. Call `releaseStdioResources` in
+ * `afterEach`.
  */
 
 export type LiveSession = Awaited<ReturnType<typeof createLiveSession>>;
 
 export const STDIO_CAMPAIGN_ID = 'campaign-stdio';
+/** The session of the stdio campaign that the specs open and the server serves. */
+export const STDIO_SESSION_ID = 'session-stdio';
 const STDIO_SYSTEM_MODULE_ID = 'dnd5e-basic';
 const STDIO_SYSTEM_MODULE_VERSION = '1.0.0';
 export const FIGHTER_TEMPLATE_ID = 'ironvale-fighter';
 
-const mcpLaunchConfigSchema = z.object({
-  mcp_servers: z.object({
-    codex_dm: z.object({
-      command: z.string(),
-      args: z.array(z.string())
-    })
-  })
-});
+/** The built MCP server, which the e2e target builds first (`@storywarden/mcp-server:build`). */
+export const BUILT_MCP_SERVER_ENTRY = fileURLToPath(
+  new URL('../../../mcp-server/dist/main.js', import.meta.url)
+);
+
+/** The command and arguments an MCP client starts the server with. */
+export type McpServerLaunch = { command: string; args: string[] };
 
 const tempDirs: string[] = [];
 const clients: Client[] = [];
@@ -93,18 +95,40 @@ export async function createCampaignDataDir(
   return dataDir;
 }
 
-/** The command and arguments that the Codex adapter's config tells Codex to launch. */
-export function parseMcpLaunchConfig(codexConfig: unknown) {
-  return mcpLaunchConfigSchema.parse(codexConfig).mcp_servers.codex_dm;
+/**
+ * The launch of the built server for the stdio campaign's session in `dataDir`, with every argument
+ * named: the current Node binary runs the server on the database in `dataDir` and the repository's
+ * system modules.
+ */
+export function stdioServerLaunch(dataDir: string): McpServerLaunch {
+  return {
+    command: process.execPath,
+    args: [
+      BUILT_MCP_SERVER_ENTRY,
+      '--stdio',
+      '--campaign-id',
+      STDIO_CAMPAIGN_ID,
+      '--data-file',
+      path.join(dataDir, 'codex-dm.sqlite'),
+      '--systems-root',
+      REPO_SYSTEMS_ROOT,
+      '--system-id',
+      STDIO_SYSTEM_MODULE_ID,
+      '--system-version',
+      STDIO_SYSTEM_MODULE_VERSION,
+      '--session-id',
+      STDIO_SESSION_ID
+    ]
+  };
 }
 
 /**
- * Launches the MCP server with that command and connects the real MCP SDK client over stdio. The
+ * Launches the MCP server with `launch` and connects the real MCP SDK client over stdio. The
  * server inherits only the SDK's safe default variables (`HOME`, `PATH` and a few more), and `env`
  * adds to them.
  */
 export async function connectMcpClient(
-  launch: { command: string; args: string[] },
+  launch: McpServerLaunch,
   options: { cwd?: string; env?: Record<string, string> } = {}
 ) {
   const transport = new StdioClientTransport({ ...launch, ...options, stderr: 'pipe' });

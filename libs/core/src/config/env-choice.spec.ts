@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readEnvChoice } from './env-choice';
+import { readEnvChoice, readOptionalEnvChoice } from './env-choice';
 
 const COLOURS = ['red', 'green'] as const;
 
@@ -15,6 +15,23 @@ describe('readEnvChoice', () => {
 
   it('names the variable and the values it takes when the value is not one of them', () => {
     expect(() => readEnvChoice({ COLOUR: 'blue' }, 'COLOUR', COLOURS, 'red')).toThrow(
+      'COLOUR must be one of red, green; got "blue"'
+    );
+  });
+});
+
+describe('readOptionalEnvChoice', () => {
+  it('returns the trimmed value when it is one of the choices', () => {
+    expect(readOptionalEnvChoice({ COLOUR: ' green ' }, 'COLOUR', COLOURS)).toBe('green');
+  });
+
+  it('returns nothing when the variable is unset or blank', () => {
+    expect(readOptionalEnvChoice({}, 'COLOUR', COLOURS)).toBeUndefined();
+    expect(readOptionalEnvChoice({ COLOUR: '  ' }, 'COLOUR', COLOURS)).toBeUndefined();
+  });
+
+  it('names the variable and the values it takes when the value is not one of them', () => {
+    expect(() => readOptionalEnvChoice({ COLOUR: 'blue' }, 'COLOUR', COLOURS)).toThrow(
       'COLOUR must be one of red, green; got "blue"'
     );
   });

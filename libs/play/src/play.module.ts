@@ -41,7 +41,6 @@ import { SessionHandles } from './application/live-session/session-handle';
 import { SessionStartup } from './application/live-session/session-startup';
 import { TurnChanges } from './application/live-session/turn-changes';
 import { PromptBundles } from './application/ports/prompt-bundles.port';
-import { TurnContextFiles } from './application/ports/turn-context-files.port';
 import { ExplainTurnHandler } from './application/queries/explain-turn.handler';
 import { GetCampaignDraftBriefHandler } from './application/queries/get-campaign-draft-brief.handler';
 import { GetLifecycleContextHandler } from './application/queries/get-lifecycle-context.handler';
@@ -50,12 +49,10 @@ import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-re
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
 import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
-import { McpServerEntry } from './application/tool-server/mcp-server-entry';
 import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
-import { FileSystemTurnContextFiles } from './infrastructure/file-system-turn-context-files';
 
 export type PlayModuleOptions = {
   /** The environment the configuration is read from. */
@@ -75,15 +72,14 @@ export type PlayModuleOptions = {
    * repository's.
    */
   readonly systemsRoot: string;
-  /**
-   * The built MCP server that the GM's runtime launches for each live session, which the app
-   * resolves (`AppPaths`). An application context whose sessions no runtime plays through an MCP
-   * server, such as the MCP server process's own, leaves it out; its live sessions offer the GM
-   * the in-process tools only.
-   */
-  readonly mcpServerEntry?: string;
   /** Replaces the configured provider's agent runtime; specs pass a scripted one. */
   readonly agentRuntime?: AgentRuntime;
+  /**
+   * Fails the bootstrap when the environment names no AI provider (`CODEX_DM_PROVIDER`). The TUI
+   * sets it, because every session it opens runs the internal GM. A context that runs no GM, such
+   * as the MCP server's, leaves it out, and its agent runtime rejects every run instead.
+   */
+  readonly requireAiProvider?: boolean;
   /**
    * Replaces the character rules lookups that the pinned modules' advancement providers serve;
    * specs pass their own.
@@ -100,8 +96,7 @@ export type PlayModuleOptions = {
  * session startup and the tool registries. The apps' root modules import it (the TUI's `TuiModule`,
  * the MCP server's `McpServerModule`), and play's `testing/` creates an application context of it
  * for specs (`createPlayApplication`). It exports what the MCP server needs to serve the tools of
- * one session: the game system registry, the tool registries, the session startup and the turn
- * context files.
+ * one session: the game system registry, the tool registries and the session startup.
  */
 @Module({})
 export class PlayModule {
@@ -110,11 +105,11 @@ export class PlayModule {
     dataFile,
     machine,
     systemsRoot,
-    mcpServerEntry,
     agentRuntime,
+    requireAiProvider,
     characterRulesLookups
   }: PlayModuleOptions): DynamicModule {
-    const ai = AiModule.forRoot({ agentRuntime });
+    const ai = AiModule.forRoot({ agentRuntime, requireProvider: requireAiProvider });
     const gameSystems = GameSystemsModule.forRoot({ systemsRoot });
 
     return {
@@ -144,11 +139,7 @@ export class PlayModule {
         ContextPortsModule.forRoot(gameSystems, characterRulesLookups)
       ],
       providers: [
-        ...(mcpServerEntry
-          ? [{ provide: McpServerEntry, useValue: new McpServerEntry(mcpServerEntry) }]
-          : []),
         { provide: PromptBundles, useClass: FileSystemPromptBundles },
-        { provide: TurnContextFiles, useClass: FileSystemTurnContextFiles },
         {
           provide: ToolRegistries,
           // Every tool class is a provider of its context's module; the registry lists their tools
@@ -187,7 +178,7 @@ export class PlayModule {
         ExternalGmToolRegistries,
         GetCampaignDraftBriefHandler
       ],
-      exports: [gameSystems, ToolRegistries, SessionStartup, TurnContextFiles]
+      exports: [gameSystems, ToolRegistries, SessionStartup]
     };
   }
 }

@@ -23,7 +23,7 @@ const failTool: AgentTool = {
 };
 
 function sessionSpec(tools: readonly AgentTool[] = [echoTool, failTool]): AgentSessionSpec {
-  return { instructions: 'Run the scene.', toolAccess: { tools }, workDir: 'scripted-work-dir' };
+  return { instructions: 'Run the scene.', toolAccess: { tools } };
 }
 
 describe('createScriptedAgentRuntime', () => {

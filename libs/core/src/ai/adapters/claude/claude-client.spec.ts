@@ -102,9 +102,7 @@ describe('ClaudeRuntime on the real client', () => {
     );
 
     await expect(
-      runtime
-        .openSession({ instructions: 'GM rules', toolAccess: { tools: [] }, workDir: '/unused' })
-        .run('Hello.')
+      runtime.openSession({ instructions: 'GM rules', toolAccess: { tools: [] } }).run('Hello.')
     ).resolves.toBe('Welcome.');
 
     expect(requests[0]?.headers.get('anthropic-beta')).toBe('compact-2026-01-12');

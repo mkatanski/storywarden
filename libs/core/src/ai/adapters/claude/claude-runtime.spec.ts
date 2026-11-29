@@ -1,6 +1,3 @@
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { APIError } from '@anthropic-ai/sdk';
 import type {
   BetaContentBlock,
@@ -11,7 +8,7 @@ import type {
   BetaThinkingBlock,
   BetaToolUseBlock
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { afterEach, describe, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { invokeTool } from '../../../mcp/tool-contract';
@@ -28,19 +25,6 @@ const config: ClaudeAiConfig = {
   model: 'claude-opus-5-5',
   effort: 'high'
 };
-
-const tempDirs: string[] = [];
-
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
-});
-
-async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-claude-'));
-  tempDirs.push(dir);
-
-  return dir;
-}
 
 function thinking(): BetaThinkingBlock {
   return { type: 'thinking', thinking: '', signature: 'signed-thought' };
@@ -107,17 +91,15 @@ function tool(name: string, run: (dice: string) => Promise<number>): AgentTool {
   };
 }
 
-function sessionSpec(workDir: string, tools: readonly AgentTool[] = []): AgentSessionSpec {
-  return { instructions: 'GM rules', toolAccess: { tools }, workDir };
+function sessionSpec(tools: readonly AgentTool[] = []): AgentSessionSpec {
+  return { instructions: 'GM rules', toolAccess: { tools } };
 }
 
 describe('ClaudeRuntime sessions', () => {
   it('sends a cached system prompt, the tools as JSON Schema, adaptive thinking at the configured effort and compaction', async () => {
     const { requests, createClient } = fakeClient(reply('end_turn', text('Welcome.')));
     const roll = tool('roll_dice', () => Promise.resolve(4));
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir(), [roll])
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec([roll]));
 
     await session.run('Hello.');
 
@@ -155,12 +137,12 @@ describe('ClaudeRuntime sessions', () => {
     ]);
   });
 
-  it('creates one client for the runtime, with its config, not one per session', async () => {
+  it('creates one client for the runtime, with its config, not one per session', () => {
     const { createClient } = fakeClient();
     const runtime = new ClaudeRuntime(config, createClient);
 
-    runtime.openSession(sessionSpec(await createTempDir()));
-    runtime.openSession(sessionSpec(await createTempDir()));
+    runtime.openSession(sessionSpec());
+    runtime.openSession(sessionSpec());
 
     expect(createClient).toHaveBeenCalledTimes(1);
     expect(createClient).toHaveBeenCalledWith(config);
@@ -169,9 +151,7 @@ describe('ClaudeRuntime sessions', () => {
   it('keeps one append-only history across runs and sends every reply back unchanged', async () => {
     const firstReply = reply('end_turn', thinking(), text('The gate creaks.'));
     const { requests, createClient } = fakeClient(firstReply, reply('end_turn', text('It opens.')));
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir())
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec());
 
     await expect(session.run('I look at the gate.')).resolves.toBe('The gate creaks.');
     await expect(session.run('I push it.')).resolves.toBe('It opens.');
@@ -200,9 +180,7 @@ describe('ClaudeRuntime sessions', () => {
       toolUse('call-2', 'roll_dice', { dice: '2d6' })
     );
     const { requests, createClient } = fakeClient(toolReply, reply('end_turn', text('A hit.')));
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir(), [roll])
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec([roll]));
 
     await expect(session.run('I attack.')).resolves.toBe('A hit.');
 
@@ -234,9 +212,7 @@ describe('ClaudeRuntime sessions', () => {
       ),
       reply('end_turn', text('The dice misbehave.'))
     );
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir(), tools)
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec(tools));
 
     await expect(session.run('I roll.')).resolves.toBe('The dice misbehave.');
 
@@ -270,9 +246,7 @@ describe('ClaudeRuntime sessions', () => {
       reply('end_turn', thinking(), text('  The bridge'), text(' holds.\n')),
       reply('end_turn', thinking())
     );
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir())
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec());
 
     await expect(session.run('One.')).resolves.toBe('  The bridge holds.\n');
     await expect(session.run('Two.')).resolves.toBe('');
@@ -283,9 +257,7 @@ describe('ClaudeRuntime sessions', () => {
       reply('end_turn'),
       reply('end_turn', text('The fog lifts.'))
     );
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir())
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec());
 
     await expect(session.run('I wait.')).resolves.toBe('');
     await expect(session.run('I wait longer.')).resolves.toBe('The fog lifts.');
@@ -298,9 +270,7 @@ describe('ClaudeRuntime sessions', () => {
       refusal({ category: 'bio', explanation: 'This touches dual-use biology.' }),
       reply('end_turn', text('The alchemist shrugs.'))
     );
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir())
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec());
 
     await expect(session.run('I brew a plague.')).rejects.toThrow(
       'Claude declined to answer this request (category: bio). This touches dual-use biology.'
@@ -318,9 +288,7 @@ describe('ClaudeRuntime sessions', () => {
       reply('max_tokens', text('The vault door')),
       reply('end_turn', text('The vault stands open.'))
     );
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir(), [roll])
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec([roll]));
 
     await expect(session.run('I pick the lock.')).rejects.toThrow('64000-token limit');
     await expect(session.run('I look inside.')).resolves.toBe('The vault stands open.');
@@ -338,9 +306,7 @@ describe('ClaudeRuntime sessions', () => {
 
   it('rejects a reply cut off at the token limit', async () => {
     const { createClient } = fakeClient(reply('max_tokens', thinking(), text('The dragon')));
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir())
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec());
 
     await expect(session.run('Describe the dragon.')).rejects.toThrow(
       "Claude's reply reached the 64000-token limit before it finished"
@@ -355,9 +321,7 @@ describe('ClaudeRuntime sessions', () => {
       new Headers()
     );
     const { requests, createClient } = fakeClient(sdkError, reply('end_turn', text('Welcome.')));
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir())
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec());
 
     await expect(session.run('Hello.')).rejects.toThrow(
       'The Anthropic API rejected ANTHROPIC_API_KEY: invalid x-api-key'
@@ -373,23 +337,12 @@ describe('ClaudeRuntime sessions', () => {
       reply('tool_use', toolUse(`call-${String(index)}`, 'roll_dice', { dice: '1d4' }))
     );
     const { requests, createClient } = fakeClient(...endless);
-    const session = new ClaudeRuntime(config, createClient).openSession(
-      sessionSpec(await createTempDir(), [roll])
-    );
+    const session = new ClaudeRuntime(config, createClient).openSession(sessionSpec([roll]));
 
     await expect(session.run('I keep rolling.')).rejects.toThrow(
       `Claude was still calling tools after ${String(MAX_REQUESTS_PER_RUN)} requests in one run`
     );
     expect(requests).toHaveLength(MAX_REQUESTS_PER_RUN);
-  });
-
-  it('writes nothing in the work directory', async () => {
-    const workDir = await createTempDir();
-    const { createClient } = fakeClient(reply('end_turn', text('Done.')));
-
-    await new ClaudeRuntime(config, createClient).openSession(sessionSpec(workDir)).run('Hello.');
-
-    await expect(fs.readdir(workDir)).resolves.toEqual([]);
   });
 
   it('describes provider and model', () => {

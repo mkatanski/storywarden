@@ -40,8 +40,8 @@ engine (README, "Direction"). In order:
    as a brief and a submission, one user-level data directory, and a spike on
    packaging the MCP server as a Claude Desktop extension. These run in
    parallel.
-2. The Codex runtime is removed. GM tools run in the TUI process, and the turn
-   context file goes away.
+2. Done: the Codex runtime is removed. GM tools run in the TUI process, and the
+   turn context file is gone.
 3. The MCP server gets a host mode: one long-lived server that lists, creates
    and opens campaigns and sessions itself.
 4. MCP tools let the client's model play a whole session as GM, and expose the

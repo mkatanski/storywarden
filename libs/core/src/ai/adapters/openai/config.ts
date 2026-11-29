@@ -35,12 +35,15 @@ export type OpenAiConfig = z.infer<typeof openAiConfigSchema>;
 /** The `CODEX_DM_PROVIDER` values the OpenAI adapter owns. */
 export const OPENAI_PROVIDER_ENV_VALUES = ['openai_api'] as const;
 
+/** The variable that holds the API key the OpenAI adapter needs. */
+export const OPENAI_API_KEY_ENV = 'OPENAI_API_KEY';
+
 /** Reads the OpenAI API config from the environment; `OPENAI_API_KEY` is required. */
 export function openAiConfigFromEnv(env: EnvInput): OpenAiConfig {
-  const apiKey = env.OPENAI_API_KEY?.trim();
+  const apiKey = env[OPENAI_API_KEY_ENV]?.trim();
 
   if (!apiKey) {
-    throw new Error('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
+    throw new Error(`${OPENAI_API_KEY_ENV} is required when CODEX_DM_PROVIDER=openai_api`);
   }
 
   return openAiConfigSchema.parse({

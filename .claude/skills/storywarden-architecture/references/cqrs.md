@@ -148,9 +148,8 @@ synchronous segment to its end, transaction included, so nothing interleaves it.
 - Keep the order of the checks. When a request breaks two rules, the error the GM reads must stay
   the same: `ResolveContestHandler` runs `assertNoAutomaticParticipant(request)` before it reads
   the subjects.
-- Read `session.turn` at the append, not before, and once per write. The turn may come from the
-  turn context file, so a refused request that never reads it reports its own error, and a corrupt
-  file fails only the writes. A collaborator that writes in the same transaction gets that one
+- Read `session.turn` at the append, not before, and once per write, so the entry names the turn
+  in progress when it is written and every row of the write names the same one. A collaborator that writes in the same transaction gets that one
   read as an argument (`RemoveEncounterEntityHandler` hands it to the `CombatantRemoval` port).
 
 ## Transactions
@@ -231,8 +230,8 @@ bus.
 ## Errors
 
 Domain errors are classes in `domain/`: `<What>Error` in `<what>.error.ts`, with
-`override readonly name`. The message is the text the GM reads; tool specs, the golden session and
-the corrupt-turn-context spec pin those texts, so a refactor keeps them. Several rules of one kind
+`override readonly name`. The message is the text the GM reads; tool specs and the golden session
+pin those texts, so a refactor keeps them. Several rules of one kind
 share a class with a static factory per rule and a `private` constructor
 (`InvalidCheckRequestError.automaticContest()`, `NarrativeLifecycleError`). Thrown from a handler,
 the error rejects the bus's promise and reaches the GM unchanged.

@@ -50,14 +50,8 @@ export type {
   PolicyDiffEntry
 } from '@storywarden/campaigns';
 // The root module the apps import, and what the MCP server app serves one session's tools with:
-// the providers the module exports, the session value and the launch arguments.
+// the providers the module exports and the session value.
 export { PlayModule } from './play.module';
 export { SessionStartup } from './application/live-session/session-startup';
-export { TurnContextFiles } from './application/ports/turn-context-files.port';
 export { ToolRegistries } from './application/tool-server/tool-registries';
 export { campaignContextOf, sessionContextOf } from './application/play-contexts';
-export { parseMcpServerArgs } from './application/tool-server/launch';
-export type {
-  McpServerPathDefaults,
-  McpServerProcessOptions
-} from './application/tool-server/launch';

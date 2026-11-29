@@ -1,19 +1,15 @@
 import { z } from 'zod';
-import { readEnvChoice } from '../config/env-choice';
+import { readOptionalEnvChoice } from '../config/env-choice';
 import type { EnvInput } from '../config/env-input';
 import {
+  CLAUDE_API_KEY_ENV,
   CLAUDE_PROVIDER_ENV_VALUES,
   claudeAiConfigSchema,
   claudeConfigFromEnv,
   type ClaudeAiConfig
 } from './adapters/claude/config';
 import {
-  CODEX_PROVIDER_ENV_VALUES,
-  codexAiConfigSchema,
-  codexConfigFromEnv,
-  type CodexAiConfig
-} from './adapters/codex/config';
-import {
+  OPENAI_API_KEY_ENV,
   OPENAI_PROVIDER_ENV_VALUES,
   openAiConfigFromEnv,
   openAiConfigSchema,
@@ -23,38 +19,47 @@ import {
 /**
  * The AI provider config, one union member per provider, discriminated by `provider`. Every member
  * has a `model`. Add a provider's config type here, its schema to `aiConfigSchema`, and its
- * `CODEX_DM_PROVIDER` values to `ENV_READERS`.
+ * `CODEX_DM_PROVIDER` values to `PROVIDERS`.
  */
-export type AiConfig = CodexAiConfig | OpenAiConfig | ClaudeAiConfig;
+export type AiConfig = OpenAiConfig | ClaudeAiConfig;
 
 export const aiConfigSchema = z.discriminatedUnion('provider', [
-  codexAiConfigSchema,
   openAiConfigSchema,
   claudeAiConfigSchema
 ]);
 
-const PROVIDER_ENV_VALUES = [
-  ...CODEX_PROVIDER_ENV_VALUES,
-  ...OPENAI_PROVIDER_ENV_VALUES,
-  ...CLAUDE_PROVIDER_ENV_VALUES
-];
+const PROVIDER_ENV_VALUES = [...CLAUDE_PROVIDER_ENV_VALUES, ...OPENAI_PROVIDER_ENV_VALUES];
 
 type ProviderEnvValue = (typeof PROVIDER_ENV_VALUES)[number];
 
-/** The env reader of the adapter that owns each `CODEX_DM_PROVIDER` value. */
-const ENV_READERS: Record<ProviderEnvValue, (env: EnvInput) => AiConfig> = {
-  codex_subscription: codexConfigFromEnv,
-  openai_api: openAiConfigFromEnv,
-  anthropic_api: claudeConfigFromEnv
+type ProviderEnv = {
+  /** The variable that holds the API key the adapter needs. */
+  readonly apiKeyEnv: string;
+  /** The adapter's env reader. */
+  readonly read: (env: EnvInput) => AiConfig;
 };
 
-export function loadAiConfig(env: EnvInput): AiConfig {
-  const providerEnvValue = readEnvChoice(
-    env,
-    'CODEX_DM_PROVIDER',
-    PROVIDER_ENV_VALUES,
-    'codex_subscription'
-  );
+/** What each `CODEX_DM_PROVIDER` value needs and the env reader of the adapter that owns it. */
+const PROVIDERS: Record<ProviderEnvValue, ProviderEnv> = {
+  anthropic_api: { apiKeyEnv: CLAUDE_API_KEY_ENV, read: claudeConfigFromEnv },
+  openai_api: { apiKeyEnv: OPENAI_API_KEY_ENV, read: openAiConfigFromEnv }
+};
 
-  return ENV_READERS[providerEnvValue](env);
+/**
+ * Why a GM cannot run when the environment names no provider: `CODEX_DM_PROVIDER` has no default,
+ * so the message names it, its values and the key each value needs.
+ */
+export const AI_PROVIDER_NOT_SET = `CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: ${PROVIDER_ENV_VALUES.map(
+  (value) => `${value} (needs ${PROVIDERS[value].apiKeyEnv})`
+).join(' or ')}.`;
+
+/**
+ * Reads the AI provider config from `env`: `CODEX_DM_PROVIDER` names the provider, and the env
+ * reader of the adapter that owns the value reads the rest. Without a provider there is no config;
+ * an application context that runs a GM refuses to start then (`AiModule`).
+ */
+export function loadAiConfig(env: EnvInput): AiConfig | undefined {
+  const providerEnvValue = readOptionalEnvChoice(env, 'CODEX_DM_PROVIDER', PROVIDER_ENV_VALUES);
+
+  return providerEnvValue === undefined ? undefined : PROVIDERS[providerEnvValue].read(env);
 }

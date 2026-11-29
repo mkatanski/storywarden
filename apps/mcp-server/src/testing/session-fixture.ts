@@ -20,7 +20,7 @@ export async function cleanupTempDirs() {
 
 /**
  * The server's arguments for a database with one campaign pinned to `example-fantasy@0.2.0` and
- * one session of it, without a turn context file.
+ * one session of it.
  */
 export async function seedCampaignSession() {
   const dataFile = path.join(await createTempDir(), 'codex-dm.sqlite');

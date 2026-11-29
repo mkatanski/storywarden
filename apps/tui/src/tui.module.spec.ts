@@ -6,7 +6,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { StorywardenService } from '@storywarden/play';
-import { McpServerEntry, testAppPaths } from '@storywarden/play/testing';
+import { testAppPaths } from '@storywarden/play/testing';
 import { TuiModule } from './tui.module';
 
 const tempDirs: string[] = [];
@@ -18,6 +18,9 @@ async function createTempDir() {
   return dir;
 }
 
+/** An AI provider the TUI can start with; no request reaches the API in these specs. */
+const PROVIDER = { CODEX_DM_PROVIDER: 'openai_api', OPENAI_API_KEY: 'test-key' };
+
 /**
  * The TUI's root module with the paths a bundle resolves, on a Linux machine whose home folder is
  * a fresh folder, initialized as the TUI's application context is, so the buses know the handlers.
@@ -28,7 +31,7 @@ async function compileTuiModule(env?: Record<string, string>) {
   const moduleRef = await Test.createTestingModule({
     imports: [
       TuiModule.forRoot(
-        { OPENAI_API_KEY: 'test-key', ...(env ?? { CODEX_DM_DATA_DIR: await createTempDir() }) },
+        { ...PROVIDER, ...(env ?? { CODEX_DM_DATA_DIR: await createTempDir() }) },
         testAppPaths,
         machine
       )
@@ -46,7 +49,7 @@ afterEach(async () => {
 });
 
 describe('TuiModule', () => {
-  it('provides the facade on the system modules and the MCP server bundle the TUI resolved', async () => {
+  it('provides the facade on the system modules the TUI resolved', async () => {
     const { moduleRef } = await compileTuiModule();
     const storywarden = moduleRef.get(StorywardenService).open();
 
@@ -54,7 +57,26 @@ describe('TuiModule', () => {
       (await storywarden.listSystems()).map((system) => `${system.id}@${system.version}`)
     ).toEqual(['dnd5e-basic@1.0.0', 'example-fantasy@0.2.0', 'reference-adventure@0.1.0']);
     await expect(storywarden.listCampaigns()).resolves.toEqual([]);
-    expect(moduleRef.get(McpServerEntry).path).toBe(testAppPaths.mcpServerEntry);
+  });
+
+  it('refuses to start without CODEX_DM_PROVIDER, naming it, its values and their keys, before it opens the database', async () => {
+    const dataDir = await createTempDir();
+    const machine = { platform: 'linux', homeDir: await createTempDir() } as const;
+
+    await expect(
+      Test.createTestingModule({
+        imports: [
+          TuiModule.forRoot(
+            { CODEX_DM_DATA_DIR: dataDir, OPENAI_API_KEY: 'test-key' },
+            testAppPaths,
+            machine
+          )
+        ]
+      }).compile()
+    ).rejects.toThrow(
+      'CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
+    );
+    expect(existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
   });
 
   it("opens the database in the data directory of the user's machine when the environment names none", async () => {

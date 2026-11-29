@@ -148,10 +148,8 @@ export interface SessionContext extends CampaignContext {
   `StartCharacterDraftCommand`).
 - **`session.turn` is read at the call.** `libs/play/src/application/play-contexts.ts` builds the
   values; the session's `turn` is a getter. The live session reads its turn in progress, begun or
-  implicit; the MCP server process reads the turn context file. A tool that ignores the turn never
-  reads the file, so with a corrupt turn context file the tools that need no turn still answer
-  (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`), and each event carries the
-  turn current at its append. `EventLogRepository.append` requires the turn next to the
+  implicit, from memory (`LiveSessionRuntimes.turnOf`); no turn travels through a file. The MCP
+  server process has no turn yet. Each event carries the turn current at its append. `EventLogRepository.append` requires the turn next to the
   visibility, so every append names `session.turn` or, for an event that belongs to no turn,
   `turn: undefined` (`cqrs.md`).
 - **A live session's commands carry the exact session value `OpenLiveSessionCommand` returned.**
@@ -277,17 +275,19 @@ that runs it. A rule never sits in a module file or in play's wiring.
 
 One process creates one application context, from its app's root module:
 
-- **TUI**: `TuiModule` imports `PlayModule.forRoot` with the TUI's environment and paths; every
+- **TUI**: `TuiModule` imports `PlayModule.forRoot` with the TUI's environment and paths, and
+  `requireAiProvider: true`, so the context refuses to start without `CODEX_DM_PROVIDER`; every
   onboarding handle, session handle and studio of the facade shares the context and its agent
   runtime. It closes on exit, on the forced exit, and on SIGTERM, SIGHUP or SIGINT.
 - **MCP server**: `McpServerModule.forSession(args)` imports `PlayModule` on the session's
-  database file. It closes when Codex closes stdin, on SIGTERM, SIGHUP or SIGINT, or when the
-  session cannot be served.
+  database file, with an empty environment: it runs no GM, so its agent runtime is
+  `UnconfiguredAgentRuntime`, which rejects every run. It closes when the client closes stdin, on
+  SIGTERM, SIGHUP or SIGINT, or when the session cannot be served.
 - **module-check**: `ModuleCheckModule`, game-systems and the buses, no database.
 - **Specs**: play's `testing/` creates contexts (`testing.md`).
 
 Bootstrap order matters because Nest closes nothing when a provider fails at bootstrap:
-`PlayModule` builds the agent runtime before the database opens, so a missing or bad AI
-configuration never leaves a connection open. The connection is the one resource a context
+`PlayModule` builds the agent runtime before the database opens, so a missing (where required)
+or bad AI configuration never leaves a connection open. The connection is the one resource a context
 holds; `SqliteGameDatabase` closes it in `onModuleDestroy`, and closing a context twice is safe.
 Keep new fallible work out of bootstrap after the database, or make it close what it opened.

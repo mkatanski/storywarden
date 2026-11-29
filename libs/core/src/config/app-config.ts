@@ -6,5 +6,6 @@ import type { AiConfig } from '../ai/ai-config';
  * also depends on the user's machine, and `resolveDataDir` finds it.
  */
 export class AppConfig {
-  constructor(readonly ai: AiConfig) {}
+  /** `ai` is `undefined` when the environment names no AI provider (`CODEX_DM_PROVIDER`). */
+  constructor(readonly ai: AiConfig | undefined) {}
 }
