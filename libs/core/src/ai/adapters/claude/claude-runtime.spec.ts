@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { invokeTool } from '../../../mcp/tool-contract';
 import type { AgentSessionSpec, AgentTool } from '../../agent-runtime.port';
+import { StructuredOutputError } from '../../structured-output';
 import type { ClaudeClient, ClaudeReply, CreateClaudeClient } from './claude-client';
 import { ClaudeRuntime } from './claude-runtime';
 import { MAX_REQUESTS_PER_RUN } from './claude-session';
@@ -422,59 +423,76 @@ describe('ClaudeRuntime generate', () => {
     expect(requests[0]).not.toHaveProperty('system');
   });
 
-  it('rejects a reply that does not match the schema with the zod error', async () => {
+  it('rejects a reply that does not match the schema with StructuredOutputError', async () => {
     const { createClient } = fakeClient(
       reply('end_turn', text(JSON.stringify({ title: 'Only a title' })))
     );
 
     await expect(
       new ClaudeRuntime(config, createClient).generate({ input: 'x', output: draftSchema })
-    ).rejects.toBeInstanceOf(z.ZodError);
+    ).rejects.toBeInstanceOf(StructuredOutputError);
   });
 
-  it('rejects a reply that is not JSON with a SyntaxError', async () => {
+  it('rejects a reply that is not JSON with StructuredOutputError', async () => {
     const { createClient } = fakeClient(reply('end_turn', text('not json')));
+
+    await expect(
+      new ClaudeRuntime(config, createClient).generate({ input: 'x', output: draftSchema })
+    ).rejects.toBeInstanceOf(StructuredOutputError);
+  });
+
+  it('rejects a refusal with StructuredOutputError, without reading its content', async () => {
+    const { createClient } = fakeClient(refusal({ category: 'cyber', explanation: null }));
     const generated = new ClaudeRuntime(config, createClient).generate({
       input: 'x',
       output: draftSchema
     });
 
-    await expect(generated).rejects.toBeInstanceOf(SyntaxError);
-    await expect(generated).rejects.toThrow('Claude returned a structured reply that is not JSON');
+    await expect(generated).rejects.toBeInstanceOf(StructuredOutputError);
+    await expect(generated).rejects.toThrow(
+      'Claude declined to answer this request (category: cyber).'
+    );
   });
 
-  it('rejects a refusal instead of reading its content', async () => {
-    const { createClient } = fakeClient(refusal({ category: null, explanation: null }));
+  it('rejects a reply cut off at the token limit with StructuredOutputError that names the limit', async () => {
+    const { createClient } = fakeClient(
+      reply('max_tokens', thinking(), text('{"title": "The Bell'))
+    );
+    const generated = new ClaudeRuntime(config, createClient).generate({
+      input: 'x',
+      output: draftSchema
+    });
 
-    await expect(
-      new ClaudeRuntime(config, createClient).generate({ input: 'x', output: draftSchema })
-    ).rejects.toThrow('Claude declined to answer this request.');
+    await expect(generated).rejects.toBeInstanceOf(StructuredOutputError);
+    await expect(generated).rejects.toThrow(
+      "Claude's reply reached the 64000-token limit before it finished"
+    );
+    await expect(generated).rejects.toHaveProperty('reply', '{"title": "The Bell');
   });
 
-  it('rejects a refusal, a cut-off reply and a failed request with errors that are not "no draft" errors', async () => {
+  it('rejects a failed request or an unexpected stop with an error of its own, not StructuredOutputError', async () => {
     const sdkError = APIError.generate(
       529,
       { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } },
       undefined,
       new Headers()
     );
-    const { createClient } = fakeClient(
-      refusal({ category: 'cyber', explanation: null }),
-      reply('max_tokens', text('{"title": "The Bell')),
-      sdkError
-    );
+    const { createClient } = fakeClient(sdkError, reply('tool_use', toolUse('call-1', 'x', {})));
     const runtime = new ClaudeRuntime(config, createClient);
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (const message of [
+      'The Anthropic API is unavailable or overloaded; try again later: Overloaded',
+      "Claude's reply stopped unexpectedly (stop reason: tool_use)"
+    ]) {
       const error: unknown = await runtime.generate({ input: 'x', output: draftSchema }).then(
         () => undefined,
         (rejection: unknown) => rejection
       );
 
-      // The studio reads a SyntaxError or a ZodError as "no draft"; these are runtime failures.
+      // The studio reads StructuredOutputError as "no draft"; these are failures of the runtime.
       expect(error).toBeInstanceOf(Error);
-      expect(error).not.toBeInstanceOf(SyntaxError);
-      expect(error).not.toBeInstanceOf(z.ZodError);
+      expect(error).not.toBeInstanceOf(StructuredOutputError);
+      expect(error).toHaveProperty('message', message);
     }
   });
 });

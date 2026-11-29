@@ -5,13 +5,14 @@ import {
   type AgentSessionSpec,
   type StructuredRequest
 } from '../../agent-runtime.port';
+import { parseStructuredOutput } from '../../structured-output';
 import {
   createClaudeClient,
   sendMessage,
   type ClaudeClient,
   type CreateClaudeClient
 } from './claude-client';
-import { parseJsonReply, unfinishedReplyError } from './claude-reply';
+import { replyText, unfinishedOutputError } from './claude-reply';
 import { generateRequest } from './claude-request';
 import { openClaudeSession } from './claude-session';
 import type { ClaudeAiConfig } from './config';
@@ -45,11 +46,9 @@ export class ClaudeRuntime extends AgentRuntime {
     const reply = await sendMessage(this.client, generateRequest(this.config, request));
 
     if (reply.stop_reason !== 'end_turn') {
-      throw unfinishedReplyError(reply);
+      throw unfinishedOutputError(reply);
     }
 
-    // A reply that does not match the schema rejects with the zod error, which the studio reads
-    // as "no draft".
-    return request.output.parse(parseJsonReply(reply));
+    return parseStructuredOutput(replyText(reply), request.output);
   }
 }

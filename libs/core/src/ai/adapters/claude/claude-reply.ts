@@ -1,4 +1,5 @@
 import type { BetaTextBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { StructuredOutputError } from '../../structured-output';
 import type { ClaudeReply } from './claude-client';
 import { MAX_TOKENS } from './claude-request';
 
@@ -28,7 +29,7 @@ export function unfinishedReplyError(reply: ClaudeReply): Error {
     case 'max_tokens':
       return new Error(`Claude's reply reached the ${MAX_TOKENS}-token limit before it finished`);
     case 'model_context_window_exceeded':
-      return new Error("The conversation no longer fits the model's context window");
+      return new Error("Claude's reply stopped at the end of the model's context window");
     default:
       return new Error(
         `Claude's reply stopped unexpectedly (stop reason: ${reply.stop_reason ?? 'none'})`
@@ -36,15 +37,27 @@ export function unfinishedReplyError(reply: ClaudeReply): Error {
   }
 }
 
+/** The stops of a reply that answered but holds no usable output: declined, or out of room. */
+const UNUSABLE_OUTPUT_STOPS: ReadonlySet<ClaudeReply['stop_reason']> = new Set([
+  'refusal',
+  'max_tokens',
+  'model_context_window_exceeded'
+]);
+
 /**
- * The structured value of a reply; the caller validates it against its zod schema. Text that is not
- * JSON throws a `SyntaxError`, which the port's callers read as "no usable reply", as they read the
- * zod error of a value with the wrong shape.
+ * The error for a structured generation that stopped without an answer. A refusal or a cut-off
+ * reply is the port's `StructuredOutputError` ("the model replied, but there is no usable
+ * output"), with the partial text as `reply` when there is some; any other stop is a failure of
+ * the runtime.
  */
-export function parseJsonReply(reply: ClaudeReply): unknown {
-  try {
-    return JSON.parse(replyText(reply));
-  } catch (error) {
-    throw new SyntaxError('Claude returned a structured reply that is not JSON', { cause: error });
+export function unfinishedOutputError(reply: ClaudeReply): Error {
+  const error = unfinishedReplyError(reply);
+
+  if (!UNUSABLE_OUTPUT_STOPS.has(reply.stop_reason)) {
+    return error;
   }
+
+  const text = replyText(reply);
+
+  return new StructuredOutputError(error.message, text === '' ? {} : { reply: text });
 }

@@ -9,8 +9,11 @@ import { toJsonSchema } from '../../json-schema';
 import type { ClaudeAiConfig } from './config';
 
 /**
- * The output limit of one request. Thinking counts towards it, and Anthropic suggests 64K as the
- * starting point for agentic turns; the request streams, so a large limit risks no timeout.
+ * The output limit of one request, a GM turn's or a structured generation's. Thinking counts
+ * towards it and cannot be switched off on claude-opus-5-5, so a tight limit would cut replies off
+ * (and turn a draft into "no output"); Anthropic suggests 64K as the starting point for agentic
+ * turns. The request streams, so a large limit risks no timeout, and only the tokens used are
+ * billed.
  */
 export const MAX_TOKENS = 64_000;
 
