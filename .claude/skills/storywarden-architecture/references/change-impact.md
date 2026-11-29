@@ -63,6 +63,8 @@ Includes `CharactersModule`.
   resource, effect and recovery commands) and `libs/play/src/play.module.spec.ts`
 - the module specs of the libraries that import `CharactersModule`,
   `libs/{combat,checks,campaigns,narrative}/src/*.module.spec.ts`
+- For the removal of an encounter entity or the `CombatantRemoval` port:
+  `libs/play/src/context-ports.module.spec.ts`, which drives it through characters and combat
 
 ## A combat or checks command, query, handler, aggregate, port or adapter
 
@@ -75,6 +77,8 @@ Includes `CombatModule` and `ChecksModule`.
   and `libs/play/src/application/live-session/*.spec.ts`
 - For combat's event store or read model: the replay specs in
   `libs/combat/src/infrastructure/persistence/` and `apps/mcp-server-e2e/src/golden-session.spec.ts`
+- For `CombatantRemover`: `libs/play/src/context-ports.module.spec.ts`, which drives an entity's
+  removal through characters and combat
 
 ## Narrative state
 

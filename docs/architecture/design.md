@@ -965,7 +965,10 @@ Decision: **explicit values everywhere, no async-local context.**
   turn context file, a tool that needs no turn answers even when that file is corrupt, and a write
   with a corrupt file fails at its append with nothing saved
   (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts` pins which tools read it). A
-  handler reads the turn once per write (`requireTurn` in combat's `CombatChanges`).
+  handler reads the turn once per write and hands that read to whatever writes with it, so every
+  row of the write names the same turn: combat's `CombatChanges` checks it with `requireTurn`, and
+  characters' `RemoveEncounterEntityHandler` passes it to the `CombatantRemoval` port, whose
+  `CombatantRemover` never reads `session.turn`.
 - **`turnContextAvailable`** (gates `record_narrative_influence`) is an option of the registry,
   given when the registry is built for a process or a session (6.4).
 
@@ -1336,11 +1339,13 @@ combat that starts in another context. It removes the entity's combatants throug
 `CombatantRemoval` port, inside the removal's transaction: `CombatantRemover` loads the call's
 session, `CombatSession.detachSubjectCombatants` applies one `CombatantsDetachedEvent` with the
 combatants and whether the active place was emptied, and the save appends it as a
-`combatants_detached` record of the turn in progress. The combatants leave the roster without a
-trace, an active one leaves the active place empty and the turn number as it is, and a combatant
-that joins again with one of their ids does not get the place back. A removal outside a turn that
-would detach a combatant is refused, as every combat change is. The removal's audit entry is
-characters' `encounter_entity_removed`, which names the combatants, so the remover appends no
+`combatants_detached` record of the turn the handler read for the removal (5.5), the turn of its
+audit entry too. The combatants leave the roster without a trace, an active one leaves the active
+place empty and the turn number as it is, and a combatant that joins again with one of their ids
+does not get the place back. A removal outside a turn that would detach a combatant is refused
+before anything is written, as every combat change is (`libs/play/src/context-ports.module.spec.ts`
+drives it through both contexts). The removal's audit entry is characters'
+`encounter_entity_removed`, which names the combatants, so the remover appends no
 `progression_committed` entry; it publishes nothing either, because the characters transaction is
 still open, and characters' own events record the removal.
 

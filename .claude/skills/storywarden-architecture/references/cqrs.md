@@ -145,9 +145,10 @@ synchronous segment to its end, transaction included, so nothing interleaves it.
 - Keep the order of the checks. When a request breaks two rules, the error the GM reads must stay
   the same: `ResolveContestHandler` runs `assertNoAutomaticParticipant(request)` before it reads
   the subjects.
-- Read `session.turn` at the append, not before. The turn may come from the turn context file, so
-  a refused request that never reads it reports its own error, and a corrupt file fails only the
-  writes.
+- Read `session.turn` at the append, not before, and once per write. The turn may come from the
+  turn context file, so a refused request that never reads it reports its own error, and a corrupt
+  file fails only the writes. A collaborator that writes in the same transaction gets that one
+  read as an argument (`RemoveEncounterEntityHandler` hands it to the `CombatantRemoval` port).
 
 ## Transactions
 
@@ -256,8 +257,9 @@ rests are records inside the root.
   combatants out through its `CombatantRemoval` port, which combat's `CombatantRemover` serves
   inside characters' transaction: it loads the call's session, calls
   `CombatSession.detachSubjectCombatants` and saves the `CombatantsDetachedEvent` as one
-  `combatants_detached` record of the turn in progress (the combatant ids, and whether the active
-  place was emptied). It needs a turn only when it detaches someone, appends no
+  `combatants_detached` record (the combatant ids, and whether the active place was emptied) of
+  the turn the handler read once and passed in, never `session.turn`. Outside a turn it refuses
+  only when it would detach someone, and then writes nothing. It appends no
   `progression_committed` entry (characters logs `encounter_entity_removed`) and publishes nothing.
 
 ## The model of each context
