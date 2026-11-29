@@ -184,7 +184,7 @@ describe('effect commands and expiry', () => {
       id: 'wolf_1'
     };
 
-    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+    seedEncounterEntity(spec.db, {
       sessionId: spec.session.sessionId,
       id: subject.id
     });
@@ -205,7 +205,7 @@ describe('effect commands and expiry', () => {
     spec.db
       .prepare("INSERT INTO sessions (id, campaign_id, title, status) VALUES (?, ?, ?, 'closed')")
       .run(earlierSessionId, spec.campaign.campaignId, 'Earlier');
-    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+    seedEncounterEntity(spec.db, {
       sessionId: earlierSessionId,
       id: 'wolf_earlier'
     });

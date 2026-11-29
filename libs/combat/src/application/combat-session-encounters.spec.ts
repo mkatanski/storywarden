@@ -30,17 +30,14 @@ function seedEncounters() {
 }
 
 describe('CombatSessionEncounters', () => {
-  it('includes the encounters a session started, ended ones too', () => {
+  it('finds the session that started an encounter, and whether it is still going', () => {
     const { encounters, ashfall, emberfall } = seedEncounters();
 
-    expect(encounters.includes(ashfall, 'enc_ashfall')).toBe(true);
-    expect(encounters.includes(emberfall, 'enc_emberfall')).toBe(true);
+    expect(encounters.find('enc_ashfall')).toEqual({ sessionId: ashfall, status: 'ended' });
+    expect(encounters.find('enc_emberfall')).toEqual({ sessionId: emberfall, status: 'active' });
   });
 
-  it("includes neither another session's encounter nor an unknown one", () => {
-    const { encounters, ashfall } = seedEncounters();
-
-    expect(encounters.includes(ashfall, 'enc_emberfall')).toBe(false);
-    expect(encounters.includes(ashfall, 'enc_unknown')).toBe(false);
+  it('finds no encounter no session started', () => {
+    expect(seedEncounters().encounters.find('enc_unknown')).toBeNull();
   });
 });

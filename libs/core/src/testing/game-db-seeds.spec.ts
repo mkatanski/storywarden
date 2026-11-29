@@ -58,13 +58,16 @@ describe('game database seeds', () => {
     expect(() => seedSession(db, { campaignId })).toThrow(/UNIQUE/);
   });
 
-  it('writes an active encounter of a session, and refuses one of a missing session', () => {
+  it('writes an encounter of a session, active unless it says otherwise, and refuses one of a missing session', () => {
     const db = migratedDatabase();
     const sessionId = seedSession(db, { campaignId: seedCampaign(db) });
 
     const encounterId = seedEncounter(db, { sessionId });
 
-    expect(seedEncounter(db, { sessionId, id: 'enc_1' })).toBe('enc_1');
+    expect(seedEncounter(db, { sessionId, id: 'enc_1', status: 'ended' })).toBe('enc_1');
+    expect(
+      db.prepare('SELECT status FROM encounter_states WHERE encounter_id = ?').pluck().get('enc_1')
+    ).toBe('ended');
     expect(
       db
         .prepare(

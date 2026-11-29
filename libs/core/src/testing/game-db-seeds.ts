@@ -19,10 +19,11 @@ type SeedSessionInput = {
   title?: string;
 };
 
-/** The encounter row `seedEncounter` writes; it belongs to an existing session and is active. */
+/** The encounter row `seedEncounter` writes; it belongs to an existing session, active by default. */
 type SeedEncounterInput = {
   sessionId: string;
   id?: string;
+  status?: 'active' | 'ended';
 };
 
 /**
@@ -72,17 +73,17 @@ export function seedSession(db: GameDb, input: SeedSessionInput): string {
 }
 
 /**
- * Inserts an active encounter row of `input.sessionId`, without combatants, with plain SQL and
- * returns its id. It serves specs that need an encounter only for the encounter entities brought
- * into it, in libraries that may not import `@storywarden/combat`.
+ * Inserts an encounter row of `input.sessionId`, without combatants, with plain SQL and returns
+ * its id. It serves specs that need an encounter combat started, in libraries that may not import
+ * `@storywarden/combat`.
  */
 export function seedEncounter(db: GameDb, input: SeedEncounterInput): string {
   const id = input.id ?? randomUUID();
 
   db.prepare(
     `INSERT INTO encounter_states (encounter_id, session_id, status)
-     VALUES (?, ?, 'active')`
-  ).run(id, input.sessionId);
+     VALUES (?, ?, ?)`
+  ).run(id, input.sessionId, input.status ?? 'active');
 
   return id;
 }

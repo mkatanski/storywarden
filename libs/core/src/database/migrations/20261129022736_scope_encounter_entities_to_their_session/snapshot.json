@@ -1,7 +1,7 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e1614fbf-ce24-41be-a76a-339811fcecca",
+  "id": "8ee534d7-cf36-46e2-8254-0e321d8c141c",
   "prevIds": [
     "b841c8ec-8284-4b2d-8822-890a60f6f932"
   ],
@@ -811,6 +811,16 @@
       "name": "id",
       "type": "text",
       "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "instantiated_encounter_entities",
+      "name": "session_id",
+      "type": "text",
+      "notNull": true,
       "autoincrement": false,
       "default": null,
       "generated": null,
@@ -3843,13 +3853,13 @@
     },
     {
       "table": "instantiated_encounter_entities",
-      "name": "fk_instantiated_encounter_entities_encounter_id_encounter_states_encounter_id_fk",
+      "name": "fk_instantiated_encounter_entities_session_id_sessions_id_fk",
       "columns": [
-        "encounter_id"
+        "session_id"
       ],
-      "tableTo": "encounter_states",
+      "tableTo": "sessions",
       "columnsTo": [
-        "encounter_id"
+        "id"
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",

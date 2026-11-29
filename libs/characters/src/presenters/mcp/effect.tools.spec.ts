@@ -167,11 +167,10 @@ describe('effect tools', () => {
   });
 
   it('removes an encounter entity effect and reports its subject', async () => {
-    const { registry, db, encounterEntities, effectRepo, eventLog, sessionId } =
-      await setupSeeded();
+    const { registry, db, effectRepo, eventLog, sessionId } = await setupSeeded();
     const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
-    seedEncounterEntity(db, encounterEntities, { sessionId, id: subject.id });
+    seedEncounterEntity(db, { sessionId, id: subject.id });
 
     effectRepo.create({
       id: 'fx_wolf',
@@ -196,12 +195,11 @@ describe('effect tools', () => {
     ]);
   });
 
-  it("refuses to remove or expire an effect of another campaign's encounter entity", async () => {
-    const { registry, db, otherCampaignId, encounterEntities, effectRepo, eventLog, sessionId } =
-      await setupSeeded();
+  it("finds no effect of another campaign's encounter entity to remove or expire, as for a missing id", async () => {
+    const { registry, db, otherCampaignId, effectRepo, eventLog, sessionId } = await setupSeeded();
     const subject = { kind: 'encounter_entity', id: 'wolf_other_campaign' } as const;
 
-    seedEncounterEntity(db, encounterEntities, {
+    seedEncounterEntity(db, {
       sessionId: seedSession(db, { campaignId: otherCampaignId }),
       id: subject.id
     });
@@ -221,14 +219,14 @@ describe('effect tools', () => {
         effectStateId: 'fx_wolf_other_campaign',
         reasonCode: 'dispel'
       })
-    ).rejects.toThrow('Encounter entity not found: wolf_other_campaign');
+    ).rejects.toThrow('Effect state not found: fx_wolf_other_campaign');
     await expect(
       registry.execute('expire_effects', {
         effectStateIds: ['fx_wolf_other_campaign'],
         durationUpdates: [],
         reasonCode: 'dispel'
       })
-    ).rejects.toThrow('Encounter entity not found: wolf_other_campaign');
+    ).rejects.toThrow('Effect state not found: fx_wolf_other_campaign');
     expect(effectRepo.get('fx_wolf_other_campaign')).toMatchObject({ status: 'active' });
     expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
   });
@@ -328,7 +326,7 @@ describe('effect tools', () => {
         ],
         reasonCode: 'expire'
       })
-    ).rejects.toThrow(/Character not found: pc_2/);
+    ).rejects.toThrow('Effect state not found: fx_other_campaign');
 
     expect(effectRepo.get('fx_other_campaign')).toMatchObject({
       status: 'active',

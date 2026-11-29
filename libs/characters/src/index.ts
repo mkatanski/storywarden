@@ -46,6 +46,7 @@ export type {
 } from './application/ports/characters-system-source.port';
 export { CombatantRemoval } from './application/ports/combatant-removal.port';
 export { SessionEncounters } from './application/ports/session-encounters.port';
+export type { StartedEncounter } from './application/ports/session-encounters.port';
 export {
   createDefaultAdvancementLookup,
   hasAdvancementDerivedStateProvider,

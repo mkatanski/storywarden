@@ -5,6 +5,7 @@ import { EncounterEntityInstantiatedEvent } from '../../domain/events/encounter-
 import { EncounterEntityRemovedEvent } from '../../domain/events/encounter-entity-removed.event';
 import { RuntimeSubjectStateDiscardedEvent } from '../../domain/events/runtime-subject-state-discarded.event';
 import { closeCharacters, openCharacters } from '../../testing/characters-fixture';
+import { seedEncounterEntity } from '../../testing/seed-encounter-entity';
 import { seedRuntimeState } from '../../testing/seed-runtime-state';
 import { InstantiateEncounterEntityCommand } from './instantiate-encounter-entity.command';
 import { RemoveEncounterEntityCommand } from './remove-encounter-entity.command';
@@ -15,43 +16,38 @@ const wolfSubject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
 /**
  * The encounter entity commands on seeded runtime state, whose blueprints resolve every ref to a
- * wolf: the session's encounter `enc_1` with an active `wolf_1`, which has an `hp` resource and an
- * active effect, and a wolf in an encounter of an earlier session of the campaign
- * (`wolf_earlier`) and of a session of another campaign (`wolf_other_campaign`).
+ * wolf: the session's active encounter `enc_1` with an active `wolf_1`, which has an `hp` resource
+ * and an active effect, and its ended encounter `enc_ended`; an earlier session of the campaign
+ * with its wolf `wolf_earlier`; and a session of another campaign with its encounter
+ * `enc_other_campaign` and its wolf `wolf_other_campaign`.
  */
 async function setup() {
   const seed = seedRuntimeState();
   const fixture = await openCharacters(seed);
   const { encounterEntities, compendiumBlueprints, combatantRemoval } = seed.providers;
-  const wolfIn = (id: string, encounterId: string) =>
-    encounterEntities.create({
-      id,
-      encounterId,
-      blueprintRef: { kind: 'creature', id: 'wolf' },
-      displayName: 'Wolf',
-      summary: ['Beast'],
-      moduleState: {},
-      status: 'active'
-    });
+  const { db, sessionId } = seed;
+  const earlierSessionId = 'session_earlier';
+  const otherCampaignSessionId = seedSession(db, { campaignId: seed.otherCampaignId });
 
   vi.spyOn(compendiumBlueprints, 'resolve').mockReturnValue({
     name: 'Wolf',
     summary: ['Beast', 'Fast hunter'],
     moduleState: { challenge: '1/4' }
   });
-  seedEncounter(seed.db, { sessionId: seed.sessionId, id: 'enc_1' });
-  wolfIn('wolf_1', 'enc_1');
+  seedEncounter(db, { sessionId, id: 'enc_1' });
+  seedEncounter(db, { sessionId, id: 'enc_ended', status: 'ended' });
+  seedEncounterEntity(db, { sessionId, id: 'wolf_1', encounterId: 'enc_1' });
   // A campaign has one open session; its earlier ones are closed.
-  seed.db
-    .prepare("INSERT INTO sessions (id, campaign_id, title, status) VALUES (?, ?, ?, 'closed')")
-    .run('session_earlier', seed.campaignId, 'Earlier');
-  seedEncounter(seed.db, { sessionId: 'session_earlier', id: 'enc_earlier' });
-  wolfIn('wolf_earlier', 'enc_earlier');
-  seedEncounter(seed.db, {
-    sessionId: seedSession(seed.db, { campaignId: seed.otherCampaignId }),
-    id: 'enc_other_campaign'
+  db.prepare(
+    "INSERT INTO sessions (id, campaign_id, title, status) VALUES (?, ?, ?, 'closed')"
+  ).run(earlierSessionId, seed.campaignId, 'Earlier');
+  seedEncounterEntity(db, { sessionId: earlierSessionId, id: 'wolf_earlier' });
+  seedEncounter(db, { sessionId: otherCampaignSessionId, id: 'enc_other_campaign' });
+  seedEncounterEntity(db, {
+    sessionId: otherCampaignSessionId,
+    id: 'wolf_other_campaign',
+    encounterId: 'enc_other_campaign'
   });
-  wolfIn('wolf_other_campaign', 'enc_other_campaign');
   seed.resourceRepo.upsert({
     subject: wolfSubject,
     resourceId: 'hp',
@@ -112,6 +108,7 @@ describe('encounter entity commands', () => {
     expect(published).toEqual([
       new EncounterEntityInstantiatedEvent(
         entity.id,
+        sessionId,
         'enc_1',
         { kind: 'creature', id: 'wolf' },
         'Hungry Wolf',
@@ -201,26 +198,40 @@ describe('encounter entity commands', () => {
     }
   );
 
-  it.each(['enc_9', 'enc_earlier', 'enc_other_campaign'])(
-    'refuses to instantiate into %s, which the session never started, and writes nothing',
-    async (encounterId) => {
-      const { commandBus, db, session, sessionId, eventLog, published } = await setup();
-      const countEntities = () =>
-        db.prepare('SELECT COUNT(*) FROM instantiated_encounter_entities').pluck().get();
-      const entitiesBefore = countEntities();
+  it('instantiates into an encounter no combat has started yet, which combat may start later', async () => {
+    const { commandBus, session, published } = await setup();
 
-      await expect(
-        commandBus.execute(
-          new InstantiateEncounterEntityCommand(session, {
-            encounterId,
-            blueprintRef: { kind: 'creature', id: 'wolf' }
-          })
-        )
-      ).rejects.toThrow(`Encounter not found: ${encounterId}`);
+    await expect(
+      commandBus.execute(
+        new InstantiateEncounterEntityCommand(session, {
+          encounterId: 'enc_not_started',
+          blueprintRef: { kind: 'creature', id: 'wolf' }
+        })
+      )
+    ).resolves.toMatchObject({ encounterId: 'enc_not_started', status: 'active' });
+    expect(published).toHaveLength(1);
+  });
 
-      expect(countEntities()).toBe(entitiesBefore);
-      expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
-      expect(published).toEqual([]);
-    }
-  );
+  it.each([
+    ['enc_other_campaign', 'Encounter belongs to another session: enc_other_campaign'],
+    ['enc_ended', 'Encounter has ended: enc_ended']
+  ])('refuses to instantiate into %s, and writes nothing', async (encounterId, message) => {
+    const { commandBus, db, session, sessionId, eventLog, published } = await setup();
+    const countEntities = () =>
+      db.prepare('SELECT COUNT(*) FROM instantiated_encounter_entities').pluck().get();
+    const entitiesBefore = countEntities();
+
+    await expect(
+      commandBus.execute(
+        new InstantiateEncounterEntityCommand(session, {
+          encounterId,
+          blueprintRef: { kind: 'creature', id: 'wolf' }
+        })
+      )
+    ).rejects.toThrow(message);
+
+    expect(countEntities()).toBe(entitiesBefore);
+    expect(eventLog.listRecent(sessionId, 10)).toEqual([]);
+    expect(published).toEqual([]);
+  });
 });

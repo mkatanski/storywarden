@@ -15,7 +15,11 @@ const wolf = {
 
 describe('EncounterEntity', () => {
   it('brings a blueprint in as an active entity, a runtime subject of its own', () => {
-    const entity = EncounterEntity.instantiate({ ...wolf, sideKey: 'foes' });
+    const entity = EncounterEntity.instantiate({
+      ...wolf,
+      sessionId: 'session_1',
+      sideKey: 'foes'
+    });
 
     expect(entity.status).toBe('active');
     expect(entity.encounterId).toBe('enc_1');
@@ -23,6 +27,7 @@ describe('EncounterEntity', () => {
     expect(entity.getUncommittedEvents()).toEqual([
       new EncounterEntityInstantiatedEvent(
         'wolf_1',
+        'session_1',
         'enc_1',
         { kind: 'creature', id: 'wolf' },
         'Wolf',

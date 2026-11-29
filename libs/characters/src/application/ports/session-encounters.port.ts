@@ -1,10 +1,12 @@
+/** An encounter combat started: the session that started it, and whether it is still going. */
+export type StartedEncounter = { sessionId: string; status: 'active' | 'ended' };
+
 /**
- * Which encounters each session has, which decides the session an encounter entity belongs to: an
- * entity is brought into an encounter, and an encounter belongs to the session that started it.
- * Encounters are combat state and combat imports characters, so characters owns this port and
- * combat's `CombatSessionEncounters` implements it.
+ * The encounters combat started, which an encounter entity may join: one of the session's that is
+ * still going, or one no session has started yet. Encounters are combat state and combat imports
+ * characters, so characters owns this port and combat's `CombatSessionEncounters` implements it.
  */
 export abstract class SessionEncounters {
-  /** Whether the session started an encounter under this id; an ended one counts. */
-  abstract includes(sessionId: string, encounterId: string): boolean;
+  /** The encounter started under this id, by whichever session; `null` when none was. */
+  abstract find(encounterId: string): StartedEncounter | null;
 }

@@ -34,7 +34,7 @@ async function openSpec() {
     })
   );
 
-  seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+  seedEncounterEntity(spec.db, {
     sessionId: spec.session.sessionId,
     id: wolf.id
   });

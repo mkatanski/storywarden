@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import {
   DrizzleDatabase,
@@ -112,6 +112,7 @@ export class DrizzleEncounterEntityRepository extends EncounterEntityRepository 
     runStatement(
       this.db.insert(instantiatedEncounterEntities).values({
         id,
+        sessionId: input.sessionId,
         encounterId: input.encounterId,
         blueprintRefKind: input.blueprintRef.kind,
         blueprintRefId: input.blueprintRef.id,
@@ -138,6 +139,23 @@ export class DrizzleEncounterEntityRepository extends EncounterEntityRepository 
         .select(ENCOUNTER_ENTITY_COLUMNS)
         .from(instantiatedEncounterEntities)
         .where(eq(instantiatedEncounterEntities.id, id)),
+      encounterEntityRow
+    );
+
+    return row ? hydrateEncounterEntity(row) : null;
+  }
+
+  override getInSession(sessionId: string, id: string): InstantiatedEncounterEntity | null {
+    const row = selectRow(
+      this.db
+        .select(ENCOUNTER_ENTITY_COLUMNS)
+        .from(instantiatedEncounterEntities)
+        .where(
+          and(
+            eq(instantiatedEncounterEntities.id, id),
+            eq(instantiatedEncounterEntities.sessionId, sessionId)
+          )
+        ),
       encounterEntityRow
     );
 
@@ -171,6 +189,7 @@ export class DrizzleEncounterEntityRepository extends EncounterEntityRepository 
     if (event instanceof EncounterEntityInstantiatedEvent) {
       this.create({
         id: event.entityId,
+        sessionId: event.sessionId,
         encounterId: event.encounterId,
         blueprintRef: event.blueprintRef,
         displayName: event.displayName,

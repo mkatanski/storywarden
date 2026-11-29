@@ -189,7 +189,7 @@ describe('resource commands', () => {
       id: 'wolf_1'
     };
 
-    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+    seedEncounterEntity(spec.db, {
       sessionId: spec.session.sessionId,
       id: subject.id
     });
@@ -227,7 +227,7 @@ describe('resource commands', () => {
     const service = commandsOf(spec);
     const subject: RuntimeSubjectRef = { kind: 'encounter_entity', id: 'wolf_1' };
 
-    seedEncounterEntity(spec.db, spec.providers.encounterEntities, {
+    seedEncounterEntity(spec.db, {
       sessionId: spec.session.sessionId,
       id: subject.id
     });

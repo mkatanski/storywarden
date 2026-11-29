@@ -1,12 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import {
   DrizzleDatabase,
   encounterStates,
-  selectExists,
+  selectRow,
   type DrizzleDb
 } from '@storywarden/core/database';
-import { SessionEncounters } from '../application/ports/session-encounters.port';
+import {
+  SessionEncounters,
+  type StartedEncounter
+} from '../application/ports/session-encounters.port';
+
+const startedEncounterRow = {
+  label: 'started encounter',
+  row: z.object({ sessionId: z.string(), status: z.enum(['active', 'ended']) })
+};
 
 /**
  * What combat's `CombatSessionEncounters` answers, for specs of libraries that may not import
@@ -22,17 +31,15 @@ export class SeededSessionEncounters extends SessionEncounters {
     this.db = database.db;
   }
 
-  override includes(sessionId: string, encounterId: string): boolean {
-    return selectExists(
-      this.db
-        .select({ found: sql`1` })
-        .from(encounterStates)
-        .where(
-          and(
-            eq(encounterStates.encounterId, encounterId),
-            eq(encounterStates.sessionId, sessionId)
-          )
-        )
+  override find(encounterId: string): StartedEncounter | null {
+    return (
+      selectRow(
+        this.db
+          .select({ sessionId: encounterStates.sessionId, status: encounterStates.status })
+          .from(encounterStates)
+          .where(eq(encounterStates.encounterId, encounterId)),
+        startedEncounterRow
+      ) ?? null
     );
   }
 }

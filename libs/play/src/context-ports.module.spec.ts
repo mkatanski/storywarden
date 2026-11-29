@@ -12,10 +12,9 @@ type Row = Record<string, unknown>;
 
 /**
  * A live session of the default campaign (`example-fantasy@0.2.0`) whose encounter `enc_1` has a
- * wolf, an encounter entity with 11 hit points, as its only and active combatant, started in a
- * turn of the session. The wolf's row is written once the encounter exists, since an entity
- * belongs to the session of its encounter. `turn` is that turn; the live session's own value has
- * no turn, since no GM turn runs. `records` and `combatantIds` read what combat stored.
+ * wolf, an encounter entity of the session with 11 hit points, as its only and active combatant,
+ * started in a turn of the session. `turn` is that turn; the live session's own value has no turn,
+ * since no GM turn runs. `records` and `combatantIds` read what combat stored.
  */
 async function openSessionWithWolfInCombat() {
   const context = await openLiveSessionContext();
@@ -23,7 +22,16 @@ async function openSessionWithWolfInCombat() {
   const { campaignId, system, sessionId } = session;
   const started = storage.turns.start({ sessionId, policyVersionId: 1 });
   const turn: TurnMetadata = { turnId: started.id, policyVersionId: 1 };
-  const subject = { kind: 'encounter_entity', id: 'wolf_1' } as const;
+  const wolf = storage.characters.encounterEntities.create({
+    sessionId,
+    encounterId: 'enc_1',
+    blueprintRef: { kind: 'creature', id: 'wolf' },
+    displayName: 'Wolf',
+    summary: ['Beast'],
+    moduleState: {},
+    status: 'active'
+  });
+  const subject = { kind: 'encounter_entity', id: wolf.id } as const;
 
   await commandBus.execute(
     combatCommandFor(
@@ -32,23 +40,12 @@ async function openSessionWithWolfInCombat() {
         kind: 'start_combat',
         encounterId: 'enc_1',
         counterKey: 'round',
-        combatants: [{ combatantId: subject.id, displayName: 'Wolf', subject }],
-        initiativeOrder: [{ combatantId: subject.id, rank: 1 }],
-        activeCombatantId: subject.id
+        combatants: [{ combatantId: wolf.id, displayName: 'Wolf', subject }],
+        initiativeOrder: [{ combatantId: wolf.id, rank: 1 }],
+        activeCombatantId: wolf.id
       }
     )
   );
-
-  const wolf = storage.characters.encounterEntities.create({
-    id: subject.id,
-    encounterId: 'enc_1',
-    blueprintRef: { kind: 'creature', id: 'wolf' },
-    displayName: 'Wolf',
-    summary: ['Beast'],
-    moduleState: {},
-    status: 'active'
-  });
-
   storage.characters.runtimeSubjectResources.upsert({
     subject,
     resourceId: 'hp',

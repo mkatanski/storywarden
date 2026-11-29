@@ -13,7 +13,7 @@ import { CharacterScope } from './characters/character-scope';
 import { EncounterEntityScope } from './encounter-entities/encounter-entity-scope';
 import { CharacterRepository } from './ports/character.repository';
 import { EncounterEntityRepository } from './ports/encounter-entity.repository';
-import { SessionEncounters } from './ports/session-encounters.port';
+import { SessionEncounters, type StartedEncounter } from './ports/session-encounters.port';
 import { RuntimeSubjectScope } from './runtime-subject-scope';
 
 const scopedCharacter = fakeStoredCharacter({
@@ -52,10 +52,10 @@ class RecordedCharacters extends CharacterRepository {
   }
 }
 
-function entity(id: string, encounterId: string): InstantiatedEncounterEntity {
+function entity(id: string): InstantiatedEncounterEntity {
   return {
     id,
-    encounterId,
+    encounterId: 'enc-1',
     blueprintRef: { kind: 'creature', id: 'goblin' },
     displayName: 'Goblin',
     summary: [],
@@ -66,14 +66,19 @@ function entity(id: string, encounterId: string): InstantiatedEncounterEntity {
   };
 }
 
-/** `goblin-1` in the session's `enc-1`, and `goblin-2` in another session's `enc-2`. */
+/** `goblin-1`, instantiated in `session-1`, and `goblin-2`, in `session-2`. */
 class RecordedEntities extends EncounterEntityRepository {
-  override get(id: string): InstantiatedEncounterEntity | null {
-    return (
-      [entity('goblin-1', 'enc-1'), entity('goblin-2', 'enc-2')].find(
-        (stored) => stored.id === id
-      ) ?? null
-    );
+  private readonly sessionOf = new Map([
+    ['goblin-1', 'session-1'],
+    ['goblin-2', 'session-2']
+  ]);
+
+  override getInSession(sessionId: string, id: string): InstantiatedEncounterEntity | null {
+    return this.sessionOf.get(id) === sessionId ? entity(id) : null;
+  }
+
+  override get(): InstantiatedEncounterEntity | null {
+    return notStubbed('entities.get')();
   }
 
   override load(): EncounterEntity | null {
@@ -97,20 +102,17 @@ class RecordedEntities extends EncounterEntityRepository {
   }
 }
 
-/** `session-1` started `enc-1`; `enc-2` is `session-2`'s. */
-class RecordedEncounters extends SessionEncounters {
-  override includes(sessionId: string, encounterId: string): boolean {
-    return (
-      (sessionId === 'session-1' && encounterId === 'enc-1') ||
-      (sessionId === 'session-2' && encounterId === 'enc-2')
-    );
+/** The scope reads no encounters; only instantiation asks whether one may be joined. */
+class NoEncounters extends SessionEncounters {
+  override find(): StartedEncounter | null {
+    return notStubbed('encounters.find')();
   }
 }
 
 // The real scope the handlers receive, over the records above, and the session it checks.
 const scope = new RuntimeSubjectScope(
   new CharacterScope(new RecordedCharacters()),
-  new EncounterEntityScope(new RecordedEntities(), new RecordedEncounters())
+  new EncounterEntityScope(new RecordedEntities(), new NoEncounters())
 );
 const session = charactersSession(charactersCampaign('campaign-1'), 'session-1');
 
@@ -131,7 +133,7 @@ describe('RuntimeSubjectScope', () => {
     }
   );
 
-  it("returns an encounter entity of one of the session's encounters", () => {
+  it('returns an encounter entity the session instantiated', () => {
     expect(scope.require(session, { kind: 'encounter_entity', id: 'goblin-1' })).toEqual({
       kind: 'encounter_entity',
       id: 'goblin-1'
@@ -146,4 +148,11 @@ describe('RuntimeSubjectScope', () => {
       );
     }
   );
+
+  it('tells whether a subject is in scope, without naming one that is not', () => {
+    expect(scope.includes(session, { kind: 'character', id: 'pc-1' })).toBe(true);
+    expect(scope.includes(session, { kind: 'character', id: 'pc-other-campaign' })).toBe(false);
+    expect(scope.includes(session, { kind: 'encounter_entity', id: 'goblin-1' })).toBe(true);
+    expect(scope.includes(session, { kind: 'encounter_entity', id: 'goblin-2' })).toBe(false);
+  });
 });

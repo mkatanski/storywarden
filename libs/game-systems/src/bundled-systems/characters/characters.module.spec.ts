@@ -7,7 +7,7 @@ import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef, SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { DatabaseModule, DatabaseOptions, GameDatabase } from '@storywarden/core/database';
-import { seedCampaign, seedEncounter, seedSession } from '@storywarden/core/testing';
+import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import {
   AdvancementDerivedStateService,
   CharactersModule,
@@ -125,9 +125,8 @@ describe('CharactersModule', () => {
       seedSession(db, { campaignId })
     );
 
-    seedEncounter(db, { sessionId: session.sessionId, id: 'enc_1' });
-
     const entity = moduleRef.get<EncounterEntityRepository>(EncounterEntityRepository).create({
+      sessionId: session.sessionId,
       encounterId: 'enc_1',
       blueprintRef: { kind: 'creature', id: 'wolf' },
       displayName: 'Wolf',

@@ -12,9 +12,10 @@ import { EncounterEntityRepository } from '../ports/encounter-entity.repository'
 import { InstantiateEncounterEntityCommand } from './instantiate-encounter-entity.command';
 
 /**
- * Brings the blueprint into the encounter, which the session must have started, as a new active
- * entity, which starts without runtime state, and logs `encounter_entity_instantiated`, in one
- * transaction; then publishes the entity's event. The encounter makes the entity the session's.
+ * Brings the blueprint into the encounter as a new active entity of the session, which starts
+ * without runtime state, and logs `encounter_entity_instantiated`, in one transaction; then
+ * publishes the entity's event. The encounter may be one the session started and is still going,
+ * or one no combat has started yet.
  */
 @CommandHandler(InstantiateEncounterEntityCommand)
 export class InstantiateEncounterEntityHandler implements ICommandHandler<InstantiateEncounterEntityCommand> {
@@ -38,11 +39,12 @@ export class InstantiateEncounterEntityHandler implements ICommandHandler<Instan
   }: InstantiateEncounterEntityCommand): InstantiatedEncounterEntity {
     const { encounterId, blueprintRef, displayNameOverride, sideKey } = request;
     const { entity, stored } = this.transactions.run(() => {
-      this.scope.requireEncounter(session, encounterId);
+      this.scope.assertJoinable(session, encounterId);
 
       const blueprint = this.blueprints.resolve(session, blueprintRef);
       const instantiated = EncounterEntity.instantiate({
         id: randomUUID(),
+        sessionId: session.sessionId,
         encounterId,
         blueprintRef,
         displayName: displayNameOverride ?? blueprint.name,

@@ -1,26 +1,22 @@
 import type { GameDb } from '@storywarden/core/database';
-import { seedEncounter } from '@storywarden/core/testing';
-import type { EncounterEntityRepository } from '../application/ports/encounter-entity.repository';
+import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import type { InstantiatedEncounterEntity } from '../domain/encounter-entity.types';
+import { DrizzleEncounterEntityRepository } from '../infrastructure/persistence/drizzle-encounter-entity.repository';
 
 /**
- * Brings an active wolf `input.id` into a new encounter of `input.sessionId`, which the entity
- * belongs to from then on, for specs that act on an encounter entity's state. Its encounter is
- * `encounter-of-<id>`.
+ * Brings an active wolf `input.id` into the session `input.sessionId`, which it belongs to from
+ * then on, as `instantiate_encounter_entity` does, for specs that act on an encounter entity or
+ * name it as a subject. Its encounter is `input.encounterId`, or `encounter-of-<id>`, an id no
+ * combat needs to have started.
  */
 export function seedEncounterEntity(
   db: GameDb,
-  entities: EncounterEntityRepository,
-  input: { sessionId: string; id: string }
+  input: { sessionId: string; id: string; encounterId?: string }
 ): InstantiatedEncounterEntity {
-  const encounterId = seedEncounter(db, {
-    sessionId: input.sessionId,
-    id: `encounter-of-${input.id}`
-  });
-
-  return entities.create({
+  return new DrizzleEncounterEntityRepository(drizzleDatabaseOn(db)).create({
     id: input.id,
-    encounterId,
+    sessionId: input.sessionId,
+    encounterId: input.encounterId ?? `encounter-of-${input.id}`,
     blueprintRef: { kind: 'creature', id: 'wolf' },
     displayName: 'Wolf',
     summary: ['Beast'],
