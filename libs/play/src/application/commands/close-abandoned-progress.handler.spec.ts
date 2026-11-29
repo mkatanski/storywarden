@@ -12,6 +12,7 @@ import { BeginSessionOpeningCommand } from './begin-session-opening.command';
 import { BeginSessionWrapUpCommand } from './begin-session-wrap-up.command';
 import { CompleteGmTurnCommand } from './complete-gm-turn.command';
 import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
+import { RecordSessionOpeningCommand } from './record-session-opening.command';
 import { OpenLiveSessionCommand, type LiveSessionGm } from './open-live-session.command';
 
 afterEach(closeLiveSessionContexts);
@@ -54,7 +55,10 @@ describe('CloseAbandonedProgressHandler', () => {
       ).toEqual([
         expect.objectContaining({
           kind: 'turn_abandoned',
-          payload: { message: expect.stringContaining('stopped before the turn was completed') },
+          payload: {
+            sequence: 1,
+            message: expect.stringContaining('stopped before the turn was completed')
+          },
           visibility: 'owner_audit'
         })
       ]);
@@ -147,6 +151,36 @@ describe('CloseAbandonedProgressHandler', () => {
     const later = await reopen(reopened);
 
     expect(closingKinds(later)).toEqual(['session_opening_abandoned', 'session_opening_abandoned']);
+
+    // The context that began it still holds the step in memory, so it can still record it.
+    await reopened.commandBus.execute(new RecordSessionOpeningCommand(reopened.session, 'Dawn.'));
+
+    expect(
+      sessionEvents(later.storage, later.session.sessionId)
+        .map(({ kind }) => kind)
+        .filter((kind) => kind.startsWith('session_opening_'))
+        .slice(-3)
+    ).toEqual([
+      'session_opening_started',
+      'session_opening_abandoned',
+      'session_opening_completed'
+    ]);
+  });
+
+  it('abandons a live turn of another process, whose completion then fails, and that process plays on', async () => {
+    const first = await openLiveSessionContext({ request: { gm: 'external' } });
+    const { turn } = await first.commandBus.execute(new BeginGmTurnCommand(first.session, 'Hi.'));
+
+    await reopen(first);
+
+    await expect(
+      first.commandBus.execute(new CompleteGmTurnCommand(first.session, 'Hello.'))
+    ).rejects.toThrow(`Cannot update turn ${turn.turnId} because it is not in_progress`);
+    expect(first.storage.turns.get(turn.turnId)?.status).toBe('failed');
+    expect(first.session.turn).toBeUndefined();
+    await expect(
+      first.commandBus.execute(new BeginGmTurnCommand(first.session, 'Hi again.'))
+    ).resolves.toMatchObject({ turn: { policyVersionId: 1 } });
   });
 
   it('closes a wrap-up an earlier process began and keeps the session open', async () => {

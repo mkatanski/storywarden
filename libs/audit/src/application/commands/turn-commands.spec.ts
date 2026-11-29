@@ -148,10 +148,13 @@ describe('the turn commands', () => {
     expect(turns.get(completed.id)?.status).toBe('completed');
     expect(turns.get(elsewhere.id)?.status).toBe('in_progress');
     expect(eventLog.listOwnerAudit(session.sessionId)).toEqual(
-      [begun, answered, implicit].map(({ id }) =>
+      [begun, answered, implicit].map(({ id, sequence }) =>
         expect.objectContaining({
           kind: TURN_ABANDONED,
-          payload: { message: expect.stringContaining('stopped before the turn was completed') },
+          payload: {
+            sequence,
+            message: expect.stringContaining('stopped before the turn was completed')
+          },
           visibility: 'owner_audit',
           turnId: id,
           policyVersionId: 1

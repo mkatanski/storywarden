@@ -16,8 +16,9 @@ const ABANDONED_MESSAGE =
 
 /**
  * Abandons the session's turns in progress in one transaction: each fails, linking the
- * `player_input` it logged, if it was begun with one, and logs `turn_abandoned` in itself with
- * visibility `owner_audit`. A turn keeps the GM response it recorded.
+ * `player_input` it logged, if it was begun with one, and logs `turn_abandoned` in itself, with
+ * the turn's sequence and the reason, and visibility `owner_audit`. A turn keeps the GM response it
+ * recorded.
  */
 @CommandHandler(AbandonTurnsInProgressCommand)
 export class AbandonTurnsInProgressHandler implements ICommandHandler<AbandonTurnsInProgressCommand> {
@@ -39,7 +40,7 @@ export class AbandonTurnsInProgressHandler implements ICommandHandler<AbandonTur
 
   private abandon(
     sessionId: string,
-    { id, policyVersionId, gmResponseEventId }: TurnRecord
+    { id, sequence, policyVersionId, gmResponseEventId }: TurnRecord
   ): AbandonedTurn {
     const playerInput = this.eventLog.findLatest(sessionId, { kinds: [PLAYER_INPUT], turnId: id });
 
@@ -47,7 +48,7 @@ export class AbandonTurnsInProgressHandler implements ICommandHandler<AbandonTur
     this.eventLog.append(
       sessionId,
       TURN_ABANDONED,
-      { message: ABANDONED_MESSAGE },
+      { sequence, message: ABANDONED_MESSAGE },
       { visibility: 'owner_audit', turn: { turnId: id, policyVersionId } }
     );
 

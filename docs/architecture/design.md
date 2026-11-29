@@ -1595,7 +1595,8 @@ session value's `turn` reads the turn. Play's domain holds the rules, with the e
 - a begun wrap-up always ends its session: a turn cannot begin while it is begun, and both its
   record and its failure end the session. A way back, for an external GM whose player is not done
   yet, would be a command of its own that ends the step and keeps the session, not a change to the
-  failure;
+  failure. The one exception is a wrap-up an earlier process left begun: opening the session again
+  closes it with `session_wrap_up_abandoned`, and the session stays open (below);
 - completing needs a begun turn, because the narration answers the player's input
   (`No turn was begun with the player's input: begin a turn first`);
 - failing needs a turn in progress, begun or implicit (`No turn is in progress`), and only the
@@ -1677,7 +1678,8 @@ and before it drains the pending influences.
 
 - **Turns.** Audit's `AbandonTurnsInProgressCommand` abandons every turn of the session still in
   progress, in one transaction: each is marked `failed`, linking the `player_input` it logged if it
-  was begun, and logs `turn_abandoned`, `{ message }`, in itself with visibility `owner_audit`.
+  was begun, and logs `turn_abandoned`, `{ sequence, message }`, in itself with visibility
+  `owner_audit`.
   `/audit` lists that entry, and `/explain-turn` of the turn lists it in its audit, next to the
   turn's hidden events. A turn that recorded no GM response then discards its pending influences;
   one that recorded it keeps them, and the drain that follows finalizes them, as for a completion
@@ -1699,12 +1701,18 @@ and before it drains the pending influences.
   in the same context, as the TUI does when an opening fails or a second connection of the MCP
   host may, never ends what a live session of that context has in progress. A live session dropped
   mid-turn in a running context leaves its turn for the next process to close. A close that fails
-  fails the open, and the next open runs it again.
+  fails the open, and the next open runs it again; what the failed run committed stays. A turn it
+  abandoned is not abandoned again, so if discarding that turn's influences failed, they stay
+  pending, which does no harm: the drain finalizes only the influences of a turn with a GM
+  response, and nothing else reads them.
 - **Two processes on one session.** The engine cannot tell a live session of another process from
   one whose process stopped. A second process that opens a session the first one is playing (the
-  TUI and the MCP host on one data directory) abandons the first one's turn in progress and its
-  begun step, and the first one's completion or record of them then fails; its next turn works.
-  Playing one session from two processes at once is not supported.
+  TUI and the MCP host on one data directory) abandons the first one's turn in progress and closes
+  its begun step. The first one's completion of that turn then fails, because audit no longer has
+  the turn in progress; its next turn works. Its record or failure of the begun step still
+  succeeds, because a step is checked in memory only, so the log reads `*_started`, `*_abandoned`,
+  then `*_completed` or `*_failed`. Playing one session from two processes at once is not
+  supported.
 
 ### 7.7 Commands, queries and the domain model
 

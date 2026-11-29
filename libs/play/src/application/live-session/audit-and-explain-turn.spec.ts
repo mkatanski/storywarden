@@ -486,7 +486,10 @@ describe('createLiveSession', () => {
     });
     const abandoned = expect.objectContaining({
       kind: 'turn_abandoned',
-      payload: { message: expect.stringContaining('stopped before the turn was completed') },
+      payload: {
+        sequence: 1,
+        message: expect.stringContaining('stopped before the turn was completed')
+      },
       visibility: 'owner_audit'
     });
 

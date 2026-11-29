@@ -5,7 +5,7 @@ import type { LifecycleStep } from './lifecycle-step';
  * that begins it, the ones that record and fail it, and the one that closes it when the process
  * that began it stopped first.
  */
-export type LifecycleStepEntries = {
+type LifecycleStepEntries = {
   readonly started: string;
   readonly completed: string;
   readonly failed: string;
@@ -18,21 +18,20 @@ export const LIFECYCLE_STEP_KINDS: readonly LifecycleStep['kind'][] = [
   'session_wrap_up'
 ];
 
-export const LIFECYCLE_STEP_ENTRIES: Readonly<Record<LifecycleStep['kind'], LifecycleStepEntries>> =
-  {
-    session_opening: {
-      started: 'session_opening_started',
-      completed: 'session_opening_completed',
-      failed: 'session_opening_failed',
-      abandoned: 'session_opening_abandoned'
-    },
-    session_wrap_up: {
-      started: 'session_wrap_up_started',
-      completed: 'session_wrap_up_completed',
-      failed: 'session_wrap_up_failed',
-      abandoned: 'session_wrap_up_abandoned'
-    }
-  };
+const LIFECYCLE_STEP_ENTRIES: Readonly<Record<LifecycleStep['kind'], LifecycleStepEntries>> = {
+  session_opening: {
+    started: 'session_opening_started',
+    completed: 'session_opening_completed',
+    failed: 'session_opening_failed',
+    abandoned: 'session_opening_abandoned'
+  },
+  session_wrap_up: {
+    started: 'session_wrap_up_started',
+    completed: 'session_wrap_up_completed',
+    failed: 'session_wrap_up_failed',
+    abandoned: 'session_wrap_up_abandoned'
+  }
+};
 
 /** Every entry kind of a step, whose newest in the log tells whether the step is still begun. */
 export function stepEntryKinds(kind: LifecycleStep['kind']): string[] {
@@ -45,7 +44,7 @@ export function stepEntryKinds(kind: LifecycleStep['kind']): string[] {
 type LoggedEntry = { readonly eventId: number; readonly kind: string };
 
 /** The entry that closes a step the log leaves begun, logged for the owner's audit. */
-export type AbandonedStepEntry = {
+type AbandonedStepEntry = {
   readonly kind: string;
   readonly payload: { readonly startedEventId: number; readonly message: string };
 };
