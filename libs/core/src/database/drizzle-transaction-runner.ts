@@ -9,6 +9,12 @@ import { TransactionRunner, type SyncWork } from './transaction-runner';
  * run inside it alike, and a nested run becomes a savepoint. Not Drizzle's own `db.transaction`,
  * whose queries must go through the `tx` handle it passes. The type rejects async work, and
  * `runInTransaction` rolls back work forced through a cast that returns a promise.
+ *
+ * A transaction that is not nested begins immediate. The TUI and the MCP server can write the same
+ * file: a deferred transaction that read before the other process committed fails at its first
+ * write with "database is locked" at once, because SQLite does not wait the busy timeout for an
+ * outdated snapshot, while an immediate one waits up to the busy timeout for the write lock when it
+ * begins, and then reads what the other process committed.
  */
 @Injectable()
 export class DrizzleTransactionRunner extends TransactionRunner {
@@ -20,6 +26,6 @@ export class DrizzleTransactionRunner extends TransactionRunner {
   }
 
   override run<T>(work: SyncWork<T>): T {
-    return runInTransaction(this.db, work);
+    return runInTransaction(this.db, work, 'immediate');
   }
 }

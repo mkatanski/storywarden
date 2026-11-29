@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync, type StatementResultingChanges } from 'node:sqlite';
 import type { DrizzleDb } from './drizzle-database';
+import type { SyncWork } from './transaction-runner';
 
 /**
  * A connection to the game database: a `DatabaseSync` of Node's built-in `node:sqlite`, so the
@@ -29,6 +30,19 @@ export const BUSY_TIMEOUT_MS = 5000;
  * savepoint of that name, so every level shares this one.
  */
 const NESTED_SAVEPOINT = 'storywarden_nested';
+
+/**
+ * True for a promise or anything else with a `then` method, such as a Drizzle query that was built
+ * but not run: awaiting it later would run its statement outside the transaction.
+ */
+function isThenable(value: unknown): boolean {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
+  );
+}
 
 /**
  * Opens a connection to the database at `filename` (`:memory:` for an in-memory one), creating
@@ -61,13 +75,14 @@ export function createDatabase(filename: string): GameDb {
  * runs on this.
  *
  * The work must be synchronous: the transaction commits when the work returns, so writes after an
- * `await` would land outside it. Work that returns a promise is rolled back and fails.
- * `behavior` decides when a transaction that is not nested takes the write lock; a nested one
- * already runs under its parent's.
+ * `await` would land outside it. Work that returns a promise does not compile, and work forced
+ * through a cast that returns one, or any thenable, such as a Drizzle query without `.run()`,
+ * `.all()` or `.get()`, is rolled back and fails. `behavior` decides when a transaction that is
+ * not nested takes the write lock; a nested one already runs under its parent's.
  */
 export function runInTransaction<T>(
   db: GameDb | DrizzleDb,
-  work: () => T,
+  work: SyncWork<T>,
   behavior: TransactionBehavior = 'deferred'
 ): T {
   const connection = '$client' in db ? db.$client : db;
@@ -78,8 +93,10 @@ export function runInTransaction<T>(
   try {
     const result = work();
 
-    if (result instanceof Promise) {
-      throw new TypeError('Transaction work must be synchronous');
+    if (isThenable(result)) {
+      throw new TypeError(
+        'Transaction work must be synchronous: it returned a promise, or a query it did not run'
+      );
     }
 
     connection.exec(nested ? `RELEASE ${NESTED_SAVEPOINT}` : 'COMMIT');

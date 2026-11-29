@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
-import { BUSY_TIMEOUT_MS, createDatabase, type GameDb } from './database';
+import { transactionRunnerOn } from '../testing/transaction-runners';
+import { BUSY_TIMEOUT_MS, createDatabase, runInTransaction, type GameDb } from './database';
 
 // A second connection in another thread: it takes the write lock, reports it, and holds it until
 // the main thread signals, then for `holdAfterSignalMs` more, and commits. node:sqlite blocks its
@@ -127,5 +128,57 @@ describe('createDatabase', () => {
       lock.signal();
     }
     await lock.released;
+  });
+});
+
+// The TUI and the MCP server can write one file. A command reads, then writes, in one transaction;
+// these show why the transaction runner begins immediate.
+describe('a transaction that reads before it writes, while another connection holds the write lock', () => {
+  /** Reads the notes, runs `between`, then adds a note, and returns what it read. */
+  function readThenWrite(db: GameDb, between: () => void = () => undefined) {
+    const read = db.prepare('SELECT text FROM notes ORDER BY rowid').all();
+    between();
+    db.prepare("INSERT INTO notes (text) VALUES ('main')").run();
+
+    return read;
+  }
+
+  it('waits for the lock in the transaction runner, which begins immediate, and reads what the other committed', async () => {
+    const { db, file } = await createNotesDatabase();
+    const transactions = transactionRunnerOn(db);
+    const lock = await holdWriteLock(file, 100);
+
+    // The holder commits 100 ms after this signal, while the runner's BEGIN IMMEDIATE waits.
+    lock.signal();
+    const read = transactions.run(() => readThenWrite(db));
+    await lock.released;
+
+    expect(read).toEqual([{ text: 'worker' }]);
+    expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([
+      { text: 'worker' },
+      { text: 'main' }
+    ]);
+  });
+
+  it('fails at once at its first write when it began deferred and read before the other committed', async () => {
+    const { db, file } = await createNotesDatabase();
+    const lock = await holdWriteLock(file, 100);
+
+    // The read takes a snapshot without the holder's row. The holder commits after the signal,
+    // which outdates that snapshot, and SQLite refuses the write without waiting the busy timeout.
+    expect(() =>
+      runInTransaction(
+        db,
+        () =>
+          readThenWrite(db, () => {
+            lock.signal();
+          }),
+        'deferred'
+      )
+    ).toThrow('database is locked');
+    await lock.released;
+
+    expect(db.isTransaction).toBe(false);
+    expect(db.prepare('SELECT text FROM notes ORDER BY rowid').all()).toEqual([{ text: 'worker' }]);
   });
 });

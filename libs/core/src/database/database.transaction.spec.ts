@@ -2,8 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { drizzle } from 'drizzle-orm/node-sqlite';
+import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDatabase, runInTransaction, type GameDb } from './database';
+
+const notes = sqliteTable('notes', { text: text('text').notNull() });
 
 const openConnections: GameDb[] = [];
 const tempDirs: string[] = [];
@@ -112,6 +115,25 @@ describe('runInTransaction', () => {
     }).toThrow('FOREIGN KEY constraint failed');
     expect(db.isTransaction).toBe(false);
     expect(db.prepare('SELECT parent_id FROM children').all()).toEqual([]);
+  });
+
+  it('rolls back and fails when the work returns a Drizzle query it did not run', () => {
+    const db = openNotesDb();
+    const client = drizzle({ client: db });
+
+    // A Drizzle query is a thenable: awaiting it later would run the insert outside the
+    // transaction, after an empty commit.
+    expect(() =>
+      runInTransaction(
+        db,
+        // @ts-expect-error: work that returns a thenable does not compile.
+        () => client.insert(notes).values({ text: 'lost' })
+      )
+    ).toThrow(
+      'Transaction work must be synchronous: it returned a promise, or a query it did not run'
+    );
+    expect(db.isTransaction).toBe(false);
+    expect(listNotes(db)).toEqual([]);
   });
 
   it('runs on the connection under a Drizzle client, so raw SQL and Drizzle share the transaction', () => {

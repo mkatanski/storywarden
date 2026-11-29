@@ -91,7 +91,7 @@ export class PolicyVersionCommands {
         )
     );
 
-    if (result.changes !== 1) {
+    if (Number(result.changes) !== 1) {
       throw new Error(
         `Failed to activate policy version ${input.version} for campaign ${input.campaignId}`
       );
@@ -162,7 +162,7 @@ export class PolicyVersionCommands {
         .where(eq(campaigns.id, campaignId))
     );
 
-    if (result.changes !== 1) {
+    if (Number(result.changes) !== 1) {
       throw new Error(
         `Cannot activate policy version ${version} for missing campaign ${campaignId}`
       );
