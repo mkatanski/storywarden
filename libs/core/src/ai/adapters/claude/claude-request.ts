@@ -2,6 +2,9 @@ import type {
   BetaMessageStreamParams,
   BetaTool
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+// The transform behind the SDK's public `zodOutputFormat`, imported on its own because the adapter
+// sends the schema without the SDK's parse step (it reads replies with `parseStructuredOutput`).
+// It is not documented on its own, so the SDK is pinned with `~`.
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import type * as z from 'zod';
 import type { AgentSessionSpec, AgentTool, StructuredRequest } from '../../agent-runtime.port';

@@ -19,15 +19,27 @@ export type ClaudeClient = {
 export type CreateClaudeClient = (config: ClaudeAiConfig) => ClaudeClient;
 
 /**
- * The real client, on the Anthropic SDK with the configured key. Every request streams: GM requests
- * carry the whole session and leave room for thinking, and a long request that does not stream
- * risks the HTTP timeout. `fetch` replaces the network in specs.
+ * The real client, on the Anthropic SDK with the configured key and its default retries and
+ * timeout. Every request streams: GM requests carry the whole session and leave room for thinking,
+ * and a long request that does not stream risks the HTTP timeout. `fetch` replaces the network in
+ * specs.
+ *
+ * With the key passed in, the SDK reads no other credential. It would still read its base URL and
+ * webhook key from `process.env` and log through `console`: the nulls keep the API's defaults, so
+ * the client is configured by `config` alone, and logging is off, so the SDK never writes into the
+ * TUI's terminal. It still reads `ANTHROPIC_CUSTOM_HEADERS`, which it offers no option to skip.
  */
 export function createClaudeClient(
   config: ClaudeAiConfig,
   options: Pick<ClientOptions, 'fetch'> = {}
 ): ClaudeClient {
-  const anthropic = new Anthropic({ ...options, apiKey: config.apiKey });
+  const anthropic = new Anthropic({
+    ...options,
+    apiKey: config.apiKey,
+    baseURL: null,
+    webhookKey: null,
+    logLevel: 'off'
+  });
 
   return {
     createMessage: (params) => anthropic.beta.messages.stream(params).finalMessage()

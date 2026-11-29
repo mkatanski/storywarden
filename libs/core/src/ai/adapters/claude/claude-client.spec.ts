@@ -55,9 +55,10 @@ function streamedReply(text: string): Response {
 
 /** A stand-in for the network that records each request and answers with `respond`. */
 function fakeFetch(respond: () => Response) {
-  const requests: { headers: Headers; body: unknown }[] = [];
-  const fetch: NonNullable<ClientOptions['fetch']> = (_url, init) => {
+  const requests: { url: string; headers: Headers; body: unknown }[] = [];
+  const fetch: NonNullable<ClientOptions['fetch']> = (url, init) => {
     requests.push({
+      url: url instanceof Request ? url.url : url.toString(),
       headers: new Headers(init?.headers),
       body: JSON.parse(typeof init?.body === 'string' ? init.body : 'null')
     });
@@ -79,6 +80,8 @@ describe('createClaudeClient', () => {
       content: [{ type: 'text', text: 'The bridge holds.' }]
     });
     expect(requests).toHaveLength(1);
+    // The base URL is the API's own, whatever the environment says.
+    expect(requests[0]?.url).toBe('https://api.anthropic.com/v1/messages?beta=true');
     // SDK 1.x sends an API key as a bearer token.
     expect(requests[0]?.headers.get('authorization')).toBe('Bearer test-key');
     expect(requests[0]?.headers.get('anthropic-beta')).toBe('compact-2026-01-12');
