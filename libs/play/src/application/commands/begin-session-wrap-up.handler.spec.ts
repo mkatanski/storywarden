@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { EndSessionCommand } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
 import {
@@ -6,8 +6,10 @@ import {
   openLiveSessionContext
 } from '../../testing/live-session-context';
 import { sessionEvents } from '../../testing/session-records';
+import { GetLifecycleContextHandler } from '../queries/get-lifecycle-context.handler';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { BeginSessionWrapUpCommand } from './begin-session-wrap-up.command';
+import { RecordSessionWrapUpCommand } from './record-session-wrap-up.command';
 
 afterEach(closeLiveSessionContexts);
 
@@ -28,6 +30,36 @@ describe('BeginSessionWrapUpHandler', () => {
       sessionEvents(storage, session.sessionId).map(({ kind, turnId }) => ({ kind, turnId }))
     ).toEqual([{ kind: 'session_wrap_up_started', turnId: null }]);
     expect(storage.campaign.sessions.get(session.sessionId)?.status).toBe('open');
+  });
+
+  it('fails a wrap-up whose brief cannot be built: logs the failure and ends the session, with no step begun', async () => {
+    const { app, commandBus, storage, session } = await openLiveSessionContext();
+    vi.spyOn(app.get(GetLifecycleContextHandler), 'execute').mockRejectedValueOnce(
+      new Error('The policy file is broken.')
+    );
+
+    await expect(commandBus.execute(new BeginSessionWrapUpCommand(session))).resolves.toEqual({
+      kind: 'wrap_up_failed',
+      message: 'The policy file is broken.'
+    });
+    expect(
+      sessionEvents(storage, session.sessionId).map(({ kind, payload, turnId }) => ({
+        kind,
+        payload,
+        turnId
+      }))
+    ).toEqual([
+      { kind: 'session_wrap_up_started', payload: {}, turnId: null },
+      {
+        kind: 'session_wrap_up_failed',
+        payload: { message: 'The policy file is broken.' },
+        turnId: null
+      }
+    ]);
+    expect(storage.campaign.sessions.get(session.sessionId)?.status).toBe('closed');
+    await expect(
+      commandBus.execute(new RecordSessionWrapUpCommand(session, 'Night falls.'))
+    ).rejects.toThrow("The session's wrap-up was not begun: begin it first");
   });
 
   it('answers already_ended for a closed session, and writes nothing', async () => {

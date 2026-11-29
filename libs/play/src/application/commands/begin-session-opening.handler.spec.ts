@@ -1,10 +1,11 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
 import { sessionEvents } from '../../testing/session-records';
+import { GetLifecycleContextHandler } from '../queries/get-lifecycle-context.handler';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { BeginSessionOpeningCommand } from './begin-session-opening.command';
 import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
@@ -32,6 +33,28 @@ describe('BeginSessionOpeningHandler', () => {
       { kind: 'session_opening_started', payload: { openingKind: 'new_session' }, turnId: null }
     ]);
     expect(scripted.inputs).toEqual([]);
+  });
+
+  it('logs the failure of a brief that cannot be built, begins no step, and rejects', async () => {
+    const { app, commandBus, storage, session } = await openLiveSessionContext();
+    vi.spyOn(app.get(GetLifecycleContextHandler), 'execute').mockRejectedValueOnce(
+      new Error('The prompt file is gone.')
+    );
+
+    await expect(
+      commandBus.execute(new BeginSessionOpeningCommand(session, 'resume'))
+    ).rejects.toThrow('The prompt file is gone.');
+    expect(
+      sessionEvents(storage, session.sessionId).map(({ kind, payload }) => ({ kind, payload }))
+    ).toEqual([
+      { kind: 'session_opening_started', payload: { openingKind: 'resume' } },
+      {
+        kind: 'session_opening_failed',
+        payload: { openingKind: 'resume', message: 'The prompt file is gone.' }
+      }
+    ]);
+    // No step was begun, so the opening can begin again.
+    await commandBus.execute(new BeginSessionOpeningCommand(session, 'resume'));
   });
 
   it('ends an implicit turn in progress first', async () => {

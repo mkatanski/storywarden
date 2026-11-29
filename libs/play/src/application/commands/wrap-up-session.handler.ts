@@ -9,11 +9,13 @@ import { WrapUpSessionCommand } from './wrap-up-session.command';
 
 /**
  * The wrap-up of the internal GM: the engine's wrap-up operations around the GM's run. It begins
- * the wrap-up (`BeginSessionWrapUpCommand`), which answers `already_ended` for a closed session,
- * has the session's GM narrate it from the brief, and records the narration, which ends the session
+ * the wrap-up (`BeginSessionWrapUpCommand`), which answers `already_ended` for a closed session and
+ * `wrap_up_failed`, with the session ended, when the brief cannot be built. Otherwise it has the
+ * session's GM narrate it from the brief and records the narration, which ends the session
  * (`RecordSessionWrapUpCommand`). A narration or a record that fails fails the wrap-up
  * (`FailSessionWrapUpCommand`, which logs `session_wrap_up_failed` and ends the session all the
- * same) and is reported as data. An external GM drives the same commands itself.
+ * same) and is reported as data. So the session closes whether or not the wrap-up succeeds. An
+ * external GM drives the same commands itself.
  */
 @CommandHandler(WrapUpSessionCommand)
 export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionCommand> {
@@ -27,7 +29,7 @@ export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionComman
     const gm = this.runtimes.gmOf(session);
     const begun = await commandBus.execute(new BeginSessionWrapUpCommand(session));
 
-    if (begun.kind === 'already_ended') {
+    if (begun.kind !== 'begun') {
       return begun;
     }
 

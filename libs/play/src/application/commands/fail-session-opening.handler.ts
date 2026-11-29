@@ -4,6 +4,7 @@ import { promiseTry } from '@storywarden/shared/util';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { TurnChanges } from '../live-session/turn-changes';
 import { FailSessionOpeningCommand } from './fail-session-opening.command';
+import { logOpeningFailed } from './lifecycle-entries';
 
 /**
  * Fails the begun opening as a turn change that ends it: logs `session_opening_failed` with the
@@ -22,12 +23,7 @@ export class FailSessionOpeningHandler implements ICommandHandler<FailSessionOpe
     return this.turnChanges.endingStep(session, 'session_opening', ({ openingKind }) =>
       promiseTry(() => {
         try {
-          this.eventLog.append(
-            session.sessionId,
-            'session_opening_failed',
-            { openingKind, message: reason },
-            { visibility: 'public', turn: undefined }
-          );
+          logOpeningFailed(this.eventLog, session.sessionId, openingKind, reason);
         } finally {
           this.runtimes.setLifecycleStep(session, undefined);
         }

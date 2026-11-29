@@ -4,6 +4,7 @@ import { EndSessionCommand } from '@storywarden/campaigns';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { TurnChanges } from '../live-session/turn-changes';
 import { FailSessionWrapUpCommand } from './fail-session-wrap-up.command';
+import { logWrapUpFailed } from './lifecycle-entries';
 
 /**
  * Fails the begun wrap-up as a turn change that ends it: logs `session_wrap_up_failed` with the
@@ -22,12 +23,7 @@ export class FailSessionWrapUpHandler implements ICommandHandler<FailSessionWrap
   execute({ session, reason }: FailSessionWrapUpCommand): Promise<void> {
     return this.turnChanges.endingStep(session, 'session_wrap_up', async () => {
       try {
-        this.eventLog.append(
-          session.sessionId,
-          'session_wrap_up_failed',
-          { message: reason },
-          { visibility: 'public', turn: undefined }
-        );
+        logWrapUpFailed(this.eventLog, session.sessionId, reason);
       } finally {
         this.runtimes.setLifecycleStep(session, undefined);
       }

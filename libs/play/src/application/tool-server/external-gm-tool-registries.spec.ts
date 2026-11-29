@@ -11,6 +11,7 @@ import type { PlayStorage } from '../../testing/play-storage';
 import { sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from '../commands/begin-gm-turn.command';
 import { CompleteGmTurnCommand } from '../commands/complete-gm-turn.command';
+import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { ExplainTurnQuery } from '../queries/explain-turn.query';
 import { ExternalGmToolRegistries } from './external-gm-tool-registries';
 import { ToolRegistries } from './tool-registries';
@@ -39,15 +40,31 @@ function seedScout(storage: PlayStorage) {
     .run(JSON.stringify({ checks: { stealth: { total: 5 } } }));
 }
 
-/**
- * Makes the next call of `record_narrative_influence` wait, after its turn and before it writes,
- * until the returned release runs.
- */
-function holdInfluenceCalls(registries: ToolRegistries): () => void {
-  let release: () => void = () => undefined;
-  const released = new Promise<void>((resolve) => {
-    release = resolve;
+/** A promise and the function that resolves it, for a spec that releases a step itself. */
+function latch() {
+  let open: () => void = () => undefined;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
   });
+
+  return { opened, open };
+}
+
+/** A call of `record_narrative_influence` held after its turn and before its write. */
+type HeldInfluence = {
+  /** Resolves once the call waits at the hold. */
+  held: Promise<void>;
+  /** Lets the call write. */
+  release: () => void;
+};
+
+/**
+ * Makes each call of `record_narrative_influence` wait, after its turn and before it writes, until
+ * `release` runs; it logs `influence written` in `order` once it wrote.
+ */
+function holdInfluenceCalls(registries: ToolRegistries, order: string[]): HeldInfluence {
+  const reached = latch();
+  const released = latch();
   const create = registries.create.bind(registries);
 
   vi.spyOn(registries, 'create').mockImplementation((options): ToolRegistry => {
@@ -60,8 +77,11 @@ function holdInfluenceCalls(registries: ToolRegistries): () => void {
           ? {
               ...tool,
               invoke: async (rawInput, session) => {
-                await released;
-                return tool.invoke(rawInput, session);
+                reached.open();
+                await released.opened;
+                const result = await tool.invoke(rawInput, session);
+                order.push('influence written');
+                return result;
               }
             }
           : tool
@@ -69,7 +89,7 @@ function holdInfluenceCalls(registries: ToolRegistries): () => void {
     };
   });
 
-  return release;
+  return { held: reached.opened, release: released.open };
 }
 
 /** A live session an external GM drives; its tools are built after `prepare` ran. */
@@ -152,10 +172,16 @@ describe('ExternalGmToolRegistries', () => {
   });
 
   it('ends no turn while a call still writes into it: a turn begun meanwhile waits for the call', async () => {
-    let release: () => void = () => undefined;
-    const { tools, storage, session, commandBus } = await openExternalGmSession((registries) => {
-      release = holdInfluenceCalls(registries);
-    });
+    const order: string[] = [];
+    let influenceCall: HeldInfluence | undefined;
+    const { app, tools, storage, session, commandBus } = await openExternalGmSession(
+      (registries) => {
+        influenceCall = holdInfluenceCalls(registries, order);
+      }
+    );
+    const { held, release } = defined(influenceCall);
+    const runtimes = app.get(LiveSessionRuntimes);
+    const changeTurn = runtimes.changeTurn.bind(runtimes);
     await tools.execute('register_narrative_ref', {
       refKind: 'npc',
       refId: 'seer',
@@ -181,12 +207,20 @@ describe('ExternalGmToolRegistries', () => {
       stateIds: [relationship.id],
       summary: 'The trust steers the party.'
     });
+    await held;
+    // The begin's change logs when it starts: before the held call wrote, without the queue.
+    vi.spyOn(runtimes, 'changeTurn').mockImplementationOnce((changed, change) =>
+      changeTurn(changed, (progress) => {
+        order.push('turn begun');
+        return change(progress);
+      })
+    );
     const begun = commandBus.execute(new BeginGmTurnCommand(session, 'I ask the seer.'));
-    // Time enough for the begin to end the implicit turn, if nothing held it back.
-    await new Promise((resolve) => setTimeout(resolve, 50));
     release();
     const recorded = z.looseObject({ turnId: z.string() }).parse(await influence);
     const { turn } = await begun;
+
+    expect(order).toEqual(['influence written', 'turn begun']);
 
     // The influence went into the implicit turn while it was in progress, and the turn's end then
     // discarded it, as for any turn that ends without a response: no pending row is left behind.
