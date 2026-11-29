@@ -47,8 +47,14 @@ export function buildMcpServerLaunch(
   };
 }
 
-/** The paths the MCP server process takes when its arguments leave them out. */
-export type McpServerPathDefaults = Pick<McpServerProcessOptions, 'dataFile' | 'systemsRoot'>;
+/**
+ * How the MCP server process resolves a path its arguments leave out. Each is called only for a
+ * missing argument, so a launch that names both paths resolves nothing that could fail.
+ */
+export type McpServerPathDefaults = {
+  readonly dataFile: () => string;
+  readonly systemsRoot: () => string;
+};
 
 /**
  * Reads the MCP server process arguments, without the leading entry. With `defaults`, which the
@@ -61,8 +67,8 @@ export function parseMcpServerArgs(
   defaults?: McpServerPathDefaults
 ): McpServerProcessOptions {
   let campaignId = '';
-  let dataFile = defaults?.dataFile ?? '';
-  let systemsRoot = defaults?.systemsRoot ?? '';
+  let dataFile = '';
+  let systemsRoot = '';
   let systemId = '';
   let systemVersion = '';
   let sessionId = '';
@@ -113,6 +119,11 @@ export function parseMcpServerArgs(
       default:
         throw new Error(`Unknown argument: ${argument}`);
     }
+  }
+
+  if (defaults) {
+    dataFile ||= defaults.dataFile();
+    systemsRoot ||= defaults.systemsRoot();
   }
 
   const missing = Object.entries({

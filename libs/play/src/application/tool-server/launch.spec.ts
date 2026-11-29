@@ -29,10 +29,36 @@ const options: McpServerProcessOptions = {
   turnContextFile: '/tmp/data/runtime/campaign-1/session-1/turn-context.json'
 };
 
+const DEFAULT_DATA_FILE = '/home/ana/.local/share/Storywarden/codex-dm.sqlite';
+const DEFAULT_SYSTEMS_ROOT = '/opt/storywarden/systems/';
+
 const defaults: McpServerPathDefaults = {
-  dataFile: '/home/ana/.local/share/Storywarden/codex-dm.sqlite',
-  systemsRoot: '/opt/storywarden/systems/'
+  dataFile: () => DEFAULT_DATA_FILE,
+  systemsRoot: () => DEFAULT_SYSTEMS_ROOT
 };
+
+/** Defaults that fail when called, for arguments that must not need them. */
+const unusedDefaults: McpServerPathDefaults = {
+  dataFile: () => {
+    throw new Error('The default data file was resolved');
+  },
+  systemsRoot: () => {
+    throw new Error('The default systems root was resolved');
+  }
+};
+
+/** The arguments of one session, without the paths. */
+const sessionArgs = [
+  '--stdio',
+  '--campaign-id',
+  'campaign-1',
+  '--system-id',
+  'dnd5e',
+  '--system-version',
+  '0.2.0',
+  '--session-id',
+  'session-1'
+];
 
 describe('MCP server process helpers', () => {
   it('parses back the arguments the launch builder writes', () => {
@@ -42,28 +68,31 @@ describe('MCP server process helpers', () => {
   });
 
   it('takes the default database file and systems root when the arguments leave them out', () => {
-    expect(
-      parseMcpServerArgs(
-        [
-          '--stdio',
-          '--campaign-id',
-          'campaign-1',
-          '--system-id',
-          'dnd5e',
-          '--system-version',
-          '0.2.0',
-          '--session-id',
-          'session-1'
-        ],
-        defaults
-      )
-    ).toEqual({
+    expect(parseMcpServerArgs(sessionArgs, defaults)).toEqual({
       campaignId: 'campaign-1',
-      dataFile: defaults.dataFile,
-      systemsRoot: defaults.systemsRoot,
+      dataFile: DEFAULT_DATA_FILE,
+      systemsRoot: DEFAULT_SYSTEMS_ROOT,
       systemId: 'dnd5e',
       systemVersion: '0.2.0',
       sessionId: 'session-1'
+    });
+  });
+
+  it('prefers the paths the arguments name, and resolves no default for them', () => {
+    const launch = buildMcpServerLaunch(BUILT_MCP_SERVER_ENTRY, options);
+
+    expect(parseMcpServerArgs(launch.args.slice(1), unusedDefaults)).toEqual(options);
+  });
+
+  it('resolves the default only of the path the arguments leave out', () => {
+    expect(
+      parseMcpServerArgs([...sessionArgs, '--data-file', '/srv/storywarden/codex-dm.sqlite'], {
+        ...unusedDefaults,
+        systemsRoot: () => DEFAULT_SYSTEMS_ROOT
+      })
+    ).toMatchObject({
+      dataFile: '/srv/storywarden/codex-dm.sqlite',
+      systemsRoot: DEFAULT_SYSTEMS_ROOT
     });
   });
 
@@ -74,18 +103,9 @@ describe('MCP server process helpers', () => {
   });
 
   it('requires the paths too when there are no defaults', () => {
-    expect(() =>
-      parseMcpServerArgs([
-        '--campaign-id',
-        'campaign-1',
-        '--system-id',
-        'dnd5e',
-        '--system-version',
-        '0.2.0',
-        '--session-id',
-        'session-1'
-      ])
-    ).toThrow('Missing arguments: --data-file, --systems-root');
+    expect(() => parseMcpServerArgs(sessionArgs)).toThrow(
+      'Missing arguments: --data-file, --systems-root'
+    );
   });
 
   it('runs the built server with the current Node binary', () => {
