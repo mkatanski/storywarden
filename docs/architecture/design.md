@@ -1475,23 +1475,25 @@ byte for byte, as before the brief existed.
 
 **The operations**, in `libs/play/src/application/commands/`:
 
-| Operation      | Command                                            | Result                                                                          | What it writes                                                                                                                                     |
-| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| begin turn     | `BeginGmTurnCommand(session, input)`               | `BegunGmTurn`: `{ turn, brief }`                                                | audit's `StartTurnCommand` under the active policy version, `player_input` in the turn; the turn becomes the session's turn in progress            |
-| complete turn  | `CompleteGmTurnCommand(session, narration)`        | `Narration`                                                                     | `gm_response`, `RecordGmResponseCommand`, narrative's `FinalizeNarrativeInfluencesCommand`, campaigns' `UpdateRecapCommand`, `CompleteTurnCommand` |
-| fail turn      | `FailGmTurnCommand(session, turnId?)`              | nothing                                                                         | `FailTurnCommand`, `DiscardNarrativeInfluencesCommand`                                                                                             |
-| begin opening  | `BeginSessionOpeningCommand(session, openingKind)` | `GmBrief`                                                                       | `session_opening_started`; the opening, of its kind, becomes the session's begun step                                                              |
-| record opening | `RecordSessionOpeningCommand(session, narration)`  | `Narration`                                                                     | `session_briefing_generated` and `session_opening_completed`, with the begun kind, in one transaction                                              |
-| fail opening   | `FailSessionOpeningCommand(session, reason)`       | nothing                                                                         | `session_opening_failed`                                                                                                                           |
-| begin wrap-up  | `BeginSessionWrapUpCommand(session)`               | `BegunSessionWrapUp`: `{ kind: 'already_ended' }` or `{ kind: 'begun', brief }` | `session_wrap_up_started`, and the wrap-up becomes the begun step; nothing for a closed session                                                    |
-| record wrap-up | `RecordSessionWrapUpCommand(session, narration)`   | `SessionWrappedUp`: `{ kind: 'wrapped_up', wrapUp }`                            | `session_wrap_up_completed`, then campaigns' `EndSessionCommand`                                                                                   |
-| fail wrap-up   | `FailSessionWrapUpCommand(session, reason)`        | nothing                                                                         | `session_wrap_up_failed`, then `EndSessionCommand`: a wrap-up ends its session whether or not it succeeded                                         |
-| implicit turn  | `OpenImplicitTurnCommand(session, tool)`           | `TurnMetadata`                                                                  | `StartTurnCommand`, `implicit_turn_opened`; only inside a tool call's turn change (below)                                                          |
+| Operation      | Command                                            | Result                                                                                | What it writes                                                                                                                                     |
+| -------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| begin turn     | `BeginGmTurnCommand(session, input)`               | `BegunGmTurn`: `{ turn, brief }`                                                      | audit's `StartTurnCommand` under the active policy version, `player_input` in the turn; the turn becomes the session's turn in progress            |
+| complete turn  | `CompleteGmTurnCommand(session, narration)`        | `Narration`                                                                           | `gm_response`, `RecordGmResponseCommand`, narrative's `FinalizeNarrativeInfluencesCommand`, campaigns' `UpdateRecapCommand`, `CompleteTurnCommand` |
+| fail turn      | `FailGmTurnCommand(session, turnId?)`              | nothing                                                                               | `FailTurnCommand`, `DiscardNarrativeInfluencesCommand`                                                                                             |
+| begin opening  | `BeginSessionOpeningCommand(session, openingKind)` | `GmBrief`                                                                             | `session_opening_started`; the opening, of its kind, becomes the session's begun step                                                              |
+| record opening | `RecordSessionOpeningCommand(session, narration)`  | `Narration`                                                                           | `session_briefing_generated` and `session_opening_completed`, with the begun kind, in one transaction                                              |
+| fail opening   | `FailSessionOpeningCommand(session, reason)`       | nothing                                                                               | `session_opening_failed`                                                                                                                           |
+| begin wrap-up  | `BeginSessionWrapUpCommand(session)`               | `BegunSessionWrapUp`: `already_ended`, `wrap_up_failed` or `{ kind: 'begun', brief }` | `session_wrap_up_started`, and the wrap-up becomes the begun step; nothing for a closed session                                                    |
+| record wrap-up | `RecordSessionWrapUpCommand(session, narration)`   | `SessionWrappedUp`: `{ kind: 'wrapped_up', wrapUp }`                                  | `session_wrap_up_completed`, then campaigns' `EndSessionCommand`                                                                                   |
+| fail wrap-up   | `FailSessionWrapUpCommand(session, reason)`        | nothing                                                                               | `session_wrap_up_failed`, then `EndSessionCommand`: a wrap-up ends its session whether or not it succeeded                                         |
+| implicit turn  | `OpenImplicitTurnCommand(session, tool)`           | `TurnMetadata`                                                                        | `StartTurnCommand`, `implicit_turn_opened`; only inside a tool call's turn change (below)                                                          |
 
-Beginning the opening or the wrap-up builds its brief before it writes anything, so a brief that
-cannot be built rejects with nothing logged or begun. Beginning a turn starts the turn and logs the
-input first, because the brief's recent dialogue carries the input, and fails that turn when the
-brief cannot be built. A completion that fails marks the turn failed: one that fails before its
+When the brief cannot be built, no step begins. Beginning a turn starts the turn and logs the
+input first, because the brief's recent dialogue carries the input, and fails that turn. Beginning
+the opening logs `session_opening_failed` after its `session_opening_started` and rejects.
+Beginning the wrap-up logs `session_wrap_up_failed` after its `session_wrap_up_started`, ends the
+session and answers `wrap_up_failed`, because a wrap-up ends its session whether or not it
+succeeds. A completion that fails marks the turn failed: one that fails before its
 `gm_response` discards the turn's pending influences, one that fails after keeps them for the next
 session opening to drain. A record or a failure ends the begun step; recording the opening uses
 the kind it was begun with. The opening's and the wrap-up's entries carry no turn (7.5). Audit
@@ -1508,9 +1510,10 @@ run in order and a failure must reach the caller:
   `RecordSessionOpeningCommand`; a narration or record that fails runs
   `FailSessionOpeningCommand` as best-effort cleanup and is rethrown.
 - `WrapUpSessionHandler`: `BeginSessionWrapUpCommand`, which answers `already_ended` for a closed
-  session, `runLifecycle(brief)`, then `RecordSessionWrapUpCommand`, which ends the session. A
-  narration or record that fails runs `FailSessionWrapUpCommand`, which ends the session all the
-  same, and the result is `wrap_up_failed`.
+  session and `wrap_up_failed`, with the session ended, when the brief cannot be built;
+  `runLifecycle(brief)`, then `RecordSessionWrapUpCommand`, which ends the session. A narration or
+  record that fails runs `FailSessionWrapUpCommand`, which ends the session all the same, and the
+  result is `wrap_up_failed`. So the session closes whether or not the wrap-up succeeds.
 
 Each write is a command with its own synchronous segment, or an audit append; the compositions
 carry across their awaits only what the steps returned. The GM's run is no turn change, so no
@@ -1532,6 +1535,10 @@ session value's `turn` reads the turn. Play's domain holds the rules, with the e
 - recording or failing a step needs that step begun
   (`The session's wrap-up was not begun: begin it first`), and a begun turn refuses it;
 - recording a wrap-up needs the session still open (`Session <id> has ended`);
+- a begun wrap-up always ends its session: a turn cannot begin while it is begun, and both its
+  record and its failure end the session. A way back, for an external GM whose player is not done
+  yet, would be a command of its own that ends the step and keeps the session, not a change to the
+  failure;
 - completing needs a begun turn, because the narration answers the player's input
   (`No turn was begun with the player's input: begin a turn first`);
 - failing needs a turn in progress, begun or implicit (`No turn is in progress`), and only the
@@ -1580,8 +1587,14 @@ opens an implicit turn, so every event carries a turn and the audit stays comple
 - **What the wrapper must not wrap.** Only the tools of the contexts' tool classes run through
   `ExternalGmToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, and
   tools that list, open or choose sessions, must not: their commands queue turn changes of the
-  same session, which would wait forever for the call that queued them, and beginning a turn there
-  would open an implicit turn only to end it at once.
+  same session, which would wait forever, without an error, for the call that queued them, and
+  beginning a turn there would open an implicit turn only to end it at once. Today the wrapper
+  serves everything `ToolRegistries` lists, which holds only the contexts' tool classes; once play
+  adds tool classes of its own to `TOOL_PROVIDERS`, the wrapper needs an explicit filter, or a
+  registry of its own, with a spec that no play tool is served through it.
+- **After the session ends.** Audit starts no turn in a closed session, so every call of an
+  external GM is refused once its session ended, read-only ones too: nothing plays in a session
+  after it ends.
 - **Not for the internal GM.** The internal GM runs each turn inside a begun turn, and its tools
   come from `ToolRegistries` directly, so it never opens one. Its opening and wrap-up runs have no
   turn: a combat change there is refused, as before.

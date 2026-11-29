@@ -60,7 +60,7 @@ libs/<context>/src/
   without a role suffix: `append-resolution.ts` (checks), `combat-changes.ts` and
   `progression-side-effects.ts` (combat), `collection-changes.ts` and `commit-character-events.ts`
   (characters), `append-narrative-audit.ts`, `append-policy-change.ts`, `read-combat-snapshot.ts`
-  and play's `gm-context-sections.ts` and `rethrow-after-cleanup.ts`.
+  and play's `gm-context-sections.ts`, `lifecycle-entries.ts` and `rethrow-after-cleanup.ts`.
 - Names: `<Verb><Noun>Command` handled by `<Verb><Noun>Handler` (`ResolveCheckCommand`,
   `ResolveCheckHandler`); a query starts with its verb, mostly `Get` or `List`
   (`GetCombatStateQuery`, `ListCharactersQuery`, `SearchRulesQuery`, `DiffPolicyVersionsQuery`);
@@ -319,7 +319,8 @@ the narration.
   `FailGmTurnCommand(session, turnId?)`.
 - Opening: `BeginSessionOpeningCommand` returns the brief and begins the step,
   `RecordSessionOpeningCommand` records it with the begun kind, `FailSessionOpeningCommand` fails
-  it. Wrap-up: `BeginSessionWrapUpCommand` returns the brief or `already_ended`,
+  it. Wrap-up: `BeginSessionWrapUpCommand` returns the brief, `already_ended`, or
+  `wrap_up_failed` with the session ended when its brief cannot be built;
   `RecordSessionWrapUpCommand` records it and ends the session, `FailSessionWrapUpCommand` fails
   it and ends the session all the same.
 - `OpenImplicitTurnCommand(session, tool)`: an implicit turn for a tool call of an external GM,
