@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect, defined } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { CheckpointSavedEvent } from '../../domain/events/checkpoint-saved.event';
@@ -60,6 +60,19 @@ describe('SaveCheckpointHandler', () => {
       scene: expect.objectContaining({ locationId: 'camp', title: 'At Camp' })
     });
     expect(published).toEqual([new CheckpointSavedEvent(SESSION_ID, checkpointId, 'dawn')]);
+  });
+
+  it('rolls the checkpoint back, and publishes nothing, when checkpoint_saved cannot be logged', async () => {
+    const { commandBus, db, eventLog, published, session } = await openCheckpointFixture();
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      throw new Error('event log unavailable');
+    });
+
+    await expect(
+      commandBus.execute(new SaveCheckpointCommand(session(SESSION_ID), 'camp'))
+    ).rejects.toThrow('event log unavailable');
+    expect(db.prepare('SELECT id FROM checkpoints').all()).toEqual([]);
+    expect(published).toEqual([]);
   });
 
   it('refuses a checkpoint when the session row is missing', async () => {

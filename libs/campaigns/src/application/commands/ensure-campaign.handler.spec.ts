@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { CampaignCreatedEvent } from '../../domain/events/campaign-created.event';
 import { closeCampaigns, openCampaigns } from '../../testing/campaigns-fixture';
@@ -37,6 +37,22 @@ describe('EnsureCampaignHandler', () => {
       fs.readFile(path.join(dataDir, 'campaigns', 'camp-1', 'policy', 'policy.v2.yaml'), 'utf8')
     ).resolves.toContain('locale: pl');
     expect(published).toEqual([new CampaignCreatedEvent('camp-1', pin)]);
+  });
+
+  it('rolls a missing campaign back, and publishes nothing, when its policy file cannot be written', async () => {
+    const { commandBus, campaigns, policyVersions, policyFiles, published } = await openCampaigns();
+    vi.spyOn(policyFiles, 'ensureDefault').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+
+    await expect(
+      commandBus.execute(
+        new EnsureCampaignCommand({ id: 'camp-1', name: 'Local Campaign', playMode: 'solo', pin })
+      )
+    ).rejects.toThrow('disk full');
+    expect(campaigns.get('camp-1')).toBeNull();
+    expect(policyVersions.listByCampaign('camp-1')).toEqual([]);
+    expect(published).toEqual([]);
   });
 
   it('keeps an existing campaign and its pin, and writes no policy file for it', async () => {
