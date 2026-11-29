@@ -32,7 +32,13 @@ export type AgentSessionSpec = {
   /** Stable instructions for the whole session (system or developer prompt). */
   readonly instructions: string;
   readonly toolAccess: AgentToolAccess;
-  /** A private directory the runtime may write to for this session. */
+  /**
+   * The session's directory. The runtime shares it with the agent that opens the session, which
+   * keeps files there that other processes read. A runtime keeps its own files in a subdirectory
+   * of its own (the Codex adapter uses `codex/`): it writes nothing elsewhere in `workDir` and
+   * gives the model no write access outside that subdirectory, so the model cannot change the
+   * agent's files.
+   */
   readonly workDir: string;
 };
 
