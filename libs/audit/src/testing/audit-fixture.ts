@@ -1,8 +1,19 @@
 import { CommandBus, CqrsModule, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { createDatabase, runMigrations, type GameDb } from '@storywarden/core/database';
-import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import {
+  createDatabase,
+  runMigrations,
+  TransactionRunner,
+  type GameDb
+} from '@storywarden/core/database';
+import {
+  drizzleDatabaseOn,
+  seedCampaign,
+  seedSession,
+  transactionRunnerOn
+} from '@storywarden/core/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
+import { AbandonTurnsInProgressHandler } from '../application/commands/abandon-turns-in-progress.handler';
 import { CompleteTurnHandler } from '../application/commands/complete-turn.handler';
 import { FailTurnHandler } from '../application/commands/fail-turn.handler';
 import { RecordGmResponseHandler } from '../application/commands/record-gm-response.handler';
@@ -57,8 +68,10 @@ export async function openAudit(): Promise<AuditFixture> {
       RecordGmResponseHandler,
       CompleteTurnHandler,
       FailTurnHandler,
+      AbandonTurnsInProgressHandler,
       GetOwnerAuditHandler,
       GetTurnExplanationHandler,
+      { provide: TransactionRunner, useValue: transactionRunnerOn(db) },
       { provide: EventLogRepository, useValue: eventLog },
       { provide: TurnRepository, useValue: turns },
       { provide: ExplanationRepository, useValue: explanations }

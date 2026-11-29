@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AbandonTurnsInProgressHandler } from './application/commands/abandon-turns-in-progress.handler';
 import { CompleteTurnHandler } from './application/commands/complete-turn.handler';
 import { FailTurnHandler } from './application/commands/fail-turn.handler';
 import { RecordGmResponseHandler } from './application/commands/record-gm-response.handler';
@@ -15,7 +16,8 @@ import { DrizzleTurnRepository } from './infrastructure/persistence/drizzle-turn
 /**
  * The audit context: the event log, the turns and the turn explanations of every session, on the
  * Drizzle client `DatabaseModule` provides. A turn starts, records its GM response, completes and
- * fails through commands, and the owner audit and a turn's explanation are queries, whose handlers
+ * fails through commands, and so does abandoning the turns a stopped process left in progress; the
+ * owner audit and a turn's explanation are queries, whose handlers
  * the buses of the root module's `CqrsModule` find here. Other contexts append to the event log and
  * store explanations through the exported ports, inside their own transactions.
  */
@@ -28,6 +30,7 @@ import { DrizzleTurnRepository } from './infrastructure/persistence/drizzle-turn
     RecordGmResponseHandler,
     CompleteTurnHandler,
     FailTurnHandler,
+    AbandonTurnsInProgressHandler,
     GetOwnerAuditHandler,
     GetTurnExplanationHandler
   ],

@@ -4,7 +4,10 @@
 // `Drizzle*` classes, so they are not exported here; specs import them from the `testing` entry
 // point.
 export { AuditModule } from './audit.module';
-export { EventLogRepository } from './application/ports/event-log.repository';
+export {
+  EventLogRepository,
+  type FindLatestEventInput
+} from './application/ports/event-log.repository';
 export {
   ExplanationRepository,
   type CreateExplanationInput
@@ -16,13 +19,14 @@ export {
   type RecordGmResponseEventIdInput,
   type StartTurnInput
 } from './application/ports/turn.repository';
+export { AbandonTurnsInProgressCommand } from './application/commands/abandon-turns-in-progress.command';
 export { CompleteTurnCommand } from './application/commands/complete-turn.command';
 export { FailTurnCommand } from './application/commands/fail-turn.command';
 export { RecordGmResponseCommand } from './application/commands/record-gm-response.command';
 export { StartTurnCommand } from './application/commands/start-turn.command';
 export { GetOwnerAuditQuery } from './application/queries/get-owner-audit.query';
 export { GetTurnExplanationQuery } from './application/queries/get-turn-explanation.query';
-export type { StartedTurn, TurnRecord } from './domain/turn.types';
+export type { AbandonedTurn, StartedTurn, TurnRecord } from './domain/turn.types';
 export type {
   AppendEventOptions,
   AuditEventEntry,

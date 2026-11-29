@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   DrizzleDatabase,
@@ -14,7 +14,10 @@ import {
 } from '@storywarden/core/database';
 import type { AppendEventOptions, AuditEventEntry } from '../../domain/audit.types';
 import { visibilitySchema, type TurnMetadata } from '@storywarden/shared/domain';
-import { EventLogRepository } from '../../application/ports/event-log.repository';
+import {
+  EventLogRepository,
+  type FindLatestEventInput
+} from '../../application/ports/event-log.repository';
 
 const turnMetadataRow = {
   label: 'event turn',
@@ -159,6 +162,29 @@ export class DrizzleEventLogRepository extends EventLogRepository {
         .from(eventLog)
         .where(and(eq(eventLog.sessionId, sessionId), eq(eventLog.kind, kind)))
     );
+  }
+
+  override findLatest(
+    sessionId: string,
+    { kinds, turnId }: FindLatestEventInput
+  ): AuditEventEntry | null {
+    const row = selectRow(
+      this.db
+        .select(EVENT_COLUMNS)
+        .from(eventLog)
+        .where(
+          and(
+            eq(eventLog.sessionId, sessionId),
+            inArray(eventLog.kind, [...kinds]),
+            turnId === undefined ? undefined : eq(eventLog.turnId, turnId)
+          )
+        )
+        .orderBy(desc(eventLog.id))
+        .limit(1),
+      eventRow
+    );
+
+    return row ? toAuditEventEntry(row) : null;
   }
 
   /** Checks that the turn is a turn of the session, under the policy version it started with. */

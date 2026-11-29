@@ -56,4 +56,8 @@ export class DrizzleTurnRepository extends TurnRepository {
   override getLatestForSession(sessionId: string): TurnRecord | null {
     return this.queries.getLatestForSession(sessionId);
   }
+
+  override listInProgress(sessionId: string): TurnRecord[] {
+    return this.queries.listInProgress(sessionId);
+  }
 }

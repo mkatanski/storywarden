@@ -1,6 +1,7 @@
 import { afterEach, describe, it } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { closeAudit, openAudit, type AuditFixture } from '../../testing/audit-fixture';
+import { AbandonTurnsInProgressCommand, TURN_ABANDONED } from './abandon-turns-in-progress.command';
 import { CompleteTurnCommand } from './complete-turn.command';
 import { FailTurnCommand } from './fail-turn.command';
 import { RecordGmResponseCommand } from './record-gm-response.command';
@@ -113,5 +114,60 @@ describe('the turn commands', () => {
       playerInputEventId,
       gmResponseEventId: null
     });
+  });
+
+  it("abandon the session's turns in progress: each fails with its player input and logs why in itself", async () => {
+    const fixture = await openAudit();
+    const { commandBus, session, otherSession, turns, eventLog } = fixture;
+    const completed = await commandBus.execute(new StartTurnCommand(session, 1));
+    await commandBus.execute(new CompleteTurnCommand(session, { id: completed.id }));
+    const begun = await commandBus.execute(new StartTurnCommand(session, 1));
+    const playerInputEventId = appendInTurn(fixture, 'player_input', begun.id);
+    const answered = await commandBus.execute(new StartTurnCommand(session, 1));
+    const gmResponseEventId = appendInTurn(fixture, 'gm_response', answered.id);
+    await commandBus.execute(
+      new RecordGmResponseCommand(session, { id: answered.id, gmResponseEventId })
+    );
+    const implicit = await commandBus.execute(new StartTurnCommand(session, 1));
+    const elsewhere = await commandBus.execute(new StartTurnCommand(otherSession, 1));
+
+    await expect(commandBus.execute(new AbandonTurnsInProgressCommand(session))).resolves.toEqual([
+      { id: begun.id, gmResponseEventId: null },
+      { id: answered.id, gmResponseEventId },
+      { id: implicit.id, gmResponseEventId: null }
+    ]);
+
+    expect(turns.get(begun.id)).toMatchObject({
+      status: 'failed',
+      playerInputEventId,
+      gmResponseEventId: null,
+      completedAt: expect.any(String)
+    });
+    expect(turns.get(answered.id)).toMatchObject({ status: 'failed', gmResponseEventId });
+    expect(turns.get(implicit.id)).toMatchObject({ status: 'failed', playerInputEventId: null });
+    expect(turns.get(completed.id)?.status).toBe('completed');
+    expect(turns.get(elsewhere.id)?.status).toBe('in_progress');
+    expect(eventLog.listOwnerAudit(session.sessionId)).toEqual(
+      [begun, answered, implicit].map(({ id }) =>
+        expect.objectContaining({
+          kind: TURN_ABANDONED,
+          payload: { message: expect.stringContaining('stopped before the turn was completed') },
+          visibility: 'owner_audit',
+          turnId: id,
+          policyVersionId: 1
+        })
+      )
+    );
+  });
+
+  it('abandon nothing, and log nothing, when no turn is in progress', async () => {
+    const { commandBus, session, eventLog } = await openAudit();
+    const turn = await commandBus.execute(new StartTurnCommand(session, 1));
+    await commandBus.execute(new FailTurnCommand(session, { id: turn.id }));
+
+    await expect(commandBus.execute(new AbandonTurnsInProgressCommand(session))).resolves.toEqual(
+      []
+    );
+    expect(eventLog.listRecent(session.sessionId)).toEqual([]);
   });
 });
