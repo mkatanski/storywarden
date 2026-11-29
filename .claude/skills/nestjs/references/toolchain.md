@@ -32,7 +32,7 @@ This file lists the facts behind each toolchain decision; the spike report has t
 - **Legacy decorators are all or nothing.** `experimentalDecorators` switches every decorator
   in the compilation, so every decorator of the repo is a legacy one: the repo's own `@Tool`
   (`libs/core/src/mcp/tool.decorator.ts`) records its methods on the class's prototype when the class is
-  defined, and `toolsOf(instance)` binds them.
+  defined, and its kind's `toolsOf(instance)` binds them.
 - **CQRS looks event handlers up by class name** (`on${event.constructor.name}`), so anything
   that renames classes breaks aggregates silently. A bundler renames identifiers that collide
   across modules unless it keeps names.

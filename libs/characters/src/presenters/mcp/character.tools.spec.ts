@@ -139,7 +139,7 @@ async function setup() {
     reloadCharacter,
     registry: createToolRegistry([moduleRef.get(CharacterTools)], {
       turnContextAvailable: true
-    }).forSession(session)
+    }).bind(session)
   };
 }
 

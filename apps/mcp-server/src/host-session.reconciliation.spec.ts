@@ -7,13 +7,17 @@ import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 import { createLiveSession, testAppPaths } from '@storywarden/play/testing';
 import { cleanupTempDirs, createTempDir } from './testing/session-fixture';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
-import { closeToolRegistries, openToolRegistry } from './testing/tool-registries';
+import { closeToolRegistries, openSessionTools } from './testing/tool-registries';
 
 afterEach(closeToolRegistries);
 afterEach(cleanupTempDirs);
 
-describe('SessionTools', () => {
-  it('reconciles existing campaign characters into runtime state on registry startup without repeating unchanged events', async () => {
+/**
+ * Opening a session in host mode runs the session's startup, which reconciles the campaign's
+ * characters into runtime state, as the TUI's live session does; the session tools then run on it.
+ */
+describe('the session a connection opens', () => {
+  it('reconciles existing campaign characters into runtime state when it opens, without repeating unchanged events', async () => {
     const dataDir = await createTempDir();
     const session = await createLiveSession(
       {
@@ -32,13 +36,10 @@ describe('SessionTools', () => {
        WHERE subject_kind = 'character' AND subject_id = ?`
     ).run(characterId);
 
-    const registry = await openToolRegistry({
+    const registry = await openSessionTools({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
     await expect(
@@ -70,13 +71,10 @@ describe('SessionTools', () => {
       count: 1
     });
 
-    await openToolRegistry({
+    await openSessionTools({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
     expect(
@@ -114,13 +112,10 @@ describe('SessionTools', () => {
        WHERE subject_kind = 'character' AND subject_id = ? AND resource_id = 'stamina'`
     ).run(characterId);
 
-    await openToolRegistry({
+    await openSessionTools({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
     const startupEvents = db
@@ -228,13 +223,10 @@ resources:
       END;
     `);
 
-    const registry = await openToolRegistry({
+    const registry = await openSessionTools({
       campaignId: 'default-campaign',
       dataFile: path.join(dataDir, 'codex-dm.sqlite'),
-      systemsRoot: REPO_SYSTEMS_ROOT,
-      systemId: 'example-fantasy',
-      systemVersion: '0.2.0',
-      sessionId: session.session.id
+      systemsRoot: REPO_SYSTEMS_ROOT
     });
 
     await expect(

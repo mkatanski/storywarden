@@ -118,7 +118,7 @@ describe('narrative tools', () => {
   it('mirrors narrative mutations into visibility-aware event-log entries', async () => {
     const seed = await openNarrative(toolSpecDefinitions());
     const { campaignId, eventLog, sessionId } = seed;
-    const registry = narrativeRegistry(seed).forSession(seed.session);
+    const registry = narrativeRegistry(seed).bind(seed.session);
 
     await registry.execute('register_narrative_ref', {
       refKind: 'npc',
@@ -244,7 +244,7 @@ describe('narrative tools', () => {
   it('records narrative influence explanations with state ids and outcome links', async () => {
     const seed = await openNarrative(toolSpecDefinitions());
     const { eventLog, explanations, sessionId, turn } = seed;
-    const registry = narrativeRegistry(seed).forSession(seed.session);
+    const registry = narrativeRegistry(seed).bind(seed.session);
     const relationship = await seedTrustRelationship(registry);
     const outcomeEventId = eventLog.append(
       sessionId,
@@ -284,7 +284,7 @@ describe('narrative tools', () => {
   it('defers an influence without a guessed outcome event id', async () => {
     const seed = await openNarrative(toolSpecDefinitions());
     const { eventLog, sessionId } = seed;
-    const registry = narrativeRegistry(seed).forSession(seed.session);
+    const registry = narrativeRegistry(seed).bind(seed.session);
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -308,7 +308,7 @@ describe('narrative tools', () => {
   it('requires turn metadata for record_narrative_influence', async () => {
     const seed = await openNarrative(toolSpecDefinitions());
     const { campaign, sessionId } = seed;
-    const registry = narrativeRegistry(seed).forSession({ ...campaign, sessionId });
+    const registry = narrativeRegistry(seed).bind({ ...campaign, sessionId });
     const relationship = await seedTrustRelationship(registry);
 
     await expect(
@@ -323,7 +323,7 @@ describe('narrative tools', () => {
     const { fixture, handlers } = await spiedNarrativeHandlers();
     const registry = narrativeRegistry(fixture, {
       turnContextAvailable: false
-    }).forSession(fakeSession);
+    }).bind(fakeSession);
 
     expect(registry.tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
     await expect(
@@ -345,7 +345,7 @@ describe('narrative tools', () => {
       row: { ...row, status: 'superseded' },
       replacementStateId: '0'
     });
-    const registry = narrativeRegistry(fixture).forSession(fakeSession);
+    const registry = narrativeRegistry(fixture).bind(fakeSession);
 
     await registry.execute('promote_narrative_state', {
       stateType: 'relationship',
@@ -380,7 +380,7 @@ describe('narrative tools', () => {
 
   it('dispatches the command or query of each tool with its parsed input and the session', async () => {
     const { fixture, handlers } = await spiedNarrativeHandlers();
-    const registry = narrativeRegistry(fixture).forSession(fakeSession);
+    const registry = narrativeRegistry(fixture).bind(fakeSession);
     const relationship = {
       kind: 'trust',
       source: { kind: 'npc', id: 'seer' },
@@ -443,7 +443,7 @@ describe('narrative tools', () => {
   it('rejects a whitespace-only summary before dispatching a command', async () => {
     const { fixture, handlers } = await spiedNarrativeHandlers();
     const { upsertRelationshipState } = handlers;
-    const registry = narrativeRegistry(fixture).forSession(fakeSession);
+    const registry = narrativeRegistry(fixture).bind(fakeSession);
 
     await expect(
       registry.execute('upsert_relationship_state', {
@@ -460,7 +460,7 @@ describe('narrative tools', () => {
 
   it('rejects invalid narrative enum values and malformed state ids before dispatching', async () => {
     const { fixture, handlers } = await spiedNarrativeHandlers();
-    const registry = narrativeRegistry(fixture).forSession(fakeSession);
+    const registry = narrativeRegistry(fixture).bind(fakeSession);
     const npc = { kind: 'npc', id: 'seer' };
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
       ['register_narrative_ref', { refKind: 'campaign', refId: 'seer', displayName: 'The Seer' }],

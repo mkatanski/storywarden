@@ -18,9 +18,9 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 ## Direction
 
-Storywarden is moving towards two ways to play on one engine. Only the API-key runtimes are built so far; today the app runs as described in the rest of this README.
+Storywarden is moving towards two ways to play on one engine. The API-key runtimes are built, and the MCP server's host mode, which creates and opens campaigns and sessions for an MCP client; today the app runs as described in the rest of this README.
 
-- **Play from an MCP client.** The MCP server will become a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions. The client's model is the GM. Installing it should take one click, so players who never open a terminal can use it.
+- **Play from an MCP client.** The MCP server will become a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions. The client's model is the GM. Creating campaigns and characters and opening sessions work today (see "The MCP server"); turns, the opening and the wrap-up are next. Installing it should take one click, so players who never open a terminal can use it.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
 - **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`CODEX_DM_PROVIDER=anthropic_api` or `CODEX_DM_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
@@ -88,6 +88,29 @@ In the live REPL:
 
 The TUI takes over the terminal with an alternate screen buffer and handles the mouse itself: the wheel scrolls the chat, click-drag highlights text across messages, and on release the selection is copied to your clipboard via OSC 52. While the TUI is running your terminal's native click-drag selection and `Cmd+f` search are suspended — `Ctrl+End` jumps to the latest message, `Ctrl+Home` scrolls to the oldest, `PgUp`/`PgDn` move by half a screen. Inside tmux set `set -g mouse on` for wheel events to reach the TUI. Input submits on Enter, Shift/Alt+Enter inserts a newline, `Ctrl+C` exits. While the GM is thinking, the first `Ctrl+C` only shows a hint, because the running GM turn cannot be cancelled; a second `Ctrl+C` before the GM answers force-exits without waiting for it.
 
+### The MCP server
+
+The MCP server serves the same engine to an MCP client, whose model is the GM. Build it and point your client at the bundle; it needs no argument:
+
+```sh
+npx nx run @storywarden/mcp-server:build
+node apps/mcp-server/dist/main.js        # what the client runs, on stdio
+```
+
+In Claude Desktop's `claude_desktop_config.json`, for example:
+
+```json
+{
+  "mcpServers": {
+    "storywarden": { "command": "node", "args": ["/path/to/ttrpg/apps/mcp-server/dist/main.js"] }
+  }
+}
+```
+
+It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules. The client's model lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft, and opens the campaign's session (`open_session`); every other tool works on that session. Once a session is open, every change runs in a turn and lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing. The server has no tools for the GM's turns, the opening and the wrap-up yet, and a client can show the player any tool result, so hidden rolls are hidden there only by convention.
+
+Don't play the same campaign in the TUI and an MCP client at the same time: one session played from two processes at once is not supported, and Claude Desktop keeps the server running for as long as it runs. Close one before you resume the campaign in the other.
+
 ## Environment
 
 - `CODEX_DM_PROVIDER` chooses the AI provider the GM runs on, and has no default: `anthropic_api` runs it on the Claude API (the Messages API) and bills your Anthropic API key; `openai_api` runs it on the OpenAI API (the Responses API) and bills your OpenAI API key. Either way the GM's tools run in the app's own process. Without it, the TUI stops at startup with a message that names the variable, its values and the key each needs
@@ -152,7 +175,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 
 ## Architecture
 
-The repo is an [Nx](https://nx.dev) workspace of TypeScript projects. Runnable programs live in `apps/`: the ink TUI (`apps/tui/`), the MCP stdio server for one session (`apps/mcp-server/`), which only its specs start until it becomes the way to play from an MCP client, and the module checker (`apps/module-check/`). The code lives in `libs/`, one library per bounded context (audit, rules, characters, combat, checks, campaigns, narrative, game-systems and play), plus `core` and `shared` and the system-specific plugins in `libs/plugins/`.
+The repo is an [Nx](https://nx.dev) workspace of TypeScript projects. Runnable programs live in `apps/`: the ink TUI (`apps/tui/`), the MCP stdio server (`apps/mcp-server/`), which an MCP client starts to play with its own model as the GM, and the module checker (`apps/module-check/`). The code lives in `libs/`, one library per bounded context (audit, rules, characters, combat, checks, campaigns, narrative, game-systems and play), plus `core` and `shared` and the system-specific plugins in `libs/plugins/`.
 
 Each library is a NestJS module, and each app runs on a Nest application context of its own root module. Inside a library the code sits in four layers, `domain/`, `application/`, `infrastructure/` and `presenters/mcp/`, and lint enforces both which project may import which and the direction between layers. Every context follows CQRS: each write is a command, each read a query, with the rules in aggregates, entities and value objects; a session's combat is an event-sourced aggregate. Persistence is Drizzle on SQLite, with the migrations in `libs/core/src/database/migrations/`. The GM's tools are methods of tool classes in each library's `presenters/mcp/`, served in process to the live session's GM and over stdio by the MCP server.
 

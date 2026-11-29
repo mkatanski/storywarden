@@ -31,7 +31,7 @@ describe('ToolRegistries', () => {
     const registry = app.get(ToolRegistries).create({ turnContextAvailable: true });
 
     await expect(
-      registry.forSession(session).execute('save_checkpoint', { label: 'camp' })
+      registry.bind(session).execute('save_checkpoint', { label: 'camp' })
     ).resolves.toEqual({ checkpointId: expect.any(String) });
     expect(dispatch).toHaveBeenCalledWith(new SaveCheckpointCommand(session, 'camp'));
   });
@@ -73,7 +73,7 @@ describe('ToolRegistries', () => {
     const registry = app
       .get(ToolRegistries)
       .create({ turnContextAvailable: true })
-      .forSession(fixtureSession(fixture, () => ({ turnId: turn.id, policyVersionId: 1 })));
+      .bind(fixtureSession(fixture, () => ({ turnId: turn.id, policyVersionId: 1 })));
 
     await registry.execute('advance_time', { unit: 'minute', amount: 30 });
 
@@ -105,10 +105,10 @@ describe('ToolRegistries', () => {
     // One registry of singleton tools serves both sessions; the calls interleave.
     const registry = app.get(ToolRegistries).create({ turnContextAvailable: true });
     const [firstLookup, secondLookup] = await Promise.all([
-      registry.forSession(first).execute('lookup_rules', { query: 'initiative' }),
-      registry.forSession(second).execute('lookup_rules', { query: 'vigilance' }),
-      registry.forSession(first).execute('update_scene_state', { title: 'First road' }),
-      registry.forSession(second).execute('update_scene_state', { title: 'Second road' })
+      registry.bind(first).execute('lookup_rules', { query: 'initiative' }),
+      registry.bind(second).execute('lookup_rules', { query: 'vigilance' }),
+      registry.bind(first).execute('update_scene_state', { title: 'First road' }),
+      registry.bind(second).execute('update_scene_state', { title: 'Second road' })
     ]);
     const packIds = (result: unknown) => rulesHits.parse(result).hits.map((hit) => hit.packId);
     const eventLog = app.get<EventLogRepository>(EventLogRepository);

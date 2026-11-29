@@ -144,9 +144,14 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
 - `parseGmInput(input)` and `gm-contexts.ts`: read a GM input back into its parts, and filled GM
   contexts for the GM input specs. `tool-fixtures/`: an input and output for every tool.
 
-The MCP server's own helpers (`apps/mcp-server/src/testing/`): `openToolRegistry(options)`, the
-registry the process serves, from a context of `McpServerModule` without stdio, without a turn;
-`seedCampaignSession()`, a session's arguments on a temporary database.
+Play's `openHostConnection()` (`testing/host-connection.ts`): a `PlayModule` context with no AI
+provider, as the MCP server runs it, and the tools of one new client connection
+(`HostToolRegistries.connect()`), for the host tool specs.
+
+The MCP server's own helpers (`apps/mcp-server/src/testing/`): `connectHostTools(options)`, the
+tools of one connection from a context of `McpServerModule` without stdio, and
+`openSessionTools(options)`, the same after `choose_campaign` and `open_session`;
+`createServerPaths()`, the server's paths on a temporary database.
 
 ## Core and shared helpers
 
@@ -204,7 +209,7 @@ does:
 ```ts
 const tools = createToolRegistry([moduleRef.get(SceneTools)], {
   turnContextAvailable: true
-}).forSession(session);
+}).bind(session);
 ```
 
 It checks outputs and errors, and the command each tool dispatched, by spying on the handler:
@@ -225,20 +230,26 @@ then dispatches a command or calls a tool on the real adapters.
 ## End-to-end specs
 
 `apps/mcp-server-e2e` (target `e2e`, built server first) launches the built MCP server process
-directly, with every argument named (`stdioServerLaunch` in `support/mcp-stdio.ts`). The server
-serves its session without a turn for now, so the events it writes carry none:
+directly, most with both paths named (`stdioServerLaunch` in `support/mcp-stdio.ts`). Where a
+live session of the spec seeds the campaign, the client opens the same session through the host
+tools (`openStdioSession`), and the server writes its mechanics in an implicit turn of its own:
 
+- `host-mode.spec.ts`: started with no argument under an empty temporary home folder, the client
+  creates a campaign, imports a character, opens a session and runs a mechanic, whose events carry
+  the implicit turn.
 - `mcp-stdio.spec.ts`: the real MCP SDK client over stdio, against a temporary dnd5e campaign, and
   the `tools/list` snapshot in `src/__snapshots__/tools-list.json`.
-- `golden-session.spec.ts`: a session played end to end through the live session; only the model
-  is scripted, and its tool calls go over stdio to the built server
-  (`support/scripted-stdio-gm.ts`).
-- `legacy-database.spec.ts`: a turn on a database the runner before Drizzle created.
+- `golden-session.spec.ts`: a campaign begun from a scripted MCP client on the built server, then
+  continued in the TUI's live session, which closes the turn the stopped server left in progress
+  and narrates from the state the server wrote; only the models are scripted. No spec plays one
+  session from two processes at once, which the engine does not support.
+- `legacy-database.spec.ts`: the server adopts a database the runner before Drizzle created, and
+  its client plays the campaign's next session on it.
 - `shutdown.spec.ts`: the process closes its database when stdin closes and on SIGTERM, SIGHUP and
-  SIGINT.
+  SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does.
 - `default-paths.spec.ts`: started without `--data-file` and `--systems-root`, under a temporary
   home folder, the process opens the database in the data directory `CODEX_DM_DATA_DIR` names, or
-  else in the per-user one, and loads the pinned module from the systems folder of its install.
+  else in the per-user one, and lists the modules of the systems folder of its install.
 
 Call `releaseStdioResources` (`support/mcp-stdio.ts`) in `afterEach`.
 
@@ -250,11 +261,12 @@ behaviour; do it only on purpose, and say so in the pull request.
 - **Tool order:** `libs/play/src/application/tool-server/tool-providers.spec.ts` pins the
   registration order of all 57 tools (`TOOL_PROVIDERS`), the 56 without a turn context (only
   `record_narrative_influence` needs one), and that every tool's fixture parses, parses
-  idempotently and converts to JSON Schema.
+  idempotently and converts to JSON Schema. `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`
+  pins play's 11 host tools, which the MCP server lists before them.
 - **Tool contracts:** the `tools/list` snapshot. It sorts tools by name, so it does not pin order.
   Re-baseline it with `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u` and
-  review the diff: it is exactly what an MCP client sees. It holds the 56 tools the MCP server
-  serves without a turn.
+  review the diff: it is exactly what an MCP client sees. It holds the 68 tools the MCP server
+  serves: the 11 host tools and the 57 session tools.
 - **Golden session:** `golden-session.spec.ts`.
 - **Tool events in their turn:**
   `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool in

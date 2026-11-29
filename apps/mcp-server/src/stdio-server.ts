@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { SessionTools } from './session-tools';
+import { HostToolRegistries } from '@storywarden/play';
 
 /** A tool result as an MCP reply: the JSON as text, and the value as structured content. */
 function buildReply<T extends Record<string, unknown>>(value: T) {
@@ -12,20 +12,23 @@ function buildReply<T extends Record<string, unknown>>(value: T) {
 }
 
 /**
- * Serves the session's tools over stdio with the MCP SDK, in registry order and with their zod
- * schemas, and stops serving when the application context closes. Each tool's `invoke` holds the
- * call contract, so a tool answers here exactly as it does in process. A read-only tool carries
- * the `readOnlyHint` annotation, which clients may use to call it without asking the player.
+ * Serves the tools of the stdio client's connection with the MCP SDK, in registry order and with
+ * their zod schemas, and stops serving when the application context closes. Stdio carries one
+ * client, so the process serves one connection: the registry `HostToolRegistries.connect()` returns
+ * holds what that connection plays, its campaign and its open session, and the server holds the
+ * registry for as long as it serves. Each tool's `invoke` holds the call contract, so a tool answers
+ * here exactly as it does in process. A read-only tool carries the `readOnlyHint` annotation, which
+ * clients may use to call it without asking the player.
  */
 @Injectable()
 export class StdioServer implements OnModuleDestroy {
   private readonly server = new McpServer({ name: 'codex-dm', version: '0.1.0' });
 
-  constructor(private readonly sessionTools: SessionTools) {}
+  constructor(private readonly hostToolRegistries: HostToolRegistries) {}
 
-  /** Opens the session's tools, registers each of them and connects the stdio transport. */
+  /** Registers every tool of a new connection and connects the stdio transport. */
   async serve(): Promise<void> {
-    for (const tool of (await this.sessionTools.open()).tools) {
+    for (const tool of this.hostToolRegistries.connect().tools) {
       this.server.registerTool(
         tool.name,
         {

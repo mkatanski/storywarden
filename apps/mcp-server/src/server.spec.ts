@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
-import { ToolRegistries } from '@storywarden/play';
+import { HostToolRegistries } from '@storywarden/play';
 
 const mcpHarness = vi.hoisted(() => {
   const tools = new Map<
@@ -57,7 +57,7 @@ import {
   runtimeResourceStateSchema,
   runtimeStateEnvelopeSchema
 } from '@storywarden/characters/testing';
-import { cleanupTempDirs, seedCampaignSession } from './testing/session-fixture';
+import { cleanupTempDirs, createServerPaths } from './testing/session-fixture';
 
 describe('mcp server schemas', () => {
   it('accepts roll envelopes with 2d20 notation and dropped rolls', () => {
@@ -192,12 +192,18 @@ describe('startMcpServer', () => {
     await cleanupTempDirs();
   });
 
-  it("builds the session's registry from its arguments and connects one stdio transport", async () => {
-    await startMcpServer(await seedCampaignSession());
+  /** The tools a client connection of the server's context gets, in their registration order. */
+  function connectionTools(app: INestApplicationContext) {
+    return app.get(HostToolRegistries).connect().tools;
+  }
+
+  it('needs no campaign or session to start, and connects one stdio transport', async () => {
+    await startMcpServer(await createServerPaths());
 
     expect(mcpHarness.McpServer).toHaveBeenCalledWith({ name: 'codex-dm', version: '0.1.0' });
-    // The process has no turn, so the tool that records narrative influence is not listed.
-    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(false);
+    // Every session tool is listed before a session is open, the influence tool among them.
+    expect(mcpHarness.tools.has('open_session')).toBe(true);
+    expect(mcpHarness.tools.has('record_narrative_influence')).toBe(true);
     expect(mcpHarness.connect).toHaveBeenCalledTimes(1);
     expect(mcpHarness.StdioServerTransport).toHaveBeenCalledTimes(1);
     expect(mcpHarness.close).not.toHaveBeenCalled();
@@ -206,7 +212,7 @@ describe('startMcpServer', () => {
   it('closes its context again when the transport fails to connect', async () => {
     mcpHarness.connect.mockRejectedValueOnce(new Error('stdio unavailable'));
 
-    await expect(startMcpServer(await seedCampaignSession())).rejects.toThrow('stdio unavailable');
+    await expect(startMcpServer(await createServerPaths())).rejects.toThrow('stdio unavailable');
     expect(mcpHarness.close).toHaveBeenCalledTimes(1);
 
     const [app] = await createdApps();
@@ -215,52 +221,57 @@ describe('startMcpServer', () => {
     ).toBe(false);
   });
 
-  it('registers every registry tool through the loop and wraps its result', async () => {
-    const app = await startMcpServer(await seedCampaignSession());
-    const rollDice = defined(
-      app
-        .get(ToolRegistries)
-        .create({ turnContextAvailable: true })
-        .tools.find((tool) => tool.name === 'roll_dice'),
-      'roll_dice in the registry'
+  it('registers every tool through the loop and wraps its result', async () => {
+    const app = await startMcpServer(await createServerPaths());
+    const status = defined(
+      connectionTools(app).find((tool) => tool.name === 'get_play_status'),
+      'get_play_status'
     );
 
     expect(mcpHarness.registerTool).toHaveBeenCalledWith(
-      'roll_dice',
+      'get_play_status',
       {
-        description: rollDice.description,
-        inputSchema: rollDice.input,
-        outputSchema: rollDice.output,
+        description: status.description,
+        inputSchema: status.input,
+        outputSchema: status.output,
         annotations: { readOnlyHint: true }
       },
       expect.any(Function)
     );
-    const out = { notation: '1d20', rolls: [13], modifier: 0, total: 13 };
-    await expect(
-      getRegisteredTool('roll_dice').handler({ notation: '1d20', seed: 7 })
-    ).resolves.toEqual({
+    const out = { campaign: null, session: null, characterDraft: null };
+    await expect(getRegisteredTool('get_play_status').handler({})).resolves.toEqual({
       content: [{ type: 'text', text: JSON.stringify(out) }],
       structuredContent: out
     });
   });
 
-  it('registers exactly the tools the registry lists, in its order', async () => {
-    const app = await startMcpServer(await seedCampaignSession());
-    const names = app
-      .get(ToolRegistries)
-      .create({ turnContextAvailable: false })
-      .tools.map((tool) => tool.name);
+  it("serves one connection: the session tools fail until that connection's model opens a session", async () => {
+    await startMcpServer(await createServerPaths());
+
+    await expect(
+      getRegisteredTool('roll_dice').handler({ notation: '1d20', seed: 7 })
+    ).rejects.toThrow('No session is open: call open_session first.');
+  });
+
+  it("registers exactly the tools of a connection, in their order: play's host tools, then the session tools", async () => {
+    const app = await startMcpServer(await createServerPaths());
+    const names = connectionTools(app).map((tool) => tool.name);
 
     expect([...mcpHarness.tools.keys()]).toEqual(names);
-    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(56);
+    expect(names.slice(0, 2)).toEqual(['list_systems', 'list_campaigns']);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(68);
   });
 
   it('annotates the read-only tools with readOnlyHint, and no other tool', async () => {
-    const app = await startMcpServer(await seedCampaignSession());
-    const tools = app.get(ToolRegistries).create({ turnContextAvailable: false }).tools;
+    const app = await startMcpServer(await createServerPaths());
 
     expect(
       [...mcpHarness.tools].map(([name, { config }]) => [name, config['annotations']])
-    ).toEqual(tools.map((tool) => [tool.name, tool.readOnly ? { readOnlyHint: true } : undefined]));
+    ).toEqual(
+      connectionTools(app).map((tool) => [
+        tool.name,
+        tool.readOnly ? { readOnlyHint: true } : undefined
+      ])
+    );
   });
 });

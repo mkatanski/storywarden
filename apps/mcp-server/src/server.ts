@@ -3,9 +3,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 // it comes from its own module, which the package's `exports` map serves.
 import { NestApplicationContextOptions } from '@nestjs/common/interfaces/nest-application-context-options.interface';
 import { NestFactory } from '@nestjs/core';
-import { assertSafePathSegment } from '@storywarden/core/filesystem';
-import { assertContainedSegments } from '@storywarden/game-systems';
-import type { McpServerProcessOptions } from './mcp-server-args';
+import type { McpServerPaths } from './mcp-server-args';
 import { McpServerModule, type McpServerModuleOptions } from './mcp-server.module';
 import { StderrLogger } from './stderr-logger';
 import { StdioServer } from './stdio-server';
@@ -22,33 +20,24 @@ function contextOptions(): NestApplicationContextOptions {
   return options;
 }
 
-/**
- * Creates the application context of the MCP server for one session. The ids that name folders
- * are checked first, so nothing opens for an id that could not name one; a failed check rejects.
- */
-export async function createMcpServer(
-  args: McpServerProcessOptions,
+/** Creates the application context of the MCP server on the database and modules of `paths`. */
+export function createMcpServer(
+  paths: McpServerPaths,
   options: McpServerModuleOptions = {}
 ): Promise<INestApplicationContext> {
-  assertContainedSegments(args.systemsRoot, args.systemId, args.systemVersion);
-  // The campaign's files live in a folder named after its id.
-  assertSafePathSegment(args.campaignId, 'campaignId');
-
   return NestFactory.createApplicationContext(
-    McpServerModule.forSession(args, options),
+    McpServerModule.forRoot(paths, options),
     contextOptions()
   );
 }
 
 /**
- * Serves the tools of one session on stdio, from an application context of its own, and returns
- * the context, which the process closes when it stops serving. When the session cannot be served,
- * the context is closed before the error is rethrown.
+ * Serves play's host tools and the session tools on stdio, from an application context of its own,
+ * and returns the context, which the process closes when it stops serving. When the server cannot
+ * serve, the context is closed before the error is rethrown.
  */
-export async function startMcpServer(
-  args: McpServerProcessOptions
-): Promise<INestApplicationContext> {
-  const app = await createMcpServer(args);
+export async function startMcpServer(paths: McpServerPaths): Promise<INestApplicationContext> {
+  const app = await createMcpServer(paths);
 
   try {
     await app.get(StdioServer).serve();

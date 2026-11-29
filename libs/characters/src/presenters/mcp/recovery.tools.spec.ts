@@ -26,7 +26,7 @@ async function setupSeeded() {
     ...seed,
     registry: createToolRegistry([moduleRef.get(RecoveryTools)], {
       turnContextAvailable: true
-    }).forSession(seed.session)
+    }).bind(seed.session)
   };
 }
 
@@ -48,7 +48,7 @@ async function setupFake() {
     stubs,
     registry: createToolRegistry([moduleRef.get(RecoveryTools)], {
       turnContextAvailable: true
-    }).forSession(fakeSession)
+    }).bind(fakeSession)
   };
 }
 

@@ -143,7 +143,7 @@ describe('NarrativeModule', () => {
     const tools = createToolRegistry(
       [consumer.narrativeStateTools, consumer.narrativeInfluenceTools],
       { turnContextAvailable: true }
-    ).forSession({ ...session, turn: { turnId: turn.id, policyVersionId: 1 } });
+    ).bind({ ...session, turn: { turnId: turn.id, policyVersionId: 1 } });
 
     for (const refId of ['seer', 'oracle']) {
       await commandBus.execute(

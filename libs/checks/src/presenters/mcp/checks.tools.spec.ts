@@ -77,7 +77,7 @@ async function setup() {
     handlers,
     registry: createToolRegistry([new ChecksTools(commandBus)], {
       turnContextAvailable: true
-    }).forSession(session)
+    }).bind(session)
   };
 }
 

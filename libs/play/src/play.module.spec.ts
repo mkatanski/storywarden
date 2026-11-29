@@ -59,6 +59,7 @@ import { FailSessionOpeningHandler } from './application/commands/fail-session-o
 import { FailSessionWrapUpHandler } from './application/commands/fail-session-wrap-up.handler';
 import { SubmitCampaignDraftHandler } from './application/commands/submit-campaign-draft.handler';
 import { NarrateOpeningHandler } from './application/commands/narrate-opening.handler';
+import { OpenExternalGmSessionHandler } from './application/commands/open-external-gm-session.handler';
 import { OpenImplicitTurnHandler } from './application/commands/open-implicit-turn.handler';
 import { OpenLiveSessionHandler } from './application/commands/open-live-session.handler';
 import { PlayTurnHandler } from './application/commands/play-turn.handler';
@@ -81,6 +82,8 @@ import { StorywardenService } from './application/storywarden/storywarden.servic
 import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
+import { HOST_TOOL_PROVIDERS } from './presenters/mcp/host-tool-providers';
+import { HostToolRegistries } from './presenters/mcp/host-tool-registries';
 import { createPlayApplication } from './testing/play-application';
 import { PlayModule, type PlayModuleOptions } from './play.module';
 
@@ -90,11 +93,7 @@ import { PlayModule, type PlayModuleOptions } from './play.module';
  */
 @Injectable()
 class PlayConsumer {
-  constructor(
-    readonly systems: GameSystemRegistry,
-    readonly toolRegistries: ToolRegistries,
-    readonly startup: SessionStartup
-  ) {}
+  constructor(readonly hostToolRegistries: HostToolRegistries) {}
 }
 
 const tempDirs: string[] = [];
@@ -350,7 +349,10 @@ describe('PlayModule', () => {
       RecordSessionWrapUpHandler,
       FailSessionWrapUpHandler,
       ExternalGmToolRegistries,
-      GetCampaignDraftBriefHandler
+      GetCampaignDraftBriefHandler,
+      OpenExternalGmSessionHandler,
+      ...HOST_TOOL_PROVIDERS,
+      HostToolRegistries
     ]) {
       expect(app.get<object>(provider)).toBeInstanceOf(provider);
     }
@@ -362,7 +364,7 @@ describe('PlayModule', () => {
     ).toHaveLength(57);
   });
 
-  it('exports the game system registry, the tool registries and the session startup to the module that imports it', async () => {
+  it('exports the host tool registries to the module that imports it', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         PlayModule.forRoot({
@@ -375,9 +377,7 @@ describe('PlayModule', () => {
     openApps.push(moduleRef);
     const consumer = moduleRef.get(PlayConsumer);
 
-    expect(consumer.systems).toBe(moduleRef.get(GameSystemRegistry));
-    expect(consumer.toolRegistries).toBe(moduleRef.get(ToolRegistries));
-    expect(consumer.startup).toBe(moduleRef.get(SessionStartup));
+    expect(consumer.hostToolRegistries).toBe(moduleRef.get(HostToolRegistries));
   });
 
   it("keeps the campaigns in the context's database file, on its one connection", async () => {

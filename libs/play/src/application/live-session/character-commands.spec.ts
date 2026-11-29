@@ -43,7 +43,11 @@ describe('createLiveSession', () => {
     expect(draft).toEqual({
       draftId: expect.any(String),
       currentStepId: 'archetype',
-      nextPrompt: expect.stringContaining('Scout or Hedge Mage?')
+      nextPrompt: expect.stringContaining('Scout or Hedge Mage?'),
+      options: [
+        { id: 'scout', label: 'Scout' },
+        { id: 'hedge-mage', label: 'Hedge Mage' }
+      ]
     });
     expect(session.characters.activeDraft()).toEqual(draft);
     expect(eventsOfKind('character_creation_started').map((event) => event.payload)).toEqual([

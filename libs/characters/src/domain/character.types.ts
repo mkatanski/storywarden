@@ -23,6 +23,28 @@ export type CharacterSummary = {
 };
 
 /**
+ * A character template a campaign can import, named as the module names a character: from the
+ * system module's bundled templates, or from the data library.
+ */
+export type CharacterTemplateSummary = {
+  id: string;
+  source: 'bundled' | 'library';
+  displayName: string;
+  summary: string[];
+};
+
+/** A template file that does not read, by its id and source, with an error that names the file. */
+export type UnreadableCharacterTemplate = Pick<CharacterTemplateSummary, 'id' | 'source'> & {
+  error: string;
+};
+
+/** The templates a campaign can import, and the template files that do not read. */
+export type CharacterTemplateListing = {
+  templates: CharacterTemplateSummary[];
+  unreadable: UnreadableCharacterTemplate[];
+};
+
+/**
  * A runtime character as the repository stores it: its sheets parsed into `moduleSheet` and
  * `derivedCache`, next to the serialized columns they were read from.
  */

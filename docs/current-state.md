@@ -18,8 +18,8 @@ The repo is therefore in this state:
 
 ## Platform Architecture
 
-- an Nx workspace: the apps in `apps/` (the ink TUI, the MCP stdio server for
-  one session, which only its specs start for now, the module checker) and one
+- an Nx workspace: the apps in `apps/` (the ink TUI, the MCP stdio server that
+  an MCP client starts with no required argument, the module checker) and one
   library per bounded context in `libs/` (audit, rules, characters, combat,
   checks, campaigns, narrative, game-systems, play), plus `core`, `shared` and
   the system-specific plugins in `libs/plugins/`
@@ -73,6 +73,29 @@ The repo is therefore in this state:
   session's first open in a process closes anything, so opening it again in
   the same process never ends what is in progress there; two processes that
   play one session at once are not supported
+
+### MCP Server (Host Mode)
+
+- start with no required argument: the server opens the per-user database and
+  finds the system modules of its install; `--data-file` and `--systems-root`
+  override them. It never depends on the working directory, and it closes the
+  database even when its host ends the process at once on `SIGTERM`, as Claude
+  Desktop does
+- give an MCP client's model play's host tools: list the installed systems and
+  the campaigns, create a campaign (system, name, play mode) or choose one, list
+  its characters and the character templates it can import (a template file that
+  does not read is listed apart, naming the file), import a template, step through
+  a character draft whose steps name their options, open the campaign's session
+  (its open one, or its next one) and show what the connection plays; a character
+  write in an open session runs in a turn too
+- list every session tool from the start; one called before a session is open
+  fails with an error that names `open_session`
+- run the session tools on the open session as an external GM's calls: a tool
+  that writes, called outside a turn, opens an implicit turn, so its events carry
+  a turn, combat changes work and `record_narrative_influence` is listed
+- switch campaigns within one connection, keeping each campaign's open session
+  and its turn for when it is chosen again, and drop a session that ended,
+  telling the model to open the next one
 
 ### Campaign And Prompting
 
@@ -277,9 +300,12 @@ What is still missing:
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
   run only against fake clients so far, and since the Codex runtime was removed they are the only
   ones the TUI has
-- turns in the MCP server process: it serves its session without a turn, so its tool events
-  carry none, its combat tools refuse, and it does not list `record_narrative_influence`, until
-  it serves sessions an external GM drives
+- a whole session from an MCP client: the server has no tools yet for the GM's turns, the
+  opening, the wrap-up or campaign drafts, and gives the model no standing GM instructions
+  (SW-125), nor the owner's audit, turn explanations, policy or character export tools (SW-126);
+  until then a session's writes over MCP share one implicit turn
+- one campaign played from the TUI and an MCP client at once: the engine does not support one
+  session played from two processes (SW-140 tracks a guard)
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot

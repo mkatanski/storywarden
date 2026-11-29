@@ -14,6 +14,13 @@ High-level loop:
 6. tool results persist to SQLite
 7. the use case returns typed results; the TUI presenters turn them into player-facing text
 
+From an MCP client, such as Claude Desktop, the client's model is the GM:
+
+1. the client starts the MCP server (`apps/mcp-server/`) with no required argument; it opens the per-user database and lists every tool at once
+2. the model lists systems and campaigns, creates or chooses a campaign, adds a character and opens the campaign's session with play's host tools (`libs/play/src/presenters/mcp/`); the connection, which the server holds, keeps the campaign and the open session
+3. the model calls the session tools for mechanics and state, on the session it opened; each runs as an external GM's call (`ExternalGmToolRegistries`), and one that writes outside a turn opens an implicit turn first, so its events carry a turn
+4. the client keeps the chat; Storywarden keeps the state. Turn, opening and wrap-up tools for the model are not built yet
+
 ## Major Subsystems
 
 The workspace layout is in `docs/architecture/design.md`, section 1. Which project may import which, and the layer rule inside a library, are in its sections 1.4 and 1.6; what each library owns is in section 2.1.
@@ -43,10 +50,10 @@ Use cases are typed operations. They format no player text and know no slash syn
 ### Apps
 
 - `apps/tui/src/` (the ink terminal app: `commands/`, `controller/`, `presenters/`, components, hooks; `main.tsx` is the process entry point of `npm run dev`)
-- `apps/mcp-server/src/` (the MCP stdio server process for one session, which its specs and the end-to-end specs start until it serves an MCP client's GM: `main.ts`, `parse-mcp-server-args.ts`, `server.ts`, the root module `McpServerModule.forSession(args)` in `mcp-server.module.ts`, `SessionTools`, the tools of the session, and `StdioServer`, the thin wrapper over the MCP SDK)
+- `apps/mcp-server/src/` (the MCP stdio server process an MCP client starts with no required argument, whose model is the GM: `main.ts`, `launch.ts`, `parse-mcp-server-args.ts`, `server.ts`, the root module `McpServerModule.forRoot(paths)` in `mcp-server.module.ts`, and `StdioServer`, the thin wrapper over the MCP SDK, which holds the tools of its client's connection)
 - `apps/module-check/src/` (`npm run module:check`: `main.ts`)
 
-Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server runs on an application context of its own root module, which imports `PlayModule`, and checks the campaign and the session it serves through the campaigns queries; `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: `node apps/mcp-server/dist/main.js` starts the MCP server. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments, and resolves them the same way when its arguments leave them out. Both the TUI and the MCP server open the database in one data directory per user, which core's `resolveDataDir` finds (`CODEX_DM_DATA_DIR`, or `Storywarden` in the operating system's data folder). A web app is not built yet; it would live in `apps/web/`.
+Each app is a thin client: the TUI uses `@storywarden/play`; the MCP server runs on an application context of its own root module, which imports `PlayModule`, and serves play's host tools and the session tools to its client's connection (`HostToolRegistries`); `module-check` uses `@storywarden/game-systems`; and all three take helpers from `@storywarden/shared/util`. An app's process entry point is its `main.ts` (`main.tsx` for the TUI). rolldown bundles each entry into `apps/<app>/dist/main.js`, and the apps run from those bundles: `node apps/mcp-server/dist/main.js` starts the MCP server. The TUI and `module-check` resolve the paths they run with from their own location and pass them in (the TUI's `AppPaths`); the MCP server reads them from its arguments, and resolves them the same way when its arguments leave them out. Both the TUI and the MCP server open the database in one data directory per user, which core's `resolveDataDir` finds (`CODEX_DM_DATA_DIR`, or `Storywarden` in the operating system's data folder). A web app is not built yet; it would live in `apps/web/`.
 
 Responsibilities:
 
@@ -80,8 +87,9 @@ Responsibilities:
 - `libs/rules/`
 - `libs/campaigns/src/infrastructure/persistence/drizzle-checkpoint.repository.ts`
 - each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
-- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, and `ToolRegistries`, the registry over the tool providers of the application context)
-- `apps/mcp-server/src/` (`SessionTools`, the tools of the one session the process serves, `StdioServer`, which registers them with the MCP SDK, `server.ts` and the `main.ts` process entry point)
+- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and `ExternalGmToolRegistries`, which runs each tool call of an external GM as a turn change, in an implicit turn when it writes outside a turn)
+- `libs/play/src/presenters/mcp/` (play's host tools for an MCP client, which take the client connection, `HostConnection`, instead of a session: list systems and campaigns, create and choose a campaign, its characters and templates, a character draft, open the campaign's session and show what the connection plays; and `HostToolRegistries`, which binds them and every session tool to a new connection)
+- `apps/mcp-server/src/` (`StdioServer`, which registers its connection's tools with the MCP SDK, `server.ts` and the `main.ts` process entry point)
 
 Responsibilities:
 

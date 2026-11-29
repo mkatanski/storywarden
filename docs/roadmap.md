@@ -42,8 +42,8 @@ engine (README, "Direction"). In order:
    parallel.
 2. Done: the Codex runtime is removed. GM tools run in the TUI process, and the
    turn context file is gone.
-3. The MCP server gets a host mode: one long-lived server that lists, creates
-   and opens campaigns and sessions itself.
+3. Done: the MCP server has a host mode, one long-lived server that lists,
+   creates and opens campaigns and sessions itself.
 4. MCP tools let the client's model play a whole session as GM, and expose the
    owner commands (audit, turn explanations, policy).
 5. The MCP server ships as a one-click Claude Desktop extension, with a player

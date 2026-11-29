@@ -1,0 +1,150 @@
+import type { CampaignRecord } from '@storywarden/campaigns';
+import type { SessionToolRegistry } from '@storywarden/core/mcp';
+import type { SessionContext } from '@storywarden/shared/domain';
+import type { CampaignCharacters } from '../../application/api/handles.types';
+import type { CharacterHandles } from '../../application/characters/campaign-characters';
+import type { TurnChanges } from '../../application/live-session/turn-changes';
+import { campaignContextOf } from '../../application/play-contexts';
+import type { ExternalGmToolRegistries } from '../../application/tool-server/external-gm-tool-registries';
+
+/** The live session a connection opened, which the client's model drives as an external GM. */
+export type HostSession = {
+  /** The live session's value, which keys its turn in progress. */
+  readonly session: SessionContext;
+  readonly title: string;
+  /** The session's tools, each call a turn change of the live session (`ExternalGmToolRegistries`). */
+  readonly tools: SessionToolRegistry;
+};
+
+/** The live session to play, as `OpenExternalGmSessionCommand` opened it. */
+export type OpenedHostSession = Pick<HostSession, 'session' | 'title'>;
+
+/**
+ * A campaign a connection plays: the one it created or chose, the handle of its characters, which
+ * keeps the character draft in progress, and the session it opened, if any.
+ */
+export type HostCampaign = {
+  readonly campaign: CampaignRecord;
+  readonly characters: CampaignCharacters;
+  readonly session: HostSession | undefined;
+};
+
+/** What the providers of the application context give every connection to work with. */
+export type HostConnectionServices = {
+  readonly characterHandles: CharacterHandles;
+  readonly externalGmTools: ExternalGmToolRegistries;
+  readonly turnChanges: TurnChanges;
+};
+
+/**
+ * What one client connection of the MCP server plays: one campaign at a time, with at most one open
+ * session of it. It is a value the connection's caller holds, never a provider.
+ *
+ * The connection keeps every campaign it played, with its live session and character draft, so
+ * choosing a campaign again resumes them: a live session stays one live session, with its turn in
+ * progress, for as long as the connection lasts, and a turn left in progress when the process ends
+ * is closed by the next process that opens the session. One application context may serve several
+ * connections, but not two that play the same session at once: each would open a live session of
+ * its own, with a turn of its own, and their turn changes would not wait for each other. Stdio
+ * carries one connection per process.
+ */
+export class HostConnection {
+  private current: HostCampaign | undefined;
+  private readonly played = new Map<string, HostCampaign>();
+
+  constructor(private readonly services: HostConnectionServices) {}
+
+  /** The campaign the connection plays, if it chose one. */
+  get campaign(): HostCampaign | undefined {
+    return this.current;
+  }
+
+  /**
+   * Plays `campaign` from now on, with its open session and character draft if the connection
+   * played it before. The campaign it played until now keeps both, for when it is chosen again.
+   */
+  choose(campaign: CampaignRecord): HostCampaign {
+    return this.play(this.played.get(campaign.id) ?? this.campaignOf(campaign, undefined));
+  }
+
+  /**
+   * Plays the live session `opened` of `campaign`, which an external GM drives, from now on. Its
+   * character handle records in the session, so a draft begun before it opened is left behind, as
+   * when the TUI's onboarding starts the first session.
+   */
+  open(campaign: CampaignRecord, { session, title }: OpenedHostSession): HostCampaign {
+    const tools = this.services.externalGmTools.forSession(session);
+
+    return this.play(this.campaignOf(campaign, { session, title, tools }));
+  }
+
+  /** Stops playing the open session, after it ended; the campaign stays chosen. */
+  dropSession(): void {
+    if (this.current?.session) {
+      this.play(this.campaignOf(this.current.campaign, undefined));
+    }
+  }
+
+  /** The campaign the connection plays; without one, an error that names the tools to call first. */
+  requireCampaign(): HostCampaign {
+    if (!this.current) {
+      throw new Error(
+        'No campaign is chosen: call create_campaign or choose_campaign first (see list_campaigns).'
+      );
+    }
+
+    return this.current;
+  }
+
+  /** The session the connection has open; without one, an error that names the tool to call first. */
+  requireSession(): HostSession {
+    const session = this.current?.session;
+
+    if (!session) {
+      throw new Error('No session is open: call open_session first.');
+    }
+
+    return session;
+  }
+
+  /**
+   * Runs `write`, a character write of `tool`, on the campaign the connection plays. In an open
+   * session it runs as an external GM's call of a tool that writes: one turn change of the session,
+   * in the turn in progress or an implicit turn opened for it, so its events carry a turn whatever
+   * the model called before. Before the campaign's first session it logs nothing, and runs at once.
+   */
+  writeCharacters<T>(
+    tool: string,
+    write: (characters: CampaignCharacters) => Promise<T>
+  ): Promise<T> {
+    const { characters, session } = this.requireCampaign();
+
+    return session
+      ? this.services.turnChanges.runToolCall(
+          session.session,
+          { name: tool, readOnly: false },
+          () => write(characters)
+        )
+      : write(characters);
+  }
+
+  private play(played: HostCampaign): HostCampaign {
+    this.played.set(played.campaign.id, played);
+    this.current = played;
+
+    return played;
+  }
+
+  private campaignOf(campaign: CampaignRecord, session: HostSession | undefined): HostCampaign {
+    return {
+      campaign,
+      characters: this.services.characterHandles.forCampaign({
+        campaign: campaignContextOf(campaign),
+        // No draft agent: the client's model talks the character through with the player itself.
+        suggest: undefined,
+        session: session?.session ?? null
+      }),
+      session
+    };
+  }
+}

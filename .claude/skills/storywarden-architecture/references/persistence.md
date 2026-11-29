@@ -278,8 +278,8 @@ from before it cannot open an adopted database.
 - `drizzle-queries.spec.ts`, `database.transaction.spec.ts`, `drizzle-transaction-runner.spec.ts`
   and `database.concurrency.spec.ts` next to them, and
   `libs/campaigns/src/infrastructure/persistence/migrations-and-schema.spec.ts`.
-- `apps/mcp-server-e2e/src/legacy-database.spec.ts`: a turn played through the live session and
-  the MCP server on a database `migrateTheLegacyWay` built.
+- `apps/mcp-server-e2e/src/legacy-database.spec.ts`: the MCP server adopts a database
+  `migrateTheLegacyWay` built, and its client plays the campaign's next session on it.
 - Repository specs pin results, order with tie-breakers, the driver's constraint errors and codes,
   JSON column errors, and writes inside the caller's transaction. Libraries that may not import
   campaigns or combat write the campaign, session and encounter rows their foreign keys need with

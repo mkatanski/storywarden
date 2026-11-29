@@ -77,7 +77,7 @@ async function setup() {
     handlers,
     registry: createToolRegistry([new RulesTools(commandBus, queryBus)], {
       turnContextAvailable: true
-    }).forSession(session)
+    }).bind(session)
   };
 }
 

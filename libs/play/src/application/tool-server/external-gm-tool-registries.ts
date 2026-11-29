@@ -12,9 +12,12 @@ import { ToolRegistries } from './tool-registries';
  * session's calls run one at a time, in the order they came, which a session with one GM and one
  * database connection loses little by.
  *
- * It serves only the tools of the contexts' tool classes. Tools that dispatch play's turn, opening
- * or wrap-up commands, or open and choose sessions, must not run through it: their commands queue
- * turn changes of the same session, which would wait for the call forever.
+ * It serves only the tools of the contexts' tool classes, `TOOL_PROVIDERS`, through
+ * `ToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, or open and choose
+ * sessions, must not run through it: their commands queue turn changes of the same session, which
+ * would wait for the call forever. Play's own tools therefore have a registry of their own
+ * (`HOST_TOOL_PROVIDERS`, served by `HostToolRegistries`), and take the client connection instead
+ * of a session, so none of them can reach this wrapper.
  */
 @Injectable()
 export class ExternalGmToolRegistries {

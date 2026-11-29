@@ -2,7 +2,9 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
-import { Tool, toolsOf } from './tool.decorator';
+import { SESSION_TOOLS, Tool, ToolKind, toolDecorator } from './tool.decorator';
+
+const toolsOf = (instance: object) => SESSION_TOOLS.toolsOf(instance);
 
 const rollInput = z.object({ notation: z.string(), seed: z.number().int() });
 const totalOutput = z.object({ total: z.number().int() });
@@ -76,6 +78,26 @@ class SessionTools {
   }
 }
 
+/** The context of a kind of tool other than the contexts' tools: the caller's name. */
+type Caller = { readonly name: string };
+
+/** A kind of tool whose tools take a `Caller`, with its own decorator. */
+const CALLER_TOOLS = new ToolKind<Caller>('CallerTool');
+const CallerTool = toolDecorator(CALLER_TOOLS);
+
+/** A tool class of the caller kind. */
+class CallerTools {
+  @CallerTool({
+    name: 'greet_caller',
+    description: 'Greets the caller of the call.',
+    input: emptyInput,
+    output: z.object({ greeting: z.string() })
+  })
+  greetCaller(_input: z.output<typeof emptyInput>, caller: Caller): Promise<{ greeting: string }> {
+    return Promise.resolve({ greeting: `Hello, ${caller.name}` });
+  }
+}
+
 function toolNamed(instance: object, name: string) {
   return defined(
     toolsOf(instance).find((tool) => tool.name === name),
@@ -127,6 +149,17 @@ describe('@Tool', () => {
       turnId: 'turn-1'
     });
     expect(turnReads).toBe(1);
+  });
+
+  it("records a tool under its decorator's kind, which hands each call that kind's context", async () => {
+    const [tool] = CALLER_TOOLS.toolsOf(new CallerTools());
+
+    await expect(defined(tool).invoke({}, { name: 'Ada' })).resolves.toEqual({
+      greeting: 'Hello, Ada'
+    });
+    // Each kind keeps its own records: a caller tool is no session tool.
+    expect(toolsOf(new CallerTools())).toEqual([]);
+    expect(CALLER_TOOLS.toolsOf(new SessionTools())).toEqual([]);
   });
 
   it("asks the registry's options whether a tool is available", () => {
@@ -192,6 +225,29 @@ describe('@Tool', () => {
         return { total: 1 };
       }
 
+      // @ts-expect-error -- the context parameter is not a session
+      @Tool({ name: 'wrong_context', description: 'x', input: emptyInput, output: totalOutput })
+      wrongContext(
+        _input: z.output<typeof emptyInput>,
+        other: { foo: number }
+      ): Promise<z.output<typeof totalOutput>> {
+        return Promise.resolve({ total: other.foo });
+      }
+
+      // @ts-expect-error -- a caller tool takes a caller, not a session
+      @CallerTool({
+        name: 'session_caller',
+        description: 'x',
+        input: emptyInput,
+        output: totalOutput
+      })
+      sessionCaller(
+        _input: z.output<typeof emptyInput>,
+        call: SessionContext
+      ): Promise<z.output<typeof totalOutput>> {
+        return Promise.resolve({ total: call.sessionId.length });
+      }
+
       // @ts-expect-error -- a static method would register on the class, not on each instance
       @Tool({ name: 'static_tool', description: 'x', input: emptyInput, output: totalOutput })
       static staticTool(): Promise<z.output<typeof totalOutput>> {
@@ -204,7 +260,8 @@ describe('@Tool', () => {
       'wrong_result',
       'wrong_input',
       'extra_input',
-      'not_a_promise'
+      'not_a_promise',
+      'wrong_context'
     ]);
     expect(toolsOf(MismatchedTools)).toEqual([]);
   });

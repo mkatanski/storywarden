@@ -24,6 +24,8 @@ export type CharacterDraftView = {
   draftId: string;
   currentStepId: string | null;
   nextPrompt: string | null;
+  /** The options of the step the draft waits at, by the ids an answer names. */
+  options: { id: string; label: string }[];
 };
 export type DraftChoiceOutcome =
   { status: 'continued'; draft: CharacterDraftView } | { status: 'completed'; characterId: string };

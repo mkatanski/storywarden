@@ -159,7 +159,7 @@ async function openScenario() {
     app,
     tools: registry.tools,
     registryIn: (turn: TurnMetadata | undefined) =>
-      registry.forSession(sessionContextOf(campaign, SESSION_ID, () => turn))
+      registry.bind(sessionContextOf(campaign, SESSION_ID, () => turn))
   };
 }
 

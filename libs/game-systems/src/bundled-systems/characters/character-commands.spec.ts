@@ -521,7 +521,8 @@ describe('character commands', () => {
         },
         currentStepId: null,
         completedStepIds: [],
-        nextPrompt: null
+        nextPrompt: null,
+        nextOptions: []
       }
     });
 
@@ -619,7 +620,8 @@ describe('character commands', () => {
         },
         currentStepId: null,
         completedStepIds: [],
-        nextPrompt: null
+        nextPrompt: null,
+        nextOptions: []
       }
     });
     const characterId = persisted.characterId;

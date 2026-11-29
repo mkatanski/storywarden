@@ -19,7 +19,7 @@ writing Nest code here:
 
 - **The full NestJS toolbox**: modules, DI, `@nestjs/cqrs`, aggregates, entities, value objects
   and domain events. No app serves HTTP; each runs on a standalone application context of its
-  root module (`TuiModule`, `McpServerModule.forSession(args)`, `ModuleCheckModule`).
+  root module (`TuiModule`, `McpServerModule.forRoot(paths)`, `ModuleCheckModule`).
 - **One Nest module per library**, with `domain/`, `application/`, `infrastructure/` and
   `presenters/mcp/` (the GM's MCP tools are its controllers). The contexts are `campaigns`,
   `characters`, `combat`, `checks`, `narrative`, `rules`, `audit`, `game-systems` and `play`

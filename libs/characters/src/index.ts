@@ -80,8 +80,14 @@ export type { SheetRequester } from './application/commands/sheet-requester';
 export { StartCharacterDraftCommand } from './application/commands/start-character-draft.command';
 export type { SuggestCharacterCreation } from './application/commands/start-character-draft.command';
 export { ListCharactersQuery } from './application/queries/list-characters.query';
+export { ListCharacterTemplatesQuery } from './application/queries/list-character-templates.query';
+export { CharacterTemplateNotFoundError } from './domain/character-template-not-found.error';
 export { creationConfigSchema } from './domain/character-creation.types';
-export type { CharacterCreationDraft, CreationConfig } from './domain/character-creation.types';
+export type {
+  CharacterCreationDraft,
+  CreationConfig,
+  CreationOptionView
+} from './domain/character-creation.types';
 export type { CharacterCreationSuggestion } from './domain/character-creation';
 export { createCharacterSchemaValidator } from './infrastructure/character-schema-validator';
 export type { CharacterSchemaValidator } from './infrastructure/character-schema-validator';
@@ -91,6 +97,9 @@ export type { ScopeCoordinates } from './domain/scope-coordinates';
 export type {
   CharacterIdRow,
   CharacterSummary,
+  CharacterTemplateListing,
+  CharacterTemplateSummary,
+  UnreadableCharacterTemplate,
   RuntimeCharacterRecord,
   StoredRuntimeCharacter
 } from './domain/character.types';

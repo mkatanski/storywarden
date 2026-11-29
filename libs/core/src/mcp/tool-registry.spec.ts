@@ -2,9 +2,9 @@ import { describe, it } from 'vitest';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
-import { createToolRegistry } from './tool-registry';
+import { createToolRegistry, createToolRegistryOf } from './tool-registry';
 import { nonEmptyStringInputSchema } from './common.dto';
-import { Tool } from './tool.decorator';
+import { Tool, ToolKind, toolDecorator } from './tool.decorator';
 
 const textInput = z.object({ text: nonEmptyStringInputSchema });
 const textOutput = z.object({ text: z.string() }).strict();
@@ -79,6 +79,26 @@ class SessionIdTools {
     call: SessionContext
   ): Promise<z.output<typeof textOutput>> {
     return Promise.resolve({ text: call.sessionId });
+  }
+}
+
+/** The context of a kind of tool other than the contexts' tools: a client that counts its calls. */
+type CountingClient = { calls: number };
+
+const CLIENT_TOOLS = new ToolKind<CountingClient>('ClientTool');
+const ClientTool = toolDecorator(CLIENT_TOOLS);
+
+/** A class of client tools, whose tool takes a `CountingClient` as the context of each call. */
+class ClientTools {
+  @ClientTool({
+    name: 'count_call',
+    description: 'Counts the call.',
+    input: z.object({}),
+    output: z.object({ calls: z.number() })
+  })
+  countCall(_input: Record<string, never>, client: CountingClient): Promise<{ calls: number }> {
+    client.calls += 1;
+    return Promise.resolve({ calls: client.calls });
   }
 }
 
@@ -213,7 +233,7 @@ describe('createToolRegistry', () => {
     ];
 
     expect(readOnly(registry.tools)).toEqual(expected);
-    expect(readOnly(registry.forSession(session).tools)).toEqual(expected);
+    expect(readOnly(registry.bind(session).tools)).toEqual(expected);
   });
 
   it('hands each call the session it names', async () => {
@@ -227,10 +247,28 @@ describe('createToolRegistry', () => {
     ).resolves.toEqual({ text: 'session-2' });
   });
 
-  describe('forSession', () => {
+  it("builds the registry of another kind of tool, which hands each call that kind's context", async () => {
+    const registry = createToolRegistryOf(CLIENT_TOOLS, [new ClientTools()], withTurn);
+    const client = { calls: 0 };
+
+    await expect(registry.execute('count_call', {}, client)).resolves.toEqual({ calls: 1 });
+    await expect(defined(registry.tools[0]).invoke({}, client)).resolves.toEqual({ calls: 2 });
+    await expect(registry.bind(client).execute('count_call', {})).resolves.toEqual({ calls: 3 });
+  });
+
+  it('refuses a tool class of another kind, which is no provider of this one', () => {
+    expect(() => createToolRegistry([new ClientTools()], withTurn)).toThrow(
+      'Not a tool provider, it has no @Tool methods: ClientTools'
+    );
+    expect(() => createToolRegistryOf(CLIENT_TOOLS, [new FirstTools()], withTurn)).toThrow(
+      'Not a tool provider, it has no @ClientTool methods: FirstTools'
+    );
+  });
+
+  describe('bind', () => {
     it('lists the same tools with the same six fields, bound to the session', async () => {
       const registry = createToolRegistry([new EchoTools('class'), new SessionIdTools()], withTurn);
-      const bound = registry.forSession(session);
+      const bound = registry.bind(session);
       const echo = defined(bound.tools[0]);
 
       expect(bound.tools.map((tool) => tool.name)).toEqual(registry.tools.map((tool) => tool.name));
@@ -248,7 +286,7 @@ describe('createToolRegistry', () => {
     });
 
     it('answers Unknown tool for unavailable and unknown names', async () => {
-      const bound = createToolRegistry([new EchoTools('class')], withoutTurn).forSession(session);
+      const bound = createToolRegistry([new EchoTools('class')], withoutTurn).bind(session);
 
       await expect(bound.execute('class_gated', { text: 'x' })).rejects.toThrow(
         'Unknown tool: class_gated'

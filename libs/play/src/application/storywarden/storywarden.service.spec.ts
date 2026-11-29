@@ -404,7 +404,11 @@ describe('StorywardenService', () => {
     expect(started).toEqual({
       draftId: expect.any(String),
       currentStepId: 'archetype',
-      nextPrompt: 'Scout or Hedge Mage?'
+      nextPrompt: 'Scout or Hedge Mage?',
+      options: [
+        { id: 'scout', label: 'Scout' },
+        { id: 'hedge-mage', label: 'Hedge Mage' }
+      ]
     });
     expect(characters.activeDraft()).toEqual(started);
 
@@ -415,7 +419,8 @@ describe('StorywardenService', () => {
       draft: {
         draftId: started.draftId,
         currentStepId: 'origin',
-        nextPrompt: expect.stringContaining('learned their craft')
+        nextPrompt: expect.stringContaining('learned their craft'),
+        options: []
       }
     });
     expect(await characters.hasPlayableCharacter()).toBe(false);

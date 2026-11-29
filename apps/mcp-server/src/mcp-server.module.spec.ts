@@ -1,11 +1,12 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { McpServerArgs, type McpServerProcessOptions } from './mcp-server-args';
+import { DatabaseOptions } from '@storywarden/core/database';
+import { HostToolRegistries } from '@storywarden/play';
+import type { McpServerPaths } from './mcp-server-args';
 import { McpServerModule } from './mcp-server.module';
-import { SessionTools } from './session-tools';
 import { StdioServer } from './stdio-server';
-import { cleanupTempDirs, seedCampaignSession } from './testing/session-fixture';
+import { cleanupTempDirs, createServerPaths } from './testing/session-fixture';
 
 const openModules: TestingModule[] = [];
 
@@ -14,10 +15,10 @@ afterEach(async () => {
   await cleanupTempDirs();
 });
 
-/** The root module for `args`, compiled as the process creates its application context. */
-async function compile(args: McpServerProcessOptions) {
+/** The root module for `paths`, compiled as the process creates its application context. */
+async function compile(paths: McpServerPaths) {
   const moduleRef = await Test.createTestingModule({
-    imports: [McpServerModule.forSession(args)]
+    imports: [McpServerModule.forRoot(paths)]
   }).compile();
   openModules.push(moduleRef);
   // CqrsModule registers the handlers when the application bootstraps, as the app's context does.
@@ -26,20 +27,21 @@ async function compile(args: McpServerProcessOptions) {
 }
 
 describe('McpServerModule', () => {
-  it("creates the application context of one session, with the server's providers", async () => {
-    const args = await seedCampaignSession();
-    const moduleRef = await compile(args);
+  it("creates the server's application context on the database of its paths", async () => {
+    const paths = await createServerPaths();
+    const moduleRef = await compile(paths);
 
-    expect(moduleRef.get(McpServerArgs)).toEqual(new McpServerArgs(args));
-    expect(moduleRef.get(SessionTools)).toBeInstanceOf(SessionTools);
     expect(moduleRef.get(StdioServer)).toBeInstanceOf(StdioServer);
+    expect(moduleRef.get(HostToolRegistries)).toBeInstanceOf(HostToolRegistries);
+    expect(moduleRef.get(DatabaseOptions).file).toBe(paths.dataFile);
   });
 
-  it('serves every tool of the session but record_narrative_influence, which needs a turn', async () => {
-    const args = await seedCampaignSession();
-    const { tools } = await (await compile(args)).get(SessionTools).open();
+  it("serves play's host tools and every session tool to each connection", async () => {
+    const { tools } = (await compile(await createServerPaths())).get(HostToolRegistries).connect();
 
-    expect(tools).toHaveLength(56);
-    expect(tools.map((tool) => tool.name)).not.toContain('record_narrative_influence');
+    expect(tools).toHaveLength(68);
+    expect(tools.map((tool) => tool.name)).toEqual(
+      expect.arrayContaining(['create_campaign', 'open_session', 'record_narrative_influence'])
+    );
   });
 });

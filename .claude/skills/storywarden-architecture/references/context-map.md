@@ -72,22 +72,21 @@ or SIGINT. Folders: `commands/` (parser and command catalog), `controller/`
 (`createTuiController(storywarden)`: state machine, routing, dialog), `presenters/` (all
 player-facing text), components and hooks. React files keep React names, not Nest suffixes.
 
-**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server, one process per session, which
-no runtime launches: its specs and the e2e specs start it, until host mode (SW-124) makes it the
-way an MCP client plays. `src/main.ts` checks that the Node is 24.15 or newer with `node:sqlite`
-(`node-runtime-check.ts`) and only then imports `src/launch.ts`, which parses the arguments
-(`parseMcpServerArgs` in `parse-mcp-server-args.ts`, next to its only user;
-`McpServerProcessOptions` and `McpServerArgs` in `mcp-server-args.ts`), where a left-out
-`--data-file` or `--systems-root` defaults to what core's resolver finds (the database in the
-user's data directory, the modules of the install), starts the server and closes its context when
-the client closes stdin and on SIGTERM, SIGHUP and SIGINT. `server.ts` creates the context of
-`McpServerModule.forSession(args)` (`mcp-server.module.ts`, which imports `PlayModule` on the
-session's database file) with `StderrLogger`, because stdout carries the protocol. Providers:
-`McpServerArgs`; `SessionTools`, which checks the campaign, its pin and the session through the
-campaigns queries, runs the startup step and builds the session's registry without a turn (its tool
-events carry none, combat tools refuse, `record_narrative_influence` is not listed); `StdioServer`,
-the thin wrapper over the MCP SDK that registers the registry's tools in order. Its `src/testing/`
-has `openToolRegistry`, the registry without stdio.
+**`apps/mcp-server/`** (`scope:mcp-server`): the stdio MCP server an MCP client starts with no
+required argument, and keeps for as long as the client runs; the client's model is the GM.
+`src/main.ts` checks that the Node is 24.15 or newer with `node:sqlite` (`node-runtime-check.ts`)
+and only then imports `src/launch.ts`, which parses the arguments (`parseMcpServerArgs` in
+`parse-mcp-server-args.ts`, next to its only user; the type `McpServerPaths` in
+`mcp-server-args.ts`): `--data-file` and `--systems-root`, both optional, override what core's
+resolver finds (the database in the user's data directory, the modules of the install). It starts
+the server, closes the database in a synchronous `exit` listener (Claude Desktop ends the process
+at once on SIGTERM), and closes its context when the client closes stdin and on SIGTERM, SIGHUP and
+SIGINT. `server.ts` creates the context of `McpServerModule.forRoot(paths)` (`mcp-server.module.ts`,
+which imports `PlayModule` on those paths with an empty environment) with `StderrLogger`, because
+stdout carries the protocol. Its one provider, `StdioServer`, the thin wrapper over the MCP SDK,
+takes the tools of one connection from play's `HostToolRegistries.connect()`, holds them, and
+registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
+stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`).
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
@@ -121,7 +120,12 @@ slash syntax, and the root module of the runtime.
   `FailSessionWrapUpCommand`; the internal GM's compositions `PlayTurnCommand`,
   `NarrateOpeningCommand`, `WrapUpSessionCommand`; `DraftCampaignCommand`; `ExplainTurnQuery`,
   `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
-  context, and `GetOpeningKindQuery`, whether a session opens as new or resumes. For an operation
+  context, and `GetOpeningKindQuery`, whether a session opens as new or resumes;
+  `OpenExternalGmSessionCommand`, which opens a campaign's open or next session for an external
+  GM, such as an MCP client's model, once the campaign has a playable character;
+  `SetUpCampaignCommand` (create a campaign on an installed module, under a name that is not
+  blank) and `GetCampaignToPlayQuery` (a campaign, once its pinned module loads), which the facade
+  and the MCP host tools both run. For an operation
   another context already has a command or query for, the facade dispatches that one.
   The campaign studio's `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` are the
   brief and the submission that any model writes a draft through; `DraftCampaignCommand` composes
@@ -149,6 +153,15 @@ slash syntax, and the root module of the runtime.
   `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
   tools of a session an external GM drives: each call is one turn change, in the turn in progress
   or, for a tool that writes, an implicit turn opened for it).
+- `presenters/mcp/`: the MCP host tools for an MCP client (design doc 6.5).
+  `HOST_TOOL_PROVIDERS` (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`, in
+  registration order), whose `@HostTool` methods (`host-tool.decorator.ts`, the tool kind
+  `HOST_TOOLS`) take a `HostConnection` (what one client connection plays: a campaign with its
+  character handle, its open session with that session's external GM tools, and every campaign it
+  played before, so a session it comes back to resumes) instead of a session; `HostToolRegistries.connect()`, which makes a connection and returns
+  its tools, the host tools then every session tool, a session tool failing with an error that
+  names `open_session` while none is open; `dto/host.dto.ts`. They are not in `TOOL_PROVIDERS`, so
+  the external GM's wrapper never runs one.
 - `application/ports/`: `PromptBundles`, with its file-system adapter in `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
   session's `turn` is a getter read at each access.
@@ -161,8 +174,7 @@ slash syntax, and the root module of the runtime.
   `DatabaseModule` (after the agent runtime, see `modules-and-ports.md`), `CqrsModule.forRoot()`,
   every context module, `GameSystemsModule.forRoot({ systemsRoot })` and
   `ContextPortsModule.forRoot(gameSystems, characterRulesLookups)`; it provides play's own
-  providers and handlers, and exports the game systems module, `ToolRegistries` and
-  `SessionStartup` for the MCP server's root module. `agentRuntime` and `characterRulesLookups`
+  providers and handlers, and exports `HostToolRegistries` for the MCP server's root module. `agentRuntime` and `characterRulesLookups`
   are replacements only specs pass.
 - `context-ports.module.ts`: `ContextPortsModule`, the bindings of ports a later library
   implements (`modules-and-ports.md`).
@@ -203,7 +215,9 @@ tools.
   rules.
 - Commands and queries: import a template, start a creation draft, answer a creation step,
   create the character of a completed draft, export and reload its YAML sheet, the startup
-  repair and reconciliation, `ListCharactersQuery`; spend, restore and set a resource, apply,
+  repair and reconciliation, `ListCharactersQuery`, `ListCharacterTemplatesQuery` (the bundled
+  and library templates a campaign can import, and apart the files that do not read; an unknown
+  id is `CharacterTemplateNotFoundError`, and a draft names its step's options); spend, restore and set a resource, apply,
   remove and expire effects, apply a recovery, the runtime state and expiry queries; grant and
   move an item, prepare and unprepare a power, `ListOwnedItemsQuery`, `GetPowerStateQuery`;
   instantiate an encounter entity of the session (into an encounter no combat started yet, or an

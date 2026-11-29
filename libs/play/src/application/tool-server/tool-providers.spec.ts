@@ -3,7 +3,9 @@ import * as z from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { closeSessionFixtures, createSessionFixture } from '../../testing/session-runtime-fixture';
 import { toolFixtures } from '../../testing/tool-fixtures';
+import { HOST_TOOL_PROVIDERS } from '../../presenters/mcp/host-tool-providers';
 import { TOOL_PROVIDERS } from './tool-providers';
+import { createToolRegistry } from '@storywarden/core/mcp';
 import { ToolRegistries } from './tool-registries';
 
 // Every tool of a session with a turn context, in registration order, as the registry over the
@@ -117,6 +119,14 @@ describe('tool table contract', () => {
     expect(TOOL_PROVIDERS.map((provider) => app.get<object>(provider))).toEqual(
       TOOL_PROVIDERS.map((provider) => expect.any(provider))
     );
+  });
+
+  it("refuses play's host tool classes, so none can join TOOL_PROVIDERS and the external GM's wrapper", () => {
+    for (const provider of HOST_TOOL_PROVIDERS) {
+      expect(() =>
+        createToolRegistry([app.get<object>(provider)], { turnContextAvailable: true })
+      ).toThrow(`Not a tool provider, it has no @Tool methods: ${provider.name}`);
+    }
   });
 
   it('leaves out only record_narrative_influence without a turn context', () => {

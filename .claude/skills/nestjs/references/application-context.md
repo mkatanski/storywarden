@@ -50,7 +50,7 @@ try {
 - Other options: `logger` (`LoggerService`, `LogLevel[]` or `false`), `autoFlushLogs`,
   `forceConsole`, `snapshot`, `preview`.
 - The root module can be dynamic, built from process arguments:
-  `NestFactory.createApplicationContext(McpServerModule.forSession(args))`.
+  `NestFactory.createApplicationContext(McpServerModule.forRoot(paths))`.
 
 ## Getting providers out of it
 

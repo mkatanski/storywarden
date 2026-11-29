@@ -98,7 +98,8 @@ export function createFakeCharacters(
     return {
       draftId: 'draft-1',
       currentStepId: `step-${String(index)}`,
-      nextPrompt: draftPrompts[index] ?? null
+      nextPrompt: draftPrompts[index] ?? null,
+      options: []
     };
   }
 

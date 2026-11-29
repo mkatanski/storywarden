@@ -158,7 +158,7 @@ describe('CampaignsModule', () => {
     ).toEqual(['checkpoint_saved', 'policy_change']);
     await expect(
       createToolRegistry([consumer.sceneTools], { turnContextAvailable: true })
-        .forSession(session)
+        .bind(session)
         .execute('load_checkpoint', { checkpointId })
     ).resolves.toEqual({ checkpoint: expect.objectContaining({ party: [], recap: '' }) });
   });

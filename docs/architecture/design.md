@@ -38,7 +38,7 @@ breaks one of its rules updates it in the same pull request.
 ```
 apps/
   tui/                  the player's terminal app (ink) on a Nest application context
-  mcp-server/           the MCP stdio server for one session
+  mcp-server/           the MCP stdio server: play's host tools and the session tools for a client
   mcp-server-e2e/       end-to-end specs: the golden session, MCP stdio and the tools/list snapshot
   module-check/         the module authoring CLI (a Nest application context, arguments by parseArgs)
 libs/
@@ -49,7 +49,8 @@ libs/
       application/        commands, queries and their handlers, ports (abstract classes), and the
                           services that several handlers or another context share
       infrastructure/     Drizzle repositories (persistence/), file loaders, other adapters
-      presenters/mcp/     <area>.tools.ts and dto/: the GM's tools are this library's controllers
+      presenters/mcp/     <area>.tools.ts and dto/: the GM's tools are this library's controllers;
+                          play's holds its host tools and their registries (6.5)
       testing/            fakes, seeds and fixtures for specs (entry point @storywarden/<lib>/testing)
       bundled-systems/    game-systems only: specs that need a loaded system module (2.2)
       <context>.module.ts the library's one Nest module
@@ -336,8 +337,9 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   system-specific code that a module cannot express as data.
 - **`apps/tui`**: the ink terminal app, a thin client of play's facade on the application context
   of `TuiModule`.
-- **`apps/mcp-server`**: the MCP stdio server for one session, which no runtime launches; its
-  specs and the end-to-end specs start it, until it serves an MCP client's GM (5.6).
+- **`apps/mcp-server`**: the MCP stdio server an MCP client starts with no required arguments: it
+  serves play's host tools, which create, choose and open campaigns and sessions, and the session
+  tools of the session its client opened, which the client's model drives as an external GM (5.6).
 - **`apps/module-check`**: `npm run module:check`, the module authoring checker on the application
   context of `ModuleCheckModule` (game-systems alone).
 - **`apps/mcp-server-e2e`**: the specs that drive the built MCP server process (9.3).
@@ -364,8 +366,11 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   agent. Agents live with the use case that runs them; 7.8 describes the brief and the submission.
 - **The tool server is `play`.** It assembles the tools of one session from every context, so only
   `play` may own it: `TOOL_PROVIDERS`, `ToolRegistries` and `ExternalGmToolRegistries`
-  (`application/tool-server/`). The internal GM takes its tools in process; the process that
-  serves them over stdio is the app `apps/mcp-server`, which parses its own arguments (5.6).
+  (`application/tool-server/`). The internal GM takes its tools in process. Play's own tools for an
+  MCP client, the host tools that list, create and open campaigns and sessions, live with the use
+  cases they expose, in `presenters/mcp/` with `HostToolRegistries` (6.5). The process that serves
+  them over stdio is the app `apps/mcp-server`, which parses its own arguments and holds its
+  client's connection (5.6).
 - **Module authoring is `game-systems`, the example harness is `play`.** The checker and example
   loading and validation are static checks of a module directory: `game-systems`
   (`application/authoring/`). Running an example executes mechanics on a real database through
@@ -388,7 +393,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 
 Registration order is the order of this table, and within a class the order of its methods
 (section 6). 57 tools in all; `record_narrative_influence` is listed only where a turn is
-available (6.4).
+available (6.4). Play's 11 host tools are not among them: they have a list of their own (6.5).
 
 | Class                     | File                                                             | Tools |
 | ------------------------- | ---------------------------------------------------------------- | ----- |
@@ -577,12 +582,11 @@ Root modules:
   optional database file, the user's machine for the default data directory (`machine`), the
   path the app resolves (`systemsRoot`), `requireAiProvider`, which the TUI sets (see
   "Configuration" below), and two replacements only specs pass: `agentRuntime` and
-  `characterRulesLookups`. It exports what the MCP server's root module injects: its
-  `GameSystemsModule` (so the registry stays the instance the context ports use), `ToolRegistries`
-  and `SessionStartup`.
+  `characterRulesLookups`. It exports what the MCP server's root module injects:
+  `HostToolRegistries`.
 - **Each app** has one root module next to its `main.ts`: `TuiModule.forRoot(env, paths, machine)`
-  imports `PlayModule.forRoot`; `McpServerModule.forSession(args)` imports `PlayModule.forRoot` on
-  the session's database file (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
+  imports `PlayModule.forRoot`; `McpServerModule.forRoot(paths)` imports `PlayModule.forRoot` on
+  the database file and system modules of its paths (5.6); `ModuleCheckModule.forRoot({ systemsRoot })` imports
   `GameSystemsModule.forRoot` and, because it does not import `PlayModule`, `CqrsModule.forRoot()`
   for the queries it dispatches.
 - **`GameSystemsModule` imports no context module**, only what core provides globally, so
@@ -597,7 +601,7 @@ Bootstrap and shutdown:
   the runtime are built, or fail, before the database opens, and `SqliteGameDatabase.open` closes
   the connection again when a migration throws. A provider built after the database does no work
   that can fail on data, files or the network in its constructor or factory; such work runs on
-  first use (`SessionTools.open()`, `GameSystemRegistry.get(pin)`).
+  first use (`GameSystemRegistry.get(pin)`, a host tool that opens a session).
 - **Constructors do no I/O.** A constructor may validate and build lookup maps (pure computation).
   A class that needs I/O before it can be built gets a factory that does the I/O and then calls
   `new`, as `SqliteGameDatabase.open` opens and migrates the database for `DatabaseModule`'s
@@ -697,7 +701,7 @@ holds for every port. The rules:
   that extends the one port it serves is bound with `useExisting`, so the alias hands out the same
   instance (`SystemModuleCatalog` → `GameSystemRegistry`).
 - **A value Nest provides under a class token is an instance of that class**, built with `new`
-  (`AppConfig`, `DatabaseOptions`, `GameSystemsOptions`, `McpServerArgs`), not a
+  (`AppConfig`, `DatabaseOptions`, `GameSystemsOptions`), not a
   plain object of its shape. The rule treats a value of a mapped type (zod's inferred output, a
   `Pick<SomeClass, …>`) as an instance, so such a value gets through without being one; do not
   rely on that, build the instance.
@@ -801,8 +805,7 @@ export interface SessionContext extends CampaignContext {
   belongs to no turn writes `turn: undefined` (7.5).
 - Repositories take plain ids.
 - `campaignContextOf(campaign)` and `sessionContextOf(campaign, sessionId, readTurn)` in
-  `libs/play/src/application/play-contexts.ts` build the values; play's index exports both for the
-  MCP server.
+  `libs/play/src/application/play-contexts.ts` build the values; only play builds them.
 
 What a context value holds:
 
@@ -816,7 +819,7 @@ What a context value holds:
   `StartCharacterDraftCommand`, or the active policy version is a field of audit's
   `GetTurnExplanationQuery`.
 - **Tests override such data through the port binding**, never through the context: the
-  `characterRulesLookups` option of `PlayModule.forRoot` and of `McpServerModule.forSession`
+  `characterRulesLookups` option of `PlayModule.forRoot` and of `McpServerModule.forRoot`
   replaces the registry's lookups, and specs pass `StaticCharacterRulesLookups` from characters'
   `testing/`.
 - **A live session's commands carry the exact session value `OpenLiveSessionCommand` returned.**
@@ -1001,14 +1004,17 @@ Decision: **explicit values everywhere, no async-local context.**
   for the whole code base: context travels as a value.
 
   Each path supplies the session when it invokes a tool:
-  - the MCP server process builds it from its arguments (campaign, pin, session), with no turn, as
-    `SessionTools` in `apps/mcp-server` does (5.6);
   - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
     runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session's
     value, whose `turn` reads the turn in progress;
   - the tools of a session an external GM drives (`ExternalGmToolRegistries`) run each call on the
     live session's value, as one turn change, in the turn in progress or, for a tool that writes,
-    in an implicit turn opened for it (7.6).
+    in an implicit turn opened for it (7.6). The MCP server serves those tools for the session its
+    client opened (5.6).
+
+  Play's own tools for an MCP client take the client's connection instead of a session
+  (`HostConnection`, 6.5): they choose which campaign and session the connection plays, so no
+  session exists before they run.
 
 - **The turn is lazy.** `sessionContextOf` builds `turn` as a getter over `readTurn`, read at each
   access, not when the session value is built. A live session's `readTurn` reads its turn in
@@ -1027,47 +1033,49 @@ it.
 
 ### 5.6 The MCP server process
 
-The process serves exactly one session, named by its arguments: `node apps/mcp-server/dist/main.js`
-with the campaign, its pin (`--system-id`, `--system-version`), the session and, optionally, the
-database file and the systems root. No runtime launches it any more: the GM's tools run in the
-TUI's process (6.3). It stays for its own specs and the end-to-end specs, which start it directly,
-until it becomes the way an MCP client's model plays (host mode, SW-124). It serves the session
-without a turn: its tool events carry none, a tool that needs one (a combat change) refuses, and
-`record_narrative_influence` is not listed.
+An MCP client, Claude Desktop first, starts `node apps/mcp-server/dist/main.js` with no required
+argument and keeps it for as long as the client runs. The process serves every campaign of the
+player's data directory: its client's model lists, creates and chooses campaigns, adds characters
+and opens a session with play's host tools (6.5), then drives that session as an external GM with
+the session tools (7.6). The open session belongs to the connection, which the app holds, never a
+provider (5.1); stdio carries one client, so the process serves one connection.
 
 - **`main.ts`** checks that the Node it runs on is 24.15 or newer and has `node:sqlite`
   (`node-runtime-check.ts`, section 10), then imports `launch.ts`, which parses the arguments with
   `parseMcpServerArgs` (`parse-mcp-server-args.ts`, next to its only user) and calls
-  `startMcpServer` (`server.ts`). `--data-file` and `--systems-root` are optional: for a path its
-  arguments leave out, and only then, the server resolves
-  `resolveDatabaseFile(process.env, machine)` or the modules of its install (`bundledSystemsRoot` of
-  the entry's `import.meta.url`, section 10), as every app finds them. Once the server serves, it
-  calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and closes the context when the
-  client closes stdin. Nest shares one shutdown between a signal and an explicit `close()`, then
-  raises the signal again.
-- **`createMcpServer`** checks the ids that name folders before anything opens, then creates the
-  application context of `McpServerModule.forSession(args)` with `StderrLogger`: Nest's console
-  logger with every level on stderr, at `fatal`, `error` and `warn` and without colours, because
-  stdout carries the protocol. `startMcpServer` calls `serve()`, and closes the context before
-  rethrowing when the session cannot be served.
-- **`McpServerModule.forSession(args)`** imports `PlayModule.forRoot` on the arguments' data file
-  and systems root, with an empty environment, so its agent runtime is `UnconfiguredAgentRuntime`
-  (4.1), and provides `McpServerArgs`
-  (the arguments, an instance under a class token), `SessionTools` and `StdioServer`.
-- **`SessionTools.open()`** does the session's fallible work after bootstrap: it checks the
-  campaign, its pin and the session through campaigns' `GetCampaignQuery` and `GetSessionQuery`,
-  loads the pinned module and checks that its advancement lookup is bound, runs the startup step
-  (`SessionStartup`: index the pinned rules pack, then repair and reconcile the session's
-  characters), and builds the session's registry,
-  `ToolRegistries.create({ turnContextAvailable: false })` bound with `forSession` to a session
-  value without a turn.
-- **`StdioServer`**, a thin wrapper over the MCP SDK (6.3), registers each tool of that registry in
-  order with its zod schemas, connects `StdioServerTransport`, and closes the SDK server in
-  `onModuleDestroy`. The root module's destroy hooks run first, so no call reaches a closed
-  database.
+  `startMcpServer` (`server.ts`). Every argument is optional: `--data-file` and `--systems-root`
+  override the paths the server resolves, and only for a path they leave out does it resolve
+  `resolveDatabaseFile(process.env, machine)` or the modules of its install (`bundledSystemsRoot`
+  of the entry's `import.meta.url`, section 10), as every app finds them. Neither depends on the
+  working directory, which is `/` when Claude Desktop starts the server; the Claude Desktop
+  extension passes `--systems-root` because its layout is not the repository's
+  (`docs/claude-desktop-extension.md`). `--stdio` is accepted and ignored. The process never starts
+  Node itself: Claude Desktop's host refuses it.
+- **Shutdown.** Once the server serves, `launch.ts` closes the database connection in a synchronous
+  `process.on('exit')` listener, calls `enableShutdownHooks(['SIGTERM', 'SIGHUP', 'SIGINT'])` and
+  closes the context when the client closes stdin. Claude Desktop stops a server with `SIGTERM` and
+  ends the process at once, before Nest's asynchronous hooks run; the `exit` listener still closes
+  the connection, which checkpoints the write-ahead log. Elsewhere Nest shares one shutdown between
+  a signal and an explicit `close()`, then raises the signal again, and the listener finds the
+  connection closed.
+- **`createMcpServer`** creates the application context of `McpServerModule.forRoot(paths)` with
+  `StderrLogger`: Nest's console logger with every level on stderr, at `fatal`, `error` and `warn`
+  and without colours, because stdout carries the protocol. `startMcpServer` calls `serve()`, and
+  closes the context before rethrowing when the server cannot serve.
+- **`McpServerModule.forRoot(paths)`** imports `PlayModule.forRoot` on the paths' data file and
+  systems root, with an empty environment, so its agent runtime is `UnconfiguredAgentRuntime`
+  (4.1): the client's model is the GM. It provides `StdioServer`.
+- **`StdioServer`**, a thin wrapper over the MCP SDK (6.3), takes the tools of one new connection
+  from `HostToolRegistries.connect()` and holds them for as long as it serves: play's host tools,
+  then every session tool, all listed from the start, because Claude Desktop ignores
+  `tools/list_changed`. It registers each in order with its zod schemas, connects
+  `StdioServerTransport`, and closes the SDK server in `onModuleDestroy`. The root module's destroy
+  hooks run first, so no call reaches a closed database.
 
-`apps/mcp-server/src/testing/` has `openToolRegistry` (a context from `createMcpServer`, without
-stdio) for the app's specs; `apps/mcp-server-e2e` drives the built process (9.3).
+`apps/mcp-server/src/testing/` has `connectHostTools` (a context from `createMcpServer` and the
+tools of one connection, without stdio) and `openSessionTools` (the same after the connection chose
+a campaign and opened its session) for the app's specs; `apps/mcp-server-e2e` drives the built
+process (9.3).
 
 ### 5.7 Adding a context library
 
@@ -1124,8 +1132,8 @@ The session value of a tool call is its scope: a handler that takes an id from t
 object of another campaign, and an object of another session where the object belongs to a
 session. It answers as it answers a missing id, with the same error or the same empty answer,
 except where a new id would collide with another session's (an encounter, travel or rest id, which
-is unique across sessions). The context value is trusted (the live session and the MCP server
-process build it from the campaign and session they checked); every id inside a request is not.
+is unique across sessions). The context value is trusted (play builds it when it opens the live
+session, for the TUI and for the MCP server's connection alike); every id inside a request is not.
 
 | What a tool names                                  | Its scope                | Where the check lives                                                                                                                                                                             |
 | -------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1145,6 +1153,14 @@ The database backs the rule where a row can name its owner: `checkpoints` has `c
 `session_id`, and `instantiated_encounter_entities` has `session_id`. An effect, an item or an
 entity out of scope answers as a missing one and names no other object: `findScopedEffect` asks
 `RuntimeSubjectScope.includes` before it reads further.
+
+Play's host tools (6.5) take no session: their scope is the connection. Only `choose_campaign`
+takes an id, the campaign to play, and it may name any campaign of the data directory, which all
+belong to the player; an unknown id answers `Campaign not found: <id>`. Every other host tool works
+on the campaign the connection chose (its characters, its templates, its session), and every
+session tool on the session the connection opened, so no id a host tool takes reaches another
+campaign. Choosing another campaign switches the session tools to that campaign's session, if the
+connection opened one.
 
 ---
 
@@ -1201,11 +1217,20 @@ export class CombatTools {
   never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
   server lists the tool with `readOnlyHint: true` (6.3).
 - `@Tool` is a legacy method decorator (section 10). It records the method on its class's
-  prototype when the class is defined, and `toolsOf(instance)` binds the recorded methods to the
-  instance and lists them in declaration order, a base class's methods first. It accepts only a
-  method of type `(input: z.output<I>, session: SessionContext) => Promise<z.output<O>>`, or one
-  with fewer parameters; on any other method, and on a `static` one, `tsc` reports TS1241 at the
+  prototype when the class is defined, and `SESSION_TOOLS.toolsOf(instance)` binds the recorded
+  methods to the instance and lists them in declaration order, a base class's methods first. It
+  accepts only a method of type `(input: z.output<I>, session: SessionContext) =>
+Promise<z.output<O>>`, or one with fewer parameters; on any other method, one whose second
+  parameter is not a session among them, and on a `static` one, `tsc` reports TS1241 at the
   `@Tool` line (`tool.decorator.spec.ts` pins this with `@ts-expect-error` lines).
+- **Tool kinds.** A `ToolKind<C>` (`libs/core/src/mcp/tool.decorator.ts`) is one kind of tool: the
+  context `C` every tool of the kind takes, and the methods its decorator recorded.
+  `toolDecorator(kind)` builds the kind's decorator, which checks the context parameter as `@Tool`
+  does, and `createToolRegistryOf(kind, providers, options)` builds a registry of that kind only.
+  The contexts' tools are `SESSION_TOOLS` (`@Tool`, `createToolRegistry`); play's host tools are
+  `HOST_TOOLS` (`@HostTool`, whose tools take the client connection, 6.5). A registry refuses a
+  class without tools of its kind, so a host tool class put into `TOOL_PROVIDERS` fails the
+  bootstrap, and TypeScript refuses a tool whose context is not its kind's.
 
 ### 6.2 One list fixes the order
 
@@ -1238,9 +1263,10 @@ with a factory whose `inject` is that list, so a tool class that no module provi
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
 context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
 calls each of those outside a turn and checks that no row changed but the event log, where only
-the rules lookup logs. The `tools/list` snapshot
+the rules lookup logs. The MCP server lists play's 11 host tools before these 57, in the order of
+their own list (6.5). The `tools/list` snapshot
 (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`) sorts the tools by name and pins their
-contracts byte for byte; it holds the 56 tools the MCP server process serves without a turn (5.6).
+contracts byte for byte; it holds the 68 tools the MCP server serves (5.6).
 
 Adding a tool:
 
@@ -1260,11 +1286,12 @@ Adding a tool:
 The registry is the one source of the tools, their order and their contract (input parsing,
 output validation, error texts), for both paths:
 
-- `createToolRegistry(providers, options)` (`libs/core/src/mcp/tool-registry.ts`) takes tool-class
-  instances. It refuses an object without `@Tool` methods, checks that names are unique across all
-  the tools, available or not, and keeps the tools available with `options` (6.4). Its
-  `execute(name, input, session)` knows no session of its own; `forSession(session)` binds every
-  tool to one session with the `invoke(rawInput)` contract.
+- `createToolRegistry(providers, options)` (`libs/core/src/mcp/tool-registry.ts`) takes the
+  contexts' tool-class instances (`createToolRegistryOf` does the same for another kind, 6.1). It
+  refuses an object without `@Tool` methods, checks that names are unique across all the tools,
+  available or not, and keeps the tools available with `options` (6.4). Its
+  `execute(name, input, context)` knows no session of its own; `bind(session)` binds every tool to
+  one session with the `invoke(rawInput)` contract.
 - A tool's `invoke` is `invokeTool` (`libs/core/src/mcp/tool-contract.ts`): it parses the input,
   awaits the method, and validates the result against the output schema. Its error texts match
   what the MCP SDK reports for the same failures, so in-process and MCP callers see the same
@@ -1275,12 +1302,14 @@ output validation, error texts), for both paths:
   in-process adapters send them to their APIs. One type JSON Schema cannot express (`z.bigint()`,
   `z.date()`, a transform inside an output schema) fails the whole `tools/list` call, so
   `tool-providers.spec.ts` converts every tool's schemas with `z.toJSONSchema`.
-- **MCP path:** `StdioServer` in `apps/mcp-server` registers each tool of the session's registry
-  in order with its zod schemas on an SDK `McpServer`, a read-only tool with the annotation
-  `readOnlyHint: true`, and connects the stdio transport (5.6). Clients may call such a tool
-  without asking the player. The other annotations are left at their defaults.
+- **MCP path:** `StdioServer` in `apps/mcp-server` registers each tool of its connection
+  (`HostToolRegistries.connect()`, 6.5) in order with its zod schemas on an SDK `McpServer`, a
+  read-only tool with the annotation `readOnlyHint: true`, and connects the stdio transport (5.6).
+  A session tool runs through `ExternalGmToolRegistries` on the session the connection opened, so
+  it has the same contract as in process. Clients may call a read-only tool without asking the
+  player. The other annotations are left at their defaults.
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
-  from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).forSession(session)`,
+  from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
   for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
 
 The MCP SDK is v1. Moving to SDK v2 changes `$schema` in every `tools/list` entry and the SDK's
@@ -1301,9 +1330,99 @@ the tool, as a predicate over the registry's options:
 })
 ```
 
-The registry asks it once, when it is built. The MCP server process has no turn and leaves it
-unset (5.6); the live session always records the turn in progress and sets it, and so do the tools
-of an external GM, whose every call that writes runs in a turn (7.6).
+The registry asks it once, when it is built. The live session always records the turn in progress
+and sets it, and so do the tools of an external GM, whose every call that writes runs in a turn
+(7.6), as the MCP server's session tools do (5.6). An influence recorded in an implicit turn is
+discarded when that turn ends without a response, as for any such turn.
+
+### 6.5 Play's host tools for an MCP client
+
+An MCP client's model starts with no campaign and no session. Play's host tools give it the use
+cases the TUI's campaign and character commands give the player, through play's and the contexts'
+existing commands and queries. They live with those use cases, in
+`libs/play/src/presenters/mcp/`, in their own registration order:
+
+```ts
+// libs/play/src/presenters/mcp/host-tool-providers.ts
+export const HOST_TOOL_PROVIDERS = [
+  HostCampaignTools,
+  HostCharacterTools,
+  HostSessionTools
+] as const;
+```
+
+| Tool                       | Class                | Read-only | What it dispatches                                                                                            |
+| -------------------------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| `list_systems`             | `HostCampaignTools`  | yes       | game-systems' `ListInstalledSystemsQuery`                                                                     |
+| `list_campaigns`           | `HostCampaignTools`  | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                        |
+| `create_campaign`          | `HostCampaignTools`  | no        | play's `SetUpCampaignCommand`, as the TUI's facade: an installed module and a name; chooses the campaign      |
+| `choose_campaign`          | `HostCampaignTools`  | yes       | play's `GetCampaignToPlayQuery`, as the facade's resume: the campaign, its module loaded; chooses it          |
+| `list_campaign_characters` | `HostCharacterTools` | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                   |
+| `list_character_templates` | `HostCharacterTools` | yes       | characters' `ListCharacterTemplatesQuery`; a file that does not read is listed apart, with an error naming it |
+| `import_character`         | `HostCharacterTools` | no        | the character handle: `ImportCharacterCommand`                                                                |
+| `start_character_draft`    | `HostCharacterTools` | no        | the character handle: `StartCharacterDraftCommand`; the draft, kept in the handle, names the step's options   |
+| `answer_character_draft`   | `HostCharacterTools` | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step             |
+| `open_session`             | `HostSessionTools`   | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand`  |
+| `get_play_status`          | `HostSessionTools`   | yes       | nothing: what the connection plays                                                                            |
+
+- **The call context is the connection.** A host tool is a `@HostTool` method
+  (`presenters/mcp/host-tool.decorator.ts`, the kind `HOST_TOOLS`, 6.1) and takes a
+  `HostConnection` (`presenters/mcp/host-connection.ts`), not a session: what one client
+  connection plays, one campaign at a time with its character handle (which keeps the draft in
+  progress) and at most one open session of it. It is a value, never a provider.
+- **The connection keeps every campaign it played.** Choosing another campaign keeps the one it
+  played, with its live session and its draft, and choosing that campaign again resumes them: a
+  live session stays one live session, with its turn in progress, for as long as the connection
+  lasts, so switching away and back leaves no second turn behind. A turn still in progress when the
+  process ends is closed by the next process that opens the session (7.6). `choose_campaign` is
+  read-only: it changes no row and no file, only what this connection plays, and since a session
+  it leaves stays open and resumable, a client that calls it without asking the player loses
+  nothing.
+- **Character writes in an open session run in a turn.** `import_character`,
+  `start_character_draft` and `answer_character_draft` run their write through
+  `HostConnection.writeCharacters`: in an open session as an external GM's call of a tool that
+  writes, one turn change in the turn in progress or an implicit turn opened for it, so their
+  events carry a turn whatever the model called before. Their commands queue no turn change
+  themselves, so the queue cannot wait on them. Before the campaign's first session they log
+  nothing, as the TUI's onboarding.
+- **`HostToolRegistries.connect()`** makes a new connection and returns its tools: the host tools
+  bound to it, then every session tool of `ToolRegistries`, bound to the session the connection
+  opened. The caller holds the returned registry for as long as the connection lasts, the MCP
+  server's `StdioServer` for its stdio client (5.6). Names are unique across both lists.
+- **Session tools are always listed** (the owner's decision: Claude Desktop ignores
+  `tools/list_changed`). Called while the connection has no open session, one fails with
+  `No session is open: call open_session first.`; a character or session host tool called before a
+  campaign is chosen fails with `No campaign is chosen: call create_campaign or choose_campaign
+first (see list_campaigns).` Errors name the listing tool that helps: `see list_systems` for a
+  system that is not installed, `see list_character_templates` for an unknown template.
+- **Session tools run as an external GM's.** `open_session` opens the session for an external GM,
+  and the connection keeps the session's `ExternalGmToolRegistries.forSession(session)` tools: a
+  session tool that writes, called outside a turn, runs in an implicit turn, a read-only one in
+  none (7.6). So combat changes and `record_narrative_influence` work over MCP, and combat's
+  no-turn refusal (`Cadence mutations require active turn metadata`, 3.2) cannot happen there; it
+  stays for the internal GM's opening and wrap-up, which run in no turn. `open_session` called
+  again returns the session the connection has open, so its turn in progress stays, once it
+  checked that the session is still open; one that ended elsewhere is dropped and the campaign's
+  next session opens.
+- **Host tools never run through the external GM's wrapper.** Their commands queue turn changes of
+  the session themselves (opening a session, and SW-125's turn, opening and wrap-up tools), which
+  would wait forever for the queued call that sent them (7.6). They are not in `TOOL_PROVIDERS`,
+  which is all the wrapper serves, and they are another kind of tool: a registry of the contexts'
+  tools refuses them (`tool-providers.spec.ts`), and `host-tool-registries.spec.ts` checks that
+  no host tool call reaches the wrapper.
+- **A session that ended** refuses every external GM call. When a session tool fails and the
+  session's row says it is closed, the connection drops the session and the tool answers
+  `Session <id> has ended: call open_session to open the campaign's next session.` A status lookup
+  that fails itself leaves the tool's own error.
+- **Two connections on one session are not supported.** One application context may serve several
+  connections, but two that open the same session would each hold a live session of their own,
+  with a turn of their own, and their turn changes would not wait for each other; neither does one
+  session played from the TUI and an MCP client at once (7.6, SW-140 tracks a guard). Stdio carries
+  one connection per process.
+
+`host-tool-registries.spec.ts` pins the host tools' order and which of them are read-only; each
+class has its `host-<area>.tools.spec.ts`, on a `PlayModule` context with no AI provider and one
+connection (`openHostConnection` in play's `testing/`).
 
 ---
 
@@ -1655,10 +1774,11 @@ A read-only tool (6.1) opens none:
   `ExternalGmToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, and
   tools that list, open or choose sessions, must not: their commands queue turn changes of the
   same session, which would wait forever, without an error, for the call that queued them, and
-  beginning a turn there would open an implicit turn only to end it at once. Today the wrapper
-  serves everything `ToolRegistries` lists, which holds only the contexts' tool classes; once play
-  adds tool classes of its own to `TOOL_PROVIDERS`, the wrapper needs an explicit filter, or a
-  registry of its own, with a spec that no play tool is served through it.
+  beginning a turn there would open an implicit turn only to end it at once. The wrapper serves
+  everything `ToolRegistries` lists, which holds only the contexts' tool classes
+  (`TOOL_PROVIDERS`). Play's own tools are another kind of tool (`HOST_TOOLS`, 6.1 and 6.5), with
+  a registry of their own, and take the client connection, not a session: a registry of the
+  contexts' tools refuses a host tool class, so none can reach the wrapper.
 - **After the session ends.** Audit starts no turn in a closed session, so every call of an
   external GM is refused once its session ended, read-only ones too: nothing plays in a session
   after it ends. A read-only call outside a turn opens no turn, so `TurnChanges` reads the
@@ -2255,7 +2375,7 @@ exactly the baseline is adopted: the baseline is recorded in `__drizzle_migratio
 `schema_migrations` dropped, with no data touched; an empty one gets the baseline run; any other is
 refused. The takeover is one way: a build from before Drizzle cannot open an adopted database.
 `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database for specs, and
-`apps/mcp-server-e2e/src/legacy-database.spec.ts` plays a turn on one.
+`apps/mcp-server-e2e/src/legacy-database.spec.ts` has the MCP server adopt one and play on it.
 
 A schema change: change the schema file, then run `npx drizzle-kit generate --name <change>` from
 the workspace root (`drizzle.config.ts`), which writes the next folder. Review its SQL before it
@@ -2353,20 +2473,24 @@ no top-level `tests/` folder.
 The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
 
-| Spec                                               | Covers                                                                                                           |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `src/golden-session.spec.ts`                       | a session played through the live session, with a scripted model whose tool calls go to the built MCP server     |
-| `src/mcp-stdio.spec.ts`                            | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                              |
-| `src/shutdown.spec.ts`                             | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT            |
-| `src/default-paths.spec.ts`                        | that the process, without path arguments, opens the database in the data directory and loads the bundled modules |
-| `src/legacy-database.spec.ts`                      | a turn played on a database the runner before Drizzle migrated, whose rows stay                                  |
-| `src/support/mcp-stdio.ts`, `scripted-stdio-gm.ts` | the helpers                                                                                                      |
+| Spec                          | Covers                                                                                                                                                                                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/host-mode.spec.ts`       | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                  |
+| `src/golden-session.spec.ts`  | a campaign begun from a scripted MCP client on the built server (campaign, character, session, mechanics in an implicit turn), then continued in the TUI's live session, which closes the turn the stopped server left and narrates from the server's state |
+| `src/mcp-stdio.spec.ts`       | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                         |
+| `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                   |
+| `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                            |
+| `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                           |
+| `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                 |
 
-They launch the built MCP server process directly, with every argument named
-(`stdioServerLaunch` in `src/support/mcp-stdio.ts`), which is what makes them end-to-end; the golden
-session needs no TUI, so there is no `tui-e2e`. The server serves its session without a turn for
-now (5.6), so the events it writes carry none, and its `tools/list` lacks
-`record_narrative_influence`. The `e2e` target depends on `@storywarden/mcp-server:build`, because
+They launch the built MCP server process directly, most with both paths named
+(`stdioServerLaunch` in `src/support/mcp-stdio.ts`), `host-mode.spec.ts` and
+`default-paths.spec.ts` with none, which is what makes them end-to-end; the golden session needs no
+TUI process, so there is no `tui-e2e`. In `mcp-stdio.spec.ts` a live session of the spec seeds the
+campaign and reads the audit, without ever beginning a turn, and the client opens the same session
+through the host tools (`openStdioSession`); the server runs its calls as an external GM's, in an
+implicit turn of its own (5.6). No spec plays one session from two processes at once, which the
+engine does not support (7.6). The `e2e` target depends on `@storywarden/mcp-server:build`, because
 the specs launch the built server. `npm test` runs `nx run-many -t test e2e`, and CI runs the `e2e`
 target next to `test` (section 10), so these specs run on every pull request.
 
@@ -2377,6 +2501,7 @@ target next to `test` (section 10), so these specs run on every pull request.
 | golden session                                              | `apps/mcp-server-e2e/src/golden-session.spec.ts`                            |
 | MCP stdio and the `tools/list` snapshot                     | `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`; the snapshot byte-identical    |
 | tool order (57 with a turn context, 56 without)             | `libs/play/src/application/tool-server/tool-providers.spec.ts`              |
+| play's host tools, their order, and the session tools after | `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`                 |
 | every tool's events carry the GM turn they ran in           | `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`  |
 | an external GM's writes run in a turn, a read opens no turn | `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` |
 | which tools are read-only, and that they change nothing     | `tool-providers.spec.ts` and `tool-providers.turn-events.spec.ts` in play   |
@@ -2480,9 +2605,8 @@ each item names the spike's section.
   - the **migrations folder** is copied next to each bundle (`dist/migrations/`), so
     `new URL('./migrations/', import.meta.url)` in the migration runner holds both in the bundle
     and in specs run from source.
-- **MCP launch** (5): an MCP client runs `node apps/mcp-server/dist/main.js` with the session's
-  arguments (5.6); today only the end-to-end specs do. The TUI does not launch the server, so its
-  build does not build it. From spawn to the first `tools/list` reply takes about 250 ms.
+- **MCP launch** (5): an MCP client runs `node apps/mcp-server/dist/main.js` with no required
+  argument (5.6). The TUI does not launch the server, so its build does not build it. From spawn to the first `tools/list` reply takes about 250 ms.
 - **MCP server** (5): an own thin wrapper over the MCP SDK on a Nest application context with a
   stderr logger, not `@nestjs/mcp` (section 6).
 - **Dev loop** (4): `npm run dev` is
