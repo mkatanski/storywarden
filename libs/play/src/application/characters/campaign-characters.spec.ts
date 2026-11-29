@@ -130,10 +130,13 @@ describe('CharacterHandles', () => {
     expect(characters.activeDraft()).toMatchObject({ currentStepId: 'origin' });
 
     const second = await characters.choose('Moss-road caravan child');
-    const [created] = await characters.list();
-    expect(second).toEqual({ ok: true, value: { status: 'completed', characterId: created?.id } });
+    const created = await characters.list();
+    expect(created).toHaveLength(1);
+    expect(second).toEqual({
+      ok: true,
+      value: { status: 'completed', characterId: created.at(0)?.id }
+    });
     expect(characters.activeDraft()).toBeNull();
-    expect(await characters.list()).toHaveLength(1);
   });
 
   it('returns no_active_draft when choose runs without a draft', async () => {
