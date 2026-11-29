@@ -25,6 +25,7 @@ find every heading that matches what you touched, run the specs it lists
 - Projects and import rules
 - The toolchain
 - Where an app finds its data directory and system modules
+- How the TUI reads its settings
 - Docs that change with the code
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
@@ -232,6 +233,16 @@ Adding, moving or renaming a project, or changing the import rules.
 - `npm run module:check`, whose bundle finds `systems/` the same way
 - README "Local database", `.env.example`, `CLAUDE.md` (which names the data directory) and
   design doc 4.1 ("Data directory") and section 10
+
+## How the TUI reads its settings
+
+`apps/tui/src/env-file.ts` (the optional `.env` of the folder the TUI starts in) or the
+environment the TUI's entry passes on.
+
+- `apps/tui/src/env-file.spec.ts` (no file, a file, the environment winning, an unreadable file)
+- the built TUI (`npx nx run @storywarden/tui:build`) run with `node` from a folder with no
+  `.env` and stdin not a terminal: it stops at the TTY check, not on the missing file
+- README "Environment" and design doc 4.1 ("Configuration")
 
 ## Docs that change with the code
 

@@ -62,7 +62,8 @@ shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
 **`apps/tui/`** (`scope:tui`, `npm run dev`): the ink terminal app, a thin client of play.
 `src/main.tsx` resolves `AppPaths` (the `systems/` folder, with `bundledSystemsRoot`, and the built
 MCP server) from its own location, three folders below the workspace root in `src/` and in its
-bundle alike, reads the user's machine (`process.platform`, `os.homedir()`), and creates the
+bundle alike, loads the optional `.env` of the folder it starts in into `process.env`
+(`src/env-file.ts`), reads the user's machine (`process.platform`, `os.homedir()`), and creates the
 application context of `TuiModule` (`src/tui.module.ts`, which imports `PlayModule.forRoot` with
 `process.env`, the machine and those paths; no use case computes a path from its own file). It takes
 the facade from the context (`StorywardenService.open()`), renders the app, and closes the context

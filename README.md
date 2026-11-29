@@ -96,7 +96,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 - `OPENAI_REASONING_EFFORT` defaults to `medium`. With `codex_subscription` it accepts the levels `@openai/codex-sdk` knows (`minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent`); with `openai_api` the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` rejects `none`
 - `CODEX_DM_DATA_DIR` names the data directory; without it, the apps use the per-user one (see Local database)
 
-`.env.example` lists them. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
+The TUI reads them from its environment, and from a `.env` file in the folder it starts in when there is one; a variable set in the environment wins over the file. The file is optional, so an installed TUI starts in any folder with its settings in the shell, and a `.env` that exists but cannot be read stops it with an error that names the file. The MCP server reads no `.env`: its settings come from the environment and the arguments its client launches it with. `.env.example` lists the variables; copy it to `.env` to start from it. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
 
 ### Local database
 

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,6 +17,7 @@ import {
 import { toErrorMessage } from '@storywarden/shared/util';
 import { App } from './app';
 import { createTuiController } from './controller/create-controller';
+import { loadOptionalEnvFile } from './env-file';
 import { TuiModule } from './tui.module';
 
 /** The exit code of a process ended by Ctrl+C (128 + SIGINT). */
@@ -69,7 +71,9 @@ async function forceExit(instance: Instance, app: INestApplicationContext): Prom
 }
 
 export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  process.loadEnvFile();
+  // The settings come from the environment, and from a `.env` in the folder the TUI starts in when
+  // there is one.
+  loadOptionalEnvFile(env, path.resolve('.env'), (file) => readFileSync(file, 'utf8'));
 
   if (!process.stdin.isTTY) {
     console.error(
