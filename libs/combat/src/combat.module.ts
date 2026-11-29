@@ -32,9 +32,9 @@ import { CombatTools } from './presenters/mcp/combat.tools';
  * The combat context: each session's combat as an event-sourced `CombatSession`, whose events are
  * the progression records and whose read model is the projected combat state; the commands that
  * change it and the query that reads it, whose handlers the buses of the root module's
- * `CqrsModule` find here; the combatant removal and the encounters of each session that characters
- * reads through its `CombatantRemoval` and `SessionEncounters` ports; and the combat tools. It injects `CombatSystemSource`, which game-systems implements and
- * the application binds.
+ * `CqrsModule` find here; the combatant removal and the started encounters that characters reads
+ * through its `CombatantRemoval` and `SessionEncounters` ports; and the combat tools. It injects
+ * `CombatSystemSource`, which game-systems implements and the application binds.
  */
 @Module({
   // Each command mirrors its commit to the event log; time, rounds and rests change the
