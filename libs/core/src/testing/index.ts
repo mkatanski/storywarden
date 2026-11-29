@@ -6,7 +6,7 @@ export { seedCampaign, seedEncounter, seedSession } from './game-db-seeds';
 export { migrateTheLegacyWay } from './legacy-databases';
 export { migrationNames } from './migration-names';
 export type { ScriptedGenerateRequest } from './scripted-agent-runtime';
-export { createScriptedAgentRuntime } from './scripted-agent-runtime';
+export { createScriptedAgentRuntime, rawReply } from './scripted-agent-runtime';
 export type { TracedDatabase } from './traced-databases';
 export { openTracedDatabase } from './traced-databases';
 export { PassThroughTransactionRunner, transactionRunnerOn } from './transaction-runners';
