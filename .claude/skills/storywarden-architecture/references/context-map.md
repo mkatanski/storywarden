@@ -103,22 +103,33 @@ slash syntax, and the root module of the runtime.
   with its `CampaignOnboarding` and `SessionHandle` handles; every operation dispatches a
   command or query of play or another context.
 - `application/commands/` and `queries/`: play's own flows across the contexts.
-  `OpenLiveSessionCommand`, `NarrateOpeningCommand`, `PlayTurnCommand` (the GM turn, one
-  handler, design doc 7.6), `WrapUpSessionCommand`, `DraftCampaignCommand`; `ExplainTurnQuery`,
+  `OpenLiveSessionCommand` (`gm: 'external'` opens a session without an internal GM); the GM's
+  operations (design doc 7.6) `BeginGmTurnCommand`, `CompleteGmTurnCommand`,
+  `FailGmTurnCommand`, `EnsureTurnCommand` (an implicit turn for an external GM's tool call),
+  `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`, `BeginSessionWrapUpCommand`,
+  `RecordSessionWrapUpCommand`, with `TurnChanges`, which runs a session's turn changes one at a
+  time; the internal GM's compositions `PlayTurnCommand`, `NarrateOpeningCommand`,
+  `WrapUpSessionCommand`; `DraftCampaignCommand`; `ExplainTurnQuery`,
   `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
   context, and `GetOpeningKindQuery`, whether a session opens as new or resumes. For an operation
   another context already has a command or query for, the facade dispatches that one.
+- `domain/`: the rules of a live session's turn in progress (`active-turn.ts`: a begun or an
+  implicit turn) and `GmTurnError`.
 - `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
 - `application/live-session/`: `LiveSessions` (dispatches `OpenLiveSessionCommand`, then builds
   the handle with `SessionHandles`), `LiveSessionRuntimes` (the in-memory part of each live
-  session, its GM and its turn in progress, keyed by the exact session value its commands
-  carry), `SessionStartup` (indexes the pinned rules pack, then repairs and reconciles the
-  session's characters). `gm/` is the GM agent: contract and instructions, turn and lifecycle
-  inputs, the context packet, the GM session on the `AgentRuntime` port.
+  session, its internal GM if it has one, its turn in progress and the queue of its turn changes,
+  keyed by the exact session value its commands carry), `SessionStartup` (indexes the pinned
+  rules pack, then repairs and reconciles the session's characters). `gm/` is the GM agent:
+  contract and instructions, the GM brief (`gm-brief.ts`, one builder for every GM), its
+  rendering into the internal GM's input, the context packet, the GM session on the
+  `AgentRuntime` port.
 - `application/studio/`: the campaign draft agent.
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
-  `ToolRegistries` (the registry per `turnContextAvailable`), the launch of the MCP server
-  process and its arguments, and `McpServerEntry`, the built server the app resolved.
+  `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
+  tools of a session an external GM drives: each call runs in the turn `EnsureTurnCommand` gives
+  it), the launch of the MCP server process and its arguments, and `McpServerEntry`, the built
+  server the app resolved.
 - `application/ports/`: `PromptBundles` and `TurnContextFiles`, with file-system adapters in
   `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
@@ -132,8 +143,8 @@ slash syntax, and the root module of the runtime.
   `GameSystemsModule.forRoot({ systemsRoot })` and
   `ContextPortsModule.forRoot(gameSystems, characterRulesLookups)`; it provides play's own
   providers and handlers, and exports the game systems module, `ToolRegistries`,
-  `SessionStartup` and `TurnContextFiles` for the MCP server's root module. `agentRuntime` and
-  `characterRulesLookups` are replacements only specs pass.
+  `SessionStartup`, `TurnContextFiles` and `ExternalGmToolRegistries` for the MCP server's root
+  module. `agentRuntime` and `characterRulesLookups` are replacements only specs pass.
 - `context-ports.module.ts`: `ContextPortsModule`, the bindings of ports a later library
   implements (`modules-and-ports.md`).
 

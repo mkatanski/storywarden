@@ -147,16 +147,18 @@ export interface SessionContext extends CampaignContext {
 - **Data one call uses is an input of that call** (the draft agent's suggestion is part of
   `StartCharacterDraftCommand`).
 - **`session.turn` is read at the call.** `libs/play/src/application/play-contexts.ts` builds the
-  values; the session's `turn` is a getter. The live session reads its turn in progress; the MCP
-  server process reads the turn context file. A tool that ignores the turn never reads the file,
+  values; the session's `turn` is a getter. The live session reads its turn in progress, begun or
+  implicit; the MCP server process reads the turn context file. A tool that ignores the turn never reads the file,
   so with a corrupt turn context file the tools that need no turn still answer
   (`apps/mcp-server/src/session-tools.corrupt-turn-context.spec.ts`), and each event carries the
   turn current at its append. `EventLogRepository.append` requires the turn next to the
   visibility, so every append names `session.turn` or, for an event that belongs to no turn,
   `turn: undefined` (`cqrs.md`).
 - **A live session's commands carry the exact session value `OpenLiveSessionCommand` returned.**
-  `LiveSessionRuntimes` keys the session's GM and turn in progress by that object; a copy of it
-  is not a live session.
+  `LiveSessionRuntimes` keys the session's internal GM (none for an external GM) and its turn in
+  progress by that object; a copy of it is not a live session. The tools of an external GM
+  (`ExternalGmToolRegistries`) run each call on a session value pinned to the turn
+  `EnsureTurnCommand` gave it.
 - Repositories take plain ids.
 
 ## `GameSystemRegistry` and the system ports

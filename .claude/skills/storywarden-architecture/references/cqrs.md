@@ -59,7 +59,7 @@ libs/<context>/src/
   without a role suffix: `append-resolution.ts` (checks), `combat-changes.ts` and
   `progression-side-effects.ts` (combat), `collection-changes.ts` and `commit-character-events.ts`
   (characters), `append-narrative-audit.ts`, `append-policy-change.ts`, `read-combat-snapshot.ts`
-  and play's `gm-context-sections.ts`.
+  and play's `gm-context-sections.ts`, `turn-changes.ts` and `lifecycle-entries.ts`.
 - Names: `<Verb><Noun>Command` handled by `<Verb><Noun>Handler` (`ResolveCheckCommand`,
   `ResolveCheckHandler`); a query starts with its verb, mostly `Get` or `List`
   (`GetCombatStateQuery`, `ListCharactersQuery`, `SearchRulesQuery`, `DiffPolicyVersionsQuery`);
@@ -300,29 +300,42 @@ the caller to commit.
 
 ## Play's flows and the GM turn
 
-Play owns no state, so it has no aggregate and publishes no events. Its commands are the flows it
-orchestrates across the contexts: `OpenLiveSessionCommand`, `NarrateOpeningCommand`,
-`PlayTurnCommand`, `WrapUpSessionCommand` and `DraftCampaignCommand`; its queries are
-`ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery`,
-`GetLifecycleContextQuery` and `GetOpeningKindQuery`. Where play would only forward, the facade
-dispatches the context's own command or query (`CreateCampaignCommand`, `StartSessionCommand`,
-`ListCampaignsQuery`, `ListInstalledSystemsQuery`, `GetOwnerAuditQuery`).
+Play stores no state, so it has no aggregate and publishes no events. Its commands are the flows it
+orchestrates across the contexts: `OpenLiveSessionCommand`, `DraftCampaignCommand`, and the GM's
+turn, opening and wrap-up (below); its queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`,
+`GetTurnContextQuery`, `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Where play would only
+forward, the facade dispatches the context's own command or query (`CreateCampaignCommand`,
+`StartSessionCommand`, `ListCampaignsQuery`, `ListInstalledSystemsQuery`, `GetOwnerAuditQuery`).
 
-`PlayTurnHandler` is the GM turn, one handler and not a saga, because its steps run in order and a
-failure must mark the turn failed and reach the caller: the session's recap (`GetSessionQuery`),
-the runtime resources, `StartTurnCommand`, the `player_input` append, the turn made active, the
-context packet (`GetTurnContextQuery`), the GM's run, the `gm_response` append,
-`RecordGmResponseCommand`, `FinalizeNarrativeInfluencesCommand`, `UpdateRecapCommand` and
-`CompleteTurnCommand`. A failure runs `FailTurnCommand` as best-effort cleanup and rethrows; a turn
-that ends without a response runs `DiscardNarrativeInfluencesCommand`. Each write is a command with
-its own synchronous segment, or an audit append; across its awaits the flow carries only the ids
-its writes returned.
+**Every GM drives the same operations** (design doc 7.6): a brief, then a command that records
+the narration.
 
-`LiveSessionRuntimes` keeps what lives in memory only, a live session's GM and its turn in
-progress, in a `WeakMap` keyed by the `SessionContext` value that `OpenLiveSessionCommand`
-returns. Every command of the live session carries that value, and its `turn` reads the runtime.
-The key is the value's identity: a copy (`{ ...session }`) fails with
-`No live session is open for session <id>`.
+- Turn: `BeginGmTurnCommand(session, input)` returns `{ turn, brief }` (starts the turn, logs
+  `player_input`, makes it the session's turn); `CompleteGmTurnCommand(session, narration)`
+  (`gm_response`, `RecordGmResponseCommand`, `FinalizeNarrativeInfluencesCommand`,
+  `UpdateRecapCommand`, `CompleteTurnCommand`; a failure fails the turn); `FailGmTurnCommand`.
+- Opening: `BeginSessionOpeningCommand` returns the brief, `RecordSessionOpeningCommand` records
+  it. Wrap-up: `BeginSessionWrapUpCommand` returns the brief or `already_ended`,
+  `RecordSessionWrapUpCommand` records it and ends the session.
+- `EnsureTurnCommand(session, tool)`: the turn in progress, or an implicit turn for a tool call
+  of an external GM (`ExternalGmToolRegistries` dispatches it before each call).
+- One builder makes the brief, `live-session/gm/gm-brief.ts` (`GmBrief`: kind, instructions,
+  context packet, locale, request); the internal GM renders it with `renderGmInput`.
+
+`PlayTurnHandler`, `NarrateOpeningHandler` and `WrapUpSessionHandler` are the internal GM's
+compositions: begin, the GM's run on the brief, record. They are handlers, not sagas, because the
+steps run in order and a failure reaches the caller. A new client never copies a step: it
+dispatches the operations, or a composition when it runs the internal GM.
+
+**The turn in progress** lives in `LiveSessionRuntimes`, keyed by the `SessionContext` value
+that `OpenLiveSessionCommand` returns, next to the session's internal GM (none with
+`gm: 'external'`). Every command of the live session carries that value, and its `turn` reads the
+runtime. The key is the value's identity: a copy (`{ ...session }`) fails with
+`No live session is open for session <id>`. Its rules are in play's `domain/active-turn.ts` (a
+begun or an implicit turn; `GmTurnError`). A handler that changes the turn runs through
+`TurnChanges` (`commands/turn-changes.ts`), which queues it on the session's runtime so turn
+changes never interleave across their awaits; `outsideTurns` refuses a begun turn in progress and
+ends an implicit one first. Do not set the turn outside a turn change.
 
 ## Public API and module wiring
 
