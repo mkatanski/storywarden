@@ -167,7 +167,8 @@ describe('SessionTools with a corrupt turn context file', () => {
     expect(
       db.prepare(`SELECT COUNT(*) AS count FROM event_log WHERE kind = 'rules_lookup'`).get()
     ).toEqual({ count: 0 });
-    // A scene update logs the new scene in the turn, so it fails before it saves anything.
+    // A scene update logs the new scene in the turn, so it fails at the append, after saving the
+    // scene, and the transaction rolls the saved scene back.
     await expect(registry.execute('update_scene_state', { title: 'Ruins' })).rejects.toThrow(
       SyntaxError
     );

@@ -160,9 +160,10 @@ synchronous segment to its end, transaction included, so nothing interleaves it.
 - A nested run becomes a savepoint, so a handler may call a repository or another context's
   service that opens its own transaction (characters' `CharacterEffectExpiry` and
   `RecoveryStateService` run inside combat's).
-- Known gap: some campaigns handlers write several rows without one common transaction
-  (`StartSessionHandler`, `EnsureSessionHandler`, `DraftPolicyVersionHandler`,
-  `ActivatePolicyVersionHandler`). Do not copy that into new code; the rule above holds.
+- A file cannot roll back, so it is the last write inside the transaction: a file that cannot be
+  written rolls the rows back (`CreateCampaignHandler`, `EnsureCampaignHandler`,
+  `DraftPolicyVersionHandler` write a policy file). Design doc section 8 lists the campaigns
+  commands' transactions; `campaign-commands.transactions.spec.ts` pins them.
 
 ## Aggregates, entities and value objects
 
