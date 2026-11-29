@@ -59,6 +59,7 @@ Responsibilities:
 - `libs/core/src/ai/agent-runtime.port.ts` (the `AgentRuntime` port: agent sessions with tools, and structured `generate`)
 - `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice), and `libs/core/src/ai/ai.module.ts` (`AiModule`, which provides the configured runtime to the application context)
 - `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
+- `libs/core/src/ai/adapters/claude/` (the Claude adapter on the Messages API, its config and env reader), with `libs/core/src/ai/agent-tool-call.ts` and `libs/core/src/ai/json-schema.ts` (the helpers an adapter that runs tools in process uses)
 - `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)
 - `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent)
 - `libs/play/src/application/tool-server/launch.ts` and `libs/play/src/infrastructure/turn-context-file.ts` (the MCP server launch and the turn context file)
@@ -68,6 +69,7 @@ Responsibilities:
 - one provider-neutral port; the adapter for the configured provider is picked in one place
 - agents live with the use case that uses them and build provider-neutral instructions and inputs
 - the Codex adapter adds its preamble, sets up the thread and the workspace, and reaches the tools through the MCP server process
+- the Claude adapter calls the tools in process, keeps each session's message history itself, append-only, and lets the API compact a long one
 - how to add a provider: `docs/architecture/ai-adapters.md`
 
 ### Deterministic Engine

@@ -27,6 +27,7 @@ That means:
 
 - `codex_subscription` users authenticate with their own ChatGPT / Codex account locally
 - `openai_api` users provide their own `OPENAI_API_KEY`
+- `anthropic_api` users provide their own `ANTHROPIC_API_KEY`
 
 The project itself does not provide AI entitlement.
 
@@ -45,9 +46,9 @@ To stay within the intended model, Storywarden should not:
 Good framing:
 
 - "Local terminal app"
-- "Uses your own OpenAI authentication"
-- "Supports either your own ChatGPT/Codex login or your own API key"
-- "Usage remains subject to OpenAI plan limits and terms"
+- "Uses your own OpenAI or Anthropic authentication"
+- "Supports your own ChatGPT/Codex login, or your own OpenAI or Anthropic API key"
+- "Usage remains subject to your provider's plan limits and terms"
 
 Bad framing:
 

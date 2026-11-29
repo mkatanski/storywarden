@@ -39,8 +39,8 @@ The repo is therefore in this state:
 
 ### Live GM Runtime
 
-- run a persistent live GM session through Codex SDK
-- work in either `codex_subscription` or `openai_api` mode
+- run a persistent live GM session through Codex SDK, or through the Claude Messages API (`anthropic_api`)
+- work in `codex_subscription`, `openai_api` or `anthropic_api` mode
 - keep durable campaign and session state in SQLite
 - recover recap, scene state, checkpoints, event history, and audit state after restart
 - build a bounded GM context packet with:
@@ -252,6 +252,8 @@ What is still missing:
 - broader D&D classes, species, backgrounds, items, spells, monsters, and
   progression data outside the focused level 1-3 slice
 - manual live-play proof through the GM runtime
+- a live call to the Claude API: the `anthropic_api` runtime has run only against a fake
+  client so far
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot

@@ -142,7 +142,11 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 ## The AI runtime port, its config or an adapter
 
-- `libs/core/src/ai/**/*.spec.ts`
+Includes an update of `@anthropic-ai/sdk`.
+
+- `libs/core/src/ai/**/*.spec.ts`, including `adapters/claude/config.spec.ts` (fails type checking
+  when the SDK adds or removes an effort level) and `adapters/claude/claude-client.spec.ts` (the
+  real SDK client on a fake `fetch`)
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
   fails the turn)

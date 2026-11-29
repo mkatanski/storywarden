@@ -7,8 +7,9 @@ Claude Code and Codex read the same text.
 
 Storywarden is a local, terminal-first AI game master platform: one strong GM voice on top of
 deterministic mechanics, persistent state and auditable tool use. It is written in TypeScript on
-NestJS and Nx, stores its state in SQLite through Drizzle, runs the GM through the Codex SDK, and
-serves the GM's deterministic tools from a local MCP server.
+NestJS and Nx, stores its state in SQLite through Drizzle, runs the GM through the Codex SDK (or,
+with an Anthropic API key, the Claude API), and serves the GM's deterministic tools from a local
+MCP server.
 
 The npm package, the MCP server name and the default data folder (`.codex-dm-data`) keep the
 project's earlier name, `codex-dm`.
@@ -18,6 +19,9 @@ project's earlier name, `codex-dm`.
 Done:
 
 - the Codex SDK live GM runtime and the deterministic MCP tool bridge
+- the Claude API runtime (`CODEX_DM_PROVIDER=anthropic_api`): the GM and the campaign studio on
+  an Anthropic API key, tools in process, one append-only history per session, server-side
+  compaction. No live API call has been made with it yet
 - SQLite persistence with versioned migrations
 - versioned system modules in `systems/<system-id>/<version>/`, with starter character templates
 - campaign pinning to one exact system module version
@@ -47,8 +51,8 @@ narrow D&D slice. `docs/current-state.md` has the details.
 
 ## Direction
 
-This is where the project is heading, and none of it is built yet. New work should move towards
-it:
+This is where the project is heading, and apart from the Claude API runtime none of it is built
+yet. New work should move towards it:
 
 - **Two ways to play on one engine.**
   - The MCP server becomes a complete way to play on its own. A player installs it in an MCP
@@ -65,7 +69,9 @@ it:
   external GM can drive: a brief, then a command that records the result.
 - **API-key runtimes instead of Codex.** The Codex subprocess will be removed. The TUI's GM will
   run on an OpenAI or Anthropic API key, chosen by the player, with its tools in process. Each
-  runtime keeps its session's conversation history itself. Do not add new Codex-specific code.
+  runtime keeps its session's conversation history itself. The Anthropic one is built
+  (`libs/core/src/ai/adapters/claude/`); the OpenAI one is not. Do not add new Codex-specific
+  code.
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
   one click. Both clients will share one user-level data directory, so a campaign can move between
   them.
@@ -166,8 +172,8 @@ ports, commands and queries.
   authoring checks, `GameSystemRegistry`, and the adapters that serve every context's system
   port
 - `libs/core/` (`scope:core`): entry points `/database` (connection, Drizzle schema, migrations,
-  transactions), `/config`, `/ai` (the `AgentRuntime` port and the Codex adapter), `/mcp` (the
-  `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
+  transactions), `/config`, `/ai` (the `AgentRuntime` port, the Codex and Claude adapters),
+  `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
   `/util` and `/testing`
 - `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only
