@@ -12,7 +12,6 @@ import { StructuredOutputError } from '../../structured-output';
 
 const config: CodexAiConfig = {
   provider: 'codex',
-  auth: { kind: 'subscription' },
   model: 'gpt-6.2-sol',
   reasoningEffort: 'medium'
 };

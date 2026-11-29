@@ -75,6 +75,7 @@ The specs that drive the built MCP server process, the golden session and the MC
 - `npx nx test @storywarden/campaigns -- src/infrastructure/campaign-policy.loader.spec.ts`
 - `npx nx test @storywarden/play -- src/application/live-session/gm src/infrastructure/prompt-bundle.loader.spec.ts`
 - `npx nx test @storywarden/core -- src/ai/adapters/codex`
+- `npx nx test @storywarden/core -- src/ai/adapters/openai src/config/env.spec.ts`
 
 ### Rules Lookup
 

@@ -4,7 +4,6 @@ import { afterEach, describe, it } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createLiveSession } from '../../testing/live-session';
 import { CodexRuntime } from '@storywarden/core/ai';
-import { loadConfig } from '@storywarden/core/config';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import {
   DrizzleCampaignRepository,
@@ -617,15 +616,18 @@ describe('createLiveSession', () => {
       ...testAppPaths,
       // The real Codex adapter; only the Codex SDK client is a stand-in, whose thread answers
       // every run with an empty final response.
-      agentRuntime: new CodexRuntime(loadConfig(env).ai, () => ({
-        startThread: () => ({
-          run: (input) => {
-            codexInputs.push(input);
+      agentRuntime: new CodexRuntime(
+        { provider: 'codex', model: 'gpt-6.2-sol', reasoningEffort: 'medium' },
+        () => ({
+          startThread: () => ({
+            run: (input) => {
+              codexInputs.push(input);
 
-            return Promise.resolve({ finalResponse: '' });
-          }
+              return Promise.resolve({ finalResponse: '' });
+            }
+          })
         })
-      }))
+      )
     });
 
     await expect(session.runGmTurn('Scout the bridge.')).rejects.toThrow(

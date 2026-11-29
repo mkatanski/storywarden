@@ -143,15 +143,21 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 ## The AI runtime port, its config or an adapter
 
+Includes an update of the `openai` SDK.
+
 - `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
-  `StructuredOutputError`), and `libs/core/src/testing/scripted-agent-runtime.spec.ts`
+  `StructuredOutputError`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+  `libs/core/src/config/env.spec.ts` for a config or env reader;
+  `libs/core/src/ai/adapters/openai/config.spec.ts` fails type checking when an `openai` update
+  adds or removes a reasoning effort level
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
   fails the turn)
 - `libs/play/src/application/studio/*.spec.ts`, and the campaign draft handlers' specs,
   `libs/play/src/application/commands/{draft-campaign,submit-campaign-draft}.handler.spec.ts`
 - `apps/mcp-server-e2e/src/*.spec.ts`
-- `docs/architecture/ai-adapters.md`
+- `docs/architecture/ai-adapters.md`, and for a provider or an environment variable
+  `docs/billing-and-auth.md`, the README's Environment section and `.env.example`
 
 ## The Drizzle schema, migrations, the transaction runner, the query helpers
 
