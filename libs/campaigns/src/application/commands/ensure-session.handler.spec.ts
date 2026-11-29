@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { SceneUpdatedEvent } from '../../domain/events/scene-updated.event';
@@ -46,6 +46,19 @@ describe('EnsureSessionHandler', () => {
 
     expect(sessions.get('session-1')).toMatchObject({ title: 'Session 1' });
     expect(sessions.getSceneState('session-1')).toMatchObject({ title: 'Gate' });
+    expect(published).toEqual([]);
+  });
+
+  it('leaves no session behind, and publishes nothing, when its default scene cannot be written', async () => {
+    const { commandBus, sessions, published, campaign } = await openCampaign();
+    vi.spyOn(sessions, 'setSceneState').mockImplementation(() => {
+      throw new Error('disk I/O error');
+    });
+
+    await expect(
+      commandBus.execute(new EnsureSessionCommand(campaign, 'session-1', 'Current Session'))
+    ).rejects.toThrow('disk I/O error');
+    expect(sessions.get('session-1')).toBeNull();
     expect(published).toEqual([]);
   });
 
