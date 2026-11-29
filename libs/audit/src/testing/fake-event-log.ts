@@ -48,6 +48,10 @@ export class FakeEventLog extends EventLogRepository {
   override hasEvent(): boolean {
     return notStubbed('FakeEventLog.hasEvent')();
   }
+
+  override findLatest(): AuditEventEntry | null {
+    return notStubbed('FakeEventLog.findLatest')();
+  }
 }
 
 /** A fake event log; its `events` hold every append in order. */

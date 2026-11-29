@@ -40,7 +40,10 @@ find every heading that matches what you touched, run the specs it lists
 - `libs/play/src/application/live-session/gm/*.spec.ts` and `libs/play/src/domain/*.spec.ts`
 - For the GM's turn, opening and wrap-up operations, the turn in progress or implicit turns:
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts`,
-  `live-session-runtimes.spec.ts`, `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts`,
+  `live-session-runtimes.spec.ts`,
+  `libs/play/src/application/commands/close-abandoned-progress.handler.spec.ts` (what an earlier
+  process left in progress, closed when the session opens again),
+  `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts`,
   `tool-providers.turn-events.spec.ts`, `apps/mcp-server-e2e/src/golden-session.spec.ts`, and
   design doc 7.6
 - `apps/tui/src/tui.module.spec.ts` and `apps/tui/src/controller/*.spec.ts`

@@ -237,6 +237,44 @@ describe('DrizzleEventLogRepository', () => {
     expect(events.hasEvent('session_2', 'session_opening_completed')).toBe(false);
   });
 
+  it("finds the session's newest event of the kinds it names, whatever its visibility", () => {
+    const { db, events, sessionId } = openSession();
+    const outsideATurn = { visibility: 'public', turn: undefined } as const;
+    const kinds = ['session_opening_started', 'session_opening_completed'];
+
+    expect(events.findLatest(sessionId, { kinds })).toBeNull();
+
+    events.append(sessionId, 'session_opening_started', {}, outsideATurn);
+    const completedId = events.append(sessionId, 'session_opening_completed', {}, outsideATurn);
+    events.append(sessionId, 'gm_roll', {}, { visibility: 'gm_hidden', turn: undefined });
+    events.append('other-session', 'session_opening_started', {}, outsideATurn);
+
+    expect(events.findLatest(sessionId, { kinds })).toEqual(
+      expect.objectContaining({ eventId: completedId, kind: 'session_opening_completed' })
+    );
+    expect(events.findLatest(sessionId, { kinds: ['gm_roll'] })).toEqual(
+      expect.objectContaining({ kind: 'gm_roll', visibility: 'gm_hidden' })
+    );
+    db.close();
+  });
+
+  it('finds the newest event of a kind among the events of one turn', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const first = turns.start({ sessionId, policyVersionId: 1 });
+    const second = turns.start({ sessionId, policyVersionId: 1 });
+    const inTurn = (turnId: string) =>
+      ({ visibility: 'public', turn: { turnId, policyVersionId: 1 } }) as const;
+
+    const inputId = events.append(sessionId, 'player_input', {}, inTurn(first.id));
+    events.append(sessionId, 'player_input', {}, inTurn(second.id));
+
+    expect(events.findLatest(sessionId, { kinds: ['player_input'], turnId: first.id })).toEqual(
+      expect.objectContaining({ eventId: inputId, turnId: first.id })
+    );
+    expect(events.findLatest(sessionId, { kinds: ['gm_response'], turnId: first.id })).toBeNull();
+    db.close();
+  });
+
   it('names the event log rows when a stored event does not match its schema', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
