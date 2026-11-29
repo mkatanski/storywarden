@@ -39,6 +39,11 @@ const combatantRemovedPayloadSchema = z.strictObject({
   combatantId: idSchema
 });
 
+const combatantsDetachedPayloadSchema = z.strictObject({
+  combatantIds: z.array(idSchema).min(1),
+  activeCombatantCleared: z.boolean()
+});
+
 const initiativeOrderSetPayloadSchema = z.strictObject({
   order: z
     .array(
@@ -119,6 +124,7 @@ export const progressionRecordDraftSchema = z.discriminatedUnion('kind', [
   progressionRecordVariant('combat_ended', 'encounter', encounterPayloadSchema),
   progressionRecordVariant('combatant_added', 'encounter', combatantAddedPayloadSchema),
   progressionRecordVariant('combatant_removed', 'encounter', combatantRemovedPayloadSchema),
+  progressionRecordVariant('combatants_detached', 'encounter', combatantsDetachedPayloadSchema),
   progressionRecordVariant('initiative_order_set', 'encounter', initiativeOrderSetPayloadSchema),
   progressionRecordVariant('round_advanced', 'encounter', roundAdvancedPayloadSchema),
   progressionRecordVariant('turn_started', 'encounter', combatTurnPayloadSchema),

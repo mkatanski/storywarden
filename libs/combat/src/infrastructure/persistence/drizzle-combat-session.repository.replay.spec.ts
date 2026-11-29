@@ -34,10 +34,12 @@ type ReadModelTable = (typeof READ_MODEL_TABLES)[number];
 type ReadModelRows = Record<ReadModelTable, Row[]>;
 
 /**
- * A database written before combat was event-sourced, from the combat commands in `history` and
- * one removal of an encounter entity's combatants: its progression records and its read model,
- * the snapshot it answered, and what it answered to `followUps` and wrote for them. The session
- * and the turn are `session_fixture` and `turn_fixture`.
+ * A database written before combat was event-sourced, from the combat commands and the removals
+ * of encounter entities' combatants in `history`: its progression records and its read model, the
+ * snapshot it answered, and what it answered to `followUps` and wrote for them. The code that
+ * wrote it recorded no removal; each one was migrated by hand to the `combatants_detached` record
+ * the code writes now, at its place in the history, with the records after it renumbered. The
+ * session and the turn are `session_fixture` and `turn_fixture`.
  */
 type LegacyCombatSession = {
   definitions: CombatDefinitionsDocument;

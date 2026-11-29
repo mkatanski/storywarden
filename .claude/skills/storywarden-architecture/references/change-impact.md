@@ -68,6 +68,8 @@ Includes `CharactersModule`.
   `libs/combat/src/application/commands/combat-commands.rejections.spec.ts`,
   `libs/narrative/src/application/narrative-ref-resolver.spec.ts`, and the scope table in design
   doc 5.8 and `docs/architecture/invariants.md`
+- For the removal of an encounter entity or the `CombatantRemoval` port:
+  `libs/play/src/context-ports.module.spec.ts`, which drives it through characters and combat
 
 ## A combat or checks command, query, handler, aggregate, port or adapter
 
@@ -83,6 +85,8 @@ Includes `CombatModule` and `ChecksModule`.
   `libs/play/src/application/live-session/runtime-state.spec.ts`
 - For combat's event store or read model: the replay specs in
   `libs/combat/src/infrastructure/persistence/` and `apps/mcp-server-e2e/src/golden-session.spec.ts`
+- For `CombatantRemover`: `libs/play/src/context-ports.module.spec.ts`, which drives an entity's
+  removal through characters and combat
 
 ## Narrative state
 
