@@ -600,17 +600,7 @@ describe('createLiveSession', () => {
     );
 
     await expect(session.runGmTurn('Trigger a failure.')).rejects.toThrow('Narration failed');
-
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
-    runMigrations(db);
-    const turns = new DrizzleTurnRepository(drizzleDatabaseOn(db));
-    const latestTurn = turns.getLatestForSession(session.session.id);
-
-    if (!latestTurn) {
-      throw new Error('Expected a recorded turn');
-    }
-
-    expect(latestTurn).toEqual(
+    expect(readLatestTurn(dataDir, session.session.id)).toEqual(
       expect.objectContaining({
         status: 'failed',
         playerInputEventId: expect.any(Number),
