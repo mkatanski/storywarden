@@ -159,6 +159,11 @@ describe('HostOwnerTools', () => {
     await expect(
       tools.execute('set_campaign_policy', { path: 'engine.nope', value: 'true' })
     ).rejects.toThrow('Invalid policy path: engine.nope');
+    // A path from the model never leaves the policy's own fields for a prototype.
+    await expect(
+      tools.execute('set_campaign_policy', { path: '__proto__.toString', value: 'polluted' })
+    ).rejects.toThrow('Invalid policy path: __proto__.toString');
+    expect(typeof Object.prototype.toString).toBe('function');
 
     // The owner changes the policy between turns: no implicit turn opens for it.
     expect(

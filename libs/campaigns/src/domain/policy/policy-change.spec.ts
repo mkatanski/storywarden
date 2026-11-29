@@ -37,6 +37,20 @@ describe('withPolicyValue', () => {
     );
   });
 
+  it.each(['__proto__.toString', 'constructor.prototype.toString', 'judgment.__proto__.x'])(
+    'refuses %s, a path out of the policy into a prototype, and changes no prototype',
+    (path) => {
+      const toString = Object.getOwnPropertyDescriptor(Object.prototype, 'toString');
+
+      expect(() => withPolicyValue(policy, path, 'polluted')).toThrow(
+        `Invalid policy path: ${path}`
+      );
+      expect(Object.getOwnPropertyDescriptor(Object.prototype, 'toString')).toEqual(toString);
+      expect(Object.hasOwn(Object.prototype, 'x')).toBe(false);
+      expect(Object.getPrototypeOf(policy.judgment)).toBe(Object.prototype);
+    }
+  );
+
   it('refuses a value the policy schema does not allow', () => {
     expect(() => withPolicyValue(policy, 'engine.showDcs', 'sometimes')).toThrow(/showDcs/);
   });
