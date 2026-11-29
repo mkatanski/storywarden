@@ -9,7 +9,7 @@ function systemError(code: string, message: string): Error {
 }
 
 /** Reads from `files`, and fails as `fs.readFileSync` does for a path that is not there. */
-function readFrom(files: Record<string, string>): ReadTextFile {
+function readFrom(files: Partial<Record<string, string>>): ReadTextFile {
   return (file) => {
     const content = files[file];
 
