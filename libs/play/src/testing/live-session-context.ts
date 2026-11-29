@@ -18,10 +18,14 @@ const tempDirs: string[] = [];
 const openStorages: PlayStorage[] = [];
 const openApps: INestApplicationContext[] = [];
 
-/** What `openLiveSessionContext` takes: the live session to open, and the runtime's options. */
+/**
+ * What `openLiveSessionContext` takes: the live session to open, the runtime's options, and the
+ * data directory of an earlier context to open it in, as a process started again does.
+ */
 export type LiveSessionContextOptions = {
   request?: OpenLiveSessionRequest;
   runtime?: Parameters<typeof createScriptedAgentRuntime>[0];
+  dataDir?: string;
 };
 
 /** The application context of one opened live session, as `openLiveSessionContext` opens it. */
@@ -36,17 +40,16 @@ export type LiveSessionContext = OpenedLiveSession & {
 };
 
 /**
- * An application context of `PlayModule` on a database in a data directory of its own, with a
- * scripted agent runtime and the live session `request` names opened through
- * `OpenLiveSessionCommand`, for the specs of play's handlers: they dispatch on its buses with the
- * opened session. `storage` is a second connection that seeds rows and reads what the handlers
- * wrote. `closeLiveSessionContexts` closes everything after each test.
+ * An application context of `PlayModule` on a database in a data directory of its own, or in
+ * `options.dataDir`, with a scripted agent runtime and the live session `request` names opened
+ * through `OpenLiveSessionCommand`, for the specs of play's handlers: they dispatch on its buses
+ * with the opened session. `storage` is a second connection that seeds rows and reads what the
+ * handlers wrote. `closeLiveSessionContexts` closes everything after each test.
  */
 export async function openLiveSessionContext(
   options: LiveSessionContextOptions = {}
 ): Promise<LiveSessionContext> {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-live-session-context-'));
-  tempDirs.push(dataDir);
+  const dataDir = options.dataDir ?? (await createDataDir());
   const dataFile = databaseFileIn(dataDir);
   const scripted = createScriptedAgentRuntime(options.runtime);
   const app = await createPlayApplication({
@@ -70,6 +73,14 @@ export async function openLiveSessionContext(
     scripted,
     ...opened
   };
+}
+
+/** A data directory of its own, which `closeLiveSessionContexts` removes. */
+async function createDataDir(): Promise<string> {
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-live-session-context-'));
+  tempDirs.push(dataDir);
+
+  return dataDir;
 }
 
 /** Closes every context `openLiveSessionContext` opened, and removes its data directory. */

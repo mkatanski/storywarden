@@ -35,8 +35,11 @@ export type OpenedLiveSession = {
 
 /**
  * Open a live session in the application context's data directory: make sure its campaign and
- * session exist, recover the influences a crash left pending, run the startup step and open its
- * internal GM, or, for an external GM, keep its turn in progress without one.
+ * session exist, close the turns and the step of its opening or wrap-up that earlier processes left
+ * in progress, recover the influences a crash left pending, run the startup step and open its
+ * internal GM, or, for an external GM, keep its turn in progress without one. Only the first open
+ * of a session in the application context closes anything, so opening it again never ends what a
+ * live session of this context has in progress.
  */
 export class OpenLiveSessionCommand extends Command<OpenedLiveSession> {
   constructor(readonly request: OpenLiveSessionRequest) {

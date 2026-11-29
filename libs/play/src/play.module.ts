@@ -22,6 +22,7 @@ import { CharacterHandles } from './application/characters/campaign-characters';
 import { BeginGmTurnHandler } from './application/commands/begin-gm-turn.handler';
 import { BeginSessionOpeningHandler } from './application/commands/begin-session-opening.handler';
 import { BeginSessionWrapUpHandler } from './application/commands/begin-session-wrap-up.handler';
+import { CloseAbandonedProgressHandler } from './application/commands/close-abandoned-progress.handler';
 import { CompleteGmTurnHandler } from './application/commands/complete-gm-turn.handler';
 import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
 import { FailGmTurnHandler } from './application/commands/fail-gm-turn.handler';
@@ -169,6 +170,7 @@ export class PlayModule {
         CompleteGmTurnHandler,
         FailGmTurnHandler,
         OpenImplicitTurnHandler,
+        CloseAbandonedProgressHandler,
         BeginSessionOpeningHandler,
         RecordSessionOpeningHandler,
         FailSessionOpeningHandler,
