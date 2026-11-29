@@ -133,6 +133,15 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     );
   }
 
+  override hasEvent(sessionId: string, kind: string): boolean {
+    return selectExists(
+      this.db
+        .select({ found: sql`1` })
+        .from(eventLog)
+        .where(and(eq(eventLog.sessionId, sessionId), eq(eventLog.kind, kind)))
+    );
+  }
+
   /** Checks that the turn belongs to the session and fills in the turn's policy version. */
   private linkToTurn(sessionId: string, metadata: EventMetadata): EventMetadata {
     if (metadata.turnId === undefined && metadata.policyVersionId !== undefined) {

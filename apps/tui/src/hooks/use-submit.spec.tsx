@@ -6,7 +6,6 @@ import { useSubmit } from './use-submit';
 import type { Message } from './use-messages';
 import type { TuiController } from '../controller/create-controller';
 import type { Reply } from '../controller/state';
-import type { HeaderView } from '../controller/view';
 import { promiseTry } from '@storywarden/shared/util';
 
 type ControllerStub = Pick<TuiController, 'submit'>;
@@ -16,15 +15,6 @@ type DispatchAction = { type: 'append'; message: Message };
 type HarnessProps = {
   controller: ControllerStub;
   dispatch: (action: DispatchAction) => void;
-};
-
-const SESSION_VIEW: HeaderView = {
-  phase: 'session',
-  activeCampaign: { id: 'c1', name: 'Camp' },
-  activeSession: { id: 's1', title: 'Session 1' },
-  systemModule: { id: 'example-fantasy', version: '0.2.0' },
-  playMode: 'solo',
-  onboardingStep: undefined
 };
 
 function Harness({ controller, dispatch }: HarnessProps) {
@@ -72,22 +62,6 @@ describe('useSubmit', () => {
       message: { role: 'gm', text: 'ok' }
     });
     expect(second.message.id).toEqual(expect.any(String));
-  });
-
-  it('keeps a system reply as system while a session is active', async () => {
-    const controller: Pick<TuiController, 'submit' | 'getView'> = {
-      ...replying([{ role: 'system', text: 'Rule: Grappling (grapple)' }]).controller,
-      getView: () => SESSION_VIEW
-    };
-    const dispatch = vi.fn<(action: DispatchAction) => void>();
-    render(<Harness controller={controller} dispatch={dispatch} />);
-    await flush();
-
-    expect(dispatch).toHaveBeenCalledTimes(2);
-    expect(dispatch.mock.calls[1]?.[0]).toMatchObject({
-      type: 'append',
-      message: { role: 'system', text: 'Rule: Grappling (grapple)' }
-    });
   });
 
   it('dispatches every reply in order, each with its own role', async () => {

@@ -196,7 +196,7 @@ afterEach(() => {
 });
 
 describe('the Drizzle schema', () => {
-  it("matches the migrated database's tables, columns, keys, indexes and checks", async () => {
+  it('matches the tables, columns, keys, indexes and checks the migrations build', async () => {
     const migratedDb = openDatabase();
     runMigrations(migratedDb);
 
@@ -206,7 +206,7 @@ describe('the Drizzle schema', () => {
     expect(Object.keys(fromSchema.tables)).toHaveLength(35);
     expect(withoutDeferrable(fromSchema.tables)).toEqual(withoutDeferrable(migrated.tables));
 
-    // What Drizzle cannot declare, and the migrations keep in hand-written SQL.
+    // What Drizzle cannot declare, and the baseline migration keeps in hand-written SQL.
     expect(migrated.virtualTables).toEqual(['compendium_records_fts', 'rules_sections_fts']);
     expect(fromSchema.virtualTables).toEqual([]);
     expect(deferrableTables(migrated.tables)).toEqual([

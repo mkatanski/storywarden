@@ -4,7 +4,7 @@ export { SqliteGameDatabase } from '../database/sqlite-game-database';
 export { drizzleDatabaseOn } from './game-databases';
 export { seedCampaign, seedEncounter, seedSession } from './game-db-seeds';
 export { migrateTheLegacyWay } from './legacy-databases';
-export { shippedMigrationNames } from './migration-history';
+export { migrationNames } from './migration-names';
 export type { ScriptedGenerateRequest } from './scripted-agent-runtime';
 export { createScriptedAgentRuntime } from './scripted-agent-runtime';
 export type { TracedDatabase } from './traced-databases';

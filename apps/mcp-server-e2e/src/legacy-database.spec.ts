@@ -2,7 +2,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import { createDatabase, type GameDb } from '@storywarden/core/database';
-import { shippedMigrationNames } from '@storywarden/core/testing';
+import { migrationNames } from '@storywarden/core/testing';
 import {
   createCampaignDataDir,
   FIGHTER_TEMPLATE_ID,
@@ -111,7 +111,7 @@ describe('a database from before the Drizzle migrations', () => {
       expect(readEarlierSession(adopted)).toEqual(earlier);
       expect(
         adopted.prepare('SELECT name FROM __drizzle_migrations ORDER BY id').pluck().all()
-      ).toEqual(shippedMigrationNames());
+      ).toEqual(migrationNames());
       expect(
         adopted.prepare("SELECT name FROM sqlite_master WHERE name = 'schema_migrations'").all()
       ).toEqual([]);

@@ -603,12 +603,16 @@ describe('StorywardenService', () => {
     ]);
   });
 
-  it('closes a session it created when the opening fails, and rethrows', async () => {
+  it('keeps the session it started open when the opening fails, and a retry opens that session as new', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
+    let openingFails = true;
     const facade = await open(dataDir, {
       agentRuntime: createScriptedAgentRuntime({
-        respond: () => Promise.reject(new Error('opening failed'))
+        respond: ({ input }) =>
+          openingFails
+            ? Promise.reject(new Error('opening failed'))
+            : `Opening: ${String(parseGmInput(input).openingKind)}`
       }).runtime
     });
     const onboarding = await createExampleCampaign(facade);
@@ -617,19 +621,28 @@ describe('StorywardenService', () => {
     await onboarding.characters.importTemplate('apprentice-scout');
 
     await expect(onboarding.startSession()).rejects.toThrow('opening failed');
-    expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
 
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('opening failed');
-    expect(sessionStatuses(storage, campaignId)).toEqual(['closed', 'closed']);
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
 
-    // A session that was already open is reused, not created, so a failed opening keeps it open.
-    storage.campaign.sessions.create({ campaignId, title: 'Session 3' });
+    openingFails = false;
 
-    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('opening failed');
-    expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed', 'closed']);
+    // The player never saw the session open, so the retry narrates a new session's opening.
+    const retried = expectSession(unwrap(await facade.resumeCampaign(campaignId)));
+
+    expect(retried.session.session.title).toBe('Session 1');
+    expect(retried.opening).toEqual({ text: 'Opening: new_session' });
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
+
+    // Once an opening completed, the session resumes.
+    const resumed = expectSession(unwrap(await facade.resumeCampaign(campaignId)));
+
+    expect(resumed.session.session).toEqual(retried.session.session);
+    expect(resumed.opening).toEqual({ text: 'Opening: resume' });
   });
 
-  it('closes a session it created when the session setup fails, and rethrows', async () => {
+  it('keeps the session it started open when the session setup fails, and a retry reuses it', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
     const facade = await open(dataDir, { agentRuntime: unusedRuntime() });
@@ -641,17 +654,14 @@ describe('StorywardenService', () => {
     await fsPromises.rm(path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml'));
 
     await expect(onboarding.startSession()).rejects.toThrow('policy.v1.yaml');
-    expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open']);
 
-    // The next attempt carries over from the closed session before the setup fails again.
     await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('policy.v1.yaml');
-    // Two closed rows created within one second have no fixed order, so compare them sorted.
     expect(
       storage.campaign.sessions
         .listByCampaign(campaignId)
         .map((row) => `${row.title}: ${row.status}`)
-        .sort()
-    ).toEqual(['Session 1: closed', 'Session 2: closed']);
+    ).toEqual(['Session 1: open']);
   });
 
   it('closes the session on end() even when the wrap-up fails', async () => {

@@ -4,8 +4,8 @@ import type { RelationshipStateInput } from '../../domain/narrative-state.types'
 import type { RelationshipStateRow } from '../../domain/relationship-state.types';
 
 /**
- * Add a relationship to the session's campaign, or update the one with the same kind and
- * endpoints, and log it in the session's event log.
+ * Update the active relationship of the session's campaign with the same kind and endpoints, or
+ * add a new one when there is none, and log it in the session's event log.
  */
 export class UpsertRelationshipStateCommand extends Command<RelationshipStateRow> {
   constructor(

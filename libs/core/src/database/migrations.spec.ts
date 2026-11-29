@@ -4,13 +4,13 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { seedCampaign, seedSession } from '../testing/game-db-seeds';
-import { shippedMigrationNames } from '../testing/migration-history';
+import { migrationNames } from '../testing/migration-names';
 import { createDatabase, type GameDb } from './database';
 import { runMigrations } from './migration-runner';
 
-// The data steps of the migrations after the baseline, each run on a database that holds the rows
-// it moves: the database is migrated up to the migration, seeded in the schema before it, then
-// migrated to the newest schema as an app update would.
+// The migrations after the baseline. Each test brings a database up to the migration before its
+// subject, writes rows, then runs the subject alone: a later migration changes neither the
+// database the subject finds nor the one it leaves.
 
 const MIGRATIONS = new URL('./migrations/', import.meta.url);
 
@@ -23,35 +23,68 @@ function openDatabase() {
   return db;
 }
 
-/** The shipped migration whose name ends with `_<change>`, as drizzle-kit names its folder. */
-function migrationNamed(change: string): string {
-  const name = shippedMigrationNames().find((migration) => migration.endsWith(`_${change}`));
+/** A copy of the migrations folder that holds the migrations up to and including `last`. */
+function migrationsThrough(last: string): URL {
+  const names = migrationNames();
+  const end = names.indexOf(last);
 
-  if (!name) {
-    throw new Error(`No shipped migration is named ${change}`);
+  if (end < 0) {
+    throw new Error(`There is no migration ${last}`);
   }
 
-  return name;
-}
-
-/** A copy of the shipped migrations folder with only the migrations before `migration`. */
-function migrationsBefore(migration: string): URL {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storywarden-migrations-'));
   tempDirs.push(dir);
 
-  for (const name of shippedMigrationNames().filter((shipped) => shipped < migration)) {
+  for (const name of names.slice(0, end + 1)) {
     fs.cpSync(new URL(`${name}/`, MIGRATIONS), path.join(dir, name), { recursive: true });
   }
 
   return pathToFileURL(`${dir}/`);
 }
 
-/** A database migrated up to, not including, the migration named `change`. */
-function openDatabaseBefore(change: string) {
-  const db = openDatabase();
+/** Brings `db` up to the migration before `migration`, the database `migration` finds. */
+function migrateUpTo(db: GameDb, migration: string) {
+  const names = migrationNames();
+  const index = names.indexOf(migration);
 
-  runMigrations(db, migrationsBefore(migrationNamed(change)));
-  return db;
+  if (index < 1) {
+    throw new Error(`${migration} is not a migration after the baseline`);
+  }
+
+  runMigrations(db, migrationsThrough(names[index - 1]));
+}
+
+/** Runs `migration` on a database `migrateUpTo` prepared, and no migration after it. */
+function runMigration(db: GameDb, migration: string) {
+  runMigrations(db, migrationsThrough(migration));
+}
+
+type RelationshipRow = {
+  id: string;
+  kind: string;
+  targetRefId: string;
+  status: 'active' | 'retired' | 'superseded';
+};
+
+/** A `trust` or `rivalry` relationship from the NPC `seer` to an NPC, with plain SQL. */
+function insertRelationship(db: GameDb, campaignId: string, row: RelationshipRow) {
+  db.prepare(
+    `INSERT INTO relationship_states (
+       id, campaign_id, kind, source_ref_kind, source_ref_id, target_ref_kind, target_ref_id,
+       summary, visibility, promotion, status, strength_value
+     ) VALUES (?, ?, ?, 'npc', 'seer', 'npc', ?, ?, 'public', 'gm_context', ?, 2)`
+  ).run(
+    row.id,
+    campaignId,
+    row.kind,
+    row.targetRefId,
+    `${row.kind} of the seer and ${row.targetRefId}`,
+    row.status
+  );
+}
+
+function readRelationships(db: GameDb) {
+  return db.prepare('SELECT * FROM relationship_states ORDER BY id').all();
 }
 
 afterEach(() => {
@@ -64,7 +97,79 @@ afterEach(() => {
   }
 });
 
-describe('scope_checkpoints_to_their_campaign', () => {
+const ONE_ACTIVE_RELATIONSHIP_PER_KEY = '20261129011348_one_active_relationship_per_key';
+
+describe(ONE_ACTIVE_RELATIONSHIP_PER_KEY, () => {
+  it('keeps every relationship, and lets a new one take the key of a retired or superseded one', () => {
+    const db = openDatabase();
+
+    migrateUpTo(db, ONE_ACTIVE_RELATIONSHIP_PER_KEY);
+    const campaignId = seedCampaign(db);
+    insertRelationship(db, campaignId, {
+      id: 'rel-active',
+      kind: 'trust',
+      targetRefId: 'oracle',
+      status: 'active'
+    });
+    insertRelationship(db, campaignId, {
+      id: 'rel-retired',
+      kind: 'trust',
+      targetRefId: 'keeper',
+      status: 'retired'
+    });
+    insertRelationship(db, campaignId, {
+      id: 'rel-superseded',
+      kind: 'rivalry',
+      targetRefId: 'oracle',
+      status: 'superseded'
+    });
+    const rows = readRelationships(db);
+
+    runMigration(db, ONE_ACTIVE_RELATIONSHIP_PER_KEY);
+
+    expect(readRelationships(db)).toEqual(rows);
+
+    insertRelationship(db, campaignId, {
+      id: 'rel-trust-again',
+      kind: 'trust',
+      targetRefId: 'keeper',
+      status: 'active'
+    });
+    insertRelationship(db, campaignId, {
+      id: 'rel-rivalry-again',
+      kind: 'rivalry',
+      targetRefId: 'oracle',
+      status: 'active'
+    });
+    expect(() => {
+      insertRelationship(db, campaignId, {
+        id: 'rel-second-active',
+        kind: 'trust',
+        targetRefId: 'oracle',
+        status: 'active'
+      });
+    }).toThrow(
+      'UNIQUE constraint failed: relationship_states.campaign_id, relationship_states.kind, ' +
+        'relationship_states.source_ref_kind, relationship_states.source_ref_id, ' +
+        'relationship_states.target_ref_kind, relationship_states.target_ref_id'
+    );
+    expect(
+      db
+        .prepare(
+          `SELECT id, status FROM relationship_states
+           WHERE kind = 'trust' AND target_ref_id = 'keeper' ORDER BY id`
+        )
+        .all()
+    ).toEqual([
+      { id: 'rel-retired', status: 'retired' },
+      { id: 'rel-trust-again', status: 'active' }
+    ]);
+  });
+});
+
+const SCOPE_CHECKPOINTS = '20261129015857_scope_checkpoints_to_their_campaign';
+
+describe(SCOPE_CHECKPOINTS, () => {
   /** A checkpoint as the schema before the migration stores it, and its save's log entry. */
   function seedCheckpoint(db: GameDb, id: string, savedIn: string[]) {
     db.prepare('INSERT INTO checkpoints (id, label, snapshot_json) VALUES (?, ?, ?)').run(
@@ -91,7 +196,9 @@ describe('scope_checkpoints_to_their_campaign', () => {
   }
 
   it("gives each checkpoint the session its save logged, and that session's campaign", () => {
-    const db = openDatabaseBefore('scope_checkpoints_to_their_campaign');
+    const db = openDatabase();
+
+    migrateUpTo(db, SCOPE_CHECKPOINTS);
     const ashfall = seedCampaign(db, { name: 'Ashfall' });
     const ashfallSession = seedSession(db, { campaignId: ashfall });
     const emberfall = seedCampaign(db, { name: 'Emberfall' });
@@ -102,7 +209,7 @@ describe('scope_checkpoints_to_their_campaign', () => {
     // Logged twice, which no save does: the oldest entry wins.
     seedCheckpoint(db, 'cp_logged_twice', [emberfallSession, ashfallSession]);
 
-    runMigrations(db);
+    runMigration(db, SCOPE_CHECKPOINTS);
 
     expect(readCheckpoints(db)).toEqual([
       {
@@ -130,7 +237,9 @@ describe('scope_checkpoints_to_their_campaign', () => {
   });
 
   it('drops a checkpoint that no save logged, or whose session is gone', () => {
-    const db = openDatabaseBefore('scope_checkpoints_to_their_campaign');
+    const db = openDatabase();
+
+    migrateUpTo(db, SCOPE_CHECKPOINTS);
     const campaignId = seedCampaign(db);
     const sessionId = seedSession(db, { campaignId });
 
@@ -143,14 +252,16 @@ describe('scope_checkpoints_to_their_campaign', () => {
       "INSERT INTO event_log (session_id, kind, payload_json) VALUES (?, 'checkpoint_saved', ?)"
     ).run(sessionId, 'not json');
 
-    runMigrations(db);
+    runMigration(db, SCOPE_CHECKPOINTS);
 
     expect(db.prepare('SELECT id FROM checkpoints').pluck().all()).toEqual(['cp_kept']);
   });
 
   it('refuses a checkpoint without its campaign and session from then on', () => {
     const db = openDatabase();
-    runMigrations(db);
+
+    migrateUpTo(db, SCOPE_CHECKPOINTS);
+    runMigration(db, SCOPE_CHECKPOINTS);
 
     expect(() =>
       db
@@ -168,7 +279,10 @@ describe('scope_checkpoints_to_their_campaign', () => {
   });
 });
 
-describe('reference_the_encounter_of_each_encounter_entity', () => {
+const REFERENCE_ENTITY_ENCOUNTERS =
+  '20261129015858_reference_the_encounter_of_each_encounter_entity';
+
+describe(REFERENCE_ENTITY_ENCOUNTERS, () => {
   /** A wolf in the encounter, with an `hp` resource and an active effect. */
   function seedWolf(db: GameDb, id: string, encounterId: string) {
     db.prepare(
@@ -195,7 +309,9 @@ describe('reference_the_encounter_of_each_encounter_entity', () => {
   }
 
   it('keeps every entity of a started encounter, and drops the others with their runtime state', () => {
-    const db = openDatabaseBefore('reference_the_encounter_of_each_encounter_entity');
+    const db = openDatabase();
+
+    migrateUpTo(db, REFERENCE_ENTITY_ENCOUNTERS);
     const sessionId = seedSession(db, { campaignId: seedCampaign(db) });
 
     db.prepare(
@@ -210,7 +326,7 @@ describe('reference_the_encounter_of_each_encounter_entity', () => {
        VALUES ('character', 'wolf_dropped', 'hp', 3, 5, 'public')`
     ).run();
 
-    runMigrations(db);
+    runMigration(db, REFERENCE_ENTITY_ENCOUNTERS);
 
     expect(db.prepare('SELECT id FROM instantiated_encounter_entities').pluck().all()).toEqual([
       'wolf_kept'
@@ -231,7 +347,9 @@ describe('reference_the_encounter_of_each_encounter_entity', () => {
 
   it('refuses an entity of an encounter no session started from then on', () => {
     const db = openDatabase();
-    runMigrations(db);
+
+    migrateUpTo(db, REFERENCE_ENTITY_ENCOUNTERS);
+    runMigration(db, REFERENCE_ENTITY_ENCOUNTERS);
 
     expect(() =>
       db

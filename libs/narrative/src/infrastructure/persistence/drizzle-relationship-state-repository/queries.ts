@@ -25,7 +25,8 @@ export class RelationshipStateQueries {
     );
   }
 
-  getByNaturalKey(key: RelationshipNaturalKey): RelationshipStateRow | null {
+  /** The active relationship with the natural key: the index allows at most one. */
+  getActiveByNaturalKey(key: RelationshipNaturalKey): RelationshipStateRow | null {
     return (
       selectRow(
         this.db
@@ -38,7 +39,8 @@ export class RelationshipStateQueries {
               eq(relationshipStates.sourceRefKind, key.source.kind),
               eq(relationshipStates.sourceRefId, key.source.id),
               eq(relationshipStates.targetRefKind, key.target.kind),
-              eq(relationshipStates.targetRefId, key.target.id)
+              eq(relationshipStates.targetRefId, key.target.id),
+              eq(relationshipStates.status, 'active')
             )
           ),
         relationshipStateRow

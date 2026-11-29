@@ -105,9 +105,9 @@ slash syntax, and the root module of the runtime.
 - `application/commands/` and `queries/`: play's own flows across the contexts.
   `OpenLiveSessionCommand`, `NarrateOpeningCommand`, `PlayTurnCommand` (the GM turn, one
   handler, design doc 7.6), `WrapUpSessionCommand`, `DraftCampaignCommand`; `ExplainTurnQuery`,
-  `GetRuntimeResourcesQuery`, and `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
-  context. For an operation another context already has a command or query for, the facade
-  dispatches that one.
+  `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
+  context, and `GetOpeningKindQuery`, whether a session opens as new or resumes. For an operation
+  another context already has a command or query for, the facade dispatches that one.
 - `application/characters/`: `CharacterHandles`, which hands out `CampaignCharacters`.
 - `application/live-session/`: `LiveSessions` (dispatches `OpenLiveSessionCommand`, then builds
   the handle with `SessionHandles`), `LiveSessionRuntimes` (the in-memory part of each live
@@ -238,7 +238,9 @@ the packet projection for the GM, and narrative influences; the narrative tools.
 
 - Aggregates: `RegisteredNarrativeRef`, and `RelationshipState`, `NarrativeConsequence` and
   `NarrativeThread` on the base `NarrativeState`, which guards the lifecycle (a terminal status
-  never changes again, though promotion still can; a retired ref is not registered again).
+  never changes again, though promotion still can; a retired ref is not registered again). A
+  campaign has at most one active relationship per kind and endpoints; after one ends, the same
+  kind and endpoints start a new relationship.
 - Seven commands for the tools; `ListNarrativeStateQuery` and `GetNarrativeContextQuery` (the
   GM's context packet). Play's turn finalizes and discards its pending influences and the live
   session drains those a crash left, with `FinalizeNarrativeInfluencesCommand`,

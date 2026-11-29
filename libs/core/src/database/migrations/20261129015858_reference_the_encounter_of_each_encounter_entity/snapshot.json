@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "e518e6e2-a1ad-43da-a644-1fe8e9d35724",
+  "id": "e1614fbf-ce24-41be-a76a-339811fcecca",
   "prevIds": [
-    "9cec0410-8359-4d17-81c2-211fce708cea"
+    "b841c8ec-8284-4b2d-8822-890a60f6f932"
   ],
   "ddl": [
     {
@@ -3470,6 +3470,40 @@
     },
     {
       "table": "relationship_states",
+      "name": "idx_relationship_states_one_active_per_key",
+      "columns": [
+        {
+          "value": "campaign_id",
+          "isExpression": false
+        },
+        {
+          "value": "kind",
+          "isExpression": false
+        },
+        {
+          "value": "source_ref_kind",
+          "isExpression": false
+        },
+        {
+          "value": "source_ref_id",
+          "isExpression": false
+        },
+        {
+          "value": "target_ref_kind",
+          "isExpression": false
+        },
+        {
+          "value": "target_ref_id",
+          "isExpression": false
+        }
+      ],
+      "isUnique": true,
+      "where": "status = 'active'",
+      "origin": "manual",
+      "entityType": "indexes"
+    },
+    {
+      "table": "relationship_states",
       "name": "idx_relationship_states_campaign",
       "columns": [
         {
@@ -4417,20 +4451,6 @@
       "columns": [
         "session_id",
         "sequence"
-      ],
-      "nameExplicit": false,
-      "entityType": "uniques"
-    },
-    {
-      "table": "relationship_states",
-      "name": "relationship_states_campaign_id_kind_source_ref_kind_source_ref_id_target_ref_kind_target_ref_id_unique",
-      "columns": [
-        "campaign_id",
-        "kind",
-        "source_ref_kind",
-        "source_ref_id",
-        "target_ref_kind",
-        "target_ref_id"
       ],
       "nameExplicit": false,
       "entityType": "uniques"

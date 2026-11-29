@@ -130,7 +130,8 @@ export class NarrativeStateTools {
 
   @Tool({
     name: 'upsert_relationship_state',
-    description: 'Create or update a narrative relationship state.',
+    description:
+      'Update the active narrative relationship state with this kind and endpoints, or create one.',
     input: upsertRelationshipStateInput,
     output: relationshipStateRowSchema
   })

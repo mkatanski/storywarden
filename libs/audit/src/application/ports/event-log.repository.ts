@@ -17,4 +17,6 @@ export abstract class EventLogRepository {
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
   /** Whether the session's log holds the event; an event of another session is not its. */
   abstract includes(sessionId: string, eventId: number): boolean;
+  /** Whether the session logged at least one event of `kind`, whatever its visibility. */
+  abstract hasEvent(sessionId: string, kind: string): boolean;
 }

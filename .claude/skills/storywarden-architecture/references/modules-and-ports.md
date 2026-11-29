@@ -88,6 +88,7 @@ export abstract class EventLogRepository {
   ): number;
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
+  abstract hasEvent(sessionId: string, kind: string): boolean;
 }
 ```
 

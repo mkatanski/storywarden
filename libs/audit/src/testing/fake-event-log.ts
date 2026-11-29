@@ -41,6 +41,10 @@ export class FakeEventLog extends EventLogRepository {
   override includes(sessionId: string, eventId: number): boolean {
     return this.events[eventId - 1]?.sessionId === sessionId;
   }
+
+  override hasEvent(): boolean {
+    return notStubbed('FakeEventLog.hasEvent')();
+  }
 }
 
 /** A fake event log; its `events` hold every append in order. */

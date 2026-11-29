@@ -194,12 +194,15 @@ To change the schema:
    (`__new_<table>`) drops `DEFERRABLE`, and FTS5 tables are not in the schema, so write those
    migrations by hand (`npx drizzle-kit generate --custom --name <change>`). SQLite cannot add a
    `NOT NULL` column that references another table, and drizzle-kit still writes an `ALTER TABLE
-ADD`; rewrite it as a rebuild. Write data steps (a backfill, dropping rows the new constraint
-   refuses) into the generated file, as `scope_checkpoints_to_their_campaign` and
-   `reference_the_encounter_of_each_encounter_entity` do, and spec them in
-   `libs/core/src/database/migrations.spec.ts`.
-4. Run `npx nx test @storywarden/core -- src/database`; the schema spec fails until the newest
-   snapshot matches the schema and the migrated database matches it.
+ADD`; rewrite it as a rebuild. Data steps (a backfill, dropping rows the new constraint refuses)
+   go into the generated file, as in `scope_checkpoints_to_their_campaign` and
+   `reference_the_encounter_of_each_encounter_entity`.
+4. A migration that moves rows (a rebuilt table, a new constraint) gets a test in
+   `libs/core/src/database/migrations.spec.ts`: `migrateUpTo(db, migration)` builds the database
+   it finds, the test writes rows, `runMigration(db, migration)` runs it and no later one, and the
+   test checks the rows it kept.
+5. Run `npx nx test @storywarden/core -- src/database`; the schema spec fails until the newest
+   snapshot matches the schema.
 
 `runMigrations(db, folder?)` applies them, not Drizzle's `migrate()`: SQLite ignores
 `PRAGMA foreign_keys = OFF` inside a transaction, so a migration that rebuilds a table would cascade
@@ -217,10 +220,14 @@ from before it cannot open an adopted database.
 
 ## Specs
 
-- `libs/core/src/database/schema/schema.spec.ts`: the schema's DDL against a migrated database,
-  table by table (columns, keys, indexes, checks), and the newest snapshot against the schema.
-- `libs/core/src/database/migrations.spec.ts`: each migration's data steps, on a database migrated
-  up to it and seeded in the schema before it, then migrated to the newest schema.
+- `libs/core/src/database/schema/schema.spec.ts`: the schema's DDL against the database the
+  migrations build, table by table (columns, keys, indexes, checks), and the newest snapshot
+  against the schema.
+- `libs/core/src/database/migrations.spec.ts`: each migration after the baseline alone, on a
+  database the migrations before it built with rows in it.
+- A spec that checks a migrated database's history compares it with `migrationNames()`
+  (`@storywarden/core/testing`), the name of every migration folder, so a new migration changes
+  none of them.
 - `libs/core/src/database/migration-runner.spec.ts`: a new database, adoption, a second start that
   writes nothing, a newer history, a rebuild that keeps child rows, and a migration that leaves an
   orphan row rolled back; it shows how to test a migration on a copy of the folder.
@@ -232,8 +239,7 @@ from before it cannot open an adopted database.
 - Repository specs pin results, order with tie-breakers, the driver's constraint errors and codes,
   JSON column errors, and writes inside the caller's transaction. Libraries that may not import
   campaigns or combat write the campaign, session and encounter rows their foreign keys need with
-  `seedCampaign`, `seedSession` and `seedEncounter` (`@storywarden/core/testing`); a spec compares
-  a migration history with `shippedMigrationNames()`.
+  `seedCampaign`, `seedSession` and `seedEncounter` (`@storywarden/core/testing`).
 - `openTracedDatabase()` records every statement, `BEGIN`, `SAVEPOINT` and `ROLLBACK` included, for
   a spec that pins where transactions begin and end
   (`libs/campaigns/src/infrastructure/persistence/campaigns-and-policy.transactions.spec.ts` for

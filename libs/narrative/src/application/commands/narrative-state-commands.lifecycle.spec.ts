@@ -88,7 +88,7 @@ describe('narrative state commands: lifecycle transitions', () => {
     expect(trail(fixture)).toEqual(before);
   });
 
-  it('rejects updating a retired relationship, which keeps its status and summary', async () => {
+  it('starts a new relationship instead of updating a retired one, which keeps its status and summary', async () => {
     const fixture = await openWithRefs();
     const relationship = await trustBetweenSeerAndOracle(fixture);
 
@@ -97,16 +97,21 @@ describe('narrative state commands: lifecycle transitions', () => {
       stateId: relationship.id,
       terminalStatus: 'retired'
     });
-    const before = trail(fixture);
+    const retired = fixture.relationships.get(relationship.id);
 
-    await expect(trustBetweenSeerAndOracle(fixture)).rejects.toThrow(
-      `Cannot update relationship ${relationship.id}: it is retired`
+    const started = await fixture.commandBus.execute(
+      new UpsertRelationshipStateCommand(fixture.session, {
+        kind: 'trust',
+        source: { kind: 'npc', id: 'oracle' },
+        target: { kind: 'npc', id: 'seer' },
+        summary: 'Trust starts over.'
+      })
     );
-    expect(fixture.relationships.get(relationship.id)).toMatchObject({
-      status: 'retired',
-      summary: 'The seer trusts the oracle.'
-    });
-    expect(trail(fixture)).toEqual(before);
+
+    expect(started).toMatchObject({ status: 'active', summary: 'Trust starts over.' });
+    expect(started.id).not.toBe(relationship.id);
+    expect(fixture.relationships.get(relationship.id)).toEqual(retired);
+    expect(retired).toMatchObject({ status: 'retired', summary: 'The seer trusts the oracle.' });
   });
 
   it('rejects an upsert that asks a stored relationship for another visibility', async () => {

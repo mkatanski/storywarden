@@ -5,7 +5,7 @@ import { DrizzleCampaignRepository } from '@storywarden/campaigns/testing';
 import { NarrativeConsequence } from '../../domain/narrative-consequence';
 import { NarrativeThread } from '../../domain/narrative-thread';
 import { RegisteredNarrativeRef } from '../../domain/registered-narrative-ref';
-import { RelationshipState } from '../../domain/relationship-state';
+import { RelationshipState, type RelationshipStateData } from '../../domain/relationship-state';
 import { DrizzleNarrativeConsequenceRepository } from './drizzle-narrative-consequence.repository';
 import { DrizzleNarrativeRefRepository } from './drizzle-narrative-ref.repository';
 import { DrizzleNarrativeThreadRepository } from './drizzle-narrative-thread.repository';
@@ -32,6 +32,29 @@ function seedNarrativeStateRepos() {
     relationshipRepo: new DrizzleRelationshipStateRepository(drizzle),
     threadRepo: new DrizzleNarrativeThreadRepository(drizzle)
   };
+}
+
+/** Trust of the road wardens in the north road union, with `status`. */
+function trustBetweenWardensAndUnion(
+  campaignId: string,
+  id: string,
+  status: RelationshipStateData['status'] = 'active'
+): RelationshipState {
+  return RelationshipState.restore({
+    id,
+    campaignId,
+    kind: 'trust',
+    sourceRefKind: 'organization',
+    sourceRefId: 'road_wardens',
+    targetRefKind: 'faction',
+    targetRefId: 'north_road_union',
+    summary: 'Elsa trusts Nim after the rescue.',
+    visibility: 'public',
+    promotion: 'none',
+    status,
+    strengthValue: 2,
+    rankKey: null
+  });
 }
 
 describe('narrative state repositories', () => {
@@ -116,7 +139,7 @@ describe('narrative state repositories', () => {
     ]);
   });
 
-  it('saves relationship edges by natural key, keeps the stored id, and stores promotion and status changes', () => {
+  it('adds relationship edges, finds the active one by natural key, and stores updates, promotions and status changes by id', () => {
     const { campaignId, relationshipRepo } = seedNarrativeStateRepos();
     const naturalKey = {
       campaignId,
@@ -125,68 +148,39 @@ describe('narrative state repositories', () => {
       target: { kind: 'faction', id: 'north_road_union' }
     };
 
-    relationshipRepo.save(
-      RelationshipState.restore({
-        id: 'rel_1',
-        campaignId,
-        kind: 'trust',
-        sourceRefKind: 'organization',
-        sourceRefId: 'road_wardens',
-        targetRefKind: 'faction',
-        targetRefId: 'north_road_union',
-        summary: 'Elsa trusts Nim after the rescue.',
-        visibility: 'public',
-        promotion: 'none',
-        status: 'active',
-        strengthValue: 2,
-        rankKey: null
-      })
-    );
+    relationshipRepo.add(trustBetweenWardensAndUnion(campaignId, 'rel_1'));
     const first = relationshipRepo.get('rel_1');
+    const updated = defined(relationshipRepo.loadActiveByNaturalKey(naturalKey));
 
-    relationshipRepo.save(
-      RelationshipState.restore({
-        id: 'rel_2',
-        campaignId,
-        kind: 'trust',
-        sourceRefKind: 'organization',
-        sourceRefId: 'road_wardens',
-        targetRefKind: 'faction',
-        targetRefId: 'north_road_union',
-        summary: 'Elsa now trusts Nim with supply routes.',
-        visibility: 'owner_audit',
-        promotion: 'gm_context',
-        status: 'active',
-        strengthValue: null,
-        rankKey: 'trusted'
-      })
-    );
+    updated.update({ summary: 'Elsa now trusts Nim with supply routes.', rankKey: 'trusted' });
+    relationshipRepo.save(updated);
     const second = relationshipRepo.get('rel_1');
-    const stored = defined(relationshipRepo.load('rel_1'));
+    const resolved = defined(relationshipRepo.load('rel_1'));
 
-    stored.promote('mechanical_candidate');
-    stored.resolve('superseded', 'replaced');
-    relationshipRepo.save(stored);
+    resolved.promote('mechanical_candidate');
+    resolved.resolve('superseded', 'replaced');
+    relationshipRepo.save(resolved);
 
     expect(first).toEqual(
       expect.objectContaining({
         id: 'rel_1',
         sourceRefKind: 'organization',
-        targetRefKind: 'faction'
+        targetRefKind: 'faction',
+        summary: 'Elsa trusts Nim after the rescue.',
+        strengthValue: 2
       })
     );
+    expect(updated.id).toBe('rel_1');
     expect(second).toEqual(
       expect.objectContaining({
         id: 'rel_1',
         summary: 'Elsa now trusts Nim with supply routes.',
-        visibility: 'owner_audit',
-        promotion: 'gm_context',
+        strengthValue: null,
         rankKey: 'trusted'
       })
     );
-    expect(relationshipRepo.get('rel_2')).toBeNull();
-    expect(defined(relationshipRepo.loadByNaturalKey(naturalKey)).id).toBe('rel_1');
-    expect(relationshipRepo.loadByNaturalKey({ ...naturalKey, kind: 'rivalry' })).toBeNull();
+    expect(relationshipRepo.loadActiveByNaturalKey({ ...naturalKey, kind: 'rivalry' })).toBeNull();
+    expect(relationshipRepo.loadActiveByNaturalKey(naturalKey)).toBeNull();
 
     expect(relationshipRepo.get('rel_1')).toEqual(
       expect.objectContaining({
@@ -198,7 +192,7 @@ describe('narrative state repositories', () => {
         targetRefKind: 'faction',
         targetRefId: 'north_road_union',
         summary: 'Elsa now trusts Nim with supply routes.',
-        visibility: 'owner_audit',
+        visibility: 'public',
         promotion: 'mechanical_candidate',
         status: 'superseded',
         strengthValue: null,
@@ -212,6 +206,40 @@ describe('narrative state repositories', () => {
         promotion: 'mechanical_candidate',
         status: 'superseded'
       })
+    ]);
+  });
+
+  it('keeps one active relationship per natural key, next to the retired and superseded ones', () => {
+    const { campaignId, relationshipRepo } = seedNarrativeStateRepos();
+    const naturalKey = {
+      campaignId,
+      kind: 'trust',
+      source: { kind: 'organization', id: 'road_wardens' },
+      target: { kind: 'faction', id: 'north_road_union' }
+    };
+
+    relationshipRepo.add(trustBetweenWardensAndUnion(campaignId, 'rel_1', 'retired'));
+    relationshipRepo.add(trustBetweenWardensAndUnion(campaignId, 'rel_2', 'superseded'));
+    relationshipRepo.add(trustBetweenWardensAndUnion(campaignId, 'rel_3'));
+
+    expect(() => {
+      relationshipRepo.add(trustBetweenWardensAndUnion(campaignId, 'rel_4'));
+    }).toThrow(
+      'UNIQUE constraint failed: relationship_states.campaign_id, relationship_states.kind, ' +
+        'relationship_states.source_ref_kind, relationship_states.source_ref_id, ' +
+        'relationship_states.target_ref_kind, relationship_states.target_ref_id'
+    );
+    expect(defined(relationshipRepo.loadActiveByNaturalKey(naturalKey)).id).toBe('rel_3');
+    expect(relationshipRepo.get('rel_4')).toBeNull();
+    expect(
+      relationshipRepo
+        .listByCampaign(campaignId)
+        .map(({ id, status }) => ({ id, status }))
+        .sort((left, right) => left.id.localeCompare(right.id))
+    ).toEqual([
+      { id: 'rel_1', status: 'retired' },
+      { id: 'rel_2', status: 'superseded' },
+      { id: 'rel_3', status: 'active' }
     ]);
   });
 

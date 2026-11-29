@@ -141,9 +141,9 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 Includes the migration runner.
 
-- `libs/core/src/database/*.spec.ts` (with `migrations.spec.ts`, each migration's data steps) and
-  `libs/core/src/database/schema/schema.spec.ts` (the schema against a migrated database and the
-  newest snapshot)
+- `libs/core/src/database/*.spec.ts`, including `migrations.spec.ts` (each migration after the
+  baseline on rows), and `libs/core/src/database/schema/schema.spec.ts` (the schema against the
+  migrations and the newest snapshot)
 - `libs/campaigns/src/infrastructure/persistence/migrations-and-schema.spec.ts`
 - `apps/mcp-server-e2e/src/legacy-database.spec.ts` and `golden-session.spec.ts`
 - Review every generated migration; write by hand one that rebuilds a table with a `DEFERRABLE`
