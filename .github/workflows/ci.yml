@@ -60,3 +60,34 @@ jobs:
       - name: Lint, type-check, test, e2e, build and module check (all)
         if: github.event_name == 'push'
         run: npx nx run-many -t lint typecheck test e2e build check-modules --parallel=1
+
+  # Claude Desktop runs the MCP server on the Node of its Electron, Node 24, while the job above
+  # runs on the Node of `.nvmrc`. This job runs the end-to-end specs, which build the server bundle
+  # and drive it over stdio, on the lowest Node that `engines` allows, so code that needs a newer
+  # Node fails here rather than in a player's Claude Desktop.
+  e2e-node-24:
+    name: End-to-end specs on Node 24
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.15.0
+          cache: npm
+
+      - run: npm ci
+
+      - uses: nrwl/nx-set-shas@v5
+
+      - name: e2e (affected)
+        if: github.event_name == 'pull_request'
+        run: npx nx affected -t e2e --parallel=1
+
+      - name: e2e (all)
+        if: github.event_name == 'push'
+        run: npx nx run-many -t e2e --parallel=1
