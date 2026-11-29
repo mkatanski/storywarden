@@ -144,13 +144,14 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@openai/cod
 
 ## The AI runtime port, its config or an adapter
 
-Includes an update of the `openai` SDK.
+Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
   `StructuredOutputError`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
-  `libs/core/src/ai/adapters/openai/config.spec.ts` fails type checking when an `openai` update
-  adds or removes a reasoning effort level
+  `libs/core/src/ai/adapters/openai/config.spec.ts` and `adapters/claude/config.spec.ts` fail type
+  checking when an SDK update adds or removes an effort level, and
+  `adapters/claude/claude-client.spec.ts` runs the real Anthropic SDK client on a fake `fetch`
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty Codex reply
   fails the turn)

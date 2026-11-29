@@ -60,6 +60,7 @@ Responsibilities:
 - `libs/core/src/ai/ai-config.ts` and `libs/core/src/ai/create-agent-runtime.ts` (the `AiConfig` union and the adapter choice), and `libs/core/src/ai/ai.module.ts` (`AiModule`, which provides the configured runtime to the application context)
 - `libs/core/src/ai/adapters/codex/` (the Codex SDK adapter, its config and env reader, and the Codex preamble)
 - `libs/core/src/ai/adapters/openai/` (the OpenAI API adapter on the Responses API: its config and env reader, the session's tool loop and client-side history, and structured `generate`), with the provider-neutral helpers `libs/core/src/ai/json-schema.ts` and `libs/core/src/ai/agent-tool-call.ts`
+- `libs/core/src/ai/adapters/claude/` (the Claude adapter on the Messages API: its config and env reader, the session's tool loop and append-only history, and structured `generate`), on the same helpers
 - `libs/play/src/application/live-session/gm/` (the GM agent: contract, turn and lifecycle inputs, context packet, GM session) and `libs/play/src/infrastructure/prompt-bundle.loader.ts` (its prompt bundle loader)
 - `libs/play/src/application/studio/draft-agent.ts` (the campaign draft agent, which writes the draft from the same brief an external model gets)
 - `libs/play/src/application/tool-server/launch.ts` and `libs/play/src/infrastructure/turn-context-file.ts` (the MCP server launch and the turn context file)
@@ -70,6 +71,7 @@ Responsibilities:
 - agents live with the use case that uses them and build provider-neutral instructions and inputs
 - the Codex adapter adds its preamble, sets up the thread and the workspace, and reaches the tools through the MCP server process
 - the OpenAI adapter calls the session's tools in process, keeps the session's history client-side and sends it with every request (`store: false`)
+- the Claude adapter calls the session's tools in process, keeps each session's message history itself, append-only, and lets the API compact a long one
 - how to add a provider: `docs/architecture/ai-adapters.md`
 
 ### Deterministic Engine

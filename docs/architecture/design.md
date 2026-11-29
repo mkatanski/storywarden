@@ -323,7 +323,8 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 - **`core`**: the technical base. `/config` (the environment, `ConfigModule`), `/database` (the
   connection, the Drizzle client, the transaction runner, the schema of every table, the query
   helpers and the migrations), `/ai` (the provider-neutral `AgentRuntime` port, its
-  `StructuredOutputError` and `parseStructuredOutput`, and the Codex and OpenAI API adapters), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
+  `StructuredOutputError` and `parseStructuredOutput`, and the Codex, OpenAI API and Claude API
+  adapters), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
   contract, the schemas every tool area shares) and `/testing`.
 - **`shared`**: the shared kernel and the domain bases (`/domain`, 1.5), errors, JSON Schema and
   JSON pointer helpers (`/util`), and spec helpers (`/testing`).

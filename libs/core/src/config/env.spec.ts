@@ -15,8 +15,7 @@ describe('loadConfig', () => {
   it('uses stable defaults for model and reasoning effort', () => {
     const config = loadConfig({});
 
-    expect(config.ai.model).toBe('gpt-6.2-sol');
-    expect(config.ai.reasoningEffort).toBe('medium');
+    expect(config.ai).toMatchObject({ model: 'gpt-6.2-sol', reasoningEffort: 'medium' });
   });
 
   it('accepts every reasoning effort the Codex SDK supports', () => {
@@ -30,7 +29,9 @@ describe('loadConfig', () => {
       'ultra',
       'persistent'
     ]) {
-      expect(loadConfig({ OPENAI_REASONING_EFFORT: effort }).ai.reasoningEffort).toBe(effort);
+      expect(loadConfig({ OPENAI_REASONING_EFFORT: effort }).ai).toMatchObject({
+        reasoningEffort: effort
+      });
     }
   });
 
@@ -42,7 +43,7 @@ describe('loadConfig', () => {
 
   it('rejects an unknown provider, naming the variable and its values', () => {
     expect(() => loadConfig({ CODEX_DM_PROVIDER: ' claude ' })).toThrow(
-      'CODEX_DM_PROVIDER must be one of codex_subscription, openai_api; got "claude"'
+      'CODEX_DM_PROVIDER must be one of codex_subscription, openai_api, anthropic_api; got "claude"'
     );
   });
 
@@ -69,10 +70,26 @@ describe('loadConfig', () => {
   it("checks the reasoning effort against the OpenAI API's levels for the explicit API provider", () => {
     const env = { CODEX_DM_PROVIDER: 'openai_api', OPENAI_API_KEY: 'test-key' };
 
-    expect(loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'none' }).ai.reasoningEffort).toBe('none');
+    expect(loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'none' }).ai).toMatchObject({
+      reasoningEffort: 'none'
+    });
     expect(() => loadConfig({ ...env, OPENAI_REASONING_EFFORT: 'persistent' })).toThrow(
       'OPENAI_REASONING_EFFORT must be one of none, minimal, low, medium, high, xhigh, max; got "persistent"'
     );
+  });
+
+  it('hands CODEX_DM_PROVIDER=anthropic_api to the Claude adapter, which needs ANTHROPIC_API_KEY', () => {
+    expect(() => loadConfig({ CODEX_DM_PROVIDER: 'anthropic_api' })).toThrow(
+      'ANTHROPIC_API_KEY is required when CODEX_DM_PROVIDER=anthropic_api'
+    );
+    expect(
+      loadConfig({ CODEX_DM_PROVIDER: 'anthropic_api', ANTHROPIC_API_KEY: 'test-key' }).ai
+    ).toEqual({
+      provider: 'claude',
+      apiKey: 'test-key',
+      model: 'claude-opus-5-5',
+      effort: 'medium'
+    });
   });
 
   it('ignores OPENAI_API_KEY in subscription mode', () => {
