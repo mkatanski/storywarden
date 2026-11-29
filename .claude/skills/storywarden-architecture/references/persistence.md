@@ -32,8 +32,9 @@ built-in `node:sqlite` (`GameDb`), so no app carries a native module. It provide
 `createDatabase(file)` sets the busy timeout (5000 ms; node:sqlite waits for none by default)
 first, then write-ahead logging, then foreign keys. The MCP server process writes the same file as
 the app: WAL lets one connection read while the other writes, and the busy timeout makes a write
-wait for the other's lock instead of failing at once. The repo uses no `@nestjs/drizzle` and no Drizzle module of its own: that
-package injects by a string token and would own a second connection.
+wait for the other's lock instead of failing at once. The repo uses no `@nestjs/drizzle` and no
+Drizzle module of its own: that package injects by a string token and would own a second
+connection.
 
 ## The schema
 
@@ -148,6 +149,10 @@ the migration runner, the seed helpers and specs use:
   (`SELECT COUNT(*) AS count`).
 - Bind `null`, never `undefined`: Node 24 refuses to bind `undefined`, while Node 26 binds it as
   NULL, so code that passes `undefined` works in the specs and fails in Claude Desktop.
+- A placeholder that gets no value binds NULL, where better-sqlite3 threw `Too few parameter values
+were provided`; too many values still throw `column index out of range`. Drizzle builds its
+  parameters from the same template as the SQL, so this only concerns hand-written
+  `prepare(...).run(...)` calls: count them.
 - A failed statement throws an `Error` with SQLite's message, the code `ERR_SQLITE_ERROR` for every
   SQLite failure, and SQLite's result code, as a number, in `errcode`
   (`SQLITE_CONSTRAINT_FOREIGNKEY` is 787). Specs match it with
@@ -181,9 +186,20 @@ only the innermost level.
 
 `runInTransaction(db, work, behavior?)` (`libs/core/src/database/database.ts`) does the work for
 both, because node:sqlite has no transaction helper: `BEGIN DEFERRED` (`BEGIN IMMEDIATE` with
-`'immediate'`, which only the migration runner asks for), then `COMMIT`, or `ROLLBACK` when the work
-or the commit throws; inside an open transaction (`isTransaction`) a `SAVEPOINT`, then `RELEASE`, or
-`ROLLBACK TO` and `RELEASE`. It undoes nothing when SQLite already ended the transaction itself.
+`'immediate'`), then `COMMIT`, or `ROLLBACK` when the work or the commit throws; inside an open
+transaction (`isTransaction`) a `SAVEPOINT`, then `RELEASE`, or `ROLLBACK TO` and `RELEASE`. It
+undoes nothing when SQLite already ended the transaction itself. Its `work` is a `SyncWork` too,
+and work that returns any thenable is rolled back and fails, a Drizzle query without `.run()`,
+`.all()` or `.get()` included: awaited later, it would run outside the transaction.
+
+The runner's transactions begin `IMMEDIATE`. The TUI and the MCP server can write the same file,
+and a command reads before it writes. A deferred transaction whose read came before the other
+process committed fails at its first write with `database is locked` at once: SQLite does not wait
+the busy timeout for an outdated snapshot (`SQLITE_BUSY_SNAPSHOT`). An immediate one waits up to
+the busy timeout for the write lock when it begins, then reads what the other process committed;
+`database.concurrency.spec.ts` shows both. A repository's own `runInTransaction` stays deferred,
+and inside a command it is a savepoint of the runner's transaction; the migration runner plans
+deferred and applies immediate.
 
 - A class that runs no SQL (a handler, `CombatChanges`, `CollectionChanges`) injects
   `TransactionRunner` and calls `this.transactions.run(() => ...)`.

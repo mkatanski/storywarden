@@ -78,8 +78,8 @@ The rolldown config of each app comes from `defineAppBundle` in `tools/build/app
 `tui` and `module-check` keep the third-party packages in their `package.json` external;
 `mcp-server` bundles them for a fast start, except `@openai/codex-sdk` (it finds its own binary).
 Workspace code is always bundled from source. The database driver is Node's built-in `node:sqlite`,
-so no app has a native module; the MCP server's entry checks for it before it imports the server,
-which the bundle keeps in a chunk of its own.
+so no app has a native module; the MCP server's entry checks for it and for Node 24.15 or newer
+before it imports the server, which the bundle keeps in a chunk of its own.
 
 ## Imports without the `.js` suffix
 

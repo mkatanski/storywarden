@@ -97,7 +97,7 @@ Drizzle's node:sqlite driver is the same synchronous `SQLiteAsyncDatabase<'sync'
 
 - Node 24 refuses to bind `undefined` (`ERR_INVALID_ARG_TYPE`), while Node 26 binds it as NULL, as `better-sqlite3` did. The rules indexer bound `undefined` for a section without a source; it now binds `null`. The specs run on Node 26, which is why the end-to-end specs also run on Node 24.15.0 in CI.
 - `openTracedDatabase`, the spec helper that records statements, listens on node:sqlite's `sqlite.db.query` diagnostics channel, which Node 24.22 added; the specs run on Node 26.
-- A Node without `node:sqlite` fails to load a bundle that imports it, before any code runs. The MCP server's entry, `main.js`, therefore only checks for `node:sqlite` and then imports the server from a chunk next to it; without it, the server stops with a message that names the Node version and the setting "Use built-in Node.js for MCP".
+- A Node without `node:sqlite` fails to load a bundle that imports it, before any code runs. Node 22.13 to 23.x load `node:sqlite` without the `setReturnArrays` and `isTransaction` that Drizzle's driver and the transactions use, and would fail at the first query. The MCP server's entry, `main.js`, therefore only checks for Node 24.15 or newer with `node:sqlite` and then imports the server from a chunk next to it; on any other Node, the server stops with a message that names the Node version and the setting "Use built-in Node.js for MCP".
 
 Node 24.15.0 and 24.22.3, in which `node:sqlite` is a release candidate, print no `ExperimentalWarning` for it: the server's stderr holds only its own line, `codex-dm MCP server running on stdio`.
 
@@ -133,10 +133,12 @@ storywarden-spike.mcpb
 ├── manifest.json
 ├── server/
 │   ├── main.js                 # apps/mcp-server/dist/main.js
+│   ├── launch-<hash>.js        # since SW-134: the server, which main.js imports after its Node check
+│   ├── rolldown-runtime-<hash>.js  # since SW-134: rolldown's helpers, which both import
 │   └── migrations/             # apps/mcp-server/dist/migrations/
 ├── systems/                    # systems/, without examples/
 ├── node_modules/
-│   ├── better-sqlite3/         # package.json, LICENSE, lib/, prebuilds/
+│   ├── better-sqlite3/         # before SW-134 only: package.json, LICENSE, lib/, prebuilds/
 │   └── @openai/codex-sdk/      # package.json, dist/
 └── spike-data/
     ├── codex-dm.sqlite         # migrated, one campaign and one open session
