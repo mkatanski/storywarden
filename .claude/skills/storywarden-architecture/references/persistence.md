@@ -237,5 +237,7 @@ from before it cannot open an adopted database.
   `seedSession` (`@storywarden/core/testing`).
 - `openTracedDatabase()` records every statement, `BEGIN`, `SAVEPOINT` and `ROLLBACK` included, for
   a spec that pins where transactions begin and end
-  (`libs/campaigns/src/infrastructure/persistence/campaigns-and-policy.transactions.spec.ts`).
+  (`libs/campaigns/src/infrastructure/persistence/campaigns-and-policy.transactions.spec.ts` for
+  the repositories, `libs/campaigns/src/application/commands/campaign-commands.transactions.spec.ts`
+  for the commands, which hands the traced connection to `openCampaigns`).
 - `change-impact.md` lists what to run after a change here.

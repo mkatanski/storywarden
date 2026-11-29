@@ -1,4 +1,4 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { DrizzleTurnRepository } from '@storywarden/audit/testing';
@@ -107,6 +107,21 @@ describe('UpdateSceneHandler', () => {
     ).rejects.toThrow(SyntaxError);
     expect(sessions.getSceneState(sessionId)).toBeNull();
     expect(eventLog.listRecent(sessionId)).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('rolls the scene back, and publishes nothing, when scene_updated cannot be logged', async () => {
+    const { commandBus, sessions, eventLog, published, campaignId, sessionId } =
+      await openSession();
+    const { session } = sessionInTurn(campaignId, sessionId, () => undefined);
+    vi.spyOn(eventLog, 'append').mockImplementation(() => {
+      throw new Error('event log unavailable');
+    });
+
+    await expect(
+      commandBus.execute(new UpdateSceneCommand(session, { title: 'Gate' }))
+    ).rejects.toThrow('event log unavailable');
+    expect(sessions.getSceneState(sessionId)).toBeNull();
     expect(published).toEqual([]);
   });
 
