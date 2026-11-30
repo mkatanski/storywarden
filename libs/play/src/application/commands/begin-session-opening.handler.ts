@@ -15,7 +15,7 @@ import { logOpeningFailed } from './lifecycle-entries';
  * (`SessionEndedError`, before anything is logged), logs `session_opening_started`,
  * builds the opening's GM context and its brief, and keeps the opening, of its kind, as the
  * session's begun step. A brief that cannot be built logs `session_opening_failed` and rejects,
- * with no step begun. The opening runs outside any turn, so its entries carry none.
+ * with no step begun. The opening is no turn, so its entries carry none.
  */
 @CommandHandler(BeginSessionOpeningCommand)
 export class BeginSessionOpeningHandler implements ICommandHandler<BeginSessionOpeningCommand> {

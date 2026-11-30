@@ -23,10 +23,11 @@ import {
  * A whole session played from MCP clients on the built server, with a turn in the TUI between two
  * chats, on one data directory. Only the models are scripted. The first chat's model creates a
  * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
- * a hidden check and a fight. The player then plays one turn in the TUI, whose `/audit` lists that
- * hidden check and whose `/explain-turn` explains the turn the MCP client played it in. A second
- * chat, on a new server process, resumes the session from the story its stored turns tell, plays a
- * third turn and wraps the session up. Every event a tool that writes appended carries its turn.
+ * a hidden check and a fight. The player then plays one turn in the TUI, whose GM advances the
+ * fight's round in its briefing, whose `/audit` lists that hidden check and whose `/explain-turn`
+ * explains the turn the MCP client played it in. A second chat, on a new server process, resumes
+ * the session from the story its stored turns tell, plays a third turn and wraps the session up.
+ * Every event a tool that writes appended carries its turn.
  */
 
 afterEach(releaseStdioResources);
@@ -271,8 +272,9 @@ type FirstChat = Awaited<ReturnType<typeof playFirstChat>>;
 
 /**
  * The player continues the open session in the TUI, whose own GM is scripted: its briefing reads
- * the scene the MCP client set, it plays one turn, `/audit` lists the hidden check the MCP client
- * rolled, and `/explain-turn` of its turn lists it too. The TUI's turn id, which
+ * the scene the MCP client set and advances the fight's round, a combat change that runs in an
+ * implicit turn as an MCP client's does, it plays one turn, `/audit` lists the hidden check the MCP
+ * client rolled, and `/explain-turn` of its turn lists it too. The TUI's turn id, which
  * `explainTurn('latest')` names.
  */
 async function continueInTui(dataDir: string, played: FirstChat) {
@@ -280,6 +282,12 @@ async function continueInTui(dataDir: string, played: FirstChat) {
   gm.queueRuns(
     {
       inputIncludes: ['Reconnect to the already-open session', '"title": "The Flooded Ruins"'],
+      toolCalls: [
+        {
+          name: 'advance_round',
+          arguments: { encounterId: 'flooded-door', counterKey: 'round', amount: 1 }
+        }
+      ],
       reply: 'You are in the flooded temple, the skeleton before you.'
     },
     { inputIncludes: ['I hold my ground.', 'Skeleton'], reply: TUI_TURN }
@@ -310,9 +318,16 @@ async function continueInTui(dataDir: string, played: FirstChat) {
         ]
       })
     );
-    // `/audit` lists the hidden check with its turn, and where the server opened the implicit turn
-    // of the opening's scene change; public mechanics stay out of it.
+    // `/audit` lists the hidden check with its turn, and where the TUI and the server opened the
+    // implicit turns of the briefing's round and the opening's scene change; public mechanics stay
+    // out of it.
     await expect(readOwnerAudit(session)).resolves.toEqual([
+      {
+        kind: 'implicit_turn_opened',
+        turnId: expect.any(String),
+        payload: { tool: 'advance_round' },
+        visibility: 'owner_audit'
+      },
       {
         kind: 'resolution_resolved',
         turnId: played.listenTurnId,
@@ -356,13 +371,14 @@ describe('golden session', () => {
       path.join(dataDir, 'storywarden.sqlite'),
       played.sessionId
     );
-    const [openingImplicit, wrapUpImplicit] = events
+    const [openingImplicit, tuiBriefingImplicit, wrapUpImplicit] = events
       .filter((event) => event.kind === 'implicit_turn_opened')
       .map((event) => defined(event.turnId, 'implicit turn'));
     const labels = new Map<string | null, string>([
       [defined(openingImplicit, "the opening's implicit turn"), 'opening implicit'],
       [played.listenTurnId, 'listen'],
       [played.kickTurnId, 'kick'],
+      [defined(tuiBriefingImplicit, "the TUI briefing's implicit turn"), 'tui briefing implicit'],
       [tuiTurnId, 'tui'],
       [strikeTurnId, 'strike'],
       [defined(wrapUpImplicit, "the wrap-up's implicit turn"), 'wrap-up implicit'],
@@ -386,8 +402,10 @@ describe('golden session', () => {
       ['progression_committed', 'kick'],
       ['resolution_resolved', 'kick'],
       ['gm_response', 'kick'],
-      // The TUI: its briefing and one turn.
+      // The TUI: its briefing, whose round change ran in an implicit turn, and one turn.
       ['session_opening_started', 'none'],
+      ['implicit_turn_opened', 'tui briefing implicit'],
+      ['progression_committed', 'tui briefing implicit'],
       ['session_briefing_generated', 'none'],
       ['session_opening_completed', 'none'],
       ['player_input', 'tui'],
@@ -440,6 +458,7 @@ describe('golden session', () => {
       ['opening implicit', 'completed'],
       ['listen', 'completed'],
       ['kick', 'completed'],
+      ['tui briefing implicit', 'completed'],
       ['tui', 'completed'],
       ['strike', 'completed'],
       ['wrap-up implicit', 'completed']

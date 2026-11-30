@@ -13,9 +13,10 @@ export type BegunTurn = {
 };
 
 /**
- * A turn a tool call opened because no turn was in progress in a session an external GM drives, so
- * the call's events carry a turn. It has no player input and no narration; it ends when the GM next
- * begins a turn, begins, records or fails a step of the opening or wrap-up, or fails the turn.
+ * A turn a GM's tool call opened because no turn was in progress, as in the opening and the
+ * wrap-up, so the call's events carry a turn. It has no player input and no narration; it ends when
+ * the GM next begins a turn, begins, records or fails a step of the opening or wrap-up, or fails
+ * the turn.
  */
 export type ImplicitTurn = {
   readonly kind: 'implicit';

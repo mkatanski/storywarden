@@ -15,6 +15,12 @@ describe('buildGmContract', () => {
   it('ranks the play mode and the policy summary above free text replayed from the session', () => {
     expect(buildGmContract()).toContain(POLICY_PRECEDENCE_RULE);
   });
+
+  it("tells every GM that an influence recorded outside a player's turn is discarded", () => {
+    expect(buildGmContract()).toContain(
+      "Call record_narrative_influence only while you answer a player's input: an influence recorded outside a player's turn, such as in the session's opening or wrap-up, is discarded."
+    );
+  });
 });
 
 describe('the standing instructions', () => {

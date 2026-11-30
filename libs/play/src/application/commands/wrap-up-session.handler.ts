@@ -12,10 +12,12 @@ import { WrapUpSessionCommand } from './wrap-up-session.command';
  * the wrap-up (`BeginSessionWrapUpCommand`), which answers `already_ended` for a closed session and
  * `wrap_up_failed`, with the session ended, when the brief cannot be built. Otherwise it has the
  * session's GM narrate it from the brief and records the narration, which ends the session
- * (`RecordSessionWrapUpCommand`). A narration or a record that fails fails the wrap-up
- * (`FailSessionWrapUpCommand`, which logs `session_wrap_up_failed` and ends the session all the
- * same) and is reported as data. So the session closes whether or not the wrap-up succeeds. An
- * external GM drives the same commands itself.
+ * (`RecordSessionWrapUpCommand`). A tool that writes, which the GM calls while it narrates, such as
+ * a combat change, runs in an implicit turn, which the record or the failure ends first. A
+ * narration or a record that fails fails the wrap-up (`FailSessionWrapUpCommand`, which logs
+ * `session_wrap_up_failed` and ends the session all the same) and is reported as data. So the
+ * session closes whether or not the wrap-up succeeds. An external GM drives the same commands
+ * itself.
  */
 @CommandHandler(WrapUpSessionCommand)
 export class WrapUpSessionHandler implements ICommandHandler<WrapUpSessionCommand> {

@@ -58,10 +58,11 @@ The repo is therefore in this state:
   - policy summary
 - run the GM turn, the session opening and the wrap-up as engine operations
   that an external GM can drive: a brief (the standing instructions and the
-  context packet), then a command that records the narration; in a session an
-  external GM drives, a tool that writes, called outside any turn, opens an
-  implicit turn, so every change still carries a turn, and a read-only tool
-  opens none. The MCP server's host tools expose them (below)
+  context packet), then a command that records the narration; a tool that
+  writes, called by the GM outside any turn (an external GM's call, or the
+  internal GM's during the opening and the wrap-up), opens an implicit turn, so
+  every change still carries a turn, and a read-only tool opens none. The MCP
+  server's host tools expose them (below)
 - close what a stopped process left in progress when a session opens again,
   with the internal GM or an external one: a turn still in progress is marked
   failed and logs `turn_abandoned` for `/audit` and `/explain-turn`, its
@@ -228,6 +229,9 @@ The repo is therefore in this state:
   - travel pace
   - rest windows
 - keep combat and time state separate from narrative `SceneState`
+- let the GM change combat in the session's opening and wrap-up too, such as
+  ending a fight, in an implicit turn; a combat change that reaches combat with
+  no turn in progress is refused in words that tell the GM to begin a turn
 
 ### Narrative State
 

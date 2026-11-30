@@ -18,8 +18,8 @@ import { logWrapUpFailed } from './lifecycle-entries';
  * `session_wrap_up_started`, builds the wrap-up's GM context and its brief, and keeps the wrap-up
  * as the session's begun step. A brief that cannot be built logs `session_wrap_up_failed`, ends the
  * session in the campaigns context and answers `wrap_up_failed`, with no step begun, because a
- * wrap-up ends its session whether or not it succeeds. The wrap-up runs outside any turn, so its
- * entries carry none.
+ * wrap-up ends its session whether or not it succeeds. The wrap-up is no turn, so its entries
+ * carry none.
  */
 @CommandHandler(BeginSessionWrapUpCommand)
 export class BeginSessionWrapUpHandler implements ICommandHandler<BeginSessionWrapUpCommand> {

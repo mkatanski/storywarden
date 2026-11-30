@@ -379,7 +379,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   AI runtime, are `play` (`application/studio/`, run by `DraftCampaignHandler`), next to the GM
   agent. Agents live with the use case that runs them; 7.8 describes the brief and the submission.
 - **The tool server is `play`.** It assembles the tools of one session from every context, so only
-  `play` may own it: `TOOL_PROVIDERS`, `ToolRegistries` and `ExternalGmToolRegistries`
+  `play` may own it: `TOOL_PROVIDERS`, `ToolRegistries` and `GmToolRegistries`
   (`application/tool-server/`). The internal GM takes its tools in process. Play's own tools for an
   MCP client, the host tools that list, create and open campaigns and sessions, live with the use
   cases they expose, in `presenters/mcp/` with `HostToolRegistries` (6.5). The process that serves
@@ -520,9 +520,9 @@ GM's contract:
   diagnostic codes `module_cadence_invalid` and `module_resolution_invalid`).
 - **What the GM sees:** MCP tool names, descriptions and JSON property names (`get_cadence_state`,
   the `cadence` snapshot in combat tool results, `sourceOfResolution`, `actorSubject`), pinned by
-  the `tools/list` snapshot; the `cadence` key of the GM's context packet; and the error texts the
-  tools return (`Cadence mutations require active turn metadata`,
-  `Resolution subject not found: invalid subject reference`), which the GM and the specs read.
+  the `tools/list` snapshot; the `cadence` key of the GM's context packet; and the error text the
+  tools return for a subject they cannot resolve
+  (`Resolution subject not found: invalid subject reference`), which the GM and the specs read.
 - **Ordinary English:** `CharacterScope` and `ScopeCoordinates`, where "scope" means the campaign a
   character belongs to, not a dependency injection scope; `actor`, the subject that acts in a check
   (`actorSubject`); and the campaign policy key `rewardCadence`.
@@ -1027,13 +1027,11 @@ Decision: **explicit values everywhere, no async-local context.**
   for the whole code base: context travels as a value.
 
   Each path supplies the session when it invokes a tool:
-  - the in-process path (the `AgentToolAccess.tools` of a live session, used by in-process
-    runtimes and by the scripted runtime in specs) binds each `AgentTool` to the live session's
-    value, whose `turn` reads the turn in progress;
-  - the tools of a session an external GM drives (`ExternalGmToolRegistries`) run each call on the
-    live session's value, as one turn change, in the turn in progress or, for a tool that writes,
-    in an implicit turn opened for it (7.6). The MCP server serves those tools for the session its
-    client opened (5.6).
+  - the tools of a live session's GM (`GmToolRegistries`) run each call on the live session's
+    value, whose `turn` reads the turn in progress, as one turn change, in the turn in progress
+    or, for a tool that writes, in an implicit turn opened for it (7.6). The internal GM takes them
+    in process, as the `AgentToolAccess.tools` of its agent session (and the scripted runtime in
+    specs); the MCP server serves them for the session its client opened (5.6).
 
   Play's own tools for an MCP client take the client's connection instead of a session
   (`HostConnection`, 6.5): they choose which campaign and session the connection plays, so no
@@ -1245,8 +1243,8 @@ export class CombatTools {
   answer from its input alone. It may log that it was called (`lookup_rules` logs `rules_lookup`),
   but it changes no other row and no file; `export_character_yaml`, which writes the sheet's
   file, writes. A tool that does not say so writes, so a forgotten flag costs an implicit turn,
-  never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
-  server lists the tool with `readOnlyHint: true` (6.3).
+  never a lost one. A GM's read-only call, the internal GM's or an external GM's, opens no
+  implicit turn (7.6), and the MCP server lists the tool with `readOnlyHint: true` (6.3).
 - A tool whose write a client should have the player approve, because it can undo a choice the
   owner made, says so with `destructive: true`, and the MCP server lists it with
   `destructiveHint: true` (6.3): the owner's policy changes, `set_campaign_policy` and
@@ -1355,7 +1353,7 @@ output validation, error texts), for both paths:
   (`HostToolRegistries.connect()`, 6.5) in order with its zod schemas on an SDK `McpServer`, a
   read-only tool with the annotation `readOnlyHint: true` and a destructive one with
   `destructiveHint: true` (6.1), and connects the stdio transport (5.6). A session tool runs
-  through `ExternalGmToolRegistries` on the session the connection opened, so it has the same
+  through `GmToolRegistries` on the session the connection opened, so it has the same
   contract as in process. Clients may call a read-only tool without asking the player, and a
   client that acts on an explicit `destructiveHint` asks before a destructive one. The other
   annotations are left at their defaults, `destructiveHint: true` for the other writes among
@@ -1364,8 +1362,9 @@ output validation, error texts), for both paths:
   the player; `structuredContent` has no annotations. Whether Claude Desktop honours the audience
   is the owner's check (SW-135); either way the GM is told not to reveal hidden results (6.5).
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
-  from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
-  for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
+  from the same registry, through the wrapper the MCP path uses,
+  `GmToolRegistries.forSession(session)`, so each call is one turn change (7.6), for the internal
+  GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
 
 The MCP SDK is v1. Moving to SDK v2 changes `$schema` in every `tools/list` entry and the SDK's
 error texts; it does not depend on Nest.
@@ -1386,9 +1385,9 @@ the tool, as a predicate over the registry's options:
 ```
 
 The registry asks it once, when it is built. The live session always records the turn in progress
-and sets it, and so do the tools of an external GM, whose every call that writes runs in a turn
-(7.6), as the MCP server's session tools do (5.6). An influence recorded in an implicit turn is
-discarded when that turn ends without a response, as for any such turn.
+and sets it, and every call of its GM's tools that writes runs in a turn (7.6), the internal GM's
+and an external GM's, as the MCP server's session tools do (5.6). An influence recorded in an
+implicit turn is discarded when that turn ends without a response, as for any such turn.
 
 ### 6.5 Play's host tools for an MCP client
 
@@ -1518,15 +1517,14 @@ export const HOST_TOOL_PROVIDERS = [
 first (see list_campaigns).` Errors name the listing tool that helps: `see list_systems` for a
   system that is not installed, `see list_character_templates` for an unknown template.
 - **Session tools run as an external GM's.** `open_session` opens the session for an external GM,
-  and the connection keeps the session's `ExternalGmToolRegistries.forSession(session)` tools: a
-  session tool that writes, called outside a turn, runs in an implicit turn, a read-only one in
-  none (7.6). So combat changes and `record_narrative_influence` work over MCP, and combat's
-  no-turn refusal (`Cadence mutations require active turn metadata`, 3.2) cannot happen there; it
-  stays for the internal GM's opening and wrap-up, which run in no turn. `open_session` called
+  and the connection keeps the session's `GmToolRegistries.forSession(session)` tools: a session
+  tool that writes, called outside a turn, runs in an implicit turn, a read-only one in none
+  (7.6). So combat changes and `record_narrative_influence` work over MCP, and combat's no-turn
+  refusal (7.6) cannot happen there, as it cannot for the internal GM. `open_session` called
   again returns the session the connection has open, so its turn in progress stays, once it
   checked that the session is still open; one that ended elsewhere is dropped and the campaign's
   next session opens.
-- **Host tools never run through the external GM's wrapper.** Their commands queue turn changes of
+- **Host tools never run through the GM's wrapper.** Their commands queue turn changes of
   the session themselves (opening a session, and the turn, opening and wrap-up tools), which
   would wait forever for the queued call that sent them (7.6). They are not in `TOOL_PROVIDERS`,
   which is all the wrapper serves, and they are another kind of tool: a registry of the contexts'
@@ -1794,11 +1792,12 @@ bus. The rules:
   `session.turn`, which holds the turn in progress if there is one. Only an event that by its
   nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which run
   outside any GM turn, with the entries that close one an earlier process left begun, and the
-  owner's policy changes and campaign drafts, made between turns. In
-  a session an external GM drives, a call of a tool that writes outside any turn opens an implicit
-  turn first, so no event of such a tool lacks one. A read-only tool opens none (7.6): the one
-  entry a read-only tool logs, `rules_lookup`, records a read and changes nothing, so outside a
-  turn it carries no turn. No other tool event may lack a turn that way.
+  owner's policy changes and campaign drafts, made between turns. A
+  GM's call of a tool that writes outside any turn, an external GM's or the internal GM's in the
+  opening and the wrap-up, opens an implicit turn first, so no event of such a tool lacks one. A
+  read-only tool opens none (7.6): the one entry a read-only tool logs, `rules_lookup`, records a
+  read and changes nothing, so outside a turn it carries no turn. No other tool event may lack a
+  turn that way.
   `tool-providers.turn-events.spec.ts` in play calls every tool in one GM turn and checks that every
   event they append carries that turn; a tool it does not call fails it. Its second scenario calls
   every read-only tool outside a turn: only `rules_lookup` is logged, with no turn, and no other
@@ -1902,7 +1901,10 @@ run in order and a failure must reach the caller:
 Each write is a command with its own synchronous segment, or an audit append; the compositions
 carry across their awaits only what the steps returned. The GM's run is no turn change, so no
 model call ever holds the queue below. The GM's tools run in process on the live session's value,
-so their events carry the turn in progress without the GM passing it on (5.5).
+each call a turn change as an external GM's is (`GmToolRegistries`, below), so their events carry
+the turn in progress without the GM passing it on (5.5): the turn the GM began, or, for a tool that
+writes during the opening or the wrap-up, an implicit turn, which the step's record or failure
+ends.
 
 **What a live session has in progress** lives in `LiveSessionRuntimes`, keyed by the live
 session's value (5.2), next to the session's internal GM, which a session an external GM drives
@@ -1940,19 +1942,23 @@ or end a turn while a tool call still writes into it. So every such change runs 
 `TurnChanges` (`libs/play/src/application/live-session/turn-changes.ts`) queues it on the
 session's runtime (`LiveSessionRuntimes.changeTurn`), after the changes queued before it, and
 hands it what is in progress then. `beginning` adds the rules of a begin, `endingStep` those of a
-record or failure, `runToolCall` runs a tool call of an external GM (below), and
+record or failure, `runToolCall` runs a tool call of the session's GM (below), and
 `runWithoutImplicitTurn` a change that holds nothing a turn holds: a read-only call, or an owner's
 policy change, which campaigns logs in no turn (6.5). A change that
 fails does not hold up the next, and a session value no live session opened rejects. A queue
 rather than one synchronous segment, because the turn row is written through audit's commands,
 which the bus awaits.
 
-**Implicit turns.** In a session an external GM drives, a tool that writes, called while no turn is
-in progress, opens an implicit turn, so every change carries a turn and the audit stays complete.
-A read-only tool (6.1) opens none:
+**Implicit turns.** A tool that writes, called by the session's GM while no turn is in progress,
+opens an implicit turn, so every change carries a turn and the audit stays complete. That holds
+for both GMs with one mechanism: an external GM, whose calls may come at any time, and the
+internal GM, whose calls during the opening and the wrap-up come with no turn in progress. A
+read-only tool (6.1) opens none:
 
-- **Start.** `ExternalGmToolRegistries.forSession(session)` serves every tool of the contexts' tool
-  classes, with the turn context available. It runs each call as one turn change
+- **Start.** `GmToolRegistries.forSession(session)` serves every tool of the contexts' tool
+  classes, with the turn context available, to the internal GM in process
+  (`OpenLiveSessionHandler` hands them to its agent session) and to an external GM through the
+  MCP server's connection. It runs each call as one turn change
   (`TurnChanges.runToolCall`): with no turn in progress, a call of a tool that writes dispatches
   `OpenImplicitTurnCommand` first, which starts a turn under the active policy version and logs
   `implicit_turn_opened`, `{ tool }`, with visibility `owner_audit`, in it; then it runs the call
@@ -1984,7 +1990,7 @@ A read-only tool (6.1) opens none:
   started there could vanish while the session still named it. A call of a tool that writes opens
   one even when it then appends nothing.
 - **What the wrapper must not wrap.** Only the tools of the contexts' tool classes run through
-  `ExternalGmToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, and
+  `GmToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, and
   tools that list, open or choose sessions, must not: their commands queue turn changes of the
   same session, which would wait forever, without an error, for the call that queued them, and
   beginning a turn there would open an implicit turn only to end it at once. The wrapper serves
@@ -1992,14 +1998,24 @@ A read-only tool (6.1) opens none:
   (`TOOL_PROVIDERS`). Play's own tools are another kind of tool (`HOST_TOOLS`, 6.1 and 6.5), with
   a registry of their own, and take the client connection, not a session: a registry of the
   contexts' tools refuses a host tool class, so none can reach the wrapper.
-- **After the session ends.** Audit starts no turn in a closed session, so every call of an
-  external GM is refused once its session ended, read-only ones too: nothing plays in a session
-  after it ends. A read-only call outside a turn opens no turn, so `TurnChanges` reads the
+- **After the session ends.** Audit starts no turn in a closed session, so every call of a GM's
+  tool is refused once its session ended, read-only ones too: nothing plays in a session after it
+  ends. A read-only call outside a turn opens no turn, so `TurnChanges` reads the
   session's status itself and refuses it with `Session <id> has ended` (`SessionEndedError`, the
   error a wrap-up recorded after the end gets).
-- **Not for the internal GM.** The internal GM runs each turn inside a begun turn, and its tools
-  come from `ToolRegistries` directly, so it never opens one. Its opening and wrap-up runs have no
-  turn: a combat change there is refused, as before.
+- **The internal GM.** Its compositions run the GM outside the queue (above), so its calls never
+  wait on the run that made them. During a GM turn each call runs in the turn `PlayTurnHandler`
+  began, one after another when the model calls several at once, and opens no implicit turn.
+  During the opening and the wrap-up a call of a tool that writes opens an implicit turn, so the
+  GM can end a fight or advance time there, and the record or the failure of the step ends that
+  turn before it writes its own entries. An influence recorded there is discarded then, so the
+  engine's GM contract (`buildGmContract`, above) tells every GM to record one only while it
+  answers a player's input.
+- **Combat's refusal.** Combat refuses a change that reaches it with no turn in progress,
+  because each progression record names its turn, in words that tell the GM what to do
+  (`requireTurn` in combat):
+  `Combat can only change during a turn, and no turn is in progress. Begin a turn, then make the change again.`
+  The GM's tools never meet the refusal; only a caller that bypasses `GmToolRegistries` could.
 
 **What an earlier process left in progress.** What a live session has in progress lives in
 memory, so a process that stops mid-turn (the player closes Claude Desktop, the TUI dies, the
@@ -2702,17 +2718,17 @@ no top-level `tests/` folder.
 The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
 
-| Spec                                   | Covers                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/host-mode.spec.ts`                | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                                                                                                                                             |
-| `src/golden-session.spec.ts`           | a whole session from scripted MCP clients on the built server: a chat creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check, a fight); the TUI plays a turn and explains the client's turn with its hidden check; a second chat resumes from the stored story, plays a turn and wraps up. Every event of a tool that writes carries its turn |
-| `src/mcp-stdio.spec.ts`                | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                                                                                                                                                    |
-| `src/shutdown.spec.ts`                 | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                                                                                                                                              |
-| `src/default-paths.spec.ts`            | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                                                                                                                                                       |
-| `src/legacy-database.spec.ts`          | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                                                                                                                                                      |
-| `src/claude-desktop-extension.spec.ts` | the packed Claude Desktop extension: its manifest and files, and its server started as Claude Desktop starts it, which writes nothing into the extension's folder (section 10)                                                                                                                                                                                                         |
-| `src/bundle-contents.spec.ts`          | that the built bundle includes no module of core's `/ai-providers` and neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                                                                                                                                            |
-| `src/support/mcp-stdio.ts`             | the helpers                                                                                                                                                                                                                                                                                                                                                                            |
+| Spec                                   | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/host-mode.spec.ts`                | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                                                                                                                                                                                                                                |
+| `src/golden-session.spec.ts`           | a whole session from scripted MCP clients on the built server: a chat creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check, a fight); the TUI's GM advances the fight's round in its briefing, in an implicit turn, then the TUI plays a turn and explains the client's turn with its hidden check; a second chat resumes from the stored story, plays a turn and wraps up. Every event of a tool that writes carries its turn |
+| `src/mcp-stdio.spec.ts`                | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                                                                                                                                                                                                                                       |
+| `src/shutdown.spec.ts`                 | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                                                                                                                                                                                                                                 |
+| `src/default-paths.spec.ts`            | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                                                                                                                                                                                                                                          |
+| `src/legacy-database.spec.ts`          | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                                                                                                                                                                                                                                         |
+| `src/claude-desktop-extension.spec.ts` | the packed Claude Desktop extension: its manifest and files, and its server started as Claude Desktop starts it, which writes nothing into the extension's folder (section 10)                                                                                                                                                                                                                                                                                            |
+| `src/bundle-contents.spec.ts`          | that the built bundle includes no module of core's `/ai-providers` and neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                                                                                                                                                                                                                               |
+| `src/support/mcp-stdio.ts`             | the helpers                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 They launch the built MCP server process directly, most with both paths named
 (`stdioServerLaunch` in `src/support/mcp-stdio.ts`), `host-mode.spec.ts` and
@@ -2730,17 +2746,17 @@ and CI runs the `e2e` target next to `test` (section 10), so these specs run on 
 
 ### 9.4 Regression guards
 
-| Guard                                                       | Where                                                                       |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------- |
-| golden session                                              | `apps/mcp-server-e2e/src/golden-session.spec.ts`                            |
-| MCP stdio and the `tools/list` snapshot                     | `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`; the snapshot byte-identical    |
-| tool order (57 with a turn context, 56 without)             | `libs/play/src/application/tool-server/tool-providers.spec.ts`              |
-| play's host tools, their order, and the session tools after | `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`                 |
-| every tool's events carry the GM turn they ran in           | `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`  |
-| an external GM's writes run in a turn, a read opens no turn | `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` |
-| which tools are read-only, and that they change nothing     | `tool-providers.spec.ts` and `tool-providers.turn-events.spec.ts` in play   |
-| a database the runner before Drizzle migrated               | `apps/mcp-server-e2e/src/legacy-database.spec.ts`                           |
-| the bundled modules and their examples                      | `npm run module:check`, the `check-modules` target                          |
+| Guard                                                       | Where                                                                      |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| golden session                                              | `apps/mcp-server-e2e/src/golden-session.spec.ts`                           |
+| MCP stdio and the `tools/list` snapshot                     | `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`; the snapshot byte-identical   |
+| tool order (57 with a turn context, 56 without)             | `libs/play/src/application/tool-server/tool-providers.spec.ts`             |
+| play's host tools, their order, and the session tools after | `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`                |
+| every tool's events carry the GM turn they ran in           | `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` |
+| a GM's writes run in a turn, a read opens no turn           | `libs/play/src/application/tool-server/gm-tool-registries.spec.ts`         |
+| which tools are read-only, and that they change nothing     | `tool-providers.spec.ts` and `tool-providers.turn-events.spec.ts` in play  |
+| a database the runner before Drizzle migrated               | `apps/mcp-server-e2e/src/legacy-database.spec.ts`                          |
+| the bundled modules and their examples                      | `npm run module:check`, the `check-modules` target                         |
 
 Every pull request runs them, through `npm test` and CI. A change that has to edit a guard's
 assertion is wrong unless changing that behaviour is its purpose, and says so.
