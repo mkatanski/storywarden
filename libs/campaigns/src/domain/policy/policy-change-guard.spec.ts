@@ -29,9 +29,9 @@ describe('enforcePolicyChangeGuard', () => {
   ])(
     'refuses, under the kid safety floor, a change from %s down to %s, naming where the owner lowers it',
     (active, next) => {
-      expect(() =>
-        enforcePolicyChangeGuard('kidSafetyFloor', policyAt(next), () => policyAt(active))
-      ).toThrow(
+      expect(() => {
+        enforcePolicyChangeGuard('kidSafetyFloor', policyAt(next), () => policyAt(active));
+      }).toThrow(
         `This change would lower the campaign's kid safety level from ${active} to ${next}, ` +
           `which ${LOWER_OWNER_MESSAGE}.`
       );
@@ -46,15 +46,17 @@ describe('enforcePolicyChangeGuard', () => {
     ['standard', 'strict'],
     ['cautious', 'strict']
   ])('lets a change under the kid safety floor keep or raise it, from %s to %s', (active, next) => {
-    expect(() =>
-      enforcePolicyChangeGuard('kidSafetyFloor', policyAt(next), () => policyAt(active))
-    ).not.toThrow();
+    expect(() => {
+      enforcePolicyChangeGuard('kidSafetyFloor', policyAt(next), () => policyAt(active));
+    }).not.toThrow();
   });
 
   it('lets a change without a guard lower the level, and reads no active policy for it', () => {
     const readActive = vi.fn(() => policyAt('strict'));
 
-    expect(() => enforcePolicyChangeGuard('none', policyAt('standard'), readActive)).not.toThrow();
+    expect(() => {
+      enforcePolicyChangeGuard('none', policyAt('standard'), readActive);
+    }).not.toThrow();
     expect(readActive).not.toHaveBeenCalled();
   });
 });
