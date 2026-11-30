@@ -86,8 +86,9 @@ resolveCheck(
 ```
 
 Every tool class dispatches this way, `DiceTools` too: `roll_dice` draws its seed from the port
-`DiceSeeds` and logs the roll, so it dispatches `RollDiceCommand`. A tool needs no `promiseTry`: the registry awaits the method, so a throw anywhere becomes the call's rejection
-with the error's own message. Registration, order and availability are in `mcp-tools.md`.
+`DiceSeeds` and logs the roll, so it dispatches `RollDiceCommand`. A tool needs no `promiseTry`:
+the registry awaits the method, so a throw anywhere becomes the call's rejection with the error's
+own message. Registration, order and availability are in `mcp-tools.md`.
 
 ## Commands and queries
 
@@ -210,9 +211,11 @@ bus.
   change, a campaign draft), and say why in the handler's comment. Every context writes that port,
   and play's handlers do too (`player_input`, `gm_response`, the lifecycle entries). Narrative's
   influence service writes audit's `ExplanationRepository` the same way.
-- `/audit` and `/explain-turn` show one owner audit: the structured explanations and the
-  non-public events no explanation covers (`ownerAuditOf`), of the session and of one turn. An
-  event appended with its turn shows in that turn's explanation.
+- `/audit` and `/explain-turn` show one owner audit: the structured explanations, and the events
+  no explanation covers that are rolls (audit's `ROLL_EVENT_KINDS`, whatever their visibility) or
+  non-public (`ownerAuditOf`, `isInOwnerAudit`), of the session and of one turn. An event appended
+  with its turn shows in that turn's explanation. A new kind of roll joins `ROLL_EVENT_KINDS`, and
+  its appender takes the kind from there, as checks does.
 - A domain event lives in `domain/events/` and carries ids and plain data (`sessionId`, the
   result), never a `SessionContext`, whose `turn` may be a getter that reads a file again.
 - A domain event never replaces an audit append, and an event handler never writes one.

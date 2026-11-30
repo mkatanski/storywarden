@@ -345,7 +345,8 @@ the packet projection for the GM, and narrative influences; the narrative tools.
   (play's GM turn); `AbandonTurnsInProgressCommand` (play's open of a session: each turn a stopped
   process left in progress fails and logs `turn_abandoned` in itself); `GetOwnerAuditQuery` and `GetTurnExplanationQuery` (`/audit`,
   `/explain-turn`), which list one owner audit (`ownerAuditOf`), of the session and of one turn:
-  the structured explanations and the hidden events no explanation covers.
+  the structured explanations, and the rolls (`RESOLUTION_RESOLVED`, `DICE_ROLLED`, which checks
+  appends) and hidden events no explanation covers.
 - `AuditModule` binds `EventLogRepository`, `TurnRepository` and `ExplanationRepository`,
   provides the handlers, and exports the event log and explanation ports. Every other context
   appends to the event log inside its own transaction, so an audit entry commits or rolls back

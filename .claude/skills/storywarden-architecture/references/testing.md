@@ -99,18 +99,18 @@ Each context's fixture builds a testing module with `CqrsModule.forRoot()`, the 
 and adapters for its ports, calls `init()` (the buses register handlers at bootstrap), and collects
 the published events from `EventBus`:
 
-| Helper (file)                                               | Opens                                                                                                                       |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `openChecks(profiles, findSubject, diceSeeds?)`             | the check and dice handlers, a `FakeEventLog`, subjects a spec hands in, rolls that draw `diceSeeds` (`FixedDiceSeeds`)     |
-| `openCombat({ definitions? })` (`combat-fixture.ts`)        | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
-| `openCharacters(inputs)`, `openCharactersSpec(system)`      | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
-| `seedRuntimeState(options?)` (`seed-runtime-state.ts`)      | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
-| `openCampaigns(options?)` (`campaigns-fixture.ts`)          | the campaigns handlers and the scene tools on a database in a data directory of its own, or on a connection a spec hands in |
-| `openNarrative(definitions?)` (`narrative-fixture.ts`)      | the narrative handlers and tools over an in-memory database with one session and a started turn                             |
-| `openRules(...systems)` (`rules-fixture.ts`)                | the rules handlers, a real repository, a `FakeEventLog`                                                                     |
-| `openAudit()` (`audit-fixture.ts`)                          | the audit handlers on a database with two campaigns and a session each                                                      |
-| `openGameSystems(systemsRoot?)` (`game-systems-fixture.ts`) | `GameSystemsModule` on the repository's `systems/` or another root                                                          |
-| `openCharactersModule(input)` (game-systems' `testing/`)    | `CharactersModule` over one loaded system module, for `bundled-systems/characters/`                                         |
+| Helper (file)                                                         | Opens                                                                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `openChecks(profiles, findSubject, diceSeeds?)` (`checks-fixture.ts`) | the check and dice handlers, a `FakeEventLog`, subjects a spec hands in, rolls that draw `diceSeeds` (`FixedDiceSeeds`)     |
+| `openCombat({ definitions? })` (`combat-fixture.ts`)                  | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
+| `openCharacters(inputs)`, `openCharactersSpec(system)`                | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
+| `seedRuntimeState(options?)` (`seed-runtime-state.ts`)                | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
+| `openCampaigns(options?)` (`campaigns-fixture.ts`)                    | the campaigns handlers and the scene tools on a database in a data directory of its own, or on a connection a spec hands in |
+| `openNarrative(definitions?)` (`narrative-fixture.ts`)                | the narrative handlers and tools over an in-memory database with one session and a started turn                             |
+| `openRules(...systems)` (`rules-fixture.ts`)                          | the rules handlers, a real repository, a `FakeEventLog`                                                                     |
+| `openAudit()` (`audit-fixture.ts`)                                    | the audit handlers on a database with two campaigns and a session each                                                      |
+| `openGameSystems(systemsRoot?)` (`game-systems-fixture.ts`)           | `GameSystemsModule` on the repository's `systems/` or another root                                                          |
+| `openCharactersModule(input)` (game-systems' `testing/`)              | `CharactersModule` over one loaded system module, for `bundled-systems/characters/`                                         |
 
 Each returns `moduleRef` and the buses, the ones whose handlers publish also `published`, and has
 a matching `close*` function (`closeCharactersModules` for the last).

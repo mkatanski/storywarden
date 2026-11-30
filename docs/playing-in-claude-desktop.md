@@ -71,7 +71,7 @@ But Claude Desktop can show you everything in its Storywarden blocks. If you ope
 
 Only Storywarden's terminal app keeps secret rolls truly secret, because there the player never sees what the game master's tools return.
 
-As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the session's audit, or to explain one of its turns. That shows everything that was hidden in the session that is open, and every free dice roll Claude asked for, and only in that one session. So ask for it at the end of a session, before you end it: once the session is wrapped up, the next one starts with an empty audit.
+As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the session's audit, or to explain one of its turns. That shows everything that was hidden in the session that is open, and every dice roll, secret or not, and only in that one session. So ask for it at the end of a session, before you end it: once the session is wrapped up, the next one starts with an empty audit.
 
 ## Campaign Settings And Kid Safety
 

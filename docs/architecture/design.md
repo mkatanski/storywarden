@@ -305,8 +305,8 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   the GM's response, completes and fails through its commands, and the turns a stopped process
   left in progress are abandoned through one too (7.6); its queries answer `/audit` and
   `/explain-turn`, which list the same owner audit, of a session and of one turn: the structured
-  explanations and the hidden events no explanation covers. Its event log and explanation ports are
-  shared: other contexts write them inside their own transactions (2.2, 7.5).
+  explanations, and the rolls and hidden events no explanation covers. Its event log and
+  explanation ports are shared: other contexts write them inside their own transactions (2.2, 7.5).
 - **`rules`**: rules packs, the compendium and rules search, and the rules tools. Every lookup reads
   one pack, the campaign's pinned module's, whose id the repository port requires.
 - **`characters`**: runtime subjects. Characters (schema, creation, import and export, sheet
@@ -1804,14 +1804,21 @@ bus. The rules:
   rolls from it (`DiceExpression.roll(seed)`), so a stored seed replays the same dice.
   `resolution_resolved` carries each roll with its seed, with the visibility of its roll and
   target. A free roll (`roll_dice`) appends `dice_rolled` (the notation, the seed, the dice and the
-  total) as `owner_audit`: it has no visibility of its own, and the owner audits it, so `/audit`
-  shows a reroll. Both carry the turn, so `roll_dice` writes, and an external GM's call of it
-  outside a turn opens an implicit turn. Specs fix the seeds by overriding the port
-  (`FixedDiceSeeds`); no option, flag or environment variable of an app does.
+  total) as `owner_audit`: it has no visibility of its own, as the GM decides what of it the story
+  shows. Both carry the turn, so `roll_dice` writes, and an external GM's call of it outside a turn
+  opens an implicit turn. Audit names the two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
+  `domain/roll-events.ts`), which checks appends, because the owner audit lists every roll (next
+  rule). Specs fix the seeds by overriding the port (`FixedDiceSeeds`); no option, flag or
+  environment variable of an app does.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
-  explanations with the non-public events that no explanation covers, newest first; the owner
-  audit applies it to a session, a turn's dossier to the turn's explanations and the turn's hidden
-  events (`EventLogRepository.listOwnerAuditOfTurn`), so a hidden roll shows in both.
+  explanations with the events that no explanation covers and the owner audit lists
+  (`isInOwnerAudit`): every roll (`ROLL_EVENT_KINDS`), whatever its visibility, with its seed, so a
+  check the GM rolled again until it passed shows, and every other non-public event. Newest first;
+  other public events stay out. The owner audit applies it to a session, a turn's dossier to the
+  turn's explanations and the turn's events (`EventLogRepository.listOwnerAuditOfTurn`, which
+  selects by the same rule), so a roll shows in both. The TUI's commands and the MCP owner tools ask
+  the same two queries. A roll keeps its visibility: listing a public one to the owner changes
+  nothing the players see.
 - **Turn explanations are a shared port too.** Narrative's influence service stores each
   explanation through `ExplanationRepository` in the transaction that appends its event and deletes
   the pending influence. Audit's own commands manage turns only.

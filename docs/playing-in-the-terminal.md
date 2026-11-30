@@ -87,8 +87,8 @@ Type `/` to see the commands you can use at that moment.
 - `/policy diff <from> <to>` shows field-level differences between policy versions
 - `/policy set <path> <value>` writes the next draft policy version
 - `/policy activate <version>` activates a policy version for the next turn
-- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers, each with the id of its turn, which `/explain-turn` takes
-- `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version and its hidden mechanics
+- `/audit` shows the rolls and hidden mechanics of the current session: the structured explanations, and every roll and hidden event no explanation covers, each with the id of its turn, which `/explain-turn` takes
+- `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version, its rolls and its hidden mechanics
 - `/quit` leaves the TUI; the session stays open
 
 ## Keys, Mouse And Scrolling
@@ -107,7 +107,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 Some rolls are secret, as at a real table: whether you notice an ambush, or how hard a lock is. In the TUI they stay secret: the GM sees what its tools return, and you see only its narration.
 
-Storywarden rolls every die itself, so the GM never picks a result, and it records every roll with its turn. As the campaign's owner you can look at them on purpose: `/audit` lists the hidden mechanics of the open session and every free dice roll the GM asked for, each with the id of its turn, and `/explain-turn <turn-id>` (or `/explain-turn latest`) explains one turn, with the policy version it ran under.
+Storywarden rolls every die itself, so the GM never picks a result, and it records every roll with its turn. As the campaign's owner you can look at them on purpose: `/audit` lists every roll of the open session, secret or not, with the seed it was rolled from, and its other hidden mechanics, each with the id of its turn, and `/explain-turn <turn-id>` (or `/explain-turn latest`) explains one turn, with the policy version it ran under.
 
 ## Where Your Data Lives
 
