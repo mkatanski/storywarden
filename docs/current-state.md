@@ -345,7 +345,9 @@ levels 1, 2 and 3), not counting cantrips or the Life Domain spells it always
 has prepared. `list_power_state` states those limits, `prepare_power` and
 `set_owned_item_location` refuse what they forbid, and a sheet reload unprepares
 the spells and moves back to carried the items they no longer allow, which the
-audit shows as `owned_collection_reconciled`. The sheet does not record the
+reload's result (`reload_character_yaml`, `reload_first_character`,
+`/character reload`) and the audit (`owned_collection_reconciled`) name. The
+reload then compiles the derived state from the reconciled items and spells. The sheet does not record the
 spells of the Acolyte's Magic Initiate feat, so a prepared one counts against
 the Cleric's limit, and when a character may change its prepared spells (after
 a Long Rest) is left to the GM.

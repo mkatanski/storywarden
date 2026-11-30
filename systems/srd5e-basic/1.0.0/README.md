@@ -180,8 +180,13 @@ the rule, and moving an item to carried is always allowed. A sheet reload
 brings the character's collection in line with the reloaded sheet: it walks
 the items that are not carried oldest first, and the prepared spells by id,
 keeps each one the rules allow next to the ones kept before it, and moves the
-other items back to carried and unprepares the other spells. The owner audit
-shows what it changed and why (`owned_collection_reconciled`).
+other items back to carried and unprepares the other spells. The reload's
+result names what it changed and why (`reload_character_yaml`,
+`/character reload`), and so does the audit (`owned_collection_reconciled`).
+The derived state is then compiled from the reconciled items and spells: Armor
+Class, attacks and prepared spells read the character's owned items and
+prepared spells, not the sheet's `equipped` and `preparedSpells`, which only
+seed a new character.
 
 The sheet does not record the spells of the Acolyte's Magic Initiate feat, so a
 prepared one counts against the Cleric's limit, and the slice has no Divine
