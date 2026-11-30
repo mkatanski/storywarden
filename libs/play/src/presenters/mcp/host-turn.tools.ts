@@ -6,6 +6,7 @@ import { BeginGmTurnCommand } from '../../application/commands/begin-gm-turn.com
 import { CompleteGmTurnCommand } from '../../application/commands/complete-gm-turn.command';
 import { FailGmTurnCommand } from '../../application/commands/fail-gm-turn.command';
 import { contextPacketSchema, narrationInputSchema } from './dto/gm.dto';
+import { GM_INSTRUCTIONS_REMINDER } from './gm-protocol';
 import type { HostConnection } from './host-connection';
 import { HostTool } from './host-tool.decorator';
 
@@ -42,7 +43,7 @@ export class HostTurnTools {
     description:
       "Begin the GM turn that answers one player message: logs the message and returns the turn's " +
       "id and the session's state to narrate from. Run the mechanics with the session tools, then " +
-      'call complete_turn.',
+      `call complete_turn. ${GM_INSTRUCTIONS_REMINDER}`,
     input: beginTurnInput,
     output: beginTurnOutput
   })
@@ -50,9 +51,8 @@ export class HostTurnTools {
     { playerInput }: z.output<typeof beginTurnInput>,
     connection: HostConnection
   ): Promise<z.output<typeof beginTurnOutput>> {
-    const { session } = connection.requireSession();
-    const { turn, brief } = await this.commandBus.execute(
-      new BeginGmTurnCommand(session, playerInput)
+    const { turn, brief } = await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new BeginGmTurnCommand(session, playerInput))
     );
 
     return { turnId: turn.turnId, contextPacket: brief.contextPacket };
@@ -70,9 +70,9 @@ export class HostTurnTools {
     { narration }: z.output<typeof narrationInputSchema>,
     connection: HostConnection
   ): Promise<z.output<typeof completeTurnOutput>> {
-    const { session } = connection.requireSession();
-
-    await this.commandBus.execute(new CompleteGmTurnCommand(session, narration));
+    await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new CompleteGmTurnCommand(session, narration))
+    );
 
     return { status: 'completed' };
   }
@@ -89,9 +89,9 @@ export class HostTurnTools {
     { turnId }: z.output<typeof failTurnInput>,
     connection: HostConnection
   ): Promise<z.output<typeof failTurnOutput>> {
-    const { session } = connection.requireSession();
-
-    await this.commandBus.execute(new FailGmTurnCommand(session, turnId));
+    await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new FailGmTurnCommand(session, turnId))
+    );
 
     return { status: 'failed' };
   }

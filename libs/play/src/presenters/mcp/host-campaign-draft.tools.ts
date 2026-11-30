@@ -37,7 +37,8 @@ const submitCampaignDraftOutput = z.object({
  * The host tools for a campaign draft that the client's model writes: the brief to write it from,
  * then its submission, which goes through the checks and writes the studio's own agent goes
  * through (`GetCampaignDraftBriefQuery`, `SubmitCampaignDraftCommand`). The submission records
- * `campaign_drafted` in the session, as the TUI's `/draft` does, so both need an open session.
+ * `campaign_drafted` in the session, as the TUI's `/campaign draft` does, so both need an open
+ * session.
  */
 @Injectable()
 export class HostCampaignDraftTools {
@@ -60,9 +61,9 @@ export class HostCampaignDraftTools {
     { theme }: z.output<typeof getCampaignDraftBriefInput>,
     connection: HostConnection
   ): Promise<z.output<typeof getCampaignDraftBriefOutput>> {
-    const { session } = connection.requireSession();
-
-    return this.queryBus.execute(new GetCampaignDraftBriefQuery(session, theme));
+    return connection.runInSession(({ session }) =>
+      this.queryBus.execute(new GetCampaignDraftBriefQuery(session, theme))
+    );
   }
 
   @HostTool({
@@ -78,10 +79,10 @@ export class HostCampaignDraftTools {
     { theme, draft }: z.output<typeof submitCampaignDraftInput>,
     connection: HostConnection
   ): Promise<z.output<typeof submitCampaignDraftOutput>> {
-    const { session } = connection.requireSession();
-
     try {
-      return await this.commandBus.execute(new SubmitCampaignDraftCommand(session, theme, draft));
+      return await connection.runInSession(({ session }) =>
+        this.commandBus.execute(new SubmitCampaignDraftCommand(session, theme, draft))
+      );
     } catch (error) {
       // The owner reads the one no-draft message; the model needs the reasons to correct its draft.
       if (error instanceof NoCampaignDraftError) {

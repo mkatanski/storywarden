@@ -221,15 +221,18 @@ describe('HostOwnerTools', () => {
     expect(events[0]?.payload).toEqual({ tool: 'export_first_character' });
   });
 
-  it('refuses the owner tools once the session ended elsewhere, policy changes too', async () => {
-    const { tools, commandBus, campaignId, sessionId } = await startPlaying();
-    await commandBus.execute(new EndSessionCommand({ campaignId, system: PIN, sessionId }));
+  it('refuses the owner tools once the session ended elsewhere, policy changes too, and drops the session', async () => {
+    for (const [name, input] of [
+      ['get_owner_audit', {}],
+      ['set_campaign_policy', { path: 'engine.showDcs', value: 'true' }]
+    ] as const) {
+      const { tools, commandBus, campaignId, sessionId } = await startPlaying();
+      await commandBus.execute(new EndSessionCommand({ campaignId, system: PIN, sessionId }));
 
-    await expect(tools.execute('get_owner_audit', {})).rejects.toThrow(
-      `Session ${sessionId} has ended`
-    );
-    await expect(
-      tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' })
-    ).rejects.toThrow(`Session ${sessionId} has ended`);
+      await expect(tools.execute(name, input), name).rejects.toThrow(
+        `Session ${sessionId} has ended: call open_session to open the campaign's next session.`
+      );
+      await expect(tools.execute('get_play_status', {})).resolves.toMatchObject({ session: null });
+    }
   });
 });

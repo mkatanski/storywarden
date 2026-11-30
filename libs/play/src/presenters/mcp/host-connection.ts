@@ -1,4 +1,5 @@
-import type { CampaignRecord } from '@storywarden/campaigns';
+import type { QueryBus } from '@nestjs/cqrs';
+import { GetSessionQuery, type CampaignRecord } from '@storywarden/campaigns';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { CampaignCharacters } from '../../application/api/handles.types';
@@ -34,6 +35,8 @@ export type HostConnectionServices = {
   readonly characterHandles: CharacterHandles;
   readonly externalGmTools: ExternalGmToolRegistries;
   readonly turnChanges: TurnChanges;
+  /** Reads a session's row, to tell whether a session that refused a call has ended. */
+  readonly queryBus: QueryBus;
 };
 
 /**
@@ -108,10 +111,41 @@ export class HostConnection {
   }
 
   /**
+   * Runs `call` on the session the connection has open. A call the session refuses because it ended
+   * elsewhere (the TUI, or another connection, ended it) drops the session from the connection and
+   * fails with an error that tells the model to open the campaign's next one; any other failure
+   * passes through. Every host tool that works on the open session runs through it, as every
+   * session tool does, so none keeps playing a session that ended.
+   */
+  async runInSession<T>(call: (session: HostSession) => Promise<T>): Promise<T> {
+    const session = this.requireSession();
+
+    try {
+      return await call(session);
+    } catch (error) {
+      const { sessionId } = session.session;
+
+      if (await this.hasEnded(sessionId)) {
+        if (this.current?.session === session) {
+          this.dropSession();
+        }
+
+        throw new Error(
+          `Session ${sessionId} has ended: call open_session to open the campaign's next session.`,
+          { cause: error }
+        );
+      }
+
+      throw error;
+    }
+  }
+
+  /**
    * Runs `write`, a character write of `tool`, on the campaign the connection plays. In an open
-   * session it runs as an external GM's call of a tool that writes: one turn change of the session,
-   * in the turn in progress or an implicit turn opened for it, so its events carry a turn whatever
-   * the model called before. Before the campaign's first session it logs nothing, and runs at once.
+   * session it runs as an external GM's call of a tool that writes (`runInSession`): one turn change
+   * of the session, in the turn in progress or an implicit turn opened for it, so its events carry a
+   * turn whatever the model called before. Before the campaign's first session it logs nothing, and
+   * runs at once.
    */
   writeCharacters<T>(
     tool: string,
@@ -120,10 +154,10 @@ export class HostConnection {
     const { characters, session } = this.requireCampaign();
 
     return session
-      ? this.services.turnChanges.runToolCall(
-          session.session,
-          { name: tool, readOnly: false },
-          () => write(characters)
+      ? this.runInSession(({ session: value }) =>
+          this.services.turnChanges.runToolCall(value, { name: tool, readOnly: false }, () =>
+            write(characters)
+          )
         )
       : write(characters);
   }
@@ -137,9 +171,20 @@ export class HostConnection {
    * turn opened for it would hold nothing but its own entry.
    */
   runOwnerCall<T>(call: (session: SessionContext) => Promise<T>): Promise<T> {
-    const { session } = this.requireSession();
+    return this.runInSession(({ session }) =>
+      this.services.turnChanges.runWithoutImplicitTurn(session, () => call(session))
+    );
+  }
 
-    return this.services.turnChanges.runWithoutImplicitTurn(session, () => call(session));
+  /** Whether the session's row says it ended; a lookup that fails says nothing, so it is false. */
+  private async hasEnded(sessionId: string): Promise<boolean> {
+    try {
+      const { status } = await this.services.queryBus.execute(new GetSessionQuery(sessionId));
+
+      return status === 'closed';
+    } catch {
+      return false;
+    }
   }
 
   private play(played: HostCampaign): HostCampaign {

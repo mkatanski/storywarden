@@ -203,12 +203,12 @@ export class PlayModule {
             queryBus: QueryBus,
             ...hostTools: ToolProvider[]
           ) =>
-            new HostToolRegistries(
-              hostTools,
-              toolRegistries,
-              { characterHandles, externalGmTools, turnChanges },
+            new HostToolRegistries(hostTools, toolRegistries, {
+              characterHandles,
+              externalGmTools,
+              turnChanges,
               queryBus
-            ),
+            }),
           inject: [
             ToolRegistries,
             ExternalGmToolRegistries,

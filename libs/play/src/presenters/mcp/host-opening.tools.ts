@@ -6,6 +6,7 @@ import { FailSessionOpeningCommand } from '../../application/commands/fail-sessi
 import { RecordSessionOpeningCommand } from '../../application/commands/record-session-opening.command';
 import { GetOpeningKindQuery } from '../../application/queries/get-opening-kind.query';
 import { failStepInputSchema, lifecycleBriefSchema, narrationInputSchema } from './dto/gm.dto';
+import { GM_INSTRUCTIONS_REMINDER } from './gm-protocol';
 import type { HostConnection } from './host-connection';
 import { HostTool } from './host-tool.decorator';
 import { toLifecycleBrief } from './host-views';
@@ -41,7 +42,7 @@ export class HostOpeningTools {
     description:
       "Begin the open session's opening: a new session's opening scene, or a resumed session's " +
       "briefing before the player's next move. Narrate it from the brief, then call " +
-      'record_session_opening.',
+      `record_session_opening. ${GM_INSTRUCTIONS_REMINDER}`,
     input: beginSessionOpeningInput,
     output: beginSessionOpeningOutput
   })
@@ -49,13 +50,14 @@ export class HostOpeningTools {
     _input: z.output<typeof beginSessionOpeningInput>,
     connection: HostConnection
   ): Promise<z.output<typeof beginSessionOpeningOutput>> {
-    const { session } = connection.requireSession();
-    const openingKind = await this.queryBus.execute(new GetOpeningKindQuery(session));
-    const brief = await this.commandBus.execute(
-      new BeginSessionOpeningCommand(session, openingKind)
-    );
+    return connection.runInSession(async ({ session }) => {
+      const openingKind = await this.queryBus.execute(new GetOpeningKindQuery(session));
+      const brief = await this.commandBus.execute(
+        new BeginSessionOpeningCommand(session, openingKind)
+      );
 
-    return { openingKind, brief: toLifecycleBrief(brief) };
+      return { openingKind, brief: toLifecycleBrief(brief) };
+    });
   }
 
   @HostTool({
@@ -70,9 +72,9 @@ export class HostOpeningTools {
     { narration }: z.output<typeof narrationInputSchema>,
     connection: HostConnection
   ): Promise<z.output<typeof recordSessionOpeningOutput>> {
-    const { session } = connection.requireSession();
-
-    await this.commandBus.execute(new RecordSessionOpeningCommand(session, narration));
+    await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new RecordSessionOpeningCommand(session, narration))
+    );
 
     return { status: 'recorded' };
   }
@@ -88,9 +90,9 @@ export class HostOpeningTools {
     { reason }: z.output<typeof failStepInputSchema>,
     connection: HostConnection
   ): Promise<z.output<typeof failSessionOpeningOutput>> {
-    const { session } = connection.requireSession();
-
-    await this.commandBus.execute(new FailSessionOpeningCommand(session, reason));
+    await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new FailSessionOpeningCommand(session, reason))
+    );
 
     return { status: 'failed' };
   }

@@ -49,8 +49,9 @@ export class HostWrapUpTools {
     _input: z.output<typeof beginSessionWrapUpInput>,
     connection: HostConnection
   ): Promise<z.output<typeof beginSessionWrapUpOutput>> {
-    const { session } = connection.requireSession();
-    const begun = await this.commandBus.execute(new BeginSessionWrapUpCommand(session));
+    const begun = await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new BeginSessionWrapUpCommand(session))
+    );
 
     if (begun.kind === 'begun') {
       return { status: 'begun', brief: toLifecycleBrief(begun.brief), message: null };
@@ -75,9 +76,9 @@ export class HostWrapUpTools {
     { narration }: z.output<typeof narrationInputSchema>,
     connection: HostConnection
   ): Promise<z.output<typeof recordSessionWrapUpOutput>> {
-    const { session } = connection.requireSession();
-
-    await this.commandBus.execute(new RecordSessionWrapUpCommand(session, narration));
+    await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new RecordSessionWrapUpCommand(session, narration))
+    );
     connection.dropSession();
 
     return { status: 'wrapped_up' };
@@ -95,9 +96,9 @@ export class HostWrapUpTools {
     { reason }: z.output<typeof failStepInputSchema>,
     connection: HostConnection
   ): Promise<z.output<typeof failSessionWrapUpOutput>> {
-    const { session } = connection.requireSession();
-
-    await this.commandBus.execute(new FailSessionWrapUpCommand(session, reason));
+    await connection.runInSession(({ session }) =>
+      this.commandBus.execute(new FailSessionWrapUpCommand(session, reason))
+    );
     connection.dropSession();
 
     return { status: 'failed' };

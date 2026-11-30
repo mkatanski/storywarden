@@ -272,6 +272,26 @@ describe('HostToolRegistries', () => {
     await expect(tools.execute('advance_time', tenMinutes)).resolves.toBeDefined();
   });
 
+  it('drops a session that ended elsewhere from every host tool that plays it, and names open_session', async () => {
+    for (const [name, input] of [
+      ['begin_session_opening', {}],
+      ['begin_turn', { playerInput: 'I look around.' }],
+      ['record_session_wrap_up', { narration: 'The ash settles.' }],
+      ['import_character', { templateId: 'apprentice-scout' }]
+    ] as const) {
+      const { tools, commandBus } = await openHostConnection();
+      const { campaignId, sessionId } = await startPlaying(tools);
+      await commandBus.execute(new EndSessionCommand({ campaignId, system: PIN, sessionId }));
+
+      await expect(tools.execute(name, input), name).rejects.toThrow(
+        `Session ${sessionId} has ended: call open_session to open the campaign's next session.`
+      );
+      await expect(tools.execute('get_play_status', {}), name).resolves.toMatchObject({
+        session: null
+      });
+    }
+  });
+
   it("keeps the tool's own error when the session's status cannot be read", async () => {
     const { app, tools } = await openHostConnection();
     await startPlaying(tools);
