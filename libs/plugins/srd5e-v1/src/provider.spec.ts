@@ -93,7 +93,7 @@ describe('srd5eV1Provider', () => {
     });
   });
 
-  it('derives Fighter defense, attack bonus and feature resources, with zero default check and save totals', () => {
+  it('derives Fighter defense, attack bonus, feature resources, and check and save totals', () => {
     const compiled = srd5eV1Provider.compile({
       characterId: 'pc_fighter',
       sheetVersion: 1,
@@ -125,6 +125,10 @@ describe('srd5eV1Provider', () => {
             armor: 'chain_mail',
             shield: null,
             weapons: ['greatsword']
+          },
+          skillProficiencies: {
+            class: ['perception', 'survival'],
+            background: ['athletics', 'intimidation']
           }
         }
       },
@@ -154,14 +158,20 @@ describe('srd5eV1Provider', () => {
         }
       },
       checks: {
-        default: {
-          total: 0
-        }
+        strength: { total: 3 },
+        dexterity: { total: 1 },
+        constitution: { total: 2 },
+        intelligence: { total: -1 },
+        wisdom: { total: 1 },
+        charisma: { total: 0 }
       },
       saves: {
-        default: {
-          total: 0
-        }
+        strength: { total: 5 },
+        dexterity: { total: 1 },
+        constitution: { total: 4 },
+        intelligence: { total: -1 },
+        wisdom: { total: 1 },
+        charisma: { total: 0 }
       },
       attacks: {
         default: {
@@ -175,7 +185,7 @@ describe('srd5eV1Provider', () => {
     });
   });
 
-  it('derives Cleric spell slots, spellcasting modifiers and armor class, with zero default check and save totals', () => {
+  it('derives Cleric spell slots, spellcasting modifiers, armor class, and check and save totals', () => {
     const compiled = srd5eV1Provider.compile({
       characterId: 'pc_cleric',
       sheetVersion: 1,
@@ -236,14 +246,20 @@ describe('srd5eV1Provider', () => {
         }
       },
       checks: {
-        default: {
-          total: 0
-        }
+        strength: { total: 2 },
+        dexterity: { total: -1 },
+        constitution: { total: 2 },
+        intelligence: { total: 0 },
+        wisdom: { total: 3 },
+        charisma: { total: 1 }
       },
       saves: {
-        default: {
-          total: 0
-        }
+        strength: { total: 2 },
+        dexterity: { total: -1 },
+        constitution: { total: 2 },
+        intelligence: { total: 0 },
+        wisdom: { total: 5 },
+        charisma: { total: 3 }
       },
       attacks: {
         default: {
@@ -255,6 +271,59 @@ describe('srd5eV1Provider', () => {
         spellSaveDc: 13
       }
     });
+  });
+
+  it("adds the proficiency bonus to a saving throw of the class's and a skill of the sheet's only", () => {
+    const compile = (className: string, skillProficiencies?: Record<string, string[]>) =>
+      srd5eV1Provider.compile({
+        characterId: 'pc_1',
+        sheetVersion: 1,
+        moduleSheet: {
+          identity: { className },
+          mechanics: {
+            advancement: { tracks: [{ trackId: 'class_progression', rank: 1 }] },
+            abilities: {
+              strength: 17,
+              dexterity: 13,
+              constitution: 15,
+              intelligence: 8,
+              wisdom: 12,
+              charisma: 10
+            },
+            ...(skillProficiencies ? { skillProficiencies } : {})
+          }
+        },
+        config: { canonicalAdvancementPath: '/mechanics/advancement' },
+        lookup: {
+          resolveTrackRef: () => ({ kind: 'class', id: 'fighter' }),
+          resolveNumericScale: () => 2,
+          resolveGrantedAccess: () => []
+        }
+      }).derivedCacheView;
+    const fighter = compile('Fighter', {
+      class: ['perception', 'survival'],
+      background: ['athletics', 'intimidation']
+    });
+
+    // Strength (+3) is a Fighter saving throw, Wisdom (+1) is not.
+    expect(fighter.saves).toMatchObject({ strength: { total: 5 }, wisdom: { total: 1 } });
+    // Athletics (Strength +3) and Perception (Wisdom +1) are proficient; Acrobatics (Dexterity
+    // +1) and Arcana (Intelligence -1) are not.
+    expect(fighter.skills).toMatchObject({
+      athletics: { total: 5 },
+      perception: { total: 3 },
+      acrobatics: { total: 1 },
+      arcana: { total: -1 }
+    });
+    expect(Object.keys(fighter.skills as Record<string, unknown>)).toHaveLength(18);
+    // A Cleric is proficient in Wisdom and Charisma saves; a sheet without skill proficiencies
+    // has none.
+    expect(compile('Cleric').saves).toMatchObject({
+      strength: { total: 3 },
+      wisdom: { total: 3 },
+      charisma: { total: 2 }
+    });
+    expect(compile('Cleric').skills).toMatchObject({ athletics: { total: 3 } });
   });
 
   it('materializes bounded origin grants and dwarven toughness from the srd5e-basic sheet', () => {

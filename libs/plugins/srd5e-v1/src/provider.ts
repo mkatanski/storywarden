@@ -16,6 +16,7 @@ import {
 } from './derived-values';
 import { dedupeRefs, originGrantedAccess } from './granted-access';
 import { createSrd5eV1DefaultLookup, srd5eLookupSchema, type Srd5eLookup } from './lookup';
+import { proficiencyTotals } from './proficiency-totals';
 import {
   abilitiesFromSheet,
   classNameFromSheet,
@@ -107,16 +108,7 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
             level: totalLevel
           })
         },
-        checks: {
-          default: {
-            total: 0
-          }
-        },
-        saves: {
-          default: {
-            total: 0
-          }
-        },
+        ...proficiencyTotals({ moduleSheet: input.moduleSheet, proficiencyBonus }),
         attacks: {
           default: {
             hitBonus: weaponHitBonus({

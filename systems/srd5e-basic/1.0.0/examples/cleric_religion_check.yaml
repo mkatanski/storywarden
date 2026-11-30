@@ -1,0 +1,108 @@
+id: cleric_religion_check
+kind: resolution
+ruleIds:
+  - checks_and_saves
+characters:
+  - id: elian_voss
+    role: actor
+    moduleSheet:
+      identity:
+        name: Elian Voss
+        className: Cleric
+        subclassName: Life Domain
+        species: Dwarf
+        background: Acolyte
+      mechanics:
+        level: 3
+        proficiencyBonus: 2
+        advancement:
+          tracks:
+            - trackId: class_progression
+              rank: 3
+              selections:
+                - kind: subclass
+                  id: life_domain
+              breakpointIds: []
+        abilities:
+          strength: 14
+          dexterity: 8
+          constitution: 14
+          intelligence: 10
+          wisdom: 17
+          charisma: 12
+        skillProficiencies:
+          class: [medicine, persuasion]
+          background: [insight, religion]
+        equipped:
+          armor: chain_shirt
+          shield: shield
+          weapons:
+            - mace
+        preparedSpells:
+          - bless
+          - cure_wounds
+          - guiding_bolt
+          - shield_of_faith
+          - aid
+          - lesser_restoration
+      narrative:
+        origin: Shrine keeper investigating the disturbance below Briarbridge.
+    derivedCache:
+      progression: { totalLevel: 3, proficiencyBonus: 2 }
+      defense: { hitPointsMax: 24, armorClass: 14 }
+      resources:
+        hitDiceMax: 3
+        secondWindMax: 0
+        actionSurgeMax: 0
+        channelDivinityMax: 2
+        spellSlots: { 1: 4, 2: 2 }
+      skills:
+        acrobatics: { total: -1 }
+        animal_handling: { total: 3 }
+        arcana: { total: 0 }
+        athletics: { total: 2 }
+        deception: { total: 1 }
+        history: { total: 0 }
+        insight: { total: 5 }
+        intimidation: { total: 1 }
+        investigation: { total: 0 }
+        medicine: { total: 5 }
+        nature: { total: 0 }
+        perception: { total: 3 }
+        performance: { total: 1 }
+        persuasion: { total: 3 }
+        religion: { total: 2 }
+        sleight_of_hand: { total: -1 }
+        stealth: { total: -1 }
+        survival: { total: 3 }
+      attacks: { default: { hitBonus: 4 } }
+      spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
+      access: { grantedFeatures: [] }
+request:
+  method: check
+  payload:
+    profileId: skill_check
+    profileArguments:
+      skill: religion
+    actorSubject:
+      kind: character
+      id: elian_voss
+    actor:
+      source: rolled
+      seed: 1
+    target:
+      kind: dc
+      value: 10
+      visibility: public
+expect:
+  kind: check
+  profileId: skill_check
+  profileArguments:
+    skill: religion
+  sourceOfResolution: rolled
+  classification: success
+  total: 21
+  modifiers:
+    - label: Skill check total
+      value: 2
+      source: derived_cache

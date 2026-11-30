@@ -2,7 +2,19 @@ type: object
 required:
   - hitDie
   - primaryAbility
+  - savingThrowProficiencies
+  - skillProficiencyChoices
   - supportedLevels
+definitions:
+  ability:
+    type: string
+    enum:
+      - Strength
+      - Dexterity
+      - Constitution
+      - Intelligence
+      - Wisdom
+      - Charisma
 properties:
   hitDie:
     type: string
@@ -18,6 +30,30 @@ properties:
         - Dexterity
         - Wisdom
     minItems: 1
+  savingThrowProficiencies:
+    type: array
+    items:
+      $ref: '#/definitions/ability'
+    minItems: 2
+    maxItems: 2
+    uniqueItems: true
+  skillProficiencyChoices:
+    type: object
+    required:
+      - count
+      - from
+    properties:
+      count:
+        type: integer
+        minimum: 1
+      from:
+        type: array
+        items:
+          type: string
+          minLength: 1
+        minItems: 1
+        uniqueItems: true
+    additionalProperties: false
   supportedLevels:
     type: object
     required:

@@ -3,6 +3,34 @@ required:
   - identity
   - mechanics
 definitions:
+  skill:
+    type: string
+    enum:
+      - acrobatics
+      - animal_handling
+      - arcana
+      - athletics
+      - deception
+      - history
+      - insight
+      - intimidation
+      - investigation
+      - medicine
+      - nature
+      - perception
+      - performance
+      - persuasion
+      - religion
+      - sleight_of_hand
+      - stealth
+      - survival
+  skillPair:
+    type: array
+    minItems: 2
+    maxItems: 2
+    uniqueItems: true
+    items:
+      $ref: '#/definitions/skill'
   championSubclassSelection:
     type: object
     required:
@@ -208,6 +236,7 @@ properties:
       - level
       - advancement
       - abilities
+      - skillProficiencies
       - equipped
       - preparedSpells
     properties:
@@ -288,6 +317,16 @@ properties:
             type: integer
             minimum: 1
             maximum: 20
+        additionalProperties: false
+      skillProficiencies:
+        type: object
+        required:
+          - class
+        properties:
+          class:
+            $ref: '#/definitions/skillPair'
+          background:
+            $ref: '#/definitions/skillPair'
         additionalProperties: false
       equipped:
         type: object
@@ -607,3 +646,189 @@ allOf:
                         - trackId
                     then:
                       $ref: '#/definitions/lifeDomainClassProgression'
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            className:
+              const: Fighter
+          required:
+            - className
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            skillProficiencies:
+              type: object
+              properties:
+                class:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - acrobatics
+                      - animal_handling
+                      - athletics
+                      - history
+                      - insight
+                      - intimidation
+                      - perception
+                      - persuasion
+                      - survival
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            className:
+              const: Cleric
+          required:
+            - className
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            skillProficiencies:
+              type: object
+              properties:
+                class:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - history
+                      - insight
+                      - medicine
+                      - persuasion
+                      - religion
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            background:
+              const: Acolyte
+          required:
+            - background
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            skillProficiencies:
+              type: object
+              properties:
+                background:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - insight
+                      - religion
+              required:
+                - background
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            background:
+              const: Criminal
+          required:
+            - background
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            skillProficiencies:
+              type: object
+              properties:
+                background:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - sleight_of_hand
+                      - stealth
+              required:
+                - background
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            background:
+              const: Sage
+          required:
+            - background
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            skillProficiencies:
+              type: object
+              properties:
+                background:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - arcana
+                      - history
+              required:
+                - background
+  - if:
+      type: object
+      properties:
+        identity:
+          type: object
+          properties:
+            background:
+              const: Soldier
+          required:
+            - background
+      required:
+        - identity
+    then:
+      type: object
+      properties:
+        mechanics:
+          type: object
+          properties:
+            skillProficiencies:
+              type: object
+              properties:
+                background:
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                      - athletics
+                      - intimidation
+              required:
+                - background

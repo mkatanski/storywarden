@@ -159,6 +159,40 @@ describe('srd5e-basic module', () => {
     ).toThrow(/character sheet validation failed/i);
   });
 
+  it("rejects skill proficiencies outside the class's list or the background's pair", () => {
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
+    const validator = createCharacterSchemaValidator(system.character.schemaPath);
+    const fighter = readStarterTemplate('ironvale-fighter.yaml');
+    const withSkills = (skillProficiencies: unknown) => ({
+      ...fighter,
+      mechanics: { ...(fighter.mechanics as Record<string, unknown>), skillProficiencies }
+    });
+    const soldierSkills = ['athletics', 'intimidation'];
+
+    expect(() =>
+      validator.validate(
+        withSkills({ class: ['acrobatics', 'history'], background: soldierSkills })
+      )
+    ).not.toThrow();
+    // Religion is a Cleric skill, not a Fighter one.
+    expect(() =>
+      validator.validate(withSkills({ class: ['religion', 'history'], background: soldierSkills }))
+    ).toThrow(/character sheet validation failed/i);
+    // A Soldier's background gives Athletics and Intimidation, not Stealth.
+    expect(() =>
+      validator.validate(
+        withSkills({ class: ['perception', 'survival'], background: ['athletics', 'stealth'] })
+      )
+    ).toThrow(/character sheet validation failed/i);
+    // The class gives two skills, and the background's pair is not optional once it is chosen.
+    expect(() =>
+      validator.validate(withSkills({ class: ['perception'], background: soldierSkills }))
+    ).toThrow(/character sheet validation failed/i);
+    expect(() => validator.validate(withSkills({ class: ['perception', 'survival'] }))).toThrow(
+      /character sheet validation failed/i
+    );
+  });
+
   it('rejects level 1-2 prepared level 2 Cleric spells', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
@@ -240,6 +274,10 @@ describe('srd5e-basic module', () => {
       mechanics: {
         level: 1,
         proficiencyBonus: 2,
+        skillProficiencies: {
+          class: ['perception', 'survival'],
+          background: ['athletics', 'intimidation']
+        },
         advancement: {
           tracks: [
             {
@@ -297,6 +335,10 @@ describe('srd5e-basic module', () => {
       },
       mechanics: {
         level: 1,
+        skillProficiencies: {
+          class: ['medicine', 'persuasion'],
+          background: ['insight', 'religion']
+        },
         preparedSpells: ['bless', 'cure_wounds', 'guiding_bolt', 'shield_of_faith']
       }
     });
