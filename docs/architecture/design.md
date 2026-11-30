@@ -96,7 +96,7 @@ Not every library has all four layers, and five keep a layout of their own:
 | `libs/game-systems`         | `@storywarden/game-systems`        | `scope:game-systems`, `type:feature` | `@storywarden/game-systems`, `/testing`                                                            |
 | `libs/play`                 | `@storywarden/play`                | `scope:play`, `type:feature`         | `@storywarden/play`, `/ai-providers`, `/testing`                                                   |
 | `libs/core`                 | `@storywarden/core`                | `scope:core`, `type:core`            | `@storywarden/core/config`, `/database`, `/ai`, `/ai-providers`, `/filesystem`, `/mcp`, `/testing` |
-| `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/util`, `/testing`                                                  |
+| `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/process`, `/util`, `/testing`                                      |
 | `libs/plugins/dnd5e-srd-v1` | `@storywarden/plugin-dnd5e-srd-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-dnd5e-srd-v1`                                                                 |
 | `tools/architecture`        | `@storywarden/architecture`        | `scope:tooling`, `type:tooling`      | none                                                                                               |
 | `.` (the workspace root)    | `codex-dm`                         | `scope:tooling`, `type:tooling`      | none                                                                                               |
@@ -261,7 +261,8 @@ Three decisions, with reasons:
   messages, JSON Schema compilation, `promiseTry`) do no I/O and import no other project, like
   `zod`. Several domain files use the JSON pointer helpers (`advancement.types.ts`,
   `character-state.types.ts`, `check.types.ts`, `summed-value-evaluator.ts`); moving them into the
-  shared kernel would mix language helpers with the common domain language.
+  shared kernel would mix language helpers with the common domain language. Shared's `/process`
+  reads the filesystem, so it is an entry point of its own, which a domain may not import.
 - **A domain may import another context's types with `import type`.** Taking every type that one
   domain mentions from another context into the shared kernel would turn `shared` into a dumping
   ground. Types are erased at run time and add no coupling of behaviour. Value imports (schemas,
@@ -339,7 +340,8 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   configured one), `/filesystem` (contained paths), `/mcp` (the `@Tool` decorator, the tool registry and
   contract, the schemas every tool area shares) and `/testing`.
 - **`shared`**: the shared kernel and the domain bases (`/domain`, 1.5), errors, JSON Schema and
-  JSON pointer helpers (`/util`), and spec helpers (`/testing`).
+  JSON pointer helpers (`/util`), what an app's entry reads of the Node process it runs as
+  (`/process`: `runsAsProgram`), and spec helpers (`/testing`).
 - **`plugin-dnd5e-srd-v1`**: the advancement-derived-state provider of the D&D 5e SRD modules,
   system-specific code that a module cannot express as data.
 - **`apps/tui`**: the ink terminal app, a thin client of play's facade on the application context
@@ -2649,7 +2651,8 @@ no top-level `tests/` folder.
   `testing/` adds `seedEncounterEntity`, an entity of a session, and `SeededSessionEncounters`, the
   `SessionEncounters` adapter `CharactersPortsModule.forSpec` binds, which reads the encounter
   rows.
-- **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`).
+- **Shared helpers:** `@storywarden/shared/testing` (`defined`, the typed `expect`, `notStubbed`,
+  and `runThroughLink`, which runs a built app through a symbolic link to it).
 - **Play:** `testing/play-application.ts` (`createPlayApplication`) creates an application context
   of `PlayModule` for specs; `createLiveSession` (a live session on a context of its own, closed by
   its `close()`), `openStorywarden` (the facade on a context of its own, closed by `dispose()`),
@@ -2693,10 +2696,12 @@ The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 They launch the built MCP server process directly, most with both paths named
 (`stdioServerLaunch` in `src/support/mcp-stdio.ts`), `host-mode.spec.ts` and
 `default-paths.spec.ts` with none, which is what makes them end-to-end; the golden session needs no
-TUI process, so there is no `tui-e2e`. In `mcp-stdio.spec.ts` a live session of the spec seeds the
-campaign and reads the audit, without ever beginning a turn, and the client opens the same session
-through the host tools (`openStdioSession`); the server runs its calls as an external GM's, in an
-implicit turn of its own (5.6). No spec plays one session from two processes at once, which the
+TUI process, so there is no `tui-e2e`. Two specs outside it start a built app too: the TUI's and
+module-check's `main.bundle.spec.ts` run the app's bundle through a symbolic link, as an installed
+command is, and their projects' `test` targets build it first. In `mcp-stdio.spec.ts` a live
+session of the spec seeds the campaign and reads the audit, without ever beginning a turn, and the
+client opens the same session through the host tools (`openStdioSession`); the server runs its
+calls as an external GM's, in an implicit turn of its own (5.6). No spec plays one session from two processes at once, which the
 engine does not support (7.6). The `e2e` target depends on `@storywarden/mcp-server:build`, because
 the specs launch the built server, and on `@storywarden/mcp-server:pack-extension`, whose `.mcpb`
 `claude-desktop-extension.spec.ts` unpacks and starts. `npm test` runs `nx run-many -t test e2e`,
@@ -2795,9 +2800,11 @@ each item names the spike's section.
   would fail to load the server's code with a bare "No such built-in module", and Node 22.13 to
   23.x, whose `node:sqlite` lacks `setReturnArrays` and `isTransaction`, at the first query; the
   check prints which Node it found and Claude Desktop's "Use built-in Node.js for MCP" setting
-  instead. The entry runs only as the program, which it tells by comparing its `import.meta.url`
-  with the real path of the file Node was started with: Node gives the program the URL of its real
-  path, so a path through a symbolic link must resolve first.
+  instead. The entry runs only as the program, as the TUI's and module-check's do: each tells it
+  with `runsAsProgram` from shared's `/process`, which compares the entry's `import.meta.url` with
+  the real path of the file Node was started with. Node gives the program the URL of its real
+  path, so a path through a symbolic link, such as the command `npm install -g` makes or a Claude
+  Desktop extension in a folder behind one, must resolve first.
   Workspace libraries are always bundled from source, never external.
 - **Decorators** (6): `experimentalDecorators` and `emitDecoratorMetadata` in every project; TC39
   and legacy decorators cannot share a TypeScript project. `@Tool` is a legacy method decorator
@@ -2851,8 +2858,10 @@ each item names the spike's section.
   and `e2e`, the TUI's `test` adds the README (its command catalog spec reads it), and
   `tools/architecture`'s `test` adds `eslint/**`, `eslint.config.mjs` and the manifests. The `e2e`
   target, whose specs spawn the MCP server, depends on `@storywarden/mcp-server:build` and
-  `pack-extension` (9.3); no `test` target does. The root `vitest.config.mts` lists the projects for
-  `npm run test:watch`; `@nx/vitest` skips it.
+  `pack-extension` (9.3). The `test` targets of `tui` and `module-check` depend on their own
+  `build`, because each app's `main.bundle.spec.ts` starts its bundle through a symbolic link. The
+  root `vitest.config.mts` lists the projects for `npm run test:watch`, which builds the three apps
+  and packs the extension first; `@nx/vitest` skips it.
 - **ESLint** (8): one flat config with `nx.configs['flat/base']`, `js.configs.recommended`,
   `tseslint.configs.strictTypeChecked` with `projectService`, `no-extraneous-class` with
   `allowWithDecorator`, `@nx/enforce-module-boundaries` with 1.4 (on `{apps,libs,tools}/**/src/**`

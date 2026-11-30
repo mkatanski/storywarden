@@ -56,7 +56,7 @@ Entry points: each context library has `@storywarden/<lib>` and `@storywarden/<l
 play also has `@storywarden/play/ai-providers`, which re-exports core's `AiModule` for the TUI.
 Core has `@storywarden/core/ai`, `/ai-providers`, `/config`, `/database`, `/filesystem`, `/mcp`
 and `/testing`;
-shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
+shared has `@storywarden/shared/domain`, `/process`, `/util` and `/testing`; the plugin has
 `@storywarden/plugin-dnd5e-srd-v1`. Apps have no entry points.
 
 ## Apps
@@ -408,8 +408,10 @@ validation, the capability contract, and module authoring.
 `libs/shared/` (`scope:shared`): `/domain` is the shared kernel: visibility, runtime subject
 refs, pack-scoped refs, the play context values and the domain bases `AggregateRoot`,
 `VersionedAggregateRoot`, `Entity` and `ValueObject`. `/util` holds errors, JSON schema and JSON
-pointer helpers and `promiseTry`. `/testing` holds `defined`, the typed `expect` and
-`notStubbed`. Its folders are its entry points, not layers.
+pointer helpers and `promiseTry`. `/process` holds `runsAsProgram`, which every app's entry calls
+to tell that Node runs it as the program, through a symbolic link too; it reads the filesystem, so
+a domain may not import it. `/testing` holds `defined`, the typed `expect`, `notStubbed` and
+`runThroughLink`. Its folders are its entry points, not layers.
 
 ## Plugins
 

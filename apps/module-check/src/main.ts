@@ -1,5 +1,3 @@
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 // `@nestjs/common` marks this class as public API but exports it from its index only as a type, so
 // it comes from its own module, which the package's `exports` map serves.
@@ -15,6 +13,7 @@ import {
   type ModuleTarget
 } from '@storywarden/game-systems';
 import { bundledSystemsRoot } from '@storywarden/core/config';
+import { runsAsProgram } from '@storywarden/shared/process';
 import { toErrorMessage } from '@storywarden/shared/util';
 import { ModuleCheckModule } from './module-check.module';
 
@@ -106,9 +105,7 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
 }
 
-const entrypoint = process.argv[1];
-
-if (entrypoint && import.meta.url === pathToFileURL(path.resolve(entrypoint)).href) {
+if (runsAsProgram(import.meta.url, process.argv[1])) {
   void main().catch((error: unknown) => {
     const message = toErrorMessage(error);
 

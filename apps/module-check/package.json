@@ -30,6 +30,11 @@
           },
           "{workspaceRoot}/systems/**/*"
         ]
+      },
+      "test": {
+        "dependsOn": [
+          "build"
+        ]
       }
     }
   }
