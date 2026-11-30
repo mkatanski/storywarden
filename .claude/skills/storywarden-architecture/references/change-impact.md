@@ -28,6 +28,7 @@ find every heading that matches what you touched, run the specs it lists
 - Where an app finds its data directory and system modules
 - How the TUI reads its settings
 - How an app's entry tells that it runs as the program
+- Any text or file name in the tree
 - Docs that change with the code
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
@@ -340,6 +341,19 @@ environment the TUI's entry passes on.
 - `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the extension started from a folder
   reached through a link) and `node-runtime.spec.ts` (the entry's Node check)
 - design doc section 10 ("Build and run")
+
+## Any text or file name in the tree
+
+Every change: a doc, a comment, a prompt, a spec fixture, a module's text, a file name, the
+lockfile or a generated file, anything git tracks or would track outside `docs/history/`.
+
+- `tools/architecture/src/forbidden-terms.spec.ts`
+  (`npx nx test @storywarden/architecture -- src/forbidden-terms.spec.ts`): no text and no path
+  names the project's earlier working name, the trademark the 5e module avoids or a link into the
+  private issue tracker, and every match is listed as `path:line: text`. Write "Storywarden" and
+  "5e", and name an issue by its id. Every file git does not ignore is an input of the project's
+  `test` target, so `nx affected` runs it for any change. A new forbidden term goes into the
+  spec's list with its reason.
 
 ## Docs that change with the code
 

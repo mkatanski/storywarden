@@ -94,6 +94,11 @@ holds its full output. Read that file, or rerun the one task with `--outputStyle
   restored on a hit. Declare `outputs` for every task that writes files.
 - Debug a cache miss with `nx show target inputs <project>:<target>` and
   `nx show target outputs <project>:<target>`.
+- A spec that reads files outside its project needs them as inputs, or Nx replays a stale pass
+  and `affected` skips it. `{workspaceRoot}/**/*` names every file: Nx's file map leaves out what
+  `.gitignore` and `.nxignore` ignore, so it resolves to the files that
+  `git ls-files --cached --others --exclude-standard` lists (checked on 2026-11-30 with
+  `nx show target inputs`). `tools/architecture`'s `test` takes it for its forbidden-terms spec.
 - **Location (Nx 23.2+)**: `~/.nx/<workspace-id>/cache`, shared by every checkout and git
   worktree of the same repo; entries are kept about a week. Setting `cacheDirectory` or
   `NX_CACHE_DIRECTORY` opts out. If `~/.nx` is not writable (a sandbox), Nx falls back to the

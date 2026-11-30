@@ -13,11 +13,7 @@
       "test": {
         "inputs": [
           "...",
-          "{workspaceRoot}/eslint/**/*",
-          "{workspaceRoot}/eslint.config.mjs",
-          "{workspaceRoot}/package.json",
-          "{workspaceRoot}/apps/*/package.json",
-          "{workspaceRoot}/libs/**/*"
+          "{workspaceRoot}/**/*"
         ]
       }
     }

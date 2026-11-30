@@ -424,7 +424,9 @@ cannot express as data. Only game-systems imports a plugin and registers it in
 ## Workspace tooling and `systems/`
 
 - `tools/architecture/` (`scope:tooling`): specs that pin the workspace rules through the
-  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
+  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule; and
+  `forbidden-terms.spec.ts`, which keeps forbidden terms out of every file and path outside
+  `docs/history/`.
 - `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
   each migration's SQL copied to `dist/migrations/<migration>/`), and `vitest-project.ts`, the
   Vitest config of every project. The e2e specs launch `node apps/mcp-server/dist/main.js`; the

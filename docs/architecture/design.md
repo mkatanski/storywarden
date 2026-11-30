@@ -60,6 +60,7 @@ libs/
   plugins/srd5e-v1/       the advancement provider of the 5e SRD modules
 systems/                  versioned game system modules (content)
 tools/architecture/       specs that pin the workspace rules (tags, layer rule, local lint rule)
+                          and keep forbidden terms out of the tree
 tools/build/              the rolldown config of every app and the Vitest config of every project
 eslint/                   layers.mjs (the layer rule) and the local rule no-type-import-injection
 drizzle.config.ts         drizzle-kit's view of the schema and the migrations folder (8.3)
@@ -2739,12 +2740,29 @@ assertion is wrong unless changing that behaviour is its purpose, and says so.
   inside a layer carries a layer's name, and no index or module file inside a layer has a folder
   next to it.
 - `no-type-import-injection.spec.ts`: the local rule of 4.3.
+- `forbidden-terms.spec.ts`: no file outside `docs/history/` names the project's earlier working
+  name, the trademark the 5e module avoids or a link into the private issue tracker, in its text
+  or its path.
 
-The specs take the rules from the configuration ESLint resolves out of `eslint.config.mjs`
+The rule specs take the rules from the configuration ESLint resolves out of `eslint.config.mjs`
 (`ESLint.calculateConfigForFile`) and lint probe files with them, so they pin what `npm run lint`
 applies and import nothing across project folders. The boundary rule reads the project graph Nx
 caches, so the specs build it first (`createProjectGraphAsync`). Nx's own cycle detection, inside
 `@nx/enforce-module-boundaries`, reports any cycle between projects.
+
+`forbidden-terms.spec.ts` lists the files with `git ls-files --cached --others --exclude-standard`,
+so it reads every file git tracks and every new file that no `.gitignore` excludes: a new file fails
+before its first commit. It skips binary files (a NUL byte in the first 8000 bytes, git's own test)
+and symbolic links, whose targets it reads under their own paths. It matches the terms in any case,
+and the space in a term matches any white space, so prose wrapped between its words is found. It
+reports every match as `path:line: text`, or `path: the path` for a file name. The spec holds the
+terms, each with the reason it is forbidden, and the one excluded folder, `docs/history/`, whose
+records keep the names of their time; it skips itself, because it names the terms. The lockfile and
+generated files, such as drizzle-kit's snapshots and the `tools/list` snapshot, get no exception:
+they are published with the rest. The project's `test` target takes `{workspaceRoot}/**/*` as an
+input, which Nx resolves to the same files, because it ignores what `.gitignore` ignores; so the
+cache key covers every file the spec reads, and `nx affected` runs it for a change to any file, a
+doc included.
 
 ---
 
@@ -2857,12 +2875,14 @@ each item names the spike's section.
   implementations that the code calls with `new` are `function` expressions. Specs read files
   outside their project, so those files are inputs: `targetDefaults` add `systems/**` to `test`
   and `e2e`, the TUI's `test` adds the README (its command catalog spec reads it), and
-  `tools/architecture`'s `test` adds `eslint/**`, `eslint.config.mjs` and the manifests. The `e2e`
-  target, whose specs spawn the MCP server, depends on `@storywarden/mcp-server:build` and
-  `pack-extension` (9.3). The `test` targets of `tui` and `module-check` depend on their own
-  `build`, because each app's `main.bundle.spec.ts` starts its bundle through a symbolic link. The
-  root `vitest.config.mts` lists the projects for `npm run test:watch`, which builds the three apps
-  and packs the extension first; `@nx/vitest` skips it.
+  `tools/architecture`'s `test` takes every file git does not ignore (`{workspaceRoot}/**/*`),
+  because its specs read the ESLint configuration and the manifests and its forbidden-terms spec
+  reads every file (9.5). The `e2e` target, whose specs spawn the MCP server, depends on
+  `@storywarden/mcp-server:build` and `pack-extension` (9.3). The `test` targets of `tui` and
+  `module-check` depend on their own `build`, because each app's `main.bundle.spec.ts` starts its
+  bundle through a symbolic link. The root `vitest.config.mts` lists the projects for
+  `npm run test:watch`, which builds the three apps and packs the extension first; `@nx/vitest`
+  skips it.
 - **ESLint** (8): one flat config with `nx.configs['flat/base']`, `js.configs.recommended`,
   `tseslint.configs.strictTypeChecked` with `projectService`, `no-extraneous-class` with
   `allowWithDecorator`, `@nx/enforce-module-boundaries` with 1.4 (on `{apps,libs,tools}/**/src/**`
