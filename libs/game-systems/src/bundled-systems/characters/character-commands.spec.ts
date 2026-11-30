@@ -370,12 +370,15 @@ describe('character commands', () => {
     await service.reloadCharacter(campaign, {
       characterId
     });
-    expect(advancementDerivedState.compile).toHaveBeenCalledTimes(2);
-    expect(advancementDerivedState.upsert).toHaveBeenCalledTimes(2);
+    // A reload compiles the sheet before it writes anything, and again, after the collection's
+    // reconciliation, from the reconciled collection.
+    expect(advancementDerivedState.compile).toHaveBeenCalledTimes(3);
+    expect(advancementDerivedState.upsert).toHaveBeenCalledTimes(3);
     expect(advancementDerivedState.compile).toHaveBeenLastCalledWith(
       campaign,
       expect.objectContaining({
-        lookup: advancementLookup
+        lookup: advancementLookup,
+        runtimeCollections: { ownedItems: [], preparedPowerRefs: [] }
       })
     );
 
