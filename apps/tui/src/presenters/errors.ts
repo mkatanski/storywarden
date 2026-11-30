@@ -2,13 +2,19 @@ import type {
   CampaignNotFound,
   EmptyCampaignName,
   NoActiveDraft,
+  NoOpenSession,
   NoPlayableCharacter,
   SystemNotInstalled
 } from '@storywarden/play';
 import { CHARACTER_ONBOARDING_MESSAGE } from './messages';
 
 type PresentableUseCaseError =
-  SystemNotInstalled | EmptyCampaignName | CampaignNotFound | NoPlayableCharacter | NoActiveDraft;
+  | SystemNotInstalled
+  | EmptyCampaignName
+  | CampaignNotFound
+  | NoPlayableCharacter
+  | NoActiveDraft
+  | NoOpenSession;
 
 export function presentUseCaseError(error: PresentableUseCaseError): string {
   switch (error.kind) {
@@ -22,6 +28,8 @@ export function presentUseCaseError(error: PresentableUseCaseError): string {
       return CHARACTER_ONBOARDING_MESSAGE;
     case 'no_active_draft':
       return 'No active character draft.';
+    case 'no_open_session':
+      return `Campaign ${error.campaignId} has no open session.`;
   }
 }
 

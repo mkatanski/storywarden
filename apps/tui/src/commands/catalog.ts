@@ -16,6 +16,11 @@ export const COMMAND_CATALOG: Record<Phase, CommandSuggestion[]> = {
       summary: 'reconnect to the latest open session or start a new one',
       argsHint: '<campaign-id>'
     },
+    {
+      name: 'campaign end-session',
+      summary: "end a campaign's open session without a wrap-up",
+      argsHint: '<campaign-id>'
+    },
     { name: 'quit', summary: 'exit the session' }
   ],
   'campaign_create:system': [

@@ -6,7 +6,7 @@ import type {
 } from '@storywarden/play';
 import type { ParsedCommand } from '../commands/parse-command';
 import { presentUseCaseError } from '../presenters/errors';
-import { CHARACTER_ONBOARDING_MESSAGE } from '../presenters/messages';
+import { CHARACTER_ONBOARDING_MESSAGE, presentOpeningFailedHint } from '../presenters/messages';
 import {
   ONBOARDING_CHARACTER_ACTIONS,
   ONBOARDING_CHARACTER_USAGE,
@@ -18,7 +18,8 @@ import { answer, errorReply, gmReply, systemReply, type RouteResult } from './st
  * Starts the first session after a character action that added a character; any other reply,
  * such as a usage line or a draft step, leaves onboarding as it is. `startSession` checks for a
  * playable character itself, and its `no_playable_character` keeps onboarding. The character reply
- * comes first, then the opening. A failed opening returns the TUI to idle.
+ * comes first, then the opening. A failed opening returns the TUI to idle, with the command that
+ * ends a session that keeps failing to open.
  */
 async function startSessionAfter(
   onboarding: CampaignOnboarding,
@@ -36,7 +37,11 @@ async function startSessionAfter(
     started = await onboarding.startSession();
   } catch (error) {
     return {
-      replies: [systemReply(characterReply), errorReply(error)],
+      replies: [
+        systemReply(characterReply),
+        errorReply(error),
+        systemReply(presentOpeningFailedHint(onboarding.campaign.id))
+      ],
       next: { kind: 'idle' }
     };
   }

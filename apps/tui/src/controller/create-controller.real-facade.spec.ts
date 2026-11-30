@@ -24,6 +24,9 @@ const NO_ACTIVE_CAMPAIGN =
 
 const system = (text: string): Reply => ({ role: 'system', text });
 const gm = (text: string): Reply => ({ role: 'gm', text });
+const openingFailedHint = (campaignId: string) =>
+  `If the campaign's session keeps failing to open, /campaign end-session ${campaignId} ends it ` +
+  `without a wrap-up, and /campaign resume ${campaignId} then starts the next one.`;
 
 /** A second connection to the facade's database. */
 
@@ -230,7 +233,8 @@ describe('the TUI controller on the real facade', () => {
 
     expect(imported).toEqual([
       system(`Character imported: ${onlyCharacterId(storage, campaignId)}`),
-      system('Error: opening failed')
+      system('Error: opening failed'),
+      system(openingFailedHint(campaignId))
     ]);
     expect(storage.campaign.sessions.listByCampaign(campaignId).map((row) => row.status)).toEqual([
       'open'
@@ -261,5 +265,56 @@ describe('the TUI controller on the real facade', () => {
       activeCampaign: { id: campaignId, name: 'Ashfall' },
       activeSession: { id: sessions[0]?.id, title: 'Session 1' }
     });
+  });
+
+  it('ends a session that keeps failing to open with /campaign end-session, and the next resume opens the next session', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    let openingFails = true;
+    const scripted = createScriptedAgentRuntime({
+      respond: ({ input }) =>
+        openingFails
+          ? Promise.reject(new Error('opening failed'))
+          : `Opening: ${String(parseGmInput(input).openingKind)}`
+    });
+    const { storywarden, controller } = await open(dataDir, { agentRuntime: scripted.runtime });
+
+    await createCampaignThroughDialog(controller, 'Ashfall');
+    const campaignId = await onlyCampaignId(storywarden);
+    await controller.submit('/character import apprentice-scout');
+    await expect(controller.submit(`/campaign resume ${campaignId}`)).resolves.toEqual([
+      system('Error: opening failed'),
+      system(openingFailedHint(campaignId))
+    ]);
+    const failed = only(storage.campaign.sessions.listByCampaign(campaignId), 'session');
+
+    await expect(controller.submit(`/campaign end-session ${campaignId}`)).resolves.toEqual([
+      system('Session 1 ended without a wrap-up.')
+    ]);
+
+    expect(storage.campaign.sessions.get(failed.id)?.status).toBe('closed');
+    expect(storage.eventLog.listOwnerAudit(failed.id)).toEqual([
+      expect.objectContaining({
+        kind: 'session_ended_without_wrap_up',
+        turnId: null,
+        visibility: 'owner_audit'
+      })
+    ]);
+    expect(controller.getView().phase).toBe('idle');
+    await expect(controller.submit(`/campaign end-session ${campaignId}`)).resolves.toEqual([
+      system(`Campaign ${campaignId} has no open session.`)
+    ]);
+
+    openingFails = false;
+
+    await expect(controller.submit(`/campaign resume ${campaignId}`)).resolves.toEqual([
+      gm('Opening: new_session')
+    ]);
+    expect(
+      storage.campaign.sessions.listByCampaign(campaignId).map((row) => [row.title, row.status])
+    ).toEqual([
+      ['Session 2', 'open'],
+      ['Session 1', 'closed']
+    ]);
   });
 });

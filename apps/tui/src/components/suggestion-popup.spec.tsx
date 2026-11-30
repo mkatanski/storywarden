@@ -30,7 +30,7 @@ describe('SuggestionPopup', () => {
     for (const command of COMMAND_CATALOG.idle) {
       expect(frame).toContain(command.name);
     }
-    expect(COMMAND_CATALOG.idle).toHaveLength(5);
+    expect(COMMAND_CATALOG.idle).toHaveLength(6);
   });
 
   it('moves the selection marker when selectedIndex changes', () => {
