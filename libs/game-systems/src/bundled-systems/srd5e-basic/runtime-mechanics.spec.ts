@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { getPointer } from '@storywarden/shared/util';
 import { CharacterStateProjectionService } from '@storywarden/characters';
 import {
@@ -11,6 +12,7 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import {
+  ResolveAttackCommand,
   ResolveCheckCommand,
   ResolveContestCommand,
   ResolveSaveCommand,
@@ -26,19 +28,32 @@ afterEach(closeChecks);
  * Every way to fill `path`'s placeholders with the values `profile`'s parameters take. An `id`
  * parameter takes values no module lists, so a profile with one needs its ids from the spec.
  */
-function filledPaths(profile: CheckProfile, path: string): string[] {
+function filledPaths(
+  profile: CheckProfile,
+  path: string,
+  ids: Partial<Record<string, string[]>> = {}
+): string[] {
   return (profile.parameters ?? []).reduce(
     (paths, parameter) => {
-      if (parameter.kind !== 'enum') {
+      const values = parameter.kind === 'enum' ? parameter.values : ids[parameter.name];
+
+      if (!values) {
         throw new Error(`List the ids parameter ${parameter.name} of ${profile.id} takes`);
       }
 
       return paths.flatMap((filled) =>
-        parameter.values.map((value) => filled.replaceAll(`{${parameter.name}}`, value))
+        values.map((value) => filled.replaceAll(`{${parameter.name}}`, value))
       );
     },
     [path]
   );
+}
+
+/** The weapons a sheet has equipped, the ids `weapon_attack`'s `weapon` parameter takes. */
+function equippedWeapons(moduleSheet: Record<string, unknown>) {
+  return z
+    .object({ mechanics: z.object({ equipped: z.object({ weapons: z.array(z.string()) }) }) })
+    .parse(moduleSheet).mechanics.equipped.weapons;
 }
 
 /** The two starter characters as check subjects, by the ids the specs give them. */
@@ -171,7 +186,9 @@ describe('srd5e-basic module', () => {
           const subject = term.scope === 'actor' ? actor : opponent;
           const root = term.source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache;
 
-          for (const path of filledPaths(profile, term.path)) {
+          const ids = { weapon: equippedWeapons(subject.moduleSheet) };
+
+          for (const path of filledPaths(profile, term.path, ids)) {
             expect(getPointer(root, path), `${fileName} ${profile.id} ${path}`).toEqual(
               expect.any(Number)
             );
@@ -229,6 +246,31 @@ describe('srd5e-basic module', () => {
     await expect(check('ability_check', { ability: 'wisdom' })).resolves.toMatchObject({
       total: 3
     });
+  });
+
+  it('adds the attack bonus of the weapon the GM names, and reads none for a weapon not equipped', async () => {
+    const { commandBus } = await openStarterChecks();
+    const attack = (weapon: string) =>
+      commandBus.execute(
+        new ResolveAttackCommand(checksSession, {
+          profileId: 'weapon_attack',
+          profileArguments: { weapon },
+          actorSubject: fighterSubject,
+          opponentSubject: clericSubject,
+          actor: autoSuccess
+        })
+      );
+
+    // The greatsword: Strength 17 (+3) and the proficiency bonus (+2), against the Cleric's Chain
+    // Shirt and Shield (13 + Dexterity 8 (-1) + 2).
+    await expect(attack('greatsword')).resolves.toMatchObject({
+      profileArguments: { weapon: 'greatsword' },
+      modifiers: [{ label: 'Weapon attack hit bonus', value: 5, source: 'derived_cache' }],
+      target: { kind: 'armor_class', value: 14 }
+    });
+    await expect(attack('longbow')).rejects.toThrow(
+      'Resolution term "Weapon attack hit bonus" did not resolve to a number'
+    );
   });
 
   it('refuses a check or save without its argument, or with one the profile does not take', async () => {

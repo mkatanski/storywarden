@@ -30,6 +30,7 @@ import { seedCampaign } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { closeCharactersModules, openCharactersModule } from '../../testing/characters-module';
 import { builtInAdvancementProviders } from '../../testing/providers';
+import { srd5eBasicLookup } from '../../testing/srd5e-basic';
 
 afterEach(async () => {
   vi.useRealTimers();
@@ -124,31 +125,6 @@ const advancementLookup = {
   resolveNumericScale: vi.fn(() => 2),
   resolveGrantedAccess: vi.fn(() => [])
 };
-
-function createSrd5eBasicLookup() {
-  return {
-    resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
-    resolveNumericScale: ({ scaleId, rank }: { scaleId: string; rank: number }) =>
-      scaleId === 'proficiency_bonus' && rank >= 1 ? 2 : 0,
-    resolveGrantedAccess: () =>
-      [
-        'bless',
-        'cure_wounds',
-        'guiding_bolt',
-        'shield_of_faith',
-        'healing_word',
-        'command',
-        'detect_magic',
-        'bane',
-        'aid',
-        'hold_person',
-        'lesser_restoration',
-        'prayer_of_healing',
-        'spiritual_weapon',
-        'zone_of_truth'
-      ].map((id) => ({ kind: 'spell' as const, id }))
-  };
-}
 
 describe('character commands', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', async () => {
@@ -705,7 +681,7 @@ describe('character commands', () => {
     const { db, ownedCollections, service } = await createCharacterService({
       dataDir,
       system,
-      rules: { advancementDerivedStateLookup: createSrd5eBasicLookup() }
+      rules: { advancementDerivedStateLookup: srd5eBasicLookup() }
     });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
@@ -775,7 +751,7 @@ describe('character commands', () => {
     const { db, repo, ownedCollections, service } = await createCharacterService({
       dataDir,
       system,
-      rules: { advancementDerivedStateLookup: createSrd5eBasicLookup() }
+      rules: { advancementDerivedStateLookup: srd5eBasicLookup() }
     });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
