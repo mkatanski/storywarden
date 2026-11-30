@@ -37,9 +37,12 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
 - The `e2e` target builds the MCP server and packs its Claude Desktop extension first
   (`@storywarden/mcp-server:build` and `:pack-extension`): its specs start
   `apps/mcp-server/dist/main.js` as an MCP client does, and one unpacks and starts
-  `apps/mcp-server/extension/dist/storywarden.mcpb`; no `test` target needs either.
-  `npm run test:watch` packs it once; pack again
-  (`npx nx run @storywarden/mcp-server:pack-extension`) after changing code the server runs.
+  `apps/mcp-server/extension/dist/storywarden.mcpb`.
+- The `test` targets of `tui` and `module-check` build their own app first: each app's
+  `main.bundle.spec.ts` starts `apps/<app>/dist/main.js` through a symbolic link
+  (`runThroughLink`). `npm run test:watch` builds the three apps and packs the extension once;
+  pack again (`npx nx run @storywarden/mcp-server:pack-extension`) after changing code the server
+  runs.
 
 ## Rules for every spec
 
@@ -70,7 +73,8 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   `libs/game-systems/src/bundled-systems/` (`characters/`, and `dnd5e-basic/` for that module's
   content and runtime mechanics): game-systems depends on those libraries, so they cannot load a
   module themselves. Play's specs load modules in place.
-- Specs that drive the built MCP server process live in `apps/mcp-server-e2e/src/`.
+- Specs that drive the built MCP server process live in `apps/mcp-server-e2e/src/`. A spec that
+  starts the built TUI or module-check sits next to the app's entry, as `main.bundle.spec.ts`.
 - Rule specs of the workspace live in `tools/architecture/src/`.
 
 ## Test support: `testing/` folders and entry points
@@ -184,7 +188,8 @@ tools of one connection from a context of `McpServerModule` without stdio, and
 - `@storywarden/shared/testing`: `defined(value, description)` instead of a non-null assertion;
   `expect`, Vitest's `expect` with its asymmetric matchers typed `unknown` instead of `any`, for a
   matcher inside an expected object; `notStubbed(path)`, a method that throws until a spec replaces
-  it.
+  it; `runThroughLink(entry, args)`, which runs a built app through a symbolic link to it, from an
+  empty folder with an empty environment, and returns its exit code and output.
 - `createFakeEventLog()` (`@storywarden/audit/testing`): a `FakeEventLog` that keeps every append in
   `events`, with its visibility and turn. `waitForFrame(lastFrame, check)`
   (`apps/tui/src/testing/`): poll an ink frame until a check passes, after every render and key,

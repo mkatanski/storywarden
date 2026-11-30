@@ -16,7 +16,7 @@
     "dev": "nx run @storywarden/tui:build --tui=false && node apps/tui/dist/main.js",
     "module:check": "nx run @storywarden/module-check:check-modules",
     "test": "nx run-many -t test e2e",
-    "test:watch": "nx run @storywarden/mcp-server:pack-extension --tui=false && vitest",
+    "test:watch": "nx run-many -t build pack-extension -p @storywarden/tui @storywarden/module-check @storywarden/mcp-server --tui=false && vitest",
     "check": "nx run-many -t typecheck",
     "lint": "nx run-many -t lint",
     "format": "prettier --write .",
