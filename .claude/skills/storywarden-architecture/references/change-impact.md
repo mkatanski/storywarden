@@ -183,7 +183,7 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
 - For the GM protocol (`gm-protocol.ts`), `open_session`'s result or the session brief
   (`GetGmSessionBriefQuery`): `host-session.tools.spec.ts`,
   `libs/play/src/application/queries/get-gm-session-brief.handler.spec.ts`, the golden session,
-  and the protocol's description in design doc 6.5, the README's "The MCP server" and
+  and the protocol's description in design doc 6.5, `docs/playing-in-claude-desktop.md` and
   `docs/current-state.md`
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai-providers/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas
@@ -213,7 +213,7 @@ Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 - `apps/tui/src/tui.module.spec.ts` (the TUI refuses to start without a provider) and
   `libs/play/src/play.module.spec.ts`
 - `docs/architecture/ai-adapters.md`, and for a provider or an environment variable
-  `docs/billing-and-auth.md`, the README's Environment section and `.env.example`
+  `docs/billing-and-auth.md`, `docs/configuration.md` and `.env.example`
 
 ## The Drizzle schema, migrations, the transaction runner, the query helpers
 
@@ -313,9 +313,9 @@ root `LICENSE` or a `license` field, or the upload step in `.github/workflows/ci
 - `apps/mcp-server-e2e/src/default-paths.spec.ts`, which starts the built server without path
   arguments under a temporary home folder
 - `npm run module:check`, whose bundle finds `systems/` the same way
-- README "Local database", the player guide's "Where Your Data Lives"
-  (`docs/playing-in-claude-desktop.md`), `.env.example`, `CLAUDE.md` (which names the data
-  directory) and design doc 4.1 ("Data directory") and section 10
+- `docs/configuration.md` ("The Data Directory", "The MCP Server"), the player guide's "Where
+  Your Data Lives" (`docs/playing-in-claude-desktop.md`), `.env.example`, `CLAUDE.md` (which
+  names the data directory) and design doc 4.1 ("Data directory") and section 10
 
 ## How the TUI reads its settings
 
@@ -327,7 +327,7 @@ environment the TUI's entry passes on.
   `.env` and stdin not a terminal: it stops at the TTY check, not on the missing file
 - `apps/tui/src/tui.module.spec.ts`: without `STORYWARDEN_PROVIDER` the context refuses to start,
   naming the variable, its values and their keys, and opens no database
-- README "Environment" and design doc 4.1 ("Configuration" and "The AI provider")
+- `docs/configuration.md` and design doc 4.1 ("Configuration" and "The AI provider")
 
 ## How an app's entry tells that it runs as the program
 
@@ -363,7 +363,14 @@ When a change makes one of these wrong, fix it in the same change:
   area, and this file's lists)
 - `docs/architecture/design.md` for a design decision, `docs/architecture/overview.md` for the
   runtime flow, `docs/architecture/invariants.md` for an invariant
-- `docs/current-state.md` and `README.md` for what the platform can do
+- `docs/current-state.md` for what the platform can do, and `README.md` when that changes its
+  features, getting started, or status and direction
+- `docs/playing-in-the-terminal.md` for what a player does or sees in the TUI: a slash command
+  (`apps/tui/src/commands/catalog.spec.ts` checks its "Commands" list against the TUI's command
+  catalog), the keys, the mouse
+- `docs/configuration.md` for an environment variable, a default model, what drives a session's
+  cost, the data directory and the MCP server's arguments
+- `CONTRIBUTING.md` for the scripts, the verification set and the pull request rules
 - `docs/playing-in-claude-desktop.md` for what a player does or sees in Claude Desktop: the host
   tools' flow, hidden results, the data directory
 - `docs/architecture/ai-adapters.md` for the AI runtime port and its adapters

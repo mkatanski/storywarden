@@ -2,25 +2,28 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMMAND_CATALOG } from './catalog';
 
-// Session commands that legitimately do not appear in the README's
-// "In the live REPL" listing. Keep this list small and intentional;
-// anything here is a known gap the drift guard should not flag.
-const SESSION_NOT_IN_README: ReadonlySet<string> = new Set<string>([
-  // `/quit` is documented in the README; no exclusions needed here.
+// Session commands that legitimately do not appear in the terminal guide's
+// "Commands" section. Keep this list small and intentional; anything here is
+// a known gap the drift guard should not flag.
+const SESSION_NOT_IN_GUIDE: ReadonlySet<string> = new Set<string>([
+  // `/quit` is documented in the guide; no exclusions needed here.
 ]);
 
-// README commands that intentionally have no catalog entry. The bare
+// Guide commands that intentionally have no catalog entry. The bare
 // `/campaign` line is a help pointer for its subcommands (campaign list,
 // campaign create, ...), so the catalog covers it via those subcommands
 // rather than as a standalone entry.
-const README_NOT_IN_CATALOG: ReadonlySet<string> = new Set<string>(['campaign']);
+const GUIDE_NOT_IN_CATALOG: ReadonlySet<string> = new Set<string>(['campaign']);
 
-function extractLiveReplSection(readme: string): string {
-  const lines = readme.split('\n');
-  const startIndex = lines.findIndex((line) => line.trim() === 'In the live REPL:');
+const GUIDE = 'docs/playing-in-the-terminal.md';
+const COMMANDS_HEADING = '## Commands';
+
+function extractCommandsSection(guide: string): string {
+  const lines = guide.split('\n');
+  const startIndex = lines.findIndex((line) => line.trim() === COMMANDS_HEADING);
 
   if (startIndex === -1) {
-    throw new Error('Could not find "In the live REPL:" anchor in README.md');
+    throw new Error(`Could not find the "${COMMANDS_HEADING}" heading in ${GUIDE}`);
   }
 
   const rest = lines.slice(startIndex + 1);
@@ -73,37 +76,37 @@ function collectAllCatalogCommandNames(): string[] {
   return Array.from(names).sort();
 }
 
-const readme = readFileSync(new URL('../../../../README.md', import.meta.url), 'utf8');
-const liveReplSection = extractLiveReplSection(readme);
-const readmeCommands = extractCommandsFromSection(liveReplSection);
+const guide = readFileSync(new URL(`../../../../${GUIDE}`, import.meta.url), 'utf8');
+const commandsSection = extractCommandsSection(guide);
+const guideCommands = extractCommandsFromSection(commandsSection);
 const allCatalogCommands = collectAllCatalogCommandNames();
 
-describe('command catalog <-> README drift guard', () => {
-  it('parsed at least one command from the README live REPL section', () => {
-    expect(readmeCommands.length).toBeGreaterThan(0);
+describe('command catalog <-> terminal guide drift guard', () => {
+  it('parsed at least one command from the commands section of the guide', () => {
+    expect(guideCommands.length).toBeGreaterThan(0);
   });
 
-  it('every session catalog command is documented in the README live REPL section', () => {
-    const readmeSet = new Set(readmeCommands);
+  it('every session catalog command is documented in the commands section of the guide', () => {
+    const guideSet = new Set(guideCommands);
     const missing = COMMAND_CATALOG.session
       .map((entry) => entry.name)
-      .filter((name) => !SESSION_NOT_IN_README.has(name) && !readmeSet.has(name));
+      .filter((name) => !SESSION_NOT_IN_GUIDE.has(name) && !guideSet.has(name));
 
     expect(
       missing,
-      `session catalog entries missing from README "In the live REPL" section: ${missing.join(', ')}`
+      `session catalog entries missing from the "Commands" section of ${GUIDE}: ${missing.join(', ')}`
     ).toEqual([]);
   });
 
-  it('every README live REPL command exists in some phase of the catalog', () => {
+  it('every command in the guide exists in some phase of the catalog', () => {
     const catalogSet = new Set(allCatalogCommands);
-    const missing = readmeCommands.filter(
-      (name) => !README_NOT_IN_CATALOG.has(name) && !catalogSet.has(name)
+    const missing = guideCommands.filter(
+      (name) => !GUIDE_NOT_IN_CATALOG.has(name) && !catalogSet.has(name)
     );
 
     expect(
       missing,
-      `README "In the live REPL" commands missing from every catalog phase: ${missing.join(', ')}`
+      `commands in the "Commands" section of ${GUIDE} missing from every catalog phase: ${missing.join(', ')}`
     ).toEqual([]);
   });
 });

@@ -2395,9 +2395,11 @@ The connection: `DatabaseModule` opens one per application context with `createD
 `DatabaseSync` of Node's built-in `node:sqlite`, so no app carries a native module. It runs in WAL
 journal mode, because the MCP server process writes to the same file as the app, with a busy
 timeout of 5 s (node:sqlite waits for none by default) and foreign keys on, and is migrated before
-any provider reads it (8.3). Raw statements on the connection read integers as numbers and return
-each row as an object without a prototype; node:sqlite throws a failed statement's error with the
-code `ERR_SQLITE_ERROR` and SQLite's result code, as a number, in `errcode`
+any provider reads it (8.3). While a connection is open, the write-ahead log and its index,
+`storywarden.sqlite-wal` and `storywarden.sqlite-shm`, sit next to the database file; they go
+away when the last connection closes. Raw statements on the connection read integers as numbers
+and return each row as an object without a prototype; node:sqlite throws a failed statement's
+error with the code `ERR_SQLITE_ERROR` and SQLite's result code, as a number, in `errcode`
 (`SQLITE_CONSTRAINT_FOREIGNKEY` is 787), and refuses to bind `undefined` in Node 24, so a raw
 statement binds `null` for a missing value.
 
@@ -2581,9 +2583,17 @@ in the bundle and in specs run from source alike.
 A database the runner before Drizzle migrated has a `schema_migrations` history. A history of
 exactly the baseline is adopted: the baseline is recorded in `__drizzle_migrations` and
 `schema_migrations` dropped, with no data touched; an empty one gets the baseline run; any other is
-refused. The takeover is one way: a build from before Drizzle cannot open an adopted database.
-`migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database for specs, and
+refused. The takeover is one way: a build from before Drizzle cannot open an adopted database; it
+fails with `table campaigns already exists` and changes no data. `migrateTheLegacyWay`
+(`@storywarden/core/testing`) builds such a database for specs, and
 `apps/mcp-server-e2e/src/legacy-database.spec.ts` has the MCP server adopt one and play on it.
+
+The baseline is itself a squash: before the first public release, the history of the runner before
+Drizzle was squashed into that one migration. A database created before the squash names other
+migrations in `schema_migrations` and cannot be upgraded: the runner refuses it with an error that
+names the file, says an older development version created it, and tells the player to delete it.
+Deleting that file, or the whole data directory to drop the campaign files that belonged to it too,
+starts a new database on the next run (`docs/configuration.md`, "The Data Directory").
 
 A schema change: change the schema file, then run `npx drizzle-kit generate --name <change>` from
 the workspace root (`drizzle.config.ts`), which writes the next folder. Review its SQL before it
@@ -2874,15 +2884,15 @@ each item names the spike's section.
   the drop-in fallback); `FORCE_COLOR = '0'`; `maxWorkers` instead of `poolOptions`; mock
   implementations that the code calls with `new` are `function` expressions. Specs read files
   outside their project, so those files are inputs: `targetDefaults` add `systems/**` to `test`
-  and `e2e`, the TUI's `test` adds the README (its command catalog spec reads it), and
-  `tools/architecture`'s `test` takes every file git does not ignore (`{workspaceRoot}/**/*`),
-  because its specs read the ESLint configuration and the manifests and its forbidden-terms spec
-  reads every file (9.5). The `e2e` target, whose specs spawn the MCP server, depends on
-  `@storywarden/mcp-server:build` and `pack-extension` (9.3). The `test` targets of `tui` and
-  `module-check` depend on their own `build`, because each app's `main.bundle.spec.ts` starts its
-  bundle through a symbolic link. The root `vitest.config.mts` lists the projects for
-  `npm run test:watch`, which builds the three apps and packs the extension first; `@nx/vitest`
-  skips it.
+  and `e2e`, the TUI's `test` adds `docs/playing-in-the-terminal.md` (its command catalog spec
+  checks the guide's command list against the catalog), and `tools/architecture`'s `test` takes
+  every file git does not ignore (`{workspaceRoot}/**/*`), because its specs read the ESLint
+  configuration and the manifests and its forbidden-terms spec reads every file (9.5). The `e2e`
+  target, whose specs spawn the MCP server, depends on `@storywarden/mcp-server:build` and
+  `pack-extension` (9.3). The `test` targets of `tui` and `module-check` depend on their own
+  `build`, because each app's `main.bundle.spec.ts` starts its bundle through a symbolic link. The
+  root `vitest.config.mts` lists the projects for `npm run test:watch`, which builds the three apps
+  and packs the extension first; `@nx/vitest` skips it.
 - **ESLint** (8): one flat config with `nx.configs['flat/base']`, `js.configs.recommended`,
   `tseslint.configs.strictTypeChecked` with `projectService`, `no-extraneous-class` with
   `allowWithDecorator`, `@nx/enforce-module-boundaries` with 1.4 (on `{apps,libs,tools}/**/src/**`
