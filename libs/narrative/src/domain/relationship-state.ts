@@ -28,8 +28,8 @@ export type RelationshipChange = {
  * An edge between two refs of a campaign, of one kind. It is `active` until it ends `retired` or
  * `superseded`; an ended relationship is not updated again. A campaign has at most one active
  * relationship of a kind between the same endpoints, and a new relationship may take the kind
- * and endpoints of an ended one without changing it. An update sets its summary and values: a
- * value the update leaves out is cleared.
+ * and endpoints of an ended one without changing it, or supersede the active one. An update sets
+ * its summary and values: a value the update leaves out is cleared.
  */
 export class RelationshipState extends NarrativeState<
   'relationship',
@@ -95,6 +95,42 @@ export class RelationshipState extends NarrativeState<
     }
 
     this.apply(new RelationshipStateChangedEvent(this.campaignId, this.payloadWith(change)));
+  }
+
+  /**
+   * Ends this relationship `superseded`, for `reasonCode`, and returns the relationship that
+   * replaces it: a new active one with the id `successorId`, this one's kind and endpoints, and
+   * the summary, values, visibility and promotion of `change`, as `create` adds one. This one's
+   * resolution names the new one as its replacement. The successor is checked first, so a refused
+   * one leaves this relationship as it was; an ended relationship is not superseded.
+   */
+  supersede(
+    successorId: string,
+    kind: RelationshipKind,
+    endpoints: { source: TypedRef; target: TypedRef },
+    change: RelationshipChange,
+    reasonCode: string
+  ): RelationshipState {
+    const { data } = this;
+    const sameKey =
+      kind.id === data.kind &&
+      endpoints.source.isStoredAs(data.sourceRefKind, data.sourceRefId) &&
+      endpoints.target.isStoredAs(data.targetRefKind, data.targetRefId);
+
+    if (!sameKey) {
+      throw NarrativeLifecycleError.successorKey(this.id);
+    }
+
+    const successor = RelationshipState.create(
+      successorId,
+      this.campaignId,
+      kind,
+      endpoints,
+      change
+    );
+
+    this.resolve('superseded', reasonCode, successor.id);
+    return successor;
   }
 
   protected onRelationshipStateChangedEvent(event: RelationshipStateChangedEvent): void {

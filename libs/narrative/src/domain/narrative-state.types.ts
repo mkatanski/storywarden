@@ -27,8 +27,16 @@ export type RegisterNarrativeRefInput = {
 };
 
 /**
+ * Why a new relationship supersedes the active one with the same kind and endpoints: the reason
+ * the old one's resolution records.
+ */
+export type RelationshipSupersession = {
+  reasonCode: string;
+};
+
+/**
  * A relationship to add, or the new summary and values of the active one with the same kind and
- * endpoints.
+ * endpoints. With `supersedes`, a new relationship that replaces the active one instead.
  */
 export type RelationshipStateInput = {
   kind: string;
@@ -39,6 +47,7 @@ export type RelationshipStateInput = {
   promotion?: NarrativePromotion;
   strengthValue?: number;
   rankKey?: string;
+  supersedes?: RelationshipSupersession;
 };
 
 /** A consequence to record. */

@@ -51,7 +51,8 @@ const upsertRelationshipStateInput = z
     visibility: visibilitySchema.optional(),
     promotion: narrativePromotionSchema.optional(),
     strengthValue: z.number().optional(),
-    rankKey: nonEmptyStringInputSchema.optional()
+    rankKey: nonEmptyStringInputSchema.optional(),
+    supersedes: z.object({ reasonCode: nonEmptyStringInputSchema }).strict().optional()
   })
   .strict();
 
@@ -131,7 +132,11 @@ export class NarrativeStateTools {
   @Tool({
     name: 'upsert_relationship_state',
     description:
-      'Update the active narrative relationship state with this kind and endpoints, or create one.',
+      'Update the active narrative relationship state with this kind and endpoints, or create one. ' +
+      'When the relationship has become a new one rather than changed (trust broken and rebuilt, ' +
+      'say), pass supersedes with a reasonCode: the active one ends as superseded, naming the new ' +
+      'one, which gets its own id, as its replacement. supersedes needs an active relationship ' +
+      'with this kind and endpoints.',
     input: upsertRelationshipStateInput,
     output: relationshipStateRowSchema
   })

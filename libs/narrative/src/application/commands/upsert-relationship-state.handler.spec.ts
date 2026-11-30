@@ -1,6 +1,8 @@
 import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
+import { NarrativeStateResolvedEvent } from '../../domain/events/narrative-state-resolved.event';
 import { RelationshipStateChangedEvent } from '../../domain/events/relationship-state-changed.event';
+import type { NarrativeDefinitionsDocument } from '../../domain/narrative.types';
 import {
   closeNarrative,
   openNarrative,
@@ -14,8 +16,8 @@ import { UpsertRelationshipStateHandler } from './upsert-relationship-state.hand
 
 afterEach(closeNarrative);
 
-async function openWithNpcs() {
-  const fixture = await openNarrative(toolSpecDefinitions());
+async function openWithNpcs(definitions: NarrativeDefinitionsDocument = toolSpecDefinitions()) {
+  const fixture = await openNarrative(definitions);
 
   for (const refId of ['seer', 'oracle']) {
     await fixture.commandBus.execute(
@@ -42,6 +44,26 @@ function upsertTrust(fixture: NarrativeFixture, summary: string, strengthValue?:
       ...(strengthValue === undefined ? {} : { strengthValue })
     })
   );
+}
+
+/** Trust between the seer and the oracle that supersedes the active one, for `reasonCode`. */
+function supersedeTrust(fixture: NarrativeFixture, summary: string, reasonCode: string) {
+  return fixture.commandBus.execute(
+    new UpsertRelationshipStateCommand(fixture.session, {
+      kind: 'trust',
+      source: { kind: 'npc', id: 'oracle' },
+      target: { kind: 'npc', id: 'seer' },
+      summary,
+      supersedes: { reasonCode }
+    })
+  );
+}
+
+/** The relationships of the fixture's campaign, by id and status. */
+function statuses(fixture: NarrativeFixture) {
+  return fixture.relationships
+    .listByCampaign(fixture.campaignId)
+    .map(({ id, status }) => ({ id, status }));
 }
 
 describe('UpsertRelationshipStateHandler', () => {
@@ -199,6 +221,170 @@ describe('UpsertRelationshipStateHandler', () => {
     expect(fixture.eventLog.listRecent(fixture.sessionId, 100)).toHaveLength(logged);
     expect(fixture.published).toEqual([]);
   });
+
+  it('supersedes the active relationship with a new one of the same kind and endpoints, which it names as its replacement, in the turn', async () => {
+    const fixture = await openWithNpcs();
+    const { campaignId, turn } = fixture;
+    const old = await upsertTrust(fixture, 'The seer trusts the oracle.', 2);
+    fixture.published.splice(0);
+
+    const started = await supersedeTrust(fixture, 'Trust starts over.', 'betrayal');
+    const resolvedPayload = {
+      stateType: 'relationship' as const,
+      stateId: old.id,
+      fromStatus: 'active' as const,
+      toStatus: 'superseded' as const,
+      reasonCode: 'betrayal',
+      replacementStateId: started.id,
+      visibility: 'public' as const
+    };
+    const changedPayload = {
+      stateId: started.id,
+      kind: 'trust',
+      source: { kind: 'npc', id: 'oracle' },
+      target: { kind: 'npc', id: 'seer' },
+      summary: 'Trust starts over.',
+      visibility: 'public' as const,
+      promotion: 'none' as const,
+      status: 'active' as const,
+      strengthValue: null,
+      rankKey: null
+    };
+
+    expect(started.id).not.toBe(old.id);
+    expect(started).toMatchObject({
+      campaignId,
+      kind: 'trust',
+      sourceRefId: 'oracle',
+      targetRefId: 'seer',
+      summary: 'Trust starts over.',
+      status: 'active',
+      strengthValue: null
+    });
+    expect(fixture.relationships.get(old.id)).toEqual({
+      ...old,
+      status: 'superseded',
+      updatedAt: expect.any(String)
+    });
+    expect(statuses(fixture)).toEqual(
+      expect.arrayContaining([
+        { id: old.id, status: 'superseded' },
+        { id: started.id, status: 'active' }
+      ])
+    );
+    expect(statuses(fixture)).toHaveLength(2);
+    expect(fixture.eventLog.listRecent(fixture.sessionId, 2).reverse()).toEqual([
+      expect.objectContaining({
+        kind: 'narrative_state_resolved',
+        visibility: 'public',
+        turnId: turn.id,
+        payload: resolvedPayload
+      }),
+      expect.objectContaining({
+        kind: 'relationship_state_changed',
+        visibility: 'public',
+        turnId: turn.id,
+        payload: changedPayload
+      })
+    ]);
+    expect(fixture.published).toEqual([
+      new NarrativeStateResolvedEvent(campaignId, resolvedPayload),
+      new RelationshipStateChangedEvent(campaignId, changedPayload)
+    ]);
+  });
+
+  it('shows the supersession of a hidden relationship, with its replacement, in the owner audit of its turn', async () => {
+    const definitions = toolSpecDefinitions();
+    const fixture = await openWithNpcs({
+      ...definitions,
+      relationshipKinds: definitions.relationshipKinds.map((kind) => ({
+        ...kind,
+        defaultVisibility: 'gm_hidden' as const
+      }))
+    });
+    const old = await upsertTrust(fixture, 'The seer secretly trusts the oracle.');
+
+    const started = await supersedeTrust(fixture, 'The trust turns to doubt.', 'omen');
+
+    expect(fixture.eventLog.listOwnerAuditOfTurn(fixture.sessionId, fixture.turn.id)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'narrative_state_resolved',
+          visibility: 'gm_hidden',
+          turnId: fixture.turn.id,
+          payload: expect.objectContaining({
+            stateId: old.id,
+            toStatus: 'superseded',
+            reasonCode: 'omen',
+            replacementStateId: started.id
+          })
+        }),
+        expect.objectContaining({
+          kind: 'relationship_state_changed',
+          visibility: 'gm_hidden',
+          turnId: fixture.turn.id,
+          payload: expect.objectContaining({ stateId: started.id })
+        })
+      ])
+    );
+  });
+
+  it('rolls the supersession back as a whole when the new relationship cannot be added', async () => {
+    const fixture = await openWithNpcs();
+    const active = await upsertTrust(fixture, 'The seer trusts the oracle.');
+    const logged = fixture.eventLog.listRecent(fixture.sessionId, 100).length;
+    fixture.published.splice(0);
+
+    // The old relationship is saved as superseded before the new one is added; a failing add
+    // must take that save back with it.
+    vi.spyOn(fixture.relationships, 'add').mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+
+    await expect(supersedeTrust(fixture, 'Trust starts over.', 'betrayal')).rejects.toThrow(
+      'disk full'
+    );
+    expect(fixture.relationships.listByCampaign(fixture.campaignId)).toEqual([
+      fixture.relationships.get(active.id)
+    ]);
+    expect(fixture.relationships.get(active.id)).toEqual(active);
+    expect(fixture.eventLog.listRecent(fixture.sessionId, 100)).toHaveLength(logged);
+    expect(fixture.published).toEqual([]);
+  });
+
+  it.each([
+    ['there is none', false],
+    ['the one there was is retired', true]
+  ] as const)(
+    'refuses to supersede when no relationship with the kind and endpoints is active, as %s, and writes nothing',
+    async (_case, retireFirst) => {
+      const fixture = await openWithNpcs();
+
+      if (retireFirst) {
+        const retired = await upsertTrust(fixture, 'The seer trusts the oracle.');
+
+        await fixture.commandBus.execute(
+          new ResolveNarrativeStateCommand(fixture.session, {
+            stateType: 'relationship',
+            stateId: retired.id,
+            terminalStatus: 'retired',
+            reasonCode: 'drifted_apart'
+          })
+        );
+      }
+
+      const relationships = fixture.relationships.listByCampaign(fixture.campaignId);
+      const logged = fixture.eventLog.listRecent(fixture.sessionId, 100).length;
+      fixture.published.splice(0);
+
+      await expect(supersedeTrust(fixture, 'Trust starts over.', 'betrayal')).rejects.toThrow(
+        'Narrative relationship to supersede not found: no active trust between npc:oracle and npc:seer'
+      );
+      expect(fixture.relationships.listByCampaign(fixture.campaignId)).toEqual(relationships);
+      expect(fixture.eventLog.listRecent(fixture.sessionId, 100)).toHaveLength(logged);
+      expect(fixture.published).toEqual([]);
+    }
+  );
 
   it('logs and publishes nothing when the kind is unknown', async () => {
     const fixture = await openWithNpcs();

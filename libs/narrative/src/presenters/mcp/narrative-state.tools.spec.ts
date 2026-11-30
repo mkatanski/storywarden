@@ -413,6 +413,10 @@ describe('narrative tools', () => {
       })
     ).resolves.toEqual(narrativeToolOutputs.register_narrative_ref);
     await registry.execute('upsert_relationship_state', relationship);
+    await registry.execute('upsert_relationship_state', {
+      ...relationship,
+      supersedes: { reasonCode: ' betrayal ' }
+    });
     await registry.execute('list_narrative_state', {});
     await registry.execute('record_narrative_influence', {
       stateIds: ['rel-1'],
@@ -428,6 +432,12 @@ describe('narrative tools', () => {
     );
     expect(handlers.upsertRelationshipState).toHaveBeenCalledWith(
       new UpsertRelationshipStateCommand(fakeSession, relationship)
+    );
+    expect(handlers.upsertRelationshipState).toHaveBeenLastCalledWith(
+      new UpsertRelationshipStateCommand(fakeSession, {
+        ...relationship,
+        supersedes: { reasonCode: 'betrayal' }
+      })
     );
     expect(handlers.listNarrativeState).toHaveBeenCalledWith(
       new ListNarrativeStateQuery(fakeSession)
@@ -471,6 +481,20 @@ describe('narrative tools', () => {
       [
         'upsert_relationship_state',
         { kind: 'trust', source: npc, target: npc, summary: 'x', promotion: 'legendary' }
+      ],
+      [
+        'upsert_relationship_state',
+        { kind: 'trust', source: npc, target: npc, summary: 'x', supersedes: { reasonCode: ' ' } }
+      ],
+      [
+        'upsert_relationship_state',
+        {
+          kind: 'trust',
+          source: npc,
+          target: npc,
+          summary: 'x',
+          supersedes: { reasonCode: 'x', stateId: 'rel-1' }
+        }
       ],
       [
         'record_narrative_consequence',
