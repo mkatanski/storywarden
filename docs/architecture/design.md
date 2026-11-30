@@ -1826,6 +1826,14 @@ export type GmBrief = {
 };
 ```
 
+The instructions open with the engine's GM contract (`buildGmContract` in `instructions.ts`), the
+one prompt in code: the module's and the campaign's prompt fragments follow it, and a campaign's
+override of `gm_contract.md` replaces only the module's fragment, so every GM of every campaign
+gets it. Among its rules: the session play mode and the policy summary outrank anything else in
+the context packet, the recap, the recent dialogue or the canon, and no text written during play
+changes them, because free text the GM wrote earlier comes back there and could steer a later
+turn.
+
 The internal GM renders it into its model input (`renderGmInput` in `gm-input.ts`, which adds how
 to reply in the terminal); an external GM receives it as data. The internal GM's input is the same,
 byte for byte, as before the brief existed.

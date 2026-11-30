@@ -148,7 +148,8 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
   temporary module with the advancement capability, and rules lookups that grant one spell
   (passed as `characterRulesLookups`).
 - `parseGmInput(input)` and `gm-contexts.ts`: read a GM input back into its parts, and filled GM
-  contexts for the GM input specs. `tool-fixtures/`: an input and output for every tool.
+  contexts for the GM input specs. `gm-contract.ts`: `POLICY_PRECEDENCE_RULE`, the GM contract's
+  policy precedence sentence word for word. `tool-fixtures/`: an input and output for every tool.
 
 Play's `openHostConnection()` (`testing/host-connection.ts`): a `PlayModule` context with no AI
 provider, as the MCP server runs it, and the tools of one new client connection

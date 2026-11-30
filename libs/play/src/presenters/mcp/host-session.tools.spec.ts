@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { EndSessionCommand } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
 import { buildGmContract } from '../../application/live-session/gm/instructions';
+import { POLICY_PRECEDENCE_RULE } from '../../testing/gm-contract';
 import {
   closeHostConnections,
   openHostConnection,
@@ -93,6 +94,7 @@ describe('HostSessionTools', () => {
     expect(gm.protocol).toContain('they replace the policy in the GM instructions');
     expect(gm.protocol).toContain('call begin_session_wrap_up straight away, with no turn');
     expect(gm.instructions).toContain(buildGmContract());
+    expect(gm.instructions).toContain(POLICY_PRECEDENCE_RULE);
     expect(gm.instructions).toContain('You are not acting as a coding assistant in this runtime.');
     expect(gm.instructions).toContain('Session play mode: solo');
     expect(gm.instructions).toContain('Policy summary:');
