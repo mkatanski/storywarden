@@ -33,7 +33,7 @@ content.
 ## Platform Direction
 
 In parallel with the slice, the platform moves towards two ways to play on one
-engine (README, "Direction"). In order:
+engine (README, "Status And Direction"). In order:
 
 1. Claude and OpenAI API runtimes for the TUI's GM, the GM turn and the session
    opening and wrap-up as operations an external GM can drive, campaign drafts

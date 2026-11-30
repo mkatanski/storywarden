@@ -89,7 +89,7 @@ That means the GM and the studio are billed to the same account, the one of the 
 
 ## Model And Reasoning Effort
 
-`anthropic_api` reads `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`, which default to `claude-opus-5-5` and `medium`. `openai_api` reads `OPENAI_MODEL` and `OPENAI_REASONING_EFFORT`, which default to `gpt-6.2-sol` and `medium`, and accepts the reasoning efforts the API knows (`none` to `max`). The README says why these are the defaults.
+`anthropic_api` reads `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`, which default to `claude-opus-5-5` and `medium`. `openai_api` reads `OPENAI_MODEL` and `OPENAI_REASONING_EFFORT`, which default to `gpt-6.2-sol` and `medium`, and accepts the reasoning efforts the API knows (`none` to `max`). [`configuration.md`](configuration.md#the-default-models) says why these are the defaults, and what a session costs.
 
 A more capable model or a higher reasoning effort uses more tokens per GM turn, so it costs more per turn. In `openai_api` mode each request also carries the session's history so far, so a long session costs more per turn than a short one; the API compacts the history once it passes 200k tokens, which keeps gpt-6.2-sol below its long-context rate (`docs/architecture/ai-adapters.md`, section 8). In `anthropic_api` mode the history is sent too, but the tools, the GM instructions and the history so far are cached between requests, and the API compacts a long session once a request reaches 150,000 input tokens (`docs/architecture/ai-adapters.md`, section 9).
 

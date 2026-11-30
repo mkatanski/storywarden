@@ -283,7 +283,7 @@ The repo is therefore in this state:
 - validate optional normalized compendium bundles declared in `module.yaml`
 - index module rules sections and compendium records into SQLite
 - scope rules and compendium retrieval to the active module pack
-- expose deterministic compendium lookup, search, relationship traversal, and play-bundle assembly through the GM runtime
+- expose deterministic compendium lookup, full-text search with facet filters, relationship traversal, and play-bundle assembly through the GM runtime
 - support optional module seams, each a folder of the module:
   - `resolution/` (check, save, attack and contest profiles)
   - `cadence/` (combat and time definitions)
@@ -317,32 +317,12 @@ should be treated as fully play-validated.
 
 ## Operator-Facing Commands
 
-In the live REPL, the app currently supports:
-
-- `/systems`
-- `/campaign`
-- `/campaign list`
-- `/campaign create`
-- `/campaign resume <campaign-id>`
-- `/campaign end-session`
-- `/campaign status`
-- `/campaign draft <theme>`
-- `/character list`
-- `/character import <template-id>`
-  Imports a system-owned starter template from `systems/<id>/<version>/templates/characters/` or a user library template from runtime storage.
-- `/character create <prompt>`
-- `/character choose <option-id>`
-- `/character export`
-- `/character reload`
-- `/rules <query>`
-- `/checkpoint <label>`
-- `/policy show`
-- `/policy diff <from> <to>`
-- `/policy set <path> <value>`
-- `/policy activate <version>`
-- `/audit`
-- `/explain-turn <turn-id|latest>`
-- `/quit`
+The TUI's slash commands are listed, each with what it does, in
+[`playing-in-the-terminal.md`](playing-in-the-terminal.md#commands), the only list of them:
+`apps/tui/src/commands/catalog.spec.ts` checks it against the TUI's command catalog.
+`/character import <template-id>` imports a system-owned starter template from
+`systems/<id>/<version>/templates/characters/` or a user library template from the data
+directory's `characters/library/<system id>/`.
 
 ## Important Current Limits
 
