@@ -1,6 +1,6 @@
 # SW-19: One Runtime Container Instead of Duplicated Wiring
 
-- Issue: [SW-19](https://linear.app/indust-software/issue/SW-19/one-runtime-container-instead-of-duplicated-wiring)
+- Issue: SW-19
 - Date: 2026-11-26
 - Status: approach 1 (two-level container) chosen; reviewed by a builder check; waiting for the user's approval
 - Related: SW-20 (tool contracts, done), SW-21 (stdio MCP test, done), SW-22 (break up giant functions)

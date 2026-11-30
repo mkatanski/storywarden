@@ -1,6 +1,6 @@
 # SW-20: Define Each Tool Once, With Zod as the Single Source of Types
 
-- Issue: [SW-20](https://linear.app/indust-software/issue/SW-20/define-each-mcp-tool-contract-once-with-zod-as-the-single-source-of)
+- Issue: SW-20
 - Date: 2026-11-26
 - Status: approach B chosen; document reviewed by a builder check; waiting for the user's approval
 - Related: SW-19 (one runtime container), SW-22 (break up giant functions), SW-35 (subject-aware tools for encounter entities)

@@ -75,7 +75,7 @@ Open source does not change the non-sharing rule.
 `npx nx run @storywarden/mcp-server:pack-extension` packs the MCP server as `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps that file for a week as an artifact of each run that builds it. `docs/claude-desktop-extension.md` describes what it holds; `docs/playing-in-claude-desktop.md` tells players how to install and play it.
 
 - **Where players get it.** The plan is a GitHub release with the `.mcpb` attached. Players download it, double-click it, and install a newer file the same way, because Claude Desktop does not update such an extension itself. The Claude directory no longer takes `.mcpb` submissions.
-- **Before a public release.** The bundle carries the SRD-backed `srd5e-basic` module, so it needs the project's license and the SRD 5.2.1 attribution first ([SW-31](https://linear.app/indust-software/issue/SW-31)); until then the manifest names no `license`, and the attribution travels as the repository has it, in the module's `README.md`.
+- **Before a public release.** The bundle carries the SRD-backed `srd5e-basic` module, so it needs the project's license and the SRD 5.2.1 attribution first (SW-31); until then the manifest names no `license`, and the attribution travels as the repository has it, in the module's `README.md`.
 - **Signing.** The file is not signed, so Claude Desktop shows it as unsigned. `mcpb sign` can sign it once there is a certificate to sign with.
 - **Nothing leaves the player's computer through Storywarden.** The extension calls no online service; its data stays in the player's `Storywarden` folder. The chat itself runs on Claude, as every chat does.
 

@@ -417,5 +417,5 @@ Expected: no diff.
 
 Push the branch and open a PR to `main`:
 - Title: `refactor: domain-oriented src layout with # aliases and import boundary rules (SW-52)`
-- Body: what moved, the dependency rules, the verification results, and `Resolves https://linear.app/indust-software/issue/SW-52/reorganize-src-into-a-domain-oriented-layout`.
+- Body: what moved, the dependency rules, the verification results, and `Resolves SW-52`.
 - No attribution lines.

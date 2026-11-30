@@ -12,7 +12,7 @@ It is not the source of truth for 5e rules text. It is a product reference for:
 
 Use this alongside:
 
-- `docs/platform-readiness-epics.md`
+- `docs/history/platform-readiness-epics.md`
 - `docs/architecture/invariants.md`
 
 ## Formal Mechanics The Platform Must Eventually Support
@@ -286,7 +286,7 @@ Before authoring a serious 5e system module, the platform should support:
 
 Those gaps are tracked in:
 
-- `docs/platform-readiness-epics.md`
+- `docs/history/platform-readiness-epics.md`
 
 ## How To Use This Document
 

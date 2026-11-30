@@ -12,18 +12,18 @@
 
 ## Source And Scope Constants
 
-Use these local SRD files as authoritative source material:
+Use these chapters of the SRD 5.2.1 (https://www.dndbeyond.com/srd), from a local markdown copy with one file per chapter (`SRD-5.2.1/`), as authoritative source material:
 
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/02-character-creation.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/03-classes/fighter.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/03-classes/cleric.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/04-character-origins.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/05-feats.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/06-equipment.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/07-spells/*.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/08-rules-glossary.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/11-monsters/*.md`
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/12-animals/*.md`
+- Character Creation (`02-character-creation.md`)
+- Classes: Fighter (`03-classes/fighter.md`)
+- Classes: Cleric (`03-classes/cleric.md`)
+- Character Origins (`04-character-origins.md`)
+- Feats (`05-feats.md`)
+- Equipment (`06-equipment.md`)
+- Spells (`07-spells/*.md`)
+- Rules Glossary (`08-rules-glossary.md`)
+- Monsters (`11-monsters/*.md`)
+- Animals (`12-animals/*.md`)
 
 Every shipped record uses `sourceId: srd_5_2_1`.
 

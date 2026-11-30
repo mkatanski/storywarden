@@ -6,7 +6,8 @@ moved to Drizzle, and every context moved to commands, queries and aggregates. T
 the Linear project "Storywarden on NestJS and Nx", issues SW-72 to SW-98.
 
 The passages below come from the design document of that project, `nest-nx-target.md`, which is
-now [`../design.md`](../design.md): the description of the code as it is. They are the parts that
+now [`docs/architecture/design.md`](../../architecture/design.md): the description of the code
+as it is. They are the parts that
 described the move rather than the result: the old-to-new tables, the staging rules, the plan,
 and the notes in which each issue recorded how it applied the design. Paths, class names, issue
 ids and section numbers are as they were when each passage was written. Many of those paths and

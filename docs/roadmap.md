@@ -18,7 +18,7 @@ what it leaves out.
 
 ## Completed Platform And Runtime Work
 
-- the platform-readiness epics (`docs/platform-readiness-epics.md`)
+- the platform-readiness epics (`docs/history/platform-readiness-epics.md`)
 - `Platform capability model`
 - `Rules and compendium foundation`
 - `Derived values and progression`

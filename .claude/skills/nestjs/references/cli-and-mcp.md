@@ -94,7 +94,7 @@ Jest spies; with Vitest use `vi.spyOn`.
 - Third-party, maintained by Jay McDoniel; active (3.21.0 on 2026-08-31 moved to NestJS 12),
   about a million downloads a week.
 - **CommonJS package.** It `require`s the ESM-only Nest 12 packages through `require(esm)`
-  (Node 20.19+ / 22.12+). The toolchain spike (`docs/architecture/history/2026-11-nestjs-nx-spike.md`)
+  (Node 20.19+ / 22.12+). The toolchain spike (`docs/history/architecture/2026-11-nestjs-nx-spike.md`)
   ran 3.21 from an ESM build on Nest 12: named imports,
   `--help` and injection by type work.
 - **Peer-dependency warning.** It pins `@golevelup/nestjs-discovery@7.0.3`, whose peers allow

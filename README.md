@@ -226,4 +226,4 @@ The next step is to validate the `srd5e-basic` slice in live play, then grow its
 - `systems/README.md`: how system modules are laid out and authored
 - `CLAUDE.md` (`AGENTS.md` links to it): instructions for coding agents working in this repo
 
-The dated documents in `docs/superpowers/` and `docs/architecture/history/` are historical design records; their paths and names are those of their time.
+`docs/how-it-was-built.md` tells how the project was built. The dated documents in `docs/history/` are its historical design records; their paths and names are those of their time.

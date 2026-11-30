@@ -11,10 +11,10 @@ breaks one of its rules updates it in the same pull request.
   facts.
 - [`overview.md`](overview.md) describes the runtime: the GM, the tool bridge, the system modules
   and how a turn flows. [`invariants.md`](invariants.md) lists the product rules the code keeps.
-- [`history/`](history/) records how the code got here: the toolchain spike
-  ([`2026-11-nestjs-nx-spike.md`](history/2026-11-nestjs-nx-spike.md)), whose sections the
+- [`docs/history/architecture/`](../history/architecture/) records how the code got here: the toolchain spike
+  ([`2026-11-nestjs-nx-spike.md`](../history/architecture/2026-11-nestjs-nx-spike.md)), whose sections the
   toolchain decisions below cite as "spike, section N", and the record of how the code moved to
-  Nx, NestJS, Drizzle and CQRS ([`2026-11-nestjs-nx-migration.md`](history/2026-11-nestjs-nx-migration.md)).
+  Nx, NestJS, Drizzle and CQRS ([`2026-11-nestjs-nx-migration.md`](../history/architecture/2026-11-nestjs-nx-migration.md)).
 
 ## Contents
 
@@ -2750,7 +2750,7 @@ caches, so the specs build it first (`createProjectGraphAsync`). Nx's own cycle 
 
 ## 10. Toolchain
 
-The toolchain comes from the spike ([`history/2026-11-nestjs-nx-spike.md`](history/2026-11-nestjs-nx-spike.md));
+The toolchain comes from the spike ([`2026-11-nestjs-nx-spike.md`](../history/architecture/2026-11-nestjs-nx-spike.md));
 each item names the spike's section.
 
 ### Versions and format

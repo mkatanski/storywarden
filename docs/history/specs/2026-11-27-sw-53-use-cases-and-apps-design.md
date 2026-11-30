@@ -1,6 +1,6 @@
 # SW-53: Terminal-independent use cases and `apps/tui`
 
-Linear: [SW-53](https://linear.app/indust-software/issue/SW-53/make-app-independent-of-the-terminal-and-move-presentation-into-tui). Builds on the SW-52 layout (`docs/superpowers/specs/2026-11-27-src-domain-layout-design.md`).
+Linear: SW-53. Builds on the SW-52 layout (`docs/superpowers/specs/2026-11-27-src-domain-layout-design.md`).
 
 ## Intent
 

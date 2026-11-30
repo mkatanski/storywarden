@@ -346,3 +346,6 @@ When a change makes one of these wrong, fix it in the same change:
 - `docs/playing-in-claude-desktop.md` for what a player does or sees in Claude Desktop: the host
   tools' flow, hidden results, the data directory
 - `docs/architecture/ai-adapters.md` for the AI runtime port and its adapters
+
+The records in `docs/history/` are the exception: they keep the paths and names of their time and
+never change with the code. A change that moves a file they link to may fix the link, nothing else.
