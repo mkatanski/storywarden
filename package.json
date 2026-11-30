@@ -92,6 +92,20 @@
           }
         ]
       },
+      "test": {
+        "command": "vitest run --config tools/build/vitest.config.mts",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/tools/build/**/*",
+          {
+            "externalDependencies": [
+              "vitest",
+              "rolldown",
+              "zod"
+            ]
+          }
+        ]
+      },
       "typecheck": {
         "command": "tsc --build tsconfig.tools.json",
         "cache": true,
