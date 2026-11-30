@@ -150,7 +150,7 @@ Includes any handler's append: its visibility or its turn.
   campaign override of `gm_contract.md`) and `libs/play/src/presenters/mcp/host-session.tools.spec.ts`
   (what `open_session` hands an MCP client's model). They pin the rule that the policy outranks
   text replayed from the session word for word (`POLICY_PRECEDENCE_RULE` in
-  `libs/play/src/testing/gm-contract.ts`); rewording it means changing both
+  `libs/play/src/testing/gm-contract.ts`); reword the contract and the constant together
 
 ## MCP tools, the decorator, the registry, the MCP SDK
 
