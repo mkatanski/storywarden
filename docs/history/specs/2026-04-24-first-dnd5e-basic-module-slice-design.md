@@ -40,11 +40,11 @@ runtime into a D&D-specific engine.
 
 ## 2. Source Of Truth
 
-The primary source of truth for content selection and rules text is the local SRD
-5.2.1 source material:
+The primary source of truth for content selection and rules text is the SRD 5.2.1,
+from https://www.dndbeyond.com/srd:
 
-- `/Users/michalkatanski/Downloads/SRD-5.2.1/`
-- `/Users/michalkatanski/Downloads/SRD_CC_v5.2.1.pdf`
+- `SRD-5.2.1/`: a local markdown copy of the SRD, one file per chapter
+- `SRD_CC_v5.2.1.pdf`: the SRD as published
 
 Use the markdown files where available because they are structured and easier to
 normalize:
