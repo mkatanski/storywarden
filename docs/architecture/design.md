@@ -2427,7 +2427,7 @@ The campaigns commands, one transaction each:
 | end a session, update a recap, write a campaign draft | one statement each (closing the row, the recap, the canon entry), no transaction         |
 
 A repository call that opens its own transaction (the campaign insert with its seed, a policy
-version upsert or activation, `setActivePolicy`) nests in the command's as a savepoint. A policy
+version upsert or activation) nests in the command's as a savepoint. A policy
 file cannot roll back, so it is the command's last write inside the transaction: a file that
 cannot be written rolls the rows back, and no campaign or version is left without its file, which
 the invariant "missing pinned policy files for existing campaigns are an error" relies on. Only a

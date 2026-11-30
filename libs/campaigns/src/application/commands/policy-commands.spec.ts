@@ -167,6 +167,30 @@ describe('the policy commands and queries', () => {
     ]);
   });
 
+  it("activate a version, and set the campaign's locale from the version's policy file", async () => {
+    const { commandBus, campaigns, policyVersions, published, session, campaignId } =
+      await openPolicyCampaign();
+    await commandBus.execute(new DraftPolicyVersionCommand(session, 'engine.locale', 'pl', 'none'));
+    published.length = 0;
+
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'))
+    ).resolves.toMatchObject({ version: 2, engine: { locale: 'pl' } });
+    expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 2, locale: 'pl' });
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'superseded' }),
+      expect.objectContaining({ version: 2, status: 'active' })
+    ]);
+
+    // Version 1's file names `en`, so activating it again sets the locale back.
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 1, 'none'));
+    expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 1, locale: 'en' });
+    expect(published).toEqual([
+      new PolicyActivatedEvent(campaignId, 2, 'pl'),
+      new PolicyActivatedEvent(campaignId, 1, 'en')
+    ]);
+  });
+
   it('refuse a change the policy cannot take, and write and publish nothing', async () => {
     const { commandBus, policyVersions, eventLog, published, session, campaignId, campaignDir } =
       await openPolicyCampaign();
