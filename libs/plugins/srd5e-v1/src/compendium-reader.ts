@@ -8,6 +8,7 @@ import {
   itemDataSchema,
   shieldDataSchema,
   skillDataSchema,
+  spellDataSchema,
   subclassDataSchema,
   weaponDataSchema,
   type Ability
@@ -15,10 +16,18 @@ import {
 import { InvalidCompendiumRecordError } from './invalid-compendium-record.error';
 import { UnknownCompendiumRecordError } from './unknown-compendium-record.error';
 
-/** A class record: its traits, its table by level, and the spells it offers. */
-export type Srd5eClass = { id: string; offeredSpells: PackScopedRef[] } & z.output<
-  typeof classDataSchema
->;
+/** A class record: its traits, its table by level, the features it grants and the spells it offers. */
+export type Srd5eClass = {
+  id: string;
+  grantedFeatures: PackScopedRef[];
+  offeredSpells: PackScopedRef[];
+} & z.output<typeof classDataSchema>;
+
+/** A subclass record: the class it belongs to, and the features it grants. */
+export type Srd5eSubclass = { id: string; classId: string; grantedFeatures: PackScopedRef[] };
+
+/** A spell record: its level, 0 for a cantrip. */
+export type Srd5eSpell = { id: string; level: number };
 
 /** A species record and the features it grants. */
 export type Srd5eSpecies = { id: string; grantedFeatures: PackScopedRef[] };
@@ -84,16 +93,30 @@ function targetsOf(record: AdvancementCompendiumRecord, relationshipKind: string
  */
 export function createCompendiumReader(compendium: AdvancementCompendium) {
   const byKind = indexByKind(compendium);
+  const findRecord = (kind: string, key: string, matchName = false) =>
+    byKind.get(kind)?.find((entry) => entry.id === key || (matchName && entry.name === key));
   const find = (kind: string, key: string, matchName = false) => {
-    const record = byKind
-      .get(kind)
-      ?.find((entry) => entry.id === key || (matchName && entry.name === key));
+    const record = findRecord(kind, key, matchName);
 
     if (!record) {
       throw new UnknownCompendiumRecordError(kind, key);
     }
 
     return record;
+  };
+  const item = (record: AdvancementCompendiumRecord): Srd5eItem => {
+    const read_ = { ...read(record, itemDataSchema), id: record.id };
+
+    switch (read_.itemType) {
+      case 'weapon':
+        return { ...read_, weapon: read(record, weaponDataSchema) };
+      case 'armor':
+        return { ...read_, armor: read(record, armorDataSchema) };
+      case 'shield':
+        return { ...read_, shield: read(record, shieldDataSchema) };
+      default:
+        return read_;
+    }
   };
 
   return {
@@ -103,10 +126,19 @@ export function createCompendiumReader(compendium: AdvancementCompendium) {
       return {
         ...read(record, classDataSchema),
         id: record.id,
+        grantedFeatures: targetsOf(record, 'grants_feature'),
         offeredSpells: targetsOf(record, 'offers_spell')
       };
     },
-    subclassClassId: (id: string): string => read(find('subclass', id), subclassDataSchema).classId,
+    subclass: (id: string): Srd5eSubclass => {
+      const record = find('subclass', id);
+
+      return {
+        id,
+        classId: read(record, subclassDataSchema).classId,
+        grantedFeatures: targetsOf(record, 'grants_feature')
+      };
+    },
     species: (nameOrId: string): Srd5eSpecies => {
       const record = find('species', nameOrId, true);
 
@@ -121,21 +153,16 @@ export function createCompendiumReader(compendium: AdvancementCompendium) {
       ...read(find('feature', id), featureDataSchema),
       id
     }),
-    item: (id: string): Srd5eItem => {
-      const record = find('item', id);
-      const item = { ...read(record, itemDataSchema), id };
+    item: (id: string): Srd5eItem => item(find('item', id)),
+    findItem: (id: string): Srd5eItem | undefined => {
+      const record = findRecord('item', id);
 
-      switch (item.itemType) {
-        case 'weapon':
-          return { ...item, weapon: read(record, weaponDataSchema) };
-        case 'armor':
-          return { ...item, armor: read(record, armorDataSchema) };
-        case 'shield':
-          return { ...item, shield: read(record, shieldDataSchema) };
-        default:
-          return item;
-      }
+      return record ? item(record) : undefined;
     },
+    spell: (id: string): Srd5eSpell => ({
+      id,
+      level: read(find('spell', id), spellDataSchema).level
+    }),
     skills: (): Srd5eSkill[] =>
       (byKind.get('skill') ?? []).map((record) => ({
         id: record.id,
