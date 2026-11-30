@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { readEnvChoice } from '../../../config/env-choice';
-import type { EnvInput } from '../../../config/env-input';
+import { readEnvChoice } from '../config/env-choice';
+import type { EnvInput } from '../config/env-input';
 
-// Mirrors the effort levels of `@anthropic-ai/sdk`; a type test fails when they drift. Which levels
-// a model actually supports is the API's decision, not this list's.
+// Mirrors the effort levels of `@anthropic-ai/sdk`, which this folder must not import: every app
+// reads this config. `ai-providers/adapters/claude/claude-effort.spec.ts` fails type checking when
+// they drift. Which levels a model actually supports is the API's decision, not this list's.
 export const claudeEffortSchema = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 
 export type ClaudeEffort = z.infer<typeof claudeEffortSchema>;

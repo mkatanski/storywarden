@@ -3,7 +3,7 @@ import type {
   Response,
   ResponseCreateParamsNonStreaming
 } from 'openai/resources/responses/responses';
-import type { OpenAiConfig } from './config';
+import type { OpenAiConfig } from '../../../ai/openai-config';
 
 /** The parts of a Responses API response the adapter reads. */
 export type OpenAiResponse = Pick<Response, 'status' | 'error' | 'incomplete_details' | 'output'>;

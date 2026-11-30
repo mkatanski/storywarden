@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { completed, fakeOpenAiClient, message, refusal } from '../../../testing/fake-openai-client';
 import { StructuredOutputError } from '../../../ai/structured-output';
-import type { OpenAiConfig } from './config';
+import type { OpenAiConfig } from '../../../ai/openai-config';
 import type { OpenAiResponse } from './openai-client';
 import { MAX_OUTPUT_TOKENS } from './openai-response';
 import { OpenAiRuntime } from './openai-runtime';

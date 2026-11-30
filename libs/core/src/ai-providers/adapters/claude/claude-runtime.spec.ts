@@ -17,7 +17,7 @@ import { StructuredOutputError } from '../../../ai/structured-output';
 import type { ClaudeClient, ClaudeReply, CreateClaudeClient } from './claude-client';
 import { ClaudeRuntime } from './claude-runtime';
 import { MAX_REQUESTS_PER_RUN } from './claude-session';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 const config: ClaudeAiConfig = {
   provider: 'claude',

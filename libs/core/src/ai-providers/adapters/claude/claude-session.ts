@@ -9,7 +9,7 @@ import { callAgentTool } from '../../../ai/agent-tool-call';
 import { sendMessage, type ClaudeClient, type ClaudeReply } from './claude-client';
 import { sessionRequest } from './claude-request';
 import { replyText, unfinishedReplyError } from './claude-reply';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 /**
  * How many requests one run may send before it gives up: every round of tool calls is one more

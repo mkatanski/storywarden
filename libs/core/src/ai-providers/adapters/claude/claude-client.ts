@@ -4,7 +4,7 @@ import type {
   BetaMessageStreamParams
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { claudeApiError } from './api-errors';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 /** The parts of a Messages API reply the adapter reads. */
 export type ClaudeReply = Pick<BetaMessage, 'content' | 'stop_reason' | 'stop_details'>;

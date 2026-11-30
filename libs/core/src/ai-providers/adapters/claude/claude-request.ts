@@ -13,7 +13,7 @@ import type {
   StructuredRequest
 } from '../../../ai/agent-runtime.port';
 import { toJsonSchema } from '../../../ai/json-schema';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 /**
  * The output limit of one request, a GM turn's or a structured generation's. Thinking counts

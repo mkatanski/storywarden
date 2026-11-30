@@ -5,7 +5,7 @@ import {
   type AgentSessionSpec,
   type StructuredRequest
 } from '../../../ai/agent-runtime.port';
-import type { OpenAiConfig } from './config';
+import type { OpenAiConfig } from '../../../ai/openai-config';
 import {
   createOpenAiClient,
   type CreateOpenAiClient,

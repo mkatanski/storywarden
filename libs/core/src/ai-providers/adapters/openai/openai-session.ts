@@ -5,7 +5,7 @@ import type {
 } from 'openai/resources/responses/responses';
 import { callAgentTool } from '../../../ai/agent-tool-call';
 import type { AgentSession, AgentSessionSpec, AgentTool } from '../../../ai/agent-runtime.port';
-import type { OpenAiConfig } from './config';
+import type { OpenAiConfig } from '../../../ai/openai-config';
 import type { OpenAiResponsesClient } from './openai-client';
 import { createResponse, outputTextOf, unusableAnswerOf } from './openai-response';
 import { toOpenAiSchema } from './openai-schema';
