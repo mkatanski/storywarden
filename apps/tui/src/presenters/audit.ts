@@ -2,12 +2,17 @@ import type { AuditEntry, TurnExplanationDossier } from '@storywarden/play';
 
 /**
  * An owner-audit entry as `/audit` and `/explain-turn` print it: an explanation whole, an event as
- * its kind, payload and visibility.
+ * its kind, the turn it belongs to, its payload and its visibility. Both carry the turn's id, which
+ * `/explain-turn <turn-id>` takes; an event of no turn, such as a policy change, leaves it out.
  */
 function presentAuditEntry(entry: AuditEntry) {
-  return 'explanationRef' in entry
-    ? entry
-    : { kind: entry.kind, payload: entry.payload, visibility: entry.visibility };
+  if ('explanationRef' in entry) {
+    return entry;
+  }
+
+  const { kind, turnId, payload, visibility } = entry;
+
+  return turnId === null ? { kind, payload, visibility } : { kind, turnId, payload, visibility };
 }
 
 export function presentAudit(entries: AuditEntry[]): string {

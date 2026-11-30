@@ -349,7 +349,9 @@ play's `domain/` (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`; 
 through `TurnChanges` (`live-session/turn-changes.ts`), which queues it on the session's runtime so
 no two changes interleave across their awaits: `beginning` for a begin, `endingStep` for a record
 or failure, `runToolCall` for an external GM's tool call, which is one change from its implicit
-turn to its last write (a read-only call outside a turn opens no turn, but still queues). Do not
+turn to its last write (a read-only call outside a turn opens no turn, but still queues), and
+`runWithoutImplicitTurn` for a change that holds nothing a turn holds, such as the owner's policy
+change, which campaigns logs in no turn. Do not
 set the turn or the step outside a turn change, and never queue a turn change from inside one:
 both would wait forever.
 

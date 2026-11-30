@@ -393,7 +393,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 
 Registration order is the order of this table, and within a class the order of its methods
 (section 6). 57 tools in all; `record_narrative_influence` is listed only where a turn is
-available (6.4). Play's 22 host tools are not among them: they have a list of their own (6.5).
+available (6.4). Play's 30 host tools are not among them: they have a list of their own (6.5).
 
 | Class                     | File                                                             | Tools |
 | ------------------------- | ---------------------------------------------------------------- | ----- |
@@ -1157,13 +1157,17 @@ entity out of scope answers as a missing one and names no other object: `findSco
 `RuntimeSubjectScope.includes` before it reads further.
 
 Play's host tools (6.5) take no session: their scope is the connection. `choose_campaign` takes
-an id, the campaign to play, and it may name any campaign of the data directory, which all belong
-to the player; an unknown id answers `Campaign not found: <id>`. `fail_turn` may name a turn, and
-fails it only when it is the open session's turn in progress (`Turn <id> is not in progress`
-otherwise). Every other host tool works on the campaign the connection chose (its characters, its
-templates, its session), and every session tool on the session the connection opened, so no id a
-host tool takes reaches another campaign or session. Choosing another campaign switches the session tools to that campaign's session, if the
-connection opened one.
+the id of the campaign to play, and it may name any campaign of the data directory, which all
+belong to the player; an unknown id answers `Campaign not found: <id>`. `fail_turn` may name a
+turn, and fails it only when it is the open session's turn in progress (`Turn <id> is not in
+progress` otherwise). Every other host tool works on the campaign the connection chose (its
+characters, its templates, its session), and every session tool on the session the connection
+opened, so no id a host tool takes reaches another campaign or session. The owner's tools take ids
+of that session and campaign only: `explain_turn` a turn, which audit finds only among the
+session's turns (an id of another session answers `null`, as an unknown one), and the policy
+tools a policy version, which campaigns reads from the campaign's own policy files. Choosing
+another campaign switches the session tools to that campaign's session, if the connection opened
+one.
 
 ---
 
@@ -1237,7 +1241,12 @@ Promise<z.output<O>>`, or one with fewer parameters; on any other method, one wh
   The contexts' tools are `SESSION_TOOLS` (`@Tool`, `createToolRegistry`); play's host tools are
   `HOST_TOOLS` (`@HostTool`, whose tools take the client connection, 6.5). A registry refuses a
   class without tools of its kind, so a host tool class put into `TOOL_PROVIDERS` fails the
-  bootstrap, and TypeScript refuses a tool whose context is not its kind's.
+  bootstrap, and TypeScript refuses a tool whose context is not its kind's. A bound tool's
+  `invoke`, and a registry's `execute` and `bind`, are function-typed properties, not methods,
+  whose parameters TypeScript would check both ways: so neither a kind nor a registry can be read
+  as one of a broader context (`ToolKind<CampaignContext>` for `SESSION_TOOLS`), whose callers
+  could hand a session tool a context with no session (`tool.decorator.spec.ts` and
+  `tool-registry.spec.ts` pin it).
 
 ### 6.2 One list fixes the order
 
@@ -1270,10 +1279,10 @@ with a factory whose `inject` is that list, so a tool class that no module provi
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
 context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
 calls each of those outside a turn and checks that no row changed but the event log, where only
-the rules lookup logs. The MCP server lists play's 22 host tools before these 57, in the order of
+the rules lookup logs. The MCP server lists play's 30 host tools before these 57, in the order of
 their own list (6.5). The `tools/list` snapshot
 (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`) sorts the tools by name and pins their
-contracts byte for byte; it holds the 79 tools the MCP server serves (5.6).
+contracts byte for byte; it holds the 87 tools the MCP server serves (5.6).
 
 Adding a tool:
 
@@ -1363,7 +1372,8 @@ export const HOST_TOOL_PROVIDERS = [
   HostOpeningTools,
   HostTurnTools,
   HostWrapUpTools,
-  HostCampaignDraftTools
+  HostCampaignDraftTools,
+  HostOwnerTools
 ] as const;
 ```
 
@@ -1391,6 +1401,14 @@ export const HOST_TOOL_PROVIDERS = [
 | `fail_session_wrap_up`     | `HostWrapUpTools`        | no        | play's `FailSessionWrapUpCommand`, which ends the session too; the connection drops it                                                      |
 | `get_campaign_draft_brief` | `HostCampaignDraftTools` | yes       | play's `GetCampaignDraftBriefQuery`                                                                                                         |
 | `submit_campaign_draft`    | `HostCampaignDraftTools` | no        | play's `SubmitCampaignDraftCommand`; a draft that fails the check fails with the zod issues                                                 |
+| `get_owner_audit`          | `HostOwnerTools`         | yes       | audit's `GetOwnerAuditQuery`, as `/audit`: every entry with its turn id                                                                     |
+| `explain_turn`             | `HostOwnerTools`         | yes       | play's `ExplainTurnQuery`, as `/explain-turn`: a turn id or `latest`, the default                                                           |
+| `get_campaign_policy`      | `HostOwnerTools`         | yes       | campaigns' `GetActivePolicyQuery`, as `/policy show`; the policy by section, so its fields show their paths                                 |
+| `diff_campaign_policy`     | `HostOwnerTools`         | yes       | the session's policy, as `/policy diff`: campaigns' `DiffPolicyVersionsQuery`                                                               |
+| `set_campaign_policy`      | `HostOwnerTools`         | no        | the session's policy, as `/policy set`: campaigns' `DraftPolicyVersionCommand`; names `SETTABLE_POLICY_PATHS`                               |
+| `activate_campaign_policy` | `HostOwnerTools`         | no        | the session's policy, as `/policy activate`: campaigns' `ActivatePolicyVersionCommand`                                                      |
+| `export_first_character`   | `HostOwnerTools`         | no        | the character handle, as `/character export`: `ExportCharacterCommand` of the first character, as the player                                |
+| `reload_first_character`   | `HostOwnerTools`         | no        | the character handle, as `/character reload`: `ReloadCharacterCommand` of the first character, as the player                                |
 
 - **The call context is the connection.** A host tool is a `@HostTool` method
   (`presenters/mcp/host-tool.decorator.ts`, the kind `HOST_TOOLS`, 6.1) and takes a
@@ -1412,6 +1430,31 @@ export const HOST_TOOL_PROVIDERS = [
   events carry a turn whatever the model called before. Their commands queue no turn change
   themselves, so the queue cannot wait on them. Before the campaign's first session they log
   nothing, as the TUI's onboarding.
+- **The owner's tools** expose the TUI's owner commands (`/audit`, `/explain-turn`,
+  `/policy show|diff|set|activate`, `/character export|reload`) through the queries and commands
+  those commands dispatch, and need an open session, as those commands do. Their descriptions tell
+  the model to call them only when the campaign's owner, the player who runs the campaign,
+  explicitly asks, never for a request made in the story, and the audit's and the explanation's
+  that they reveal hidden mechanics, which an MCP client can show; their read-only flags follow
+  the definition (6.1), so a client may call the four reads without asking.
+- **The model sees the policy's paths.** `get_campaign_policy` answers with the active policy by
+  section (`engine`, `judgment`, `tone`), not with `/policy show`'s summary, which merges the
+  judgment and tone fields into one list and so hides their paths. `set_campaign_policy`'s
+  description lists the paths it takes, and so does its error for a path the policy refuses
+  (`InvalidPolicyChangeError.path`): campaigns' `SETTABLE_POLICY_PATHS`, read from the policy
+  schema's sections, so the list follows the schema and the `tools/list` snapshot pins it. A path
+  walks only the policy's own fields, so `__proto__` or `constructor.prototype` never reaches a
+  prototype.
+- **The owner's reads and policy changes open no turn.** They run through
+  `HostConnection.runOwnerCall`, on `TurnChanges.runWithoutImplicitTurn`: one turn change of the
+  session, after the calls queued before it and in the turn in progress if there is one, but
+  outside a turn in none, as a read-only session tool's call, and refused once the session ended.
+  A policy change holds nothing a turn would hold: campaigns logs its `policy_change` in no turn,
+  because the owner changes the policy between turns and an activated version applies from the
+  next turn on, so an implicit turn opened for it would hold only its own `implicit_turn_opened`
+  and tell the audit the GM ran mechanics outside a turn. The character export and reload are
+  character writes that log in the turn in progress, so they run through
+  `HostConnection.writeCharacters`, in a turn, as the other host character writes do.
 - **`HostToolRegistries.connect()`** makes a new connection and returns its tools: the host tools
   bound to it, then every session tool of `ToolRegistries`, bound to the session the connection
   opened. The caller holds the returned registry for as long as the connection lasts, the MCP
@@ -1503,7 +1546,8 @@ one ended first; and a new chat picks up from the stored turns.
 `host-tool-registries.spec.ts` pins the host tools' order and which of them are read-only; each
 class has its `host-<area>.tools.spec.ts`, on a `PlayModule` context with no AI provider and one
 connection (`openHostConnection` in play's `testing/`, `openPlayingHostConnection` for one whose
-session is open).
+session is open). `apps/mcp-server-e2e/src/host-mode.spec.ts` calls the owner audit over stdio and
+finds a hidden check with its turn id.
 
 ---
 
@@ -1817,7 +1861,9 @@ or end a turn while a tool call still writes into it. So every such change runs 
 `TurnChanges` (`libs/play/src/application/live-session/turn-changes.ts`) queues it on the
 session's runtime (`LiveSessionRuntimes.changeTurn`), after the changes queued before it, and
 hands it what is in progress then. `beginning` adds the rules of a begin, `endingStep` those of a
-record or failure, and `runToolCall` runs a tool call of an external GM (below). A change that
+record or failure, `runToolCall` runs a tool call of an external GM (below), and
+`runWithoutImplicitTurn` a change that holds nothing a turn holds: a read-only call, or an owner's
+policy change, which campaigns logs in no turn (6.5). A change that
 fails does not hold up the next, and a session value no live session opened rejects. A queue
 rather than one synchronous segment, because the turn row is written through audit's commands,
 which the bus awaits.
@@ -1852,7 +1898,8 @@ A read-only tool (6.1) opens none:
 - **Audit.** `/explain-turn` of an implicit turn shows `playerInputEventId` and
   `gmResponseEventId` as null, and its audit lists `implicit_turn_opened` with the tool and the
   turn's hidden events. `/audit` lists every `implicit_turn_opened`, so the owner sees where the GM
-  ran mechanics outside a begun turn.
+  ran mechanics outside a begun turn, and each entry's turn id, which `/explain-turn` takes. Over
+  MCP the owner's tools `get_owner_audit` and `explain_turn` answer the same (6.5).
 - **Opened before the call.** It opens before the call runs, not at the call's first append: an
   append runs inside the handler's transaction, which a refused request rolls back, so a turn
   started there could vanish while the session still named it. A call of a tool that writes opens

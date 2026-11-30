@@ -113,10 +113,18 @@ The repo is therefore in this state:
 - draft a campaign seed from the client's model (`get_campaign_draft_brief`,
   `submit_campaign_draft`), with the reasons a wrong draft failed
 - hide hidden rolls by convention only: the GM is told never to reveal hidden
-  results, and the server marks a hidden check's result for the model only
-  (`annotations.audience`), but a client such as Claude Desktop can show the
-  player every tool result; whether Desktop honours the mark is the owner's
-  check (SW-135). Only the TUI keeps hidden rolls secret
+  results. The server marks the text copy of a hidden check's result for the
+  model only (`annotations.audience`), but sends the same result unmarked as
+  structured content, which MCP gives no annotations, and a client such as
+  Claude Desktop can show the player either; what Desktop shows of both copies
+  is the owner's check (SW-135). Only the TUI keeps hidden rolls secret
+- give the owner the TUI's owner commands as tools, for the owner's explicit
+  requests: the session's audit, each entry with its turn id
+  (`get_owner_audit`), a turn's explanation (`explain_turn`), the campaign
+  policy (`get_campaign_policy`, `diff_campaign_policy`, `set_campaign_policy`,
+  `activate_campaign_policy`) and the first character's YAML
+  (`export_first_character`, `reload_first_character`); the reads and the policy
+  changes open no turn, the character writes run in one
 
 ### Campaign And Prompting
 
@@ -230,8 +238,10 @@ The repo is therefore in this state:
   - `owner_audit`
   - `reveal_later`
 - support owner-facing inspection with:
-  - `/audit`
+  - `/audit`, each entry of a turn with its turn id
   - `/explain-turn <turn-id|latest>`
+- serve the same policy commands and inspection to an MCP client as the owner's
+  host tools
 
 ### Rules And Modules
 
@@ -321,10 +331,8 @@ What is still missing:
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
   run only against fake clients so far, and since the Codex runtime was removed they are the only
   ones the TUI has
-- the owner's tools over MCP: audit, turn explanations, policy and character export (SW-126);
-  the TUI's `/audit` and `/explain-turn` already cover sessions an MCP client played
-- a live proof of a session played from Claude Desktop, and whether Desktop hides a result
-  marked for the model only (SW-135)
+- a live proof of a session played from Claude Desktop, and what Desktop shows of a hidden
+  result, whose text copy is marked for the model only and whose structured copy is not (SW-135)
 - one campaign played from the TUI and an MCP client at once: the engine does not support one
   session played from two processes (SW-140 tracks a guard)
 - broader D&D-specific long-tail semantics such as spellbook-style casting,

@@ -45,7 +45,15 @@ const hostTools = [
   'record_session_wrap_up',
   'fail_session_wrap_up',
   'get_campaign_draft_brief',
-  'submit_campaign_draft'
+  'submit_campaign_draft',
+  'get_owner_audit',
+  'explain_turn',
+  'get_campaign_policy',
+  'diff_campaign_policy',
+  'set_campaign_policy',
+  'activate_campaign_policy',
+  'export_first_character',
+  'reload_first_character'
 ];
 
 /** The host tools that change no row and no file, so MCP clients see `readOnlyHint`. */
@@ -56,7 +64,11 @@ const readOnlyHostTools = [
   'list_campaign_characters',
   'list_character_templates',
   'get_play_status',
-  'get_campaign_draft_brief'
+  'get_campaign_draft_brief',
+  'get_owner_audit',
+  'explain_turn',
+  'get_campaign_policy',
+  'diff_campaign_policy'
 ];
 
 const chosen = z.object({ campaign: z.object({ id: z.string() }) });
@@ -102,7 +114,7 @@ describe('HostToolRegistries', () => {
       ...hostTools,
       ...sessionTools.map((tool) => tool.name)
     ]);
-    expect(tools.tools).toHaveLength(79);
+    expect(tools.tools).toHaveLength(87);
     expect(
       tools.tools
         .filter((tool) => hostTools.includes(tool.name) && tool.readOnly)
@@ -137,6 +149,9 @@ describe('HostToolRegistries', () => {
     await tools.execute('start_character_draft', {});
     await tools.execute('get_play_status', {});
     await tools.execute('open_session', {});
+    await tools.execute('get_owner_audit', {});
+    await tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' });
+    await tools.execute('export_first_character', {});
     await tools.execute('begin_session_opening', {});
     await tools.execute('record_session_opening', { narration: 'Ash falls.' });
     await tools.execute('begin_turn', { playerInput: 'I look around.' });

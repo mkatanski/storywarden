@@ -128,6 +128,20 @@ export class HostConnection {
       : write(characters);
   }
 
+  /**
+   * Runs `call`, an owner's read or policy change, on the open session's value as one turn change
+   * that opens no implicit turn (`TurnChanges.runWithoutImplicitTurn`): after the calls queued
+   * before it, in the turn in progress if there is one, outside a turn in none, and refused once the
+   * session ended. The owner's reads hold nothing a turn holds, and neither does a policy change:
+   * campaigns logs it in no turn, because the owner changes the policy between turns, so an implicit
+   * turn opened for it would hold nothing but its own entry.
+   */
+  runOwnerCall<T>(call: (session: SessionContext) => Promise<T>): Promise<T> {
+    const { session } = this.requireSession();
+
+    return this.services.turnChanges.runWithoutImplicitTurn(session, () => call(session));
+  }
+
   private play(played: HostCampaign): HostCampaign {
     this.played.set(played.campaign.id, played);
     this.current = played;

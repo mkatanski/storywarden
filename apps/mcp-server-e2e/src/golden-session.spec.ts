@@ -13,6 +13,7 @@ import {
   connectMcpClient,
   createTempDir,
   FIGHTER_TEMPLATE_ID,
+  readOwnerAudit,
   readSessionRecords,
   releaseStdioResources,
   stdioServerLaunch
@@ -22,10 +23,10 @@ import {
  * A whole session played from MCP clients on the built server, with a turn in the TUI between two
  * chats, on one data directory. Only the models are scripted. The first chat's model creates a
  * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
- * a hidden check and a fight. The player then plays one turn in the TUI, whose `/explain-turn`
- * explains a turn the MCP client played, hidden check included. A second chat, on a new server
- * process, resumes the session from the story its stored turns tell, plays a third turn and wraps
- * the session up. Every event a tool that writes appended carries its turn.
+ * a hidden check and a fight. The player then plays one turn in the TUI, whose `/audit` lists that
+ * hidden check and whose `/explain-turn` explains the turn the MCP client played it in. A second
+ * chat, on a new server process, resumes the session from the story its stored turns tell, plays a
+ * third turn and wraps the session up. Every event a tool that writes appended carries its turn.
  */
 
 afterEach(releaseStdioResources);
@@ -269,9 +270,9 @@ type FirstChat = Awaited<ReturnType<typeof playFirstChat>>;
 
 /**
  * The player continues the open session in the TUI, whose own GM is scripted: its briefing reads
- * the scene the MCP client set, it plays one turn, and `/explain-turn` of the turn the MCP client
- * rolled the hidden check in lists that check. The TUI's turn id, which `explainTurn('latest')`
- * names.
+ * the scene the MCP client set, it plays one turn, `/audit` lists the hidden check the MCP client
+ * rolled, and `/explain-turn` of its turn lists it too. The TUI's turn id, which
+ * `explainTurn('latest')` names.
  */
 async function continueInTui(dataDir: string, played: FirstChat) {
   const gm = createScriptedAgentRuntime();
@@ -308,6 +309,22 @@ async function continueInTui(dataDir: string, played: FirstChat) {
         ]
       })
     );
+    // `/audit` lists the hidden check with its turn, and where the server opened the implicit turn
+    // of the opening's scene change; public mechanics stay out of it.
+    await expect(readOwnerAudit(session)).resolves.toEqual([
+      {
+        kind: 'resolution_resolved',
+        turnId: played.listenTurnId,
+        payload: played.hiddenCheck,
+        visibility: 'gm_hidden'
+      },
+      {
+        kind: 'implicit_turn_opened',
+        turnId: expect.any(String),
+        payload: { tool: 'update_scene_state' },
+        visibility: 'owner_audit'
+      }
+    ]);
     expect(gm.remainingRuns()).toBe(0);
 
     return defined(await session.explainTurn('latest'), "the TUI's turn").turnId;

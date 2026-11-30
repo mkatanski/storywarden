@@ -129,13 +129,15 @@ Includes any handler's append: its visibility or its turn.
   `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` and
   `apps/mcp-server/src/host-session.turns.spec.ts` (the MCP server's session tools write in an
   implicit turn), and `apps/mcp-server-e2e/src/host-mode.spec.ts`
-- `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries)
-  and `apps/mcp-server-e2e/src/golden-session.spec.ts`
+- `apps/tui/src/presenters/audit.spec.ts` (how `/audit` and `/explain-turn` print the entries,
+  each with its turn id), `libs/play/src/presenters/mcp/host-owner.tools.spec.ts` (the owner's
+  audit and turn explanation over MCP) and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 
 ## Prompt or policy loading
 
 - `libs/campaigns/src/infrastructure/campaign-policy.loader.spec.ts` and
   `libs/campaigns/src/application/commands/policy-commands.spec.ts`
+- `libs/play/src/presenters/mcp/host-owner.tools.spec.ts` (the owner's policy tools over MCP)
 - `libs/play/src/infrastructure/prompt-bundle.loader.spec.ts`
 - `libs/play/src/application/live-session/gm/gm-input.spec.ts`
 
@@ -158,7 +160,7 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   `apps/mcp-server/src/server.spec.ts` (a hidden result's text marked for the model only)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - For play's host tools, `HostConnection` or `HostToolRegistries`: `libs/play/src/presenters/mcp/*.spec.ts`
-  (`host-tool-registries.spec.ts` pins the 22 host tools' order and read-only flags, and checks no
+  (`host-tool-registries.spec.ts` pins the 30 host tools' order and read-only flags, and checks no
   host tool runs through the external GM's wrapper),
   `libs/play/src/application/commands/open-external-gm-session.handler.spec.ts`,
   `apps/mcp-server/src/*.spec.ts`, `apps/mcp-server-e2e/src/host-mode.spec.ts` and

@@ -82,7 +82,7 @@ In the live REPL:
 - `/policy diff <from> <to>` shows field-level differences between policy versions
 - `/policy set <path> <value>` writes the next draft policy version
 - `/policy activate <version>` activates a policy version for the next turn
-- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers
+- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers, each with the id of its turn, which `/explain-turn` takes
 - `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version and its hidden mechanics
 - `/quit` exits the session
 
@@ -112,13 +112,14 @@ It opens the per-user database (see Local database), so the TUI's campaigns are 
 Playing from the client's chat:
 
 - Ask the model to start or continue a game. It lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft with you, and opens the campaign's session (`open_session`).
-- `open_session` hands the model its GM instructions (the GM contract, the module's prompts and the campaign policy) and how to drive the session with the tools; the model needs nothing else from you.
+- `open_session` hands the model its GM instructions (the GM contract, the module's prompts and the campaign policy) and how to drive the session with the tools; the model needs nothing else from you. It calls it again at the start of every chat.
 - The model narrates the session's opening, then answers each of your messages as a GM turn: it begins the turn, runs the mechanics (checks, combat, resources, rules lookups) with the tools, and records its narration before it shows it to you. Every change lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing.
 - Say you want to stop, and the model wraps the session up, which ends it. The next `open_session` opens the campaign's next session.
 - A new chat continues where the last one stopped: Storywarden keeps the story (the recap and the recent dialogue), not the chat. You can also continue the same campaign in the TUI.
 - The model can draft a campaign seed for a theme you give it during a session, as `/campaign draft` does.
+- The owner's tools give you the TUI's owner commands when you ask for them: the audit and a turn's explanation (`get_owner_audit`, `explain_turn`), the campaign policy (`get_campaign_policy`, `diff_campaign_policy`, `set_campaign_policy`, `activate_campaign_policy`) and the first character's YAML (`export_first_character`, `reload_first_character`).
 
-**Hidden rolls are not secret in an MCP client.** The client can show you every tool call and its result, and a hidden roll's result is among them. The model is told never to reveal hidden results, and the server marks them for the model only, but whether your client keeps them from you is up to the client. Only the TUI keeps hidden rolls secret. The owner's `/audit` and `/explain-turn` in the TUI list them for MCP sessions too.
+**Hidden rolls are not secret in an MCP client.** The client can show you every tool call and its result, and a hidden roll's result is among them. The model is told never to reveal hidden results. The server marks the text of a hidden result for the model only, but it sends the same result as structured data too, which carries no such mark, so your client keeps a hidden roll from you only if it shows you neither. Only the TUI keeps hidden rolls secret. The owner's audit (`/audit` in the TUI, `get_owner_audit` and `explain_turn` over MCP) lists them for MCP sessions too.
 
 Don't play the same campaign in the TUI and an MCP client at the same time: one session played from two processes at once is not supported, and Claude Desktop keeps the server running for as long as it runs. Close one before you resume the campaign in the other.
 

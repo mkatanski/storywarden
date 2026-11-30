@@ -41,7 +41,7 @@ which exports it; play's `ToolRegistries` injects them all.
 | `ChecksTools`              | `checks`     | 4     |
 
 57 tools in all; 56 without a turn context, because `record_narrative_influence` needs one.
-Play's host tools for an MCP client (22, `HOST_TOOL_PROVIDERS`) are a list of their own; see
+Play's host tools for an MCP client (30, `HOST_TOOL_PROVIDERS`) are a list of their own; see
 "Play's host tools" below.
 
 ## Writing a tool
@@ -100,7 +100,9 @@ applyEffect(
   `createToolRegistryOf(kind, providers, options)` a registry of that kind; `@Tool` and
   `createToolRegistry` are the session kind's. Play's host tools are the kind `HOST_TOOLS`
   (`@HostTool`), which take a `HostConnection`. A registry refuses a class with no tools of its
-  kind, so a host tool class in `TOOL_PROVIDERS` fails the bootstrap.
+  kind, so a host tool class in `TOOL_PROVIDERS` fails the bootstrap. Members that take the
+  context (`invoke`, a registry's `execute` and `bind`) are function-typed properties, so a kind
+  or registry cannot be widened to a broader context; keep them so.
 - `Tool<I, O>(options)` accepts only a method of type
   `(input: z.output<I>, session: SessionContext) => Promise<z.output<O>>` or one with fewer
   parameters. On any other method, or a `static` one, `tsc` reports TS1241 at the decorator;
@@ -191,7 +193,7 @@ Both paths serve the same registry, so the tools, their order and their contract
   way the internal GM reaches them; the scripted runtime in specs calls them the same way.
 - **Over stdio**: an MCP client starts `node apps/mcp-server/dist/main.js` with no required
   argument (`--data-file` and `--systems-root` are optional). `StdioServer` takes the tools of one
-  connection from play's `HostToolRegistries.connect()`: the 22 host tools, then all 57 session
+  connection from play's `HostToolRegistries.connect()`: the 30 host tools, then all 57 session
   tools, every one listed from the start. It registers each in order on the MCP SDK's server, a
   read-only one with `readOnlyHint: true`, and connects the stdio transport. A session tool runs
   through `ExternalGmToolRegistries` on the session the connection opened, so a write outside a
@@ -210,15 +212,18 @@ The tools an MCP client's model plays a session with as its GM: before play, `li
 `answer_character_draft`, `open_session` and `get_play_status`; then the protocol tools
 `begin_session_opening`, `record_session_opening`, `fail_session_opening`, `begin_turn`,
 `complete_turn`, `fail_turn`, `begin_session_wrap_up`, `record_session_wrap_up` and
-`fail_session_wrap_up`, which dispatch play's engine operations (design doc 7.6); and the
-campaign draft's `get_campaign_draft_brief` and `submit_campaign_draft` (7.8). Design doc 6.5
-lists what each dispatches and which are read-only. They live in `libs/play/src/presenters/mcp/`,
-with the use cases they expose.
+`fail_session_wrap_up`, which dispatch play's engine operations (design doc 7.6); the campaign
+draft's `get_campaign_draft_brief` and `submit_campaign_draft` (7.8); and the owner's tools, the
+TUI's owner commands: `get_owner_audit`, `explain_turn`, `get_campaign_policy`,
+`diff_campaign_policy`, `set_campaign_policy`, `activate_campaign_policy`,
+`export_first_character` and `reload_first_character`. Design doc 6.5 lists what each dispatches
+and which are read-only. They live in `libs/play/src/presenters/mcp/`, with the use cases they
+expose.
 
 - Their classes (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`,
-  `HostOpeningTools`, `HostTurnTools`, `HostWrapUpTools`, `HostCampaignDraftTools`) are providers
-  of `PlayModule`, listed in `HOST_TOOL_PROVIDERS` in registration order, never in
-  `TOOL_PROVIDERS`.
+  `HostOpeningTools`, `HostTurnTools`, `HostWrapUpTools`, `HostCampaignDraftTools`,
+  `HostOwnerTools`) are providers of `PlayModule`, listed in `HOST_TOOL_PROVIDERS` in registration
+  order, never in `TOOL_PROVIDERS`.
 - **The GM's instructions arrive in tool results.** Claude Desktop drops a server's
   `instructions`, so `open_session` returns the protocol (`GM_PROTOCOL`, `gm-protocol.ts`: how to
   drive the session, implicit turns, discarded influences, hidden results), the standing
@@ -236,9 +241,12 @@ with the use cases they expose.
   (`CharacterHandles`, which keeps the draft in progress) and its open session with that
   session's `ExternalGmToolRegistries` tools, and every campaign it played before, so choosing one
   again resumes its live session and turn. Read it with `requireCampaign()` and
-  `requireSession()`, whose errors name the host tools to call first, and run a character write
-  through `writeCharacters(tool, write)`, which runs it in a turn of an open session. It is a
-  value, never a provider.
+  `requireSession()`, whose errors name the host tools to call first. Run a character write
+  through `writeCharacters(tool, write)`, which runs it in a turn of an open session, and an
+  owner's read or policy change through `runOwnerCall(call)`, a turn change of the open session
+  that opens no turn (`TurnChanges.runWithoutImplicitTurn`): campaigns logs a policy change in no
+  turn. Never pass `readOnly: true` to `runToolCall` to avoid a turn for a write. It is a value,
+  never a provider.
 - `HostToolRegistries.connect()` (provided by a factory in `PlayModule`, which exports it) makes a
   connection and returns its tools: the host tools bound to it, then every session tool, which
   fails with `No session is open: call open_session first.` until the connection opened one. A
@@ -247,7 +255,7 @@ with the use cases they expose.
   belongs here and never in `TOOL_PROVIDERS`: the external GM's wrapper runs every tool of
   `TOOL_PROVIDERS` as a queued turn change, and such a tool's command, queued from inside that
   call, would wait for it forever. `host-tool-registries.spec.ts` checks that no host tool goes
-  through the wrapper. SW-126's owner tools join this list.
+  through the wrapper.
 - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` pins the host tools' order and
   their read-only flags; each class has its `host-<area>.tools.spec.ts`, on `openHostConnection()`
   from play's `testing/` (a `PlayModule` context with no AI provider and one connection), or
