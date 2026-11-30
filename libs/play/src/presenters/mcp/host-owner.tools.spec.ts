@@ -218,6 +218,13 @@ describe('HostOwnerTools', () => {
     await expect(
       tools.execute('set_campaign_policy', { path: 'tone.kidSafetyLevel', value: 'cautious' })
     ).rejects.toThrow(loweredFrom('strict', 'cautious'));
+    // The floor checks the policy a change makes, so setting the whole section lowers nothing.
+    await expect(
+      tools.execute('set_campaign_policy', {
+        path: 'tone',
+        value: '{ narrationDensity: balanced, npcWarmth: neutral, kidSafetyLevel: standard }'
+      })
+    ).rejects.toThrow(loweredFrom('strict', 'standard'));
     await expect(tools.execute('activate_campaign_policy', { version: 1 })).rejects.toThrow(
       loweredFrom('strict', 'standard')
     );
