@@ -13,6 +13,19 @@ function findWorkspaceRoot(from: string): string {
 }
 
 /**
+ * The settings every Vitest config shares: files run in parallel on two forked workers, a test times
+ * out after 20 seconds, and `FORCE_COLOR` is `0`, because Nx forces colours in the tasks it runs and
+ * the TUI specs compare plain text.
+ */
+export const SHARED_TEST_SETTINGS = {
+  environment: 'node',
+  testTimeout: 20000,
+  pool: 'forks',
+  maxWorkers: 2,
+  env: { FORCE_COLOR: '0' }
+} as const;
+
+/**
  * The Vitest config of one project (`apps/<app>/`, `libs/<lib>/` or `tools/<tool>/`): its specs
  * sit next to the code in `src/`. `@nx/vitest` infers the project's `test` target (`e2e` for an
  * e2e project) from the config file that calls this, and runs it in the project's folder.
@@ -32,14 +45,9 @@ export function defineProjectTests(projectRoot: string): ViteUserConfig {
       path.relative(workspaceRoot, projectRoot)
     ),
     test: {
+      ...SHARED_TEST_SETTINGS,
       name,
-      environment: 'node',
       include: ['src/**/*.spec.{ts,tsx}'],
-      testTimeout: 20000,
-      pool: 'forks',
-      maxWorkers: 2,
-      // Nx forces colours in the tasks it runs; the TUI specs compare plain text.
-      env: { FORCE_COLOR: '0' },
       coverage: {
         reporter: ['text']
       }

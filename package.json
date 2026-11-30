@@ -52,6 +52,7 @@
     "@nx/js": "24.1.0",
     "@nx/rolldown": "24.1.0",
     "@nx/vitest": "24.1.0",
+    "@oxc-project/runtime": "0.160.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.14",
     "drizzle-kit": "1.0.0-rc.6",
@@ -101,6 +102,7 @@
             "externalDependencies": [
               "vitest",
               "rolldown",
+              "@oxc-project/runtime",
               "zod"
             ]
           }

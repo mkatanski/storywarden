@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { type OutputAsset, rolldown } from 'rolldown';
+import { type OutputAsset, rolldown, VERSION as ROLLDOWN_VERSION } from 'rolldown';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   collectPackageNotices,
+  embeddedPackageOf,
   formatThirdPartyNotices,
   packageRootOf,
   readPackageNotice,
@@ -14,6 +15,14 @@ import {
 } from './third-party-notices.ts';
 
 const APACHE_2_0 = readFileSync(new URL('licenses/Apache-2.0.txt', import.meta.url), 'utf8');
+
+/** The version of the Oxc helpers installed for the build, which rolldown's must match. */
+const { version: OXC_RUNTIME_VERSION } = JSON.parse(
+  readFileSync(
+    new URL('../../node_modules/@oxc-project/runtime/package.json', import.meta.url),
+    'utf8'
+  )
+) as { version: string };
 
 /** A workspace in a temporary folder: its own code in `src/` and its packages in `node_modules/`. */
 const workspace = realpathSync(mkdtempSync(path.join(tmpdir(), 'storywarden-notices-')));
@@ -42,14 +51,16 @@ function at(file: string): string {
 
 write({
   // `unused` is tree-shaken away. `hollow` keeps a module in the bundle without any of its code,
-  // because the module imports `side`, whose code runs on import.
+  // because the module imports `side`, whose code runs on import. `cjs` is CommonJS, which brings
+  // in rolldown's runtime.
   'src/main.js': [
     "import { alpha } from 'alpha';",
     "import { beta } from '@scope/beta';",
+    "import { cjs } from 'cjs';",
     "import { gamma } from 'gamma';",
     "import { hollow } from 'hollow';",
     "import { unused } from 'unused';",
-    'console.log(alpha(), beta(), gamma());'
+    'console.log(alpha(), beta(), cjs(), gamma());'
   ].join('\n'),
   'src/own.js': 'console.log("only the workspace\'s own code");',
 
@@ -62,6 +73,8 @@ write({
     "import { alpha } from 'alpha';\nexport function beta() { return alpha(); }",
   'node_modules/@scope/beta/license.md': 'ISC License\n\nCopyright beta\n',
   'node_modules/@scope/beta/NOTICE': 'Beta includes alpha.\n',
+  'node_modules/@scope/beta/CopyrightNotice.txt': 'Copyright beta authors\n',
+  'node_modules/@scope/beta/README.md': 'Beta\n',
   'node_modules/@scope/beta/node_modules/alpha/package.json': manifest('alpha', '0.9.0', 'MIT'),
   'node_modules/@scope/beta/node_modules/alpha/index.js':
     "export function alpha() { return 'old alpha'; }",
@@ -72,6 +85,15 @@ write({
 
   'node_modules/delta/package.json': manifest('delta', '4.0.0', 'Apache-2.0'),
   'node_modules/delta/NOTICE': 'Delta\nCopyright delta\n',
+  'node_modules/delta/THIRD-PARTY-LICENSE': 'Delta includes epsilon, under MIT.\n',
+
+  'node_modules/cjs/package.json': JSON.stringify({
+    name: 'cjs',
+    version: '11.0.0',
+    license: 'MIT'
+  }),
+  'node_modules/cjs/index.js': "exports.cjs = function () { return 'cjs'; };",
+  'node_modules/cjs/LICENSE': 'MIT License\n',
 
   'node_modules/unused/package.json': manifest('unused', '5.0.0', 'MIT'),
   'node_modules/unused/index.js': "export function unused() { return 'unused'; }",
@@ -130,6 +152,7 @@ describe('readPackageNotice', () => {
       version: '2.0.0',
       license: 'ISC',
       files: [
+        { name: 'CopyrightNotice.txt', text: 'Copyright beta authors' },
         { name: 'NOTICE', text: 'Beta includes alpha.' },
         { name: 'license.md', text: 'ISC License\n\nCopyright beta' }
       ],
@@ -140,15 +163,19 @@ describe('readPackageNotice', () => {
     ]);
   });
 
-  it("gives the license's standard text when the package ships no license file, a notice alone included", () => {
+  it("gives the license's standard text when the package ships no license of its own", () => {
     const standardText = APACHE_2_0.replace(/^\n+/, '').trimEnd();
 
     expect(readPackageNotice(at('node_modules/gamma'))).toMatchObject({
       files: [],
       standardText
     });
+    // A notice, or the licenses of what the package includes, is no license of its own.
     expect(readPackageNotice(at('node_modules/delta'))).toMatchObject({
-      files: [{ name: 'NOTICE', text: 'Delta\nCopyright delta' }],
+      files: [
+        { name: 'NOTICE', text: 'Delta\nCopyright delta' },
+        { name: 'THIRD-PARTY-LICENSE', text: 'Delta includes epsilon, under MIT.' }
+      ],
       standardText
     });
     expect(standardText).toMatch(/^ +Apache License\n/);
@@ -167,6 +194,29 @@ describe('readPackageNotice', () => {
   });
 });
 
+describe('embeddedPackageOf', () => {
+  it("names the package of rolldown's runtime and of a helper rolldown embeds", () => {
+    expect(embeddedPackageOf('\0rolldown/runtime.js')).toEqual({
+      name: 'rolldown',
+      version: undefined
+    });
+    expect(embeddedPackageOf('\0@oxc-project+runtime@0.160.0/helpers/esm/decorate.js')).toEqual({
+      name: '@oxc-project/runtime',
+      version: '0.160.0'
+    });
+    expect(embeddedPackageOf('\0helpers@1.2.3/esm/helper.js')).toEqual({
+      name: 'helpers',
+      version: '1.2.3'
+    });
+  });
+
+  it('fails for a virtual module whose package it cannot tell', () => {
+    expect(() => embeddedPackageOf('\0virtual:entry')).toThrow(
+      'The bundle includes the virtual module "\\u0000virtual:entry"'
+    );
+  });
+});
+
 describe('collectPackageNotices', () => {
   const moduleIds = [
     at('node_modules/gamma/index.js'),
@@ -176,13 +226,41 @@ describe('collectPackageNotices', () => {
     at('node_modules/@scope/beta/node_modules/alpha/index.js'),
     at('vendor/node_modules/alpha/index.js'),
     at('src/main.js'),
-    '\0rolldown/runtime.js'
+    '\0rolldown/runtime.js',
+    `\0@oxc-project+runtime@${OXC_RUNTIME_VERSION}/helpers/esm/decorate.js`,
+    `\0@oxc-project+runtime@${OXC_RUNTIME_VERSION}/helpers/esm/decorateMetadata.js`
   ];
 
-  it('gives one notice per package name and version, sorted by name and then version', () => {
+  it('gives one notice per package name and version, the packages rolldown embeds included, sorted', () => {
     expect(
       collectPackageNotices(moduleIds).map(({ name, version }) => `${name} ${version}`)
-    ).toEqual(['@scope/beta 2.0.0', 'alpha 0.9.0', 'alpha 1.0.0', 'gamma 3.0.0']);
+    ).toEqual([
+      `@oxc-project/runtime ${OXC_RUNTIME_VERSION}`,
+      '@scope/beta 2.0.0',
+      'alpha 0.9.0',
+      'alpha 1.0.0',
+      'gamma 3.0.0',
+      `rolldown ${ROLLDOWN_VERSION}`
+    ]);
+  });
+
+  it('quotes the license files of an embedded package as installed for the build', () => {
+    const notices = collectPackageNotices([
+      `\0@oxc-project+runtime@${OXC_RUNTIME_VERSION}/helpers/esm/decorate.js`
+    ]);
+
+    expect(notices.map(({ files }) => files.map(({ name }) => name))).toEqual([
+      ['LICENSE', 'LICENSE-esbuild']
+    ]);
+  });
+
+  it('fails when rolldown embeds another version of a package than the one installed', () => {
+    expect(() =>
+      collectPackageNotices(['\0@oxc-project+runtime@0.0.1/helpers/esm/decorate.js'])
+    ).toThrow(
+      `@oxc-project/runtime 0.0.1, which rolldown embeds, but node_modules holds ` +
+        `@oxc-project/runtime ${OXC_RUNTIME_VERSION}`
+    );
   });
 
   it('gives the same notices whatever order the modules come in', () => {
@@ -274,7 +352,9 @@ describe('thirdPartyNotices', () => {
       '@scope/beta 2.0.0',
       'alpha 0.9.0',
       'alpha 1.0.0',
+      'cjs 11.0.0',
       'gamma 3.0.0',
+      `rolldown ${ROLLDOWN_VERSION}`,
       'side 10.0.0'
     ]);
   });

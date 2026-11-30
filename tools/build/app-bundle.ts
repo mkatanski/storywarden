@@ -61,9 +61,10 @@ export type AppBundleOptions = {
 
 /**
  * The rolldown config of one app, which runs in the app's folder (`apps/<app>/`): one ESM bundle
- * in `dist/`, with the migrations next to it, and `THIRD_PARTY_NOTICES.md` when it includes npm
- * packages, as the MCP server's does; the TUI and module-check keep theirs external. Code the
- * entry imports dynamically goes into a chunk next to it, as the MCP server's does.
+ * in `dist/`, with the migrations next to it, and `THIRD_PARTY_NOTICES.md`, the notices of the npm
+ * packages whose code it includes: every package the MCP server imports, and in every app the
+ * runtime and helpers rolldown writes into it. Code the entry imports dynamically goes into a chunk
+ * next to it, as the MCP server's does.
  */
 export function defineAppBundle({ input, external }: AppBundleOptions): RolldownOptions {
   return defineConfig({

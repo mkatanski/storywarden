@@ -15,7 +15,7 @@ import {
   FIGHTER_TEMPLATE_ID,
   releaseStdioResources
 } from './support/mcp-stdio';
-import { bundledPackages } from './support/server-bundle';
+import { bundledPackages, embeddedPackages } from './support/server-bundle';
 
 /**
  * The Claude Desktop extension that `@storywarden/mcp-server:pack-extension` packs, which the e2e
@@ -179,13 +179,19 @@ describe('the Claude Desktop extension', () => {
 
   it('carries the notices of every npm package in the server bundle and of the modules with a license of their own', async () => {
     const notices = readFileSync(path.join(await unpackedExtension(), NOTICES_FILE), 'utf8');
-    const packages = bundledPackages().map(({ folder }) =>
+    const packages = [...bundledPackages(), ...embeddedPackages()].map(({ folder }) =>
       packageManifestSchema.parse(readJson(path.join(folder, 'package.json')))
     );
 
-    // The source maps were read: the server's own packages are among them.
+    // The source maps and the chunks were read: the server's own packages are among them, and the
+    // packages of the code rolldown writes into the bundle.
     expect(packages.map(({ name }) => name)).toEqual(
-      expect.arrayContaining(['@modelcontextprotocol/sdk', 'drizzle-orm'])
+      expect.arrayContaining([
+        '@modelcontextprotocol/sdk',
+        'drizzle-orm',
+        'rolldown',
+        '@oxc-project/runtime'
+      ])
     );
     // One notice per name and version, whichever folders the bundle took the package from.
     expect(noticedPackages(notices).sort()).toEqual(
