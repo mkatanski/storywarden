@@ -2253,6 +2253,15 @@ Some aggregates and rules worth knowing:
   character's, its collection's and its state's events (`NewCharacters`, `CampaignSheets`,
   `CharacterProjections`, `CollectionChanges`). The creation rules are the domain's
   `CharacterCreation`; a draft is not saved, the campaign's handle keeps it.
+- A character's derived state is compiled by `AdvancementDerivedStateService`, whose failure is
+  `DerivedStateCompileError`: it names the character and the provider, with the provider's error
+  as its cause. A call that compiles one character on purpose (an import, a creation, a sheet
+  reload, an owned item's change) fails with it and writes nothing. The session's startup step
+  (`ReconcileCharactersCommand`) compiles again every character whose stored state is stale (a
+  provider version bump makes them all stale) in one transaction, but a character whose compile
+  fails keeps its stored derived state and the step logs `derived_state_compile_failed` for the
+  owner audit, in no turn: one bad sheet neither stops the session from opening nor undoes the
+  other characters' compiles, and a reload of the fixed sheet compiles it.
 - `NarrativeState` guards the lifecycle: once a state reaches a terminal status, its status never
   changes again (promotion still can), and a retired ref is not registered again.
 - A campaign has at most one active relationship of a kind between the same endpoints, its
