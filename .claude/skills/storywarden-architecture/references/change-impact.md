@@ -73,7 +73,7 @@ Includes `CharactersModule`.
 
 - `libs/characters/src/**/*.spec.ts`, including `characters.module.spec.ts`
 - `libs/game-systems/src/bundled-systems/characters/*.spec.ts` (characters on real system
-  modules) and `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts`
+  modules) and `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts`
 - `libs/play/src/application/characters/*.spec.ts`, `libs/play/src/application/live-session/*.spec.ts`,
   `libs/play/src/application/module-examples/runner*.spec.ts` (the example harness dispatches the
   resource, effect and recovery commands), `libs/play/src/presenters/mcp/host-character.tools.spec.ts`
@@ -93,7 +93,7 @@ Includes `CharactersModule`.
 Includes `CombatModule` and `ChecksModule`.
 
 - `libs/combat/src/**/*.spec.ts` and `libs/checks/src/**/*.spec.ts`, including their module specs
-- `libs/game-systems/src/bundled-systems/dnd5e-basic/runtime-mechanics.spec.ts` and
+- `libs/game-systems/src/bundled-systems/srd5e-basic/runtime-mechanics.spec.ts` and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - `libs/play/src/play.module.spec.ts`, `libs/play/src/application/tool-server/tool-registries.spec.ts`
   and `libs/play/src/application/live-session/*.spec.ts`
@@ -238,7 +238,7 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 ## A system module under `systems/`
 
 - `npm run module:check` (or `npm run module:check -- <system-id>@<version>`)
-- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `dnd5e-basic`, and
+- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `srd5e-basic`, and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
 
@@ -250,8 +250,8 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - `libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts`,
   `game-system-registry.spec.ts` and `libs/game-systems/src/game-systems.module.spec.ts`
 - `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
-- `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts` and
-  `libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts`
+- `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts` and
+  `libs/play/src/application/module-examples/runner.srd5e-basic.spec.ts`
 
 ## Projects and import rules
 
@@ -356,3 +356,6 @@ When a change makes one of these wrong, fix it in the same change:
 - `docs/playing-in-claude-desktop.md` for what a player does or sees in Claude Desktop: the host
   tools' flow, hidden results, the data directory
 - `docs/architecture/ai-adapters.md` for the AI runtime port and its adapters
+
+The records in `docs/history/` are the exception: they keep the paths and names of their time and
+never change with the code. A change that moves a file they link to may fix the link, nothing else.

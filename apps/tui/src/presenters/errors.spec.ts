@@ -5,8 +5,8 @@ import { CHARACTER_ONBOARDING_MESSAGE } from './messages';
 describe('presentUseCaseError', () => {
   it('names the missing system', () => {
     expect(
-      presentUseCaseError({ kind: 'system_not_installed', systemId: 'dnd', systemVersion: '1.0.0' })
-    ).toBe('Installed system not found: dnd@1.0.0. Use /systems to list installed systems.');
+      presentUseCaseError({ kind: 'system_not_installed', systemId: 'srd', systemVersion: '1.0.0' })
+    ).toBe('Installed system not found: srd@1.0.0. Use /systems to list installed systems.');
   });
 
   it('rejects an empty campaign name', () => {

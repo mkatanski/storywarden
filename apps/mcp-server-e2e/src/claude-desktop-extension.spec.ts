@@ -225,7 +225,7 @@ describe('the Claude Desktop extension', () => {
     );
 
     await callTool(client, 'create_campaign', {
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Briarwood',
       playMode: 'solo'
@@ -245,7 +245,7 @@ describe('the Claude Desktop extension', () => {
     const { client } = await startAsClaudeDesktop(link);
 
     await expect(callTool(client, 'list_systems', {})).resolves.toMatchObject({
-      systems: expect.arrayContaining([expect.objectContaining({ id: 'dnd5e-basic' })])
+      systems: expect.arrayContaining([expect.objectContaining({ id: 'srd5e-basic' })])
     });
   });
 });

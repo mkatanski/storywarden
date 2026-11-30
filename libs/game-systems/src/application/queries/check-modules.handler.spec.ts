@@ -14,9 +14,9 @@ describe('CheckModulesHandler', () => {
     expect(run.hasErrors).toBe(false);
     expect(run.diagnostics).toEqual([]);
     expect(run.modules.map((module) => `${module.id}@${module.version}`)).toEqual([
-      'dnd5e-basic@1.0.0',
       'example-fantasy@0.2.0',
-      'reference-adventure@0.1.0'
+      'reference-adventure@0.1.0',
+      'srd5e-basic@1.0.0'
     ]);
   });
 

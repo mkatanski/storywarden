@@ -39,10 +39,10 @@ const EXAMPLE_FANTASY: SystemSummary = {
   defaultLocale: 'en',
   supportedLocales: ['en']
 };
-export const DND5E_BASIC: SystemSummary = {
-  id: 'dnd5e-basic',
+export const SRD5E_BASIC: SystemSummary = {
+  id: 'srd5e-basic',
   version: '1.0.0',
-  displayName: 'D&D 5e Basic',
+  displayName: '5e SRD Basic',
   defaultLocale: 'en',
   supportedLocales: ['en', 'pl']
 };
@@ -297,7 +297,7 @@ export function createFakeStorywarden(
     resumable?: Record<string, ResumeOutcome>;
   } = {}
 ): FakeStorywarden {
-  const systems = options.systems ?? [EXAMPLE_FANTASY, DND5E_BASIC];
+  const systems = options.systems ?? [EXAMPLE_FANTASY, SRD5E_BASIC];
 
   return {
     listSystems: vi.fn<Storywarden['listSystems']>(() => Promise.resolve(systems)),

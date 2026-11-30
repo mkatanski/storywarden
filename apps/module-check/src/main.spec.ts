@@ -28,7 +28,7 @@ describe('module-check app', () => {
     await runModuleCheckCli([]);
 
     expect(logSpy).toHaveBeenCalledWith(
-      'OK dnd5e-basic@1.0.0, example-fantasy@0.2.0, reference-adventure@0.1.0'
+      'OK example-fantasy@0.2.0, reference-adventure@0.1.0, srd5e-basic@1.0.0'
     );
     expect(process.exitCode).toBeUndefined();
   });

@@ -46,7 +46,7 @@ const resourceMutationSchema = z.object({
 afterEach(releaseStdioResources);
 
 /**
- * Starts a live session for a dnd5e campaign, whose GM never runs, with a fighter in it, and
+ * Starts a live session for an srd5e-basic campaign, whose GM never runs, with a fighter in it, and
  * connects an MCP client to the built server, which opens that session on its connection.
  */
 async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {

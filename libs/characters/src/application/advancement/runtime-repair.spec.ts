@@ -3,7 +3,7 @@ import { compileStaleDerivedState } from './runtime-repair';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import { StaticCharacterRulesLookups } from '../../testing/characters-systems';
 
-const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+const srd5eBasic = { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' };
 
 describe('compileStaleDerivedState', () => {
   it('rebuilds stale provider projections, replaces compatibility cache, and preserves summary fields', () => {
@@ -12,7 +12,7 @@ describe('compileStaleDerivedState', () => {
       resolveNumericScale: vi.fn(() => 2),
       resolveGrantedAccess: vi.fn(() => [])
     };
-    const campaign = charactersCampaign('cmp_1', { system: dnd5eBasic });
+    const campaign = charactersCampaign('cmp_1', { system: srd5eBasic });
     const service = {
       isEnabled: vi.fn().mockReturnValue(true),
       needsRebuild: vi.fn().mockReturnValue(true),
@@ -20,7 +20,7 @@ describe('compileStaleDerivedState', () => {
         advancementState: { tracks: [] },
         providerAdvancementView: { tracks: [] },
         document: {
-          providerId: 'dnd5e_srd_v1',
+          providerId: 'srd5e_v1',
           providerVersion: '1',
           sourceSheetVersion: 2,
           compiledAt: '2026-04-20T12:10:00.000Z',
@@ -37,7 +37,7 @@ describe('compileStaleDerivedState', () => {
     const character = {
       id: 'pc_1',
       campaignId: 'cmp_1',
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0',
       kind: 'player',
       sheetVersion: 2,
@@ -84,7 +84,7 @@ describe('compileStaleDerivedState', () => {
   });
 
   it('compiles nothing for a module without advancement or a character whose state is current', () => {
-    const campaign = charactersCampaign('cmp_1', { system: dnd5eBasic });
+    const campaign = charactersCampaign('cmp_1', { system: srd5eBasic });
     const compile = vi.fn();
     const rebuild = (isEnabled: boolean, needsRebuild: boolean) =>
       compileStaleDerivedState({
@@ -92,7 +92,7 @@ describe('compileStaleDerivedState', () => {
         character: {
           id: 'pc_1',
           campaignId: 'cmp_1',
-          systemModuleId: 'dnd5e-basic',
+          systemModuleId: 'srd5e-basic',
           systemModuleVersion: '1.0.0',
           kind: 'player',
           sheetVersion: 1,
@@ -124,7 +124,7 @@ describe('compileStaleDerivedState', () => {
       ],
       preparedPowerRefs: [{ kind: 'spell' as const, id: 'bless' }]
     };
-    const campaign = charactersCampaign('cmp_1', { system: dnd5eBasic });
+    const campaign = charactersCampaign('cmp_1', { system: srd5eBasic });
     const service = {
       isEnabled: vi.fn().mockReturnValue(true),
       needsRebuild: vi.fn().mockReturnValue(true),
@@ -132,7 +132,7 @@ describe('compileStaleDerivedState', () => {
         advancementState: { tracks: [] },
         providerAdvancementView: { tracks: [] },
         document: {
-          providerId: 'dnd5e_srd_v1',
+          providerId: 'srd5e_v1',
           providerVersion: '1',
           sourceSheetVersion: 1,
           compiledAt: '2026-04-24T12:10:00.000Z',
@@ -151,7 +151,7 @@ describe('compileStaleDerivedState', () => {
       character: {
         id: 'pc_1',
         campaignId: 'cmp_1',
-        systemModuleId: 'dnd5e-basic',
+        systemModuleId: 'srd5e-basic',
         systemModuleVersion: '1.0.0',
         kind: 'player',
         sheetVersion: 1,

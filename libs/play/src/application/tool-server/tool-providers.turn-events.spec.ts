@@ -145,7 +145,7 @@ async function openScenario() {
     characterId: CLERIC,
     advancementState: { tracks: [] },
     document: {
-      providerId: 'dnd5e_srd_v1',
+      providerId: 'srd5e_v1',
       providerVersion: '1',
       sourceSheetVersion: 1,
       compiledAt: '2026-04-22T12:00:00.000Z',

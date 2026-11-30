@@ -26,7 +26,7 @@ const ownerToolInputs: [string, Record<string, unknown>][] = [
   ['reload_first_character', {}]
 ];
 
-const PIN = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+const PIN = { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' };
 
 const created = z.object({ campaign: z.object({ id: z.string() }) });
 const imported = z.object({ characterId: z.string() });
@@ -43,7 +43,7 @@ function hiddenCheckOf(characterId: string) {
   };
 }
 
-/** Creates a `dnd5e-basic` campaign on the connection, which chooses it. */
+/** Creates an `srd5e-basic` campaign on the connection, which chooses it. */
 async function createCampaign(tools: SessionToolRegistry) {
   return created.parse(
     await tools.execute('create_campaign', {
@@ -55,7 +55,9 @@ async function createCampaign(tools: SessionToolRegistry) {
   ).campaign;
 }
 
-/** A connection that created a `dnd5e-basic` campaign, imported a fighter and opened its session. */
+/**
+ * A connection that created an `srd5e-basic` campaign, imported a fighter and opened its session.
+ */
 async function startPlaying() {
   const context = await openHostConnection();
   const { tools } = context;

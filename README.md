@@ -6,13 +6,13 @@ Storywarden is a local, terminal-first AI game master. One GM voice, run on the 
 
 The platform is finished: the live GM runtime, the deterministic MCP tools, SQLite persistence, versioned system modules, file-backed campaign policy and prompts, character creation and YAML export, structured checks, resources, effects, recovery, combat and time, narrative state, owner audit, and module authoring support with `module:check`.
 
-The first D&D content is a narrow slice, not a finished D&D game. `dnd5e-basic@1.0.0` is SRD-backed and covers Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It still needs manual live-play proof through the GM runtime. `docs/current-state.md` has the details and the limits.
+The first 5e content is a narrow slice, not a finished 5e game. `srd5e-basic@1.0.0` is SRD-backed and covers Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It still needs manual live-play proof through the GM runtime. `docs/current-state.md` has the details and the limits.
 
 The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 - `example-fantasy@0.2.0`: a minimal smoke pack
 - `reference-adventure@0.1.0`: a reference pack that shows practical authoring patterns, with authoring-only `examples/`
-- `dnd5e-basic@1.0.0`: the focused SRD-backed D&D slice (`systems/dnd5e-basic/1.0.0/README.md`)
+- `srd5e-basic@1.0.0`: the focused SRD-backed 5e slice (`systems/srd5e-basic/1.0.0/README.md`)
 
 ## Direction
 
@@ -23,7 +23,7 @@ Storywarden is moving towards two ways to play on one engine. The API-key runtim
 - **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`STORYWARDEN_PROVIDER=anthropic_api` or `STORYWARDEN_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
 
-`docs/roadmap.md` places this next to the work on the D&D slice.
+`docs/roadmap.md` places this next to the work on the 5e slice.
 
 ## Requirements
 
@@ -206,14 +206,14 @@ Each app is bundled with rolldown into `apps/<app>/dist/` and runs from that bun
 
 What is not done yet:
 
-- D&D content beyond the `dnd5e-basic` slice: more classes, species, backgrounds, spells, monsters, items and progression
-- manual live-play proof of the `dnd5e-basic` slice through the GM runtime
+- 5e content beyond the `srd5e-basic` slice: more classes, species, backgrounds, spells, monsters, items and progression
+- manual live-play proof of the `srd5e-basic` slice through the GM runtime
 - a live call through the Claude or OpenAI API runtime: their specs run on fake clients so far
-- broader D&D semantics such as spellbooks and known-spell classes, attunement, charges, containers and full condition automation
+- broader 5e semantics such as spellbooks and known-spell classes, attunement, charges, containers and full condition automation
 - vector retrieval
 - loading code that a system module ships at runtime: `libs/plugins/` holds only built-in provider code, compiled into the apps
 
-The next step is to validate the `dnd5e-basic` slice in live play, then grow its content. `docs/roadmap.md` has the order.
+The next step is to validate the `srd5e-basic` slice in live play, then grow its content. `docs/roadmap.md` has the order.
 
 ## Documentation
 
@@ -226,4 +226,4 @@ The next step is to validate the `dnd5e-basic` slice in live play, then grow its
 - `systems/README.md`: how system modules are laid out and authored
 - `CLAUDE.md` (`AGENTS.md` links to it): instructions for coding agents working in this repo
 
-The dated documents in `docs/superpowers/` and `docs/architecture/history/` are historical design records; their paths and names are those of their time.
+`docs/how-it-was-built.md` tells how the project was built. The dated documents in `docs/history/` are its historical design records; their paths and names are those of their time.

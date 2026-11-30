@@ -39,7 +39,7 @@ Specs count as code of their project: a spec may import only what its project ma
 | `narrative`                      | campaigns, characters, audit, core, shared                          |
 | `game-systems`                   | characters, combat, checks, narrative, rules, plugins, core, shared |
 | `play`                           | every feature library, core, shared                                 |
-| `plugins` (`dnd5e-srd-v1`)       | characters, rules, shared                                           |
+| `plugins` (`srd5e-v1`)           | characters, rules, shared                                           |
 | `tui`                            | play, shared                                                        |
 | `mcp-server`, `mcp-server-e2e`   | every feature library, core, shared                                 |
 | `module-check`                   | game-systems, core, shared                                          |
@@ -57,7 +57,7 @@ play also has `@storywarden/play/ai-providers`, which re-exports core's `AiModul
 Core has `@storywarden/core/ai`, `/ai-providers`, `/config`, `/database`, `/filesystem`, `/mcp`
 and `/testing`;
 shared has `@storywarden/shared/domain`, `/process`, `/util` and `/testing`; the plugin has
-`@storywarden/plugin-dnd5e-srd-v1`. Apps have no entry points.
+`@storywarden/plugin-srd5e-v1`. Apps have no entry points.
 
 ## Apps
 
@@ -415,8 +415,8 @@ a domain may not import it. `/testing` holds `defined`, the typed `expect`, `not
 
 ## Plugins
 
-`libs/plugins/dnd5e-srd-v1/` (`@storywarden/plugin-dnd5e-srd-v1`, `scope:plugins`, a flat
-`src/`): the advancement-derived-state provider of the D&D 5e SRD modules, code a system module
+`libs/plugins/srd5e-v1/` (`@storywarden/plugin-srd5e-v1`, `scope:plugins`, a flat
+`src/`): the advancement-derived-state provider of the 5e SRD modules, code a system module
 cannot express as data. Only game-systems imports a plugin and registers it in
 `built-in-advancement-providers.ts`; every other library receives the registry through the
 `AdvancementProviders` port. A system module cannot ship code that the runtime loads.
@@ -439,5 +439,5 @@ cannot express as data. Only game-systems imports a plugin and registers it in
   `vitest.config.mts`: the `nx` skill and design doc section 10. The root `package.json` is the
   Nx project `storywarden` (`scope:tooling`), which lints and type-checks the workspace tooling
   and runs the specs of `tools/build/`.
-- `systems/<system-id>/<version>/`: the versioned system modules (`dnd5e-basic`,
+- `systems/<system-id>/<version>/`: the versioned system modules (`srd5e-basic`,
   `example-fantasy`, `reference-adventure`), data only; `systems/README.md` describes the format.

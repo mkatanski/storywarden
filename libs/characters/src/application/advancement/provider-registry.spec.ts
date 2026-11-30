@@ -70,12 +70,12 @@ describe('advancement-derived-state provider registry', () => {
 
   it('knows and resolves only the providers the given registry has', () => {
     expect(hasAdvancementDerivedStateProvider('scale_provider', registry)).toBe(true);
-    expect(hasAdvancementDerivedStateProvider('dnd5e_srd_v1', registry)).toBe(false);
+    expect(hasAdvancementDerivedStateProvider('srd5e_v1', registry)).toBe(false);
     expect(resolveAdvancementDerivedStateProviderFrom('scale_provider', registry)).toBe(
       registry.scale_provider
     );
-    expect(() => resolveAdvancementDerivedStateProviderFrom('dnd5e_srd_v1', registry)).toThrow(
-      'Unknown advancement-derived-state provider: dnd5e_srd_v1'
+    expect(() => resolveAdvancementDerivedStateProviderFrom('srd5e_v1', registry)).toThrow(
+      'Unknown advancement-derived-state provider: srd5e_v1'
     );
   });
 
@@ -115,8 +115,8 @@ describe('createDefaultAdvancementLookup', () => {
   });
 
   it('fails for a provider the registry lacks', () => {
-    expect(() => createDefaultAdvancementLookup(contract('dnd5e_srd_v1'), {})).toThrow(
-      'Unknown advancement-derived-state provider: dnd5e_srd_v1'
+    expect(() => createDefaultAdvancementLookup(contract('srd5e_v1'), {})).toThrow(
+      'Unknown advancement-derived-state provider: srd5e_v1'
     );
   });
 });

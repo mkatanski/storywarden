@@ -4,7 +4,7 @@
 
 This document captures the target DM behavior and behind-the-screen toolkit the platform should eventually support.
 
-It is not the source of truth for D&D rules text. It is a product reference for:
+It is not the source of truth for 5e rules text. It is a product reference for:
 
 - what a strong DM should be able to do
 - what kinds of mechanics the platform must support
@@ -12,7 +12,7 @@ It is not the source of truth for D&D rules text. It is a product reference for:
 
 Use this alongside:
 
-- `docs/platform-readiness-epics.md`
+- `docs/history/platform-readiness-epics.md`
 - `docs/architecture/invariants.md`
 
 ## Formal Mechanics The Platform Must Eventually Support
@@ -273,7 +273,7 @@ This should be treated as one supported play style, not the only possible one.
 
 ## What This Means For Platform Planning
 
-Before authoring a serious D&D system module, the platform should support:
+Before authoring a serious 5e system module, the platform should support:
 
 - richer character sheets
 - structured resolution primitives
@@ -286,7 +286,7 @@ Before authoring a serious D&D system module, the platform should support:
 
 Those gaps are tracked in:
 
-- `docs/platform-readiness-epics.md`
+- `docs/history/platform-readiness-epics.md`
 
 ## How To Use This Document
 
@@ -294,6 +294,6 @@ Use this as a benchmark when asking:
 
 - “Can the platform support a DM behaving like this?”
 - “Is this a system-module problem or a platform problem?”
-- “What still needs to exist before building D&D?”
+- “What still needs to exist before building a 5e module?”
 
-If the answer depends on structured mechanics, not just narration, the work likely belongs in the platform-readiness epics before the D&D module itself.
+If the answer depends on structured mechanics, not just narration, the work likely belongs in the platform-readiness epics before the 5e module itself.
