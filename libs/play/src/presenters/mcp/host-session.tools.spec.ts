@@ -90,6 +90,8 @@ describe('HostSessionTools', () => {
     expect(gm.protocol).toContain(
       'A narrative influence recorded in an implicit turn is discarded'
     );
+    expect(gm.protocol).toContain('they replace the policy in the GM instructions');
+    expect(gm.protocol).toContain('call begin_session_wrap_up straight away, with no turn');
     expect(gm.instructions).toContain(buildGmContract());
     expect(gm.instructions).toContain('You are not acting as a coding assistant in this runtime.');
     expect(gm.instructions).toContain('Session play mode: solo');

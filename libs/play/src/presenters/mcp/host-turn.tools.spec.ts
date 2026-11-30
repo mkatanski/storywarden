@@ -164,6 +164,18 @@ describe('HostTurnTools', () => {
     await expect(context.tools.execute('fail_turn', {})).rejects.toThrow('No turn is in progress');
   });
 
+  it('tells a model that never saw open_session in this chat where its instructions come from', async () => {
+    const { tools } = await openHostConnection();
+    const described = (name: string) => tools.tools.find((tool) => tool.name === name)?.description;
+
+    for (const name of ['begin_turn', 'begin_session_opening']) {
+      expect(described(name), name).toContain(
+        'Your GM instructions come from open_session: call it at the start of every chat'
+      );
+      expect(described(name), name).toContain('Never reveal a result marked hidden.');
+    }
+  });
+
   it('needs an open session, and names the tool that opens one', async () => {
     const { tools } = await openHostConnection();
 

@@ -87,7 +87,8 @@ export class HostSessionTools {
     name: 'get_play_status',
     description:
       'Show what this connection plays: the chosen campaign, its open session and the character ' +
-      'draft in progress, each null when there is none.',
+      'draft in progress, each null when there is none. A session open here may come from an ' +
+      'earlier chat: call open_session to take it up with your GM instructions.',
     input: getPlayStatusInput,
     output: getPlayStatusOutput,
     readOnly: true
