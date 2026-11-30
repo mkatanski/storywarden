@@ -1,6 +1,7 @@
 /**
- * The entity `entityId` left encounter `encounterId` for `reasonCode`, and with it its combatants
- * `removedCombatantIds` and its runtime state.
+ * The entity `entityId`, instantiated into encounter `encounterId`, was removed for `reasonCode`,
+ * and with it its runtime state and its combatants `removedCombatantIds`, from every encounter of
+ * its session.
  */
 export class EncounterEntityRemovedEvent {
   constructor(

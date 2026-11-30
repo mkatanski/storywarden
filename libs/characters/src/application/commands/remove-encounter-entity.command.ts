@@ -3,7 +3,10 @@ import type { SessionContext } from '@storywarden/shared/domain';
 
 export type RemoveEncounterEntityInput = { entityId: string; reasonCode: string };
 
-/** The removed entity, and the combatants it took out of its encounter. */
+/**
+ * The removed entity, and the combatants it took out of the encounters of its session, encounter
+ * by encounter; an id appears once for each encounter it left.
+ */
 export type EncounterEntityRemoval = { entityId: string; removedCombatantIds: string[] };
 
 /**

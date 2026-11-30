@@ -157,12 +157,7 @@ describe('encounter entity commands', () => {
       )
     ).resolves.toEqual({ entityId: 'wolf_1', removedCombatantIds: ['wolf_1'] });
 
-    expect(removeSubjectCombatants).toHaveBeenCalledWith(
-      session,
-      session.turn,
-      'enc_1',
-      wolfSubject
-    );
+    expect(removeSubjectCombatants).toHaveBeenCalledWith(session, session.turn, wolfSubject);
     expect(resourceRepo.listBySubject(wolfSubject)).toEqual([]);
     expect(effectRepo.listActiveBySubject(wolfSubject)).toEqual([]);
     expect(encounterEntities.get('wolf_1')).toMatchObject({ id: 'wolf_1', status: 'removed' });
