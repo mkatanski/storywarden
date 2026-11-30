@@ -131,15 +131,13 @@ describe('ChecksModule', () => {
       rolls: [{ notation: '1d20', seed: expect.any(Number) }],
       modifiers: [{ label: 'Stealth total', value: 5, source: 'derived_cache' }]
     });
-    expect(
-      moduleRef.get<EventLogRepository>(EventLogRepository).listOwnerAudit(session.sessionId)
-    ).toEqual([]);
+    // A public check is logged public, with its seed, and the owner audit lists it as every roll.
     expect(
       moduleRef
         .get<EventLogRepository>(EventLogRepository)
-        .listRecent(session.sessionId)
-        .map((event) => [event.kind, event.payload])
-    ).toEqual([['resolution_resolved', result]]);
+        .listOwnerAudit(session.sessionId)
+        .map((event) => [event.kind, event.payload, event.visibility])
+    ).toEqual([['resolution_resolved', result, 'public']]);
 
     const otherCampaignId = seedCampaign(db);
 

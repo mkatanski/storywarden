@@ -1,10 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { collectOwnerAuditEntries, ownerAuditOf } from './owner-audit';
+import type { Visibility } from '@storywarden/shared/domain';
+import { collectOwnerAuditEntries, isInOwnerAudit, ownerAuditOf } from './owner-audit';
 import { seedCampaign, seedSession, drizzleDatabaseOn } from '@storywarden/core/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { DrizzleExplanationRepository } from '../infrastructure/persistence/drizzle-explanation.repository';
 import { DrizzleEventLogRepository } from '../infrastructure/persistence/drizzle-event-log.repository';
 import { DrizzleTurnRepository } from '../infrastructure/persistence/drizzle-turn.repository';
+
+describe('isInOwnerAudit', () => {
+  it('lists every roll whatever its visibility, and any other entry only when it is not public', () => {
+    const entry = (kind: string, visibility: Visibility) => ({ kind, visibility });
+
+    expect(isInOwnerAudit(entry('resolution_resolved', 'public'))).toBe(true);
+    expect(isInOwnerAudit(entry('resolution_resolved', 'gm_hidden'))).toBe(true);
+    expect(isInOwnerAudit(entry('dice_rolled', 'public'))).toBe(true);
+    expect(isInOwnerAudit(entry('dice_rolled', 'owner_audit'))).toBe(true);
+    expect(isInOwnerAudit(entry('resource_state_changed', 'public'))).toBe(false);
+    expect(isInOwnerAudit(entry('policy_activated', 'owner_audit'))).toBe(true);
+    // An explanation names no event kind: its visibility decides.
+    expect(isInOwnerAudit({ visibility: 'public' })).toBe(false);
+    expect(isInOwnerAudit({ visibility: 'gm_hidden' })).toBe(true);
+  });
+});
 
 describe('collectOwnerAuditEntries', () => {
   it('returns owner-visible hidden mechanics while excluding public chatter', () => {

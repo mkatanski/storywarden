@@ -113,6 +113,12 @@ describe('DrizzleEventLogRepository', () => {
       { total: 18 },
       { visibility: 'gm_hidden', turn: undefined }
     );
+    events.append(
+      'session_1',
+      'resolution_resolved',
+      { rolls: [{ seed: 7 }] },
+      { visibility: 'public', turn: undefined }
+    );
 
     expect(events.listOwnerAudit('session_1')).toEqual([
       expect.objectContaining({
@@ -124,6 +130,13 @@ describe('DrizzleEventLogRepository', () => {
         eventId: 3,
         kind: 'gm_roll',
         visibility: 'gm_hidden'
+      }),
+      // A roll is in the owner audit whatever its visibility.
+      expect.objectContaining({
+        eventId: 4,
+        kind: 'resolution_resolved',
+        payload: { rolls: [{ seed: 7 }] },
+        visibility: 'public'
       })
     ]);
   });
@@ -178,7 +191,7 @@ describe('DrizzleEventLogRepository', () => {
     db.close();
   });
 
-  it("lists one turn's non-public events of the session in chronological order", () => {
+  it("lists one turn's rolls and non-public events of the session in chronological order", () => {
     const { db, events, turns, sessionId } = openSession();
     const first = turns.start({ sessionId, policyVersionId: 1 });
     const second = turns.start({ sessionId, policyVersionId: 1 });
@@ -204,10 +217,18 @@ describe('DrizzleEventLogRepository', () => {
       { visibility: 'gm_hidden', turn: { turnId: second.id, policyVersionId: 1 } }
     );
     events.append(sessionId, 'policy_change', {}, { visibility: 'owner_audit', turn: undefined });
+    events.append(sessionId, 'dice_rolled', { seed: 4 }, { visibility: 'public', turn: inFirst });
+    events.append(
+      sessionId,
+      'resolution_resolved',
+      { rolls: [{ seed: 9 }] },
+      { visibility: 'public', turn: { turnId: second.id, policyVersionId: 1 } }
+    );
 
     expect(events.listOwnerAuditOfTurn(sessionId, first.id)).toEqual([
       expect.objectContaining({ kind: 'gm_roll', visibility: 'gm_hidden', turnId: first.id }),
-      expect.objectContaining({ kind: 'dc_assigned', visibility: 'owner_audit', turnId: first.id })
+      expect.objectContaining({ kind: 'dc_assigned', visibility: 'owner_audit', turnId: first.id }),
+      expect.objectContaining({ kind: 'dice_rolled', visibility: 'public', turnId: first.id })
     ]);
     expect(events.listOwnerAuditOfTurn('other-session', first.id)).toEqual([]);
     db.close();

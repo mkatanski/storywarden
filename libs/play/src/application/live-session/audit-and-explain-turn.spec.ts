@@ -570,6 +570,82 @@ describe('createLiveSession', () => {
     db.close();
   });
 
+  it('lists every roll of a turn in getAudit and explainTurn, public or hidden, but no other public event', async () => {
+    const dataDir = await createTempDir();
+    const rolls: unknown[] = [];
+    const scripted = createScriptedAgentRuntime();
+    scripted.queueRuns(async ({ callTool }) => {
+      rolls.push(
+        await callTool('resolve_check', {
+          profileId: 'stealth',
+          actorSubject: { kind: 'character', id: 'pc-1' },
+          actor: { source: 'rolled' },
+          target: { kind: 'dc', value: 12, visibility: 'public' }
+        }),
+        await callTool('resolve_check', {
+          profileId: 'stealth',
+          actorSubject: { kind: 'character', id: 'pc-1' },
+          actor: { source: 'hidden_roll' },
+          target: { kind: 'dc', value: 12, visibility: 'public' }
+        }),
+        await callTool('roll_dice', { notation: '1d8+3' })
+      );
+      // A public change that is not a roll stays out of the owner's views.
+      await callTool('update_scene_state', { title: 'The Sentry Post' });
+
+      return 'You slip past, and your blade finds the sentry.';
+    });
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        STORYWARDEN_DATA_DIR: dataDir
+      },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
+    runMigrations(db);
+    db.prepare(
+      `INSERT INTO runtime_characters (
+         id, campaign_id, system_module_id, system_module_version, kind, sheet_version,
+         module_sheet_json, derived_cache_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      'pc-1',
+      'default-campaign',
+      'example-fantasy',
+      '0.2.0',
+      'player',
+      1,
+      '{}',
+      JSON.stringify({ checks: { stealth: { total: 5 } } })
+    );
+
+    await session.runGmTurn('I sneak past the sentry and strike.');
+
+    const turnId = new DrizzleTurnRepository(drizzleDatabaseOn(db)).getLatestForSession(
+      session.session.id
+    )?.id;
+    const [publicCheck, hiddenCheck, freeRoll] = rolls;
+    // Newest first, each roll as the GM got it, with its seed, its turn and its own visibility.
+    const rollEntries = [
+      { kind: 'dice_rolled', payload: freeRoll, visibility: 'owner_audit', turnId },
+      { kind: 'resolution_resolved', payload: hiddenCheck, visibility: 'gm_hidden', turnId },
+      { kind: 'resolution_resolved', payload: publicCheck, visibility: 'public', turnId }
+    ].map((entry) => expect.objectContaining(entry));
+
+    expect(rolls).toEqual([
+      expect.objectContaining({ rolls: [expect.objectContaining({ seed: expect.any(Number) })] }),
+      expect.objectContaining({ rolls: [expect.objectContaining({ seed: expect.any(Number) })] }),
+      expect.objectContaining({ notation: '1d8+3', seed: expect.any(Number) })
+    ]);
+    expect(session.listEvents().map((event) => event.kind)).toContain('scene_updated');
+    await expect(session.getAudit()).resolves.toEqual(rollEntries);
+    await expect(session.explainTurn('latest')).resolves.toEqual(
+      expect.objectContaining({ turnId, audit: rollEntries })
+    );
+    db.close();
+  });
+
   it('returns a dossier with an empty audit when a turn has no hidden mechanics', async () => {
     const dataDir = await createTempDir();
     const session = await createLiveSession(

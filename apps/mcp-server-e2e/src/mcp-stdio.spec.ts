@@ -113,10 +113,14 @@ describe('MCP server over stdio', () => {
   it("rolls dice from a seed the server draws, never the client's, and logs the roll in an implicit turn", async () => {
     const { session, client } = await startLiveSessionWithMcpClient();
 
+    // The client asks for a seed the server never draws, as its seeds run from 0 to 2^31 - 1, so
+    // the roll shows whose seed it used, whatever the server drew.
     const roll = diceRollSchema.parse(
-      await callTool(client, 'roll_dice', { notation: '2d6+1', seed: 42 })
+      await callTool(client, 'roll_dice', { notation: '2d6+1', seed: -1 })
     );
 
+    expect(roll.seed).toBeGreaterThanOrEqual(0);
+    expect(roll.seed).toBeLessThan(2 ** 31);
     expect(roll).toEqual({
       notation: '2d6+1',
       seed: expect.any(Number),

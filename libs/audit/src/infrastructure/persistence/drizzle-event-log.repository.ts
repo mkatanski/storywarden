@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   DrizzleDatabase,
@@ -13,6 +13,7 @@ import {
   type DrizzleDb
 } from '@storywarden/core/database';
 import type { AppendEventOptions, AuditEventEntry } from '../../domain/audit.types';
+import { ROLL_EVENT_KINDS } from '../../domain/roll-events';
 import { visibilitySchema, type TurnMetadata } from '@storywarden/shared/domain';
 import {
   EventLogRepository,
@@ -56,6 +57,13 @@ const EVENT_COLUMNS = {
 
 // Event payloads are whatever the caller appended; their shape is checked where they are used.
 const payloadSchema = z.unknown();
+
+// The events the owner audit lists, as `isInOwnerAudit` in the domain says: every roll, whatever
+// its visibility, and every other non-public event.
+const IN_OWNER_AUDIT = or(
+  inArray(eventLog.kind, [...ROLL_EVENT_KINDS]),
+  ne(eventLog.visibility, 'public')
+);
 
 function toAuditEventEntry(row: EventRow): AuditEventEntry {
   return {
@@ -123,7 +131,7 @@ export class DrizzleEventLogRepository extends EventLogRepository {
       this.db
         .select(EVENT_COLUMNS)
         .from(eventLog)
-        .where(and(eq(eventLog.sessionId, sessionId), ne(eventLog.visibility, 'public')))
+        .where(and(eq(eventLog.sessionId, sessionId), IN_OWNER_AUDIT))
         .orderBy(eventLog.id),
       eventRow
     ).map(toAuditEventEntry);
@@ -134,13 +142,7 @@ export class DrizzleEventLogRepository extends EventLogRepository {
       this.db
         .select(EVENT_COLUMNS)
         .from(eventLog)
-        .where(
-          and(
-            eq(eventLog.sessionId, sessionId),
-            eq(eventLog.turnId, turnId),
-            ne(eventLog.visibility, 'public')
-          )
-        )
+        .where(and(eq(eventLog.sessionId, sessionId), eq(eventLog.turnId, turnId), IN_OWNER_AUDIT))
         .orderBy(eventLog.id),
       eventRow
     ).map(toAuditEventEntry);

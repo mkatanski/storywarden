@@ -135,6 +135,34 @@ describe('HostOwnerTools', () => {
     expect(turnsOf(context, sessionId)).toEqual([{ id: turnId, status: 'in_progress' }]);
   });
 
+  it('lists every roll in the audit and the turn explanation, a public check too, but no other public event', async () => {
+    const { tools, characterId } = await startPlaying();
+
+    const check = await tools.execute('resolve_check', {
+      ...hiddenCheckOf(characterId),
+      actor: { source: 'rolled' }
+    });
+    const roll = await tools.execute('roll_dice', { notation: '1d8+3' });
+    await tools.execute('update_scene_state', { title: 'The Gate' });
+    const result = await tools.execute('get_owner_audit', {});
+    const turnId = defined(audit.parse(result).entries[0]?.turnId, 'the implicit turn');
+
+    const expected = [
+      expect.objectContaining({ kind: 'dice_rolled', payload: roll, turnId }),
+      expect.objectContaining({
+        kind: 'resolution_resolved',
+        payload: check,
+        visibility: 'public',
+        turnId
+      }),
+      expect.objectContaining({ kind: 'implicit_turn_opened', turnId })
+    ];
+    expect(result).toEqual({ entries: expected });
+    await expect(tools.execute('explain_turn', {})).resolves.toEqual({
+      explanation: expect.objectContaining({ turnId, audit: expected })
+    });
+  });
+
   it('shows, diffs, drafts and activates the campaign policy, each change logged in no turn', async () => {
     const context = await startPlaying();
     const { tools, storage, sessionId } = context;

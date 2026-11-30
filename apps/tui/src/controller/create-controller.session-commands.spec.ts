@@ -62,7 +62,7 @@ describe('the TUI controller in a session', () => {
     ]);
     expect(session.policy.activate).toHaveBeenCalledWith(3);
     await expect(controller.submit('/audit')).resolves.toEqual([
-      system('Audit: no hidden mechanics recorded yet.')
+      system('Audit: no rolls or hidden mechanics recorded yet.')
     ]);
     await expect(controller.submit('/explain-turn')).resolves.toEqual([
       system('Explain turn: no recorded turn found.')

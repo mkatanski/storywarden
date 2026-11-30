@@ -102,11 +102,11 @@ export const COMMAND_CATALOG: Record<Phase, CommandSuggestion[]> = {
     },
     {
       name: 'audit',
-      summary: "show the current session's hidden mechanics, explained or not"
+      summary: "show the current session's rolls and hidden mechanics, explained or not"
     },
     {
       name: 'explain-turn',
-      summary: 'explain one recorded turn: its captured policy version and hidden mechanics',
+      summary: 'explain one recorded turn: its captured policy version, rolls and hidden mechanics',
       argsHint: '<turn-id|latest>'
     },
     { name: 'quit', summary: 'exit the session' }

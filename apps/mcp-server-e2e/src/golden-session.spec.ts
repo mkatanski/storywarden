@@ -24,8 +24,8 @@ import {
  * chats, on one data directory. Only the models are scripted. The first chat's model creates a
  * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
  * a hidden check and a fight with a free damage roll. The player then plays one turn in the TUI,
- * whose `/audit` lists that hidden check and the damage roll and whose `/explain-turn` explains the
- * turn the MCP client played the check in. A second chat, on a new server process, resumes the
+ * whose `/audit` lists every roll so far, the public attack too, and whose `/explain-turn` explains
+ * the turn the MCP client played the check in. A second chat, on a new server process, resumes the
  * session from the story its stored turns tell, plays a third turn and wraps the session up. Every
  * event a tool that writes appended carries its turn. The server draws every roll's seed, so no
  * assertion depends on what the dice show.
@@ -119,6 +119,7 @@ async function playFirstChat(client: Client) {
   await callTool(client, 'record_session_opening', { narration: OPENING });
 
   let hiddenCheck: unknown;
+  let attack: unknown;
   let damageRoll: unknown;
   const listen = await playTurn(
     client,
@@ -178,7 +179,7 @@ async function playFirstChat(client: Client) {
         subject: { kind: 'encounter_entity', id: skeleton.id },
         sideKey: 'undead'
       });
-      await callTool(client, 'resolve_attack', {
+      attack = await callTool(client, 'resolve_attack', {
         profileId: 'weapon_attack',
         actorSubject: rowan,
         actor: { source: 'rolled' },
@@ -194,6 +195,7 @@ async function playFirstChat(client: Client) {
     characterId,
     sessionId: opened.session.id,
     hiddenCheck,
+    attack,
     damageRoll,
     listenTurnId: listen.turnId,
     kickTurnId: kick.turnId
@@ -278,8 +280,8 @@ type FirstChat = Awaited<ReturnType<typeof playFirstChat>>;
 
 /**
  * The player continues the open session in the TUI, whose own GM is scripted: its briefing reads
- * the scene the MCP client set, it plays one turn, `/audit` lists the hidden check the MCP client
- * rolled, and `/explain-turn` of its turn lists it too. The TUI's turn id, which
+ * the scene the MCP client set, it plays one turn, `/audit` lists every roll the MCP client made,
+ * the hidden check among them, and `/explain-turn` of the check's turn lists the check. The TUI's turn id, which
  * `explainTurn('latest')` names.
  */
 async function continueInTui(dataDir: string, played: FirstChat) {
@@ -317,15 +319,21 @@ async function continueInTui(dataDir: string, played: FirstChat) {
         ]
       })
     );
-    // `/audit` lists, newest first, the free damage roll and the hidden check with their turns, and
-    // where the server opened the implicit turn of the opening's scene change; public mechanics
-    // stay out of it.
+    // `/audit` lists, newest first, every roll with its turn: the free damage roll, the public
+    // attack and the hidden check; and where the server opened the implicit turn of the opening's
+    // scene change. Other public mechanics, such as the spend, stay out of it.
     await expect(readOwnerAudit(session)).resolves.toEqual([
       {
         kind: 'dice_rolled',
         turnId: played.kickTurnId,
         payload: played.damageRoll,
         visibility: 'owner_audit'
+      },
+      {
+        kind: 'resolution_resolved',
+        turnId: played.kickTurnId,
+        payload: played.attack,
+        visibility: 'public'
       },
       {
         kind: 'resolution_resolved',

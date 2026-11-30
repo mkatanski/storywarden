@@ -1,8 +1,9 @@
 import type { AuditEntry, TurnExplanationDossier } from '@storywarden/play';
 
 /**
- * An owner-audit entry as `/audit` and `/explain-turn` print it: an explanation whole, an event as
- * its kind, the turn it belongs to, its payload and its visibility. Both carry the turn's id, which
+ * An owner-audit entry as `/audit` and `/explain-turn` print it: an explanation whole, an event (a
+ * roll, public or hidden, or another hidden event) as its kind, the turn it belongs to, its payload
+ * and its visibility. Both carry the turn's id, which
  * `/explain-turn <turn-id>` takes; an event of no turn, such as a policy change, leaves it out.
  */
 function presentAuditEntry(entry: AuditEntry) {
@@ -17,7 +18,7 @@ function presentAuditEntry(entry: AuditEntry) {
 
 export function presentAudit(entries: AuditEntry[]): string {
   if (entries.length === 0) {
-    return 'Audit: no hidden mechanics recorded yet.';
+    return 'Audit: no rolls or hidden mechanics recorded yet.';
   }
 
   return `Audit: ${JSON.stringify(entries.map(presentAuditEntry), null, 2)}`;
@@ -32,7 +33,7 @@ export function presentTurnExplanation(dossier: TurnExplanationDossier | null): 
     return `Explain turn: ${JSON.stringify(
       {
         ...dossier,
-        message: 'No hidden or policy-relevant decisions recorded for this turn.'
+        message: 'No rolls, hidden mechanics or policy-relevant decisions recorded for this turn.'
       },
       null,
       2

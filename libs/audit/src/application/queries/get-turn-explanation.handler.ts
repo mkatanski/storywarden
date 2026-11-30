@@ -9,8 +9,8 @@ import { TurnRepository } from '../ports/turn.repository';
 import { GetTurnExplanationQuery } from './get-turn-explanation.query';
 
 /**
- * Finds the turn, then builds its dossier from the turn's structured explanations and its
- * non-public events.
+ * Finds the turn, then builds its dossier from the turn's structured explanations and the events
+ * its owner audit lists: its rolls, whatever their visibility, and its other non-public events.
  */
 @QueryHandler(GetTurnExplanationQuery)
 export class GetTurnExplanationHandler implements IQueryHandler<GetTurnExplanationQuery> {
@@ -36,7 +36,7 @@ export class GetTurnExplanationHandler implements IQueryHandler<GetTurnExplanati
         turn,
         currentActivePolicyVersion,
         explanations: this.explanations.listByTurn(turn.id),
-        hiddenEvents: this.eventLog.listOwnerAuditOfTurn(session.sessionId, turn.id)
+        events: this.eventLog.listOwnerAuditOfTurn(session.sessionId, turn.id)
       });
     });
   }
