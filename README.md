@@ -20,7 +20,7 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 Storywarden is moving towards two ways to play on one engine. The API-key runtimes are built, and so is a whole session from an MCP client; today the app runs as described in the rest of this README.
 
-- **Play from an MCP client.** The MCP server is becoming a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions, with the client's model as the GM. All of that works today (see "The MCP server"); the owner's audit and policy tools are next. Installing it should take one click, so players who never open a terminal can use it.
+- **Play from an MCP client.** The MCP server is becoming a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions, with the client's model as the GM, and the owner's audit and policy tools. All of that works today (see "The MCP server"). Installing it should take one click, so players who never open a terminal can use it.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
 - **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`CODEX_DM_PROVIDER=anthropic_api` or `CODEX_DM_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
@@ -206,7 +206,6 @@ What is not done yet:
 - D&D content beyond the `dnd5e-basic` slice: more classes, species, backgrounds, spells, monsters, items and progression
 - manual live-play proof of the `dnd5e-basic` slice through the GM runtime
 - a live call through the Claude or OpenAI API runtime: their specs run on fake clients so far
-- the owner's audit, turn explanation, policy and character export tools over MCP; use the TUI for them
 - broader D&D semantics such as spellbooks and known-spell classes, attunement, charges, containers and full condition automation
 - vector retrieval
 - loading code that a system module ships at runtime: `libs/plugins/` holds only built-in provider code, compiled into the apps
