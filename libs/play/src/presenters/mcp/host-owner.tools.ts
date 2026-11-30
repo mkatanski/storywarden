@@ -214,6 +214,7 @@ export class HostOwnerTools {
     try {
       return await connection.runOwnerCall((session) => this.policyOf(session).set(path, value));
     } catch (error) {
+      // A refused value already names the values its path takes; a refused path gets the paths.
       if (error instanceof InvalidPolicyChangeError && error.path !== null) {
         throw new Error(`${error.message}; path is one of: ${SETTABLE_PATHS}.`, { cause: error });
       }

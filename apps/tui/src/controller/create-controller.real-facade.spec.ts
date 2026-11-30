@@ -183,6 +183,34 @@ describe('the TUI controller on the real facade', () => {
     ]);
   });
 
+  it('answers /policy set with a value that is not YAML, or that the policy refuses, with the values its path takes', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const scripted = createScriptedAgentRuntime({ respond: () => 'Opening.' });
+    const { storywarden, controller } = await open(dataDir, { agentRuntime: scripted.runtime });
+
+    await createCampaignThroughDialog(controller, 'Ashfall');
+    await controller.submit('/character import apprentice-scout');
+
+    const campaignId = await onlyCampaignId(storywarden);
+
+    await expect(controller.submit('/policy set tone.npcWarmth { warm')).resolves.toEqual([
+      system(
+        'Error: Invalid policy value for tone.npcWarmth: not valid YAML; value is one of: cold, ' +
+          'neutral, warm'
+      )
+    ]);
+    await expect(controller.submit('/policy set engine.showDcs sometimes')).resolves.toEqual([
+      system('Error: Invalid policy value for engine.showDcs; value is true or false')
+    ]);
+    expect(storage.campaign.policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'active' })
+    ]);
+    await expect(controller.submit('/policy set tone.npcWarmth warm')).resolves.toEqual([
+      system('Policy draft created: v2')
+    ]);
+  });
+
   it('recovers with /campaign resume after the opening fails at the end of onboarding', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
