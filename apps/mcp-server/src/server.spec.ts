@@ -271,7 +271,7 @@ describe('startMcpServer', () => {
 
     expect([...mcpHarness.tools.keys()]).toEqual(names);
     expect(names.slice(0, 2)).toEqual(['list_systems', 'list_campaigns']);
-    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(87);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(88);
   });
 
   it('annotates the read-only tools with readOnlyHint, the destructive ones with destructiveHint, and no other tool', async () => {
@@ -290,8 +290,10 @@ describe('startMcpServer', () => {
             : undefined
       ])
     );
-    // The owner's policy changes, which a client that acts on the explicit hint asks about.
+    // Ending a session without its wrap-up, and the owner's policy changes, which a client that
+    // acts on the explicit hint asks about.
     expect(tools.filter((tool) => tool.destructive).map((tool) => tool.name)).toEqual([
+      'end_session_without_wrap_up',
       'set_campaign_policy',
       'activate_campaign_policy'
     ]);

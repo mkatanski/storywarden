@@ -4666,6 +4666,51 @@
     }
   },
   {
+    "name": "end_session_without_wrap_up",
+    "description": "End the chosen campaign's open session now, with no wrap-up, when open_session keeps failing to open it and the player agrees; the audit records it, and open_session then opens the campaign's next session. A session open here ends with begin_session_wrap_up instead.",
+    "annotations": {
+      "destructiveHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "ended"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "status",
+        "session"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "evaluate_effect_expiry",
     "description": "Evaluate which active effects should expire for a progression context.",
     "annotations": {
