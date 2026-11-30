@@ -1485,8 +1485,13 @@ export const HOST_TOOL_PROVIDERS = [
   description lists the paths it takes, and so does its error for a path the policy refuses
   (`InvalidPolicyChangeError.path`): campaigns' `SETTABLE_POLICY_PATHS`, read from the policy
   schema's sections, so the list follows the schema and the `tools/list` snapshot pins it. A path
-  walks only the policy's own fields, so `__proto__` or `constructor.prototype` never reaches a
-  prototype.
+  is looked up in a `Map` of the settable sections and fields, so `__proto__` or
+  `constructor.prototype` names no path and never reaches a prototype. A value that is not YAML,
+  or that the schema refuses for its path, fails with `InvalidPolicyChangeError`'s value variant
+  (`path` null), in the TUI's `/policy set` as in the tool: its message names the path and the
+  values the path takes, `acceptedPolicyValues`, read from the schema (an enum's options,
+  `true or false`, a section's fields), and the parser's or the schema's error is its `cause`. A
+  path no change may set is refused before its value is read.
 - **The owner's reads and policy changes open no turn.** They run through
   `HostConnection.runOwnerCall`, on `TurnChanges.runWithoutImplicitTurn`: one turn change of the
   session, after the calls queued before it and in the turn in progress if there is one, but

@@ -11,14 +11,34 @@ export class InvalidPolicyChangeError extends Error {
    */
   private constructor(
     message: string,
-    readonly path: string | null
+    readonly path: string | null,
+    options?: ErrorOptions
   ) {
-    super(message);
+    super(message, options);
   }
 
-  /** The new value is empty. */
-  static emptyValue(): InvalidPolicyChangeError {
-    return new InvalidPolicyChangeError('Policy value cannot be empty', null);
+  /**
+   * The new value is not YAML. `accepted` describes the values the path takes, and `cause` is the
+   * parser's error.
+   */
+  static notYaml(path: string, accepted: string, cause: unknown): InvalidPolicyChangeError {
+    return new InvalidPolicyChangeError(
+      `Invalid policy value for ${path}: not valid YAML; value is ${accepted}`,
+      null,
+      { cause }
+    );
+  }
+
+  /**
+   * The policy schema refuses the new value at the path. `accepted` describes the values the path
+   * takes, and `cause` is the schema's error.
+   */
+  static invalidValue(path: string, accepted: string, cause: unknown): InvalidPolicyChangeError {
+    return new InvalidPolicyChangeError(
+      `Invalid policy value for ${path}; value is ${accepted}`,
+      null,
+      { cause }
+    );
   }
 
   /** The path names no field. */
@@ -31,7 +51,10 @@ export class InvalidPolicyChangeError extends Error {
     return new InvalidPolicyChangeError(`Policy path is read-only: ${path}`, path);
   }
 
-  /** The path leads through a value that is not an object, or to a field the policy lacks. */
+  /**
+   * The path is none of the settable sections and fields, the Map read from the policy schema: a
+   * field the policy lacks, a path through a field, or a name such as `__proto__`.
+   */
   static invalidPath(path: string): InvalidPolicyChangeError {
     return new InvalidPolicyChangeError(`Invalid policy path: ${path}`, path);
   }

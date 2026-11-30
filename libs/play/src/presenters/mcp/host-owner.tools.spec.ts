@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import { afterEach, describe, it } from 'vitest';
+import { YAMLParseError } from 'yaml';
 import { z } from 'zod';
 import { EndSessionCommand } from '@storywarden/campaigns';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
@@ -195,6 +196,31 @@ describe('HostOwnerTools', () => {
       ['policy_change', null, { changeKind: 'version_activated', version: 2 }]
     ]);
     expect(turnsOf(context, sessionId)).toEqual([]);
+  });
+
+  it('refuses a value that is not YAML or that the policy schema refuses, naming the values the path takes', async () => {
+    const { tools, storage, sessionId } = await startPlaying();
+
+    // The domain's refusal reaches the model as it is: the path is fine, so the tool lists no
+    // paths, and the parser's or the schema's error stays its cause.
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'tone.npcWarmth', value: '{ warm' })
+    ).rejects.toMatchObject({
+      name: 'InvalidPolicyChangeError',
+      message:
+        'Invalid policy value for tone.npcWarmth: not valid YAML; value is one of: cold, neutral, ' +
+        'warm',
+      cause: expect.any(YAMLParseError)
+    });
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'sometimes' })
+    ).rejects.toMatchObject({
+      name: 'InvalidPolicyChangeError',
+      message: 'Invalid policy value for engine.showDcs; value is true or false',
+      cause: expect.any(z.ZodError)
+    });
+    await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({ version: 1 });
+    expect(sessionEvents(storage, sessionId)).toEqual([]);
   });
 
   it('lets the model raise the kid safety level but never lower it, by a draft or an activation', async () => {
