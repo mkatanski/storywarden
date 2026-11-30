@@ -358,7 +358,8 @@ describe('createLiveSession', () => {
             source: 'lookup'
           }
         ],
-        prepared: []
+        prepared: [],
+        preparationRules: []
       },
       {
         owner: { kind: 'character', id: characterId },
@@ -379,7 +380,8 @@ describe('createLiveSession', () => {
             powerRef: { kind: 'spell', id: 'bless' },
             preparedAt: expect.any(String)
           }
-        ]
+        ],
+        preparationRules: []
       }
     ]);
     expect(session.listEvents(20)).toEqual(

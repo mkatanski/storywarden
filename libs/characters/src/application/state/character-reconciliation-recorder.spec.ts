@@ -113,4 +113,38 @@ describe('CharacterReconciliationRecorder', () => {
       expect.objectContaining({ visibility: 'public', turnId: turn.id, policyVersionId: 1 })
     ]);
   });
+
+  it("records a collection reconciliation that changed something, public and in the session's turn", () => {
+    const { recorder, eventLog, session, sessionId, turns } = seedRecorder();
+    const turn = turns.start({ sessionId, policyVersionId: 1 });
+    const inTurn = { ...session, turn: { turnId: turn.id, policyVersionId: 1 } };
+    const reconciliation = {
+      itemsMovedToCarried: [
+        {
+          itemInstanceId: 'item_1',
+          itemRef: { kind: 'item', id: 'chain_mail' },
+          from: { location: 'equipped' as const, assignmentKey: 'armor' },
+          reason: 'one suit of armor at a time'
+        }
+      ],
+      removedPreparedPowers: [{ powerRef: { kind: 'spell', id: 'aid' }, reason: 'level 2' }]
+    };
+
+    recorder.recordCollection(inTurn, {
+      characterId: 'pc_1',
+      reconciliation: { itemsMovedToCarried: [], removedPreparedPowers: [] }
+    });
+    expect(eventLog.listRecent(sessionId, 1)).toEqual([]);
+
+    recorder.recordCollection(inTurn, { characterId: 'pc_1', reconciliation });
+
+    expect(eventLog.listRecent(sessionId, 1)).toEqual([
+      expect.objectContaining({
+        kind: 'owned_collection_reconciled',
+        visibility: 'public',
+        turnId: turn.id,
+        payload: { characterId: 'pc_1', ...reconciliation }
+      })
+    ]);
+  });
 });

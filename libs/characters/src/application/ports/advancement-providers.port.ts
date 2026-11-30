@@ -5,6 +5,7 @@ import type {
   AdvancementState,
   DerivedOutputDocument
 } from '../../domain/advancement.types';
+import type { OwnedCollectionRules } from '../../domain/owned-collection-rules';
 
 // The advancement-derived-state provider contract, and the port that serves the providers an app
 // ships. System-specific code in `libs/plugins/` implements the contract.
@@ -69,11 +70,21 @@ export interface AdvancementDerivedStateCompileInput<TLookup> {
   lookup: TLookup;
 }
 
+/** One character's sheet, as a provider's owned-collection rules read it. */
+export interface OwnedCollectionRulesInput<TLookup> {
+  moduleSheet: Record<string, unknown>;
+  config: AdvancementDerivedActorStateConfig;
+  lookup: TLookup;
+}
+
 /**
  * A deterministic provider that compiles a character's advancement into derived state.
  * `TLookup` is the surface it reads authored rules data through; `lookupSchema` checks that a
  * caller-supplied lookup has that shape. `createLookup` builds that surface from the compendium of
  * the module that names the provider, so the provider keeps no copy of a module's data.
+ * `ownedCollectionRules` sets the system's rules for one character's owned items and prepared
+ * powers from its sheet, the same input `compile` reads; a provider without them leaves every
+ * change the runtime allows legal.
  */
 export interface AdvancementDerivedStateProvider<TLookup extends AdvancementDerivedStateLookup> {
   id: string;
@@ -81,11 +92,12 @@ export interface AdvancementDerivedStateProvider<TLookup extends AdvancementDeri
   lookupSchema: z.ZodType<TLookup>;
   createLookup?: (compendium: AdvancementCompendium) => TLookup;
   compile: (input: AdvancementDerivedStateCompileInput<TLookup>) => CompiledCharacterDerivedState;
+  ownedCollectionRules?: (input: OwnedCollectionRulesInput<TLookup>) => OwnedCollectionRules;
 }
 
 /**
  * A provider as the registry and the derived-state service hold it: its lookup type is erased,
- * and `compile` checks the lookup it is given (see `withLookupCheck`).
+ * and `compile` and `ownedCollectionRules` check the lookup they are given (see `withLookupCheck`).
  */
 export interface RegisteredAdvancementDerivedStateProvider {
   id: string;
@@ -94,6 +106,9 @@ export interface RegisteredAdvancementDerivedStateProvider {
   compile: (
     input: AdvancementDerivedStateCompileInput<AdvancementDerivedStateLookup>
   ) => CompiledCharacterDerivedState;
+  ownedCollectionRules?: (
+    input: OwnedCollectionRulesInput<AdvancementDerivedStateLookup>
+  ) => OwnedCollectionRules;
 }
 
 /**

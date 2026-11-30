@@ -90,14 +90,16 @@ describe('power tools', () => {
     });
     await expect(registry.execute('list_power_state', { owner })).resolves.toEqual({
       granted: [expect.objectContaining({ owner, powerRef })],
-      prepared: [expect.objectContaining({ owner, powerRef })]
+      prepared: [expect.objectContaining({ owner, powerRef })],
+      preparationRules: []
     });
     await expect(
       registry.execute('unprepare_power', { owner, powerRef: { kind: ' spell ', id: ' bless ' } })
     ).resolves.toEqual({ ok: true });
     await expect(registry.execute('list_power_state', { owner })).resolves.toEqual({
       granted: [expect.objectContaining({ owner, powerRef })],
-      prepared: []
+      prepared: [],
+      preparationRules: []
     });
 
     expect(refreshCharacterProjection.mock.calls).toEqual([

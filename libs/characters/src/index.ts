@@ -35,6 +35,7 @@ export type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionItemView,
   DerivedRuntimeCollectionsView,
+  OwnedCollectionRulesInput,
   ProviderAdvancementTrackView,
   ProviderAdvancementView,
   RegisteredAdvancementDerivedStateProvider
@@ -125,12 +126,15 @@ export type {
   CharacterCollectionsReconciliation,
   CharacterOwnerRef,
   GrantOwnedItemInput,
+  ItemMovedToCarried,
   OwnedItemInstance,
   PowerOfOwnerInput,
   PowerStateView,
   PreparedPowerState,
+  RemovedPreparedPower,
   SetOwnedItemLocationInput
 } from './domain/owned-collection.types';
+export type { OwnedCollectionRules, OwnedItemPlacement } from './domain/owned-collection-rules';
 export { RuntimeSubjectScope } from './application/runtime-subject-scope';
 export { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
 export type { RuntimeSubjectSheet } from './application/runtime-subject-sheets';

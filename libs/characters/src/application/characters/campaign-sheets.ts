@@ -67,7 +67,8 @@ export class CampaignSheets {
 
   /**
    * Reads the campaign YAML file back as the next sheet version, then reconciles the owned
-   * runtime collections and the runtime state in one transaction.
+   * runtime collections against the new sheet (the powers it grants, and the module's rules for
+   * it) and the runtime state, in one transaction.
    */
   reload(campaign: CampaignContext, characterId: string): CharacterReload {
     const character = this.characterOf(campaign, characterId);
@@ -103,11 +104,10 @@ export class CampaignSheets {
         this.advancementDerivedStateService.upsert({ characterId, compiled });
       }
 
-      const owner = { kind: 'character' as const, id: characterId };
       const { reconciliation: collectionReconciliation, collection } =
-        this.ownedCollections.reconcileCharacterCollections({
-          owner,
-          grantedPowerRefs: this.ownedCollections.listGrantedPowerRefs(campaign, owner)
+        this.ownedCollections.reconcileCharacterCollections(campaign, {
+          owner: { kind: 'character', id: characterId },
+          moduleSheet
         });
       const { reconciliation, state } = this.projectionService.project(campaign, {
         character: record,

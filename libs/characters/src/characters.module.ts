@@ -31,6 +31,7 @@ import { UnpreparePowerHandler } from './application/commands/unprepare-power.ha
 import { CharacterScope } from './application/characters/character-scope';
 import { CompendiumBlueprints } from './application/encounter-entities/compendium-blueprints';
 import { AdvancementGrantedPowers } from './application/owned-collections/advancement-granted-powers';
+import { CharacterCollectionRules } from './application/owned-collections/character-collection-rules';
 import { OwnedCollections } from './application/owned-collections/owned-collections';
 import { OwnedCollectionRepository } from './application/ports/owned-collection.repository';
 import { CharacterCreationConfigs } from './application/ports/character-creation-configs.port';
@@ -124,6 +125,7 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     ExpireEffectsHandler,
     ApplyRecoveryHandler,
     AdvancementGrantedPowers,
+    CharacterCollectionRules,
     OwnedCollections,
     CompendiumBlueprints,
     EncounterEntityScope,

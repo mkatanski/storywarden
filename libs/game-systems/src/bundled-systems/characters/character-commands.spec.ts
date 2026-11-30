@@ -232,7 +232,7 @@ describe('character commands', () => {
         maxValueChangedResources: [],
         visibilityChangedResources: []
       },
-      collectionReconciliation: { removedPreparedPowers: [] }
+      collectionReconciliation: { itemsMovedToCarried: [], removedPreparedPowers: [] }
     });
 
     const reloadedCharacter = repo.get(imported.characterId);
@@ -565,7 +565,8 @@ describe('character commands', () => {
             })
           ).toEqual({
             granted: [],
-            prepared: []
+            prepared: [],
+            preparationRules: []
           });
         }
 
@@ -607,7 +608,7 @@ describe('character commands', () => {
       quantity: 1
     });
 
-    ownedCollections.setItemLocation({
+    ownedCollections.setItemLocation(campaign, {
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -643,7 +644,10 @@ describe('character commands', () => {
         visibilityChangedResources: []
       },
       collectionReconciliation: {
-        removedPreparedPowers: [{ kind: 'spell', id: 'bless' }]
+        itemsMovedToCarried: [],
+        removedPreparedPowers: [
+          { powerRef: { kind: 'spell', id: 'bless' }, reason: 'no longer granted' }
+        ]
       }
     });
 
@@ -667,7 +671,8 @@ describe('character commands', () => {
     ]);
     expect(ownedCollections.listPowerState(campaign, owner)).toEqual({
       granted: [],
-      prepared: []
+      prepared: [],
+      preparationRules: []
     });
   });
 
@@ -771,7 +776,7 @@ describe('character commands', () => {
       .find((item) => item.itemRef.id === 'chain_shirt');
 
     expect(chainShirt).toBeDefined();
-    ownedCollections.setItemLocation({
+    ownedCollections.setItemLocation(campaign, {
       itemInstanceId: defined(chainShirt, 'chain shirt item').id,
       location: 'carried'
     });
@@ -780,7 +785,7 @@ describe('character commands', () => {
       itemRef: { kind: 'item', id: 'chain_mail' },
       quantity: 1
     });
-    ownedCollections.setItemLocation({
+    ownedCollections.setItemLocation(campaign, {
       itemInstanceId: chainMail.id,
       location: 'equipped',
       assignmentKey: 'armor'

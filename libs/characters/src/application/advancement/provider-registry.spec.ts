@@ -6,7 +6,9 @@ import {
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
 } from './provider-registry';
+import { defined } from '@storywarden/shared/testing';
 import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
+import { NO_OWNED_COLLECTION_RULES } from '../../domain/owned-collection-rules';
 import type {
   AdvancementDerivedStateProvider,
   CompiledCharacterDerivedState
@@ -66,6 +68,24 @@ describe('advancement-derived-state provider contract', () => {
     expect(() => registered.compile({ ...compileInput, lookup: {} })).toThrow(
       InvalidAdvancementLookupError
     );
+  });
+
+  it("checks the lookup of a provider's owned-collection rules, and registers none for a provider without them", () => {
+    const registered = withLookupCheck({
+      ...scaleProvider,
+      ownedCollectionRules: ({ lookup }) => ({
+        ...NO_OWNED_COLLECTION_RULES,
+        describePreparation: () => [`bonus ${String(lookup.proficiencyBonus)}`]
+      })
+    });
+    const rulesOf = defined(registered.ownedCollectionRules, 'registered rules');
+    const rulesInput = { moduleSheet: {}, config: compileInput.config };
+
+    expect(
+      rulesOf({ ...rulesInput, lookup: { proficiencyBonus: 2 } }).describePreparation([])
+    ).toEqual(['bonus 2']);
+    expect(() => rulesOf({ ...rulesInput, lookup: {} })).toThrow(InvalidAdvancementLookupError);
+    expect(withLookupCheck(scaleProvider)).not.toHaveProperty('ownedCollectionRules');
   });
 });
 

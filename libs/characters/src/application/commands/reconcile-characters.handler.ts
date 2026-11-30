@@ -127,7 +127,7 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
         character: stored,
         advancementDerivedStateService: this.advancementDerivedStateService,
         rulesLookups: this.rulesLookups,
-        runtimeCollections: this.derivedState.buildRuntimeCollectionsView(session, stored.id),
+        runtimeCollections: this.derivedState.buildRuntimeCollectionsView(stored.id),
         mappings
       });
 

@@ -9,30 +9,50 @@ import type {
 import type { AdvancementDerivedStateSystem } from '../ports/characters-system-source.port';
 
 /**
+ * Parses `lookup` with the provider's `lookupSchema`, so a lookup of the wrong shape fails with
+ * `InvalidAdvancementLookupError` instead of inside the provider.
+ */
+function checkedLookup<TLookup extends AdvancementDerivedStateLookup>(
+  provider: AdvancementDerivedStateProvider<TLookup>,
+  lookup: AdvancementDerivedStateLookup
+): TLookup {
+  const parsed = provider.lookupSchema.safeParse(lookup);
+
+  if (!parsed.success) {
+    throw new InvalidAdvancementLookupError(
+      provider.id,
+      z.prettifyError(parsed.error),
+      parsed.error
+    );
+  }
+
+  return parsed.data;
+}
+
+/**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The
- * returned `compile` parses the lookup with the provider's `lookupSchema` first, so a lookup of
- * the wrong shape fails with `InvalidAdvancementLookupError` instead of inside the provider.
+ * returned `compile` and `ownedCollectionRules` parse the lookup with the provider's
+ * `lookupSchema` first, so a lookup of the wrong shape fails with `InvalidAdvancementLookupError`
+ * instead of inside the provider.
  */
 export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
   provider: AdvancementDerivedStateProvider<TLookup>
 ): RegisteredAdvancementDerivedStateProvider {
+  const { ownedCollectionRules } = provider;
+
   return {
     id: provider.id,
     version: provider.version,
     ...(provider.createLookup ? { createLookup: provider.createLookup } : {}),
     compile(input) {
-      const lookup = provider.lookupSchema.safeParse(input.lookup);
-
-      if (!lookup.success) {
-        throw new InvalidAdvancementLookupError(
-          provider.id,
-          z.prettifyError(lookup.error),
-          lookup.error
-        );
-      }
-
-      return provider.compile({ ...input, lookup: lookup.data });
-    }
+      return provider.compile({ ...input, lookup: checkedLookup(provider, input.lookup) });
+    },
+    ...(ownedCollectionRules
+      ? {
+          ownedCollectionRules: (input) =>
+            ownedCollectionRules({ ...input, lookup: checkedLookup(provider, input.lookup) })
+        }
+      : {})
   };
 }
 

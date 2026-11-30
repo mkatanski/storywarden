@@ -54,7 +54,7 @@ export class CharacterProjections {
           characterId: character.id,
           sheetVersion: character.sheetVersion,
           moduleSheet: character.moduleSheet,
-          runtimeCollections: this.derivedState.buildRuntimeCollectionsView(campaign, character.id)
+          runtimeCollections: this.derivedState.buildRuntimeCollectionsView(character.id)
         })
       : null;
 

@@ -9066,7 +9066,7 @@
   },
   {
     "name": "list_power_state",
-    "description": "List granted and prepared power state for one runtime subject.",
+    "description": "List granted and prepared power state for one runtime subject, and the pinned module's rules for preparing powers (preparationRules): which powers the character may prepare, and how many.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -9216,11 +9216,18 @@
             ],
             "additionalProperties": false
           }
+        },
+        "preparationRules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
         "granted",
-        "prepared"
+        "prepared",
+        "preparationRules"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -9612,7 +9619,7 @@
   },
   {
     "name": "prepare_power",
-    "description": "Persist prepared runtime power state for one runtime subject.",
+    "description": "Persist prepared runtime power state for one runtime subject. The pinned module's rules may refuse a preparation, such as one over the character's limit; list_power_state states them, and a refusal names the rule it breaks.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -14905,7 +14912,7 @@
   },
   {
     "name": "set_owned_item_location",
-    "description": "Update the canonical location and assignment for one owned item instance.",
+    "description": "Update the canonical location and assignment for one owned item instance. The pinned module's rules may refuse a placement, such as a second suit of armor; a refusal names the rule it breaks. Moving an item to carried is always allowed.",
     "inputSchema": {
       "type": "object",
       "properties": {

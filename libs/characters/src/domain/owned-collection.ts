@@ -1,8 +1,11 @@
 import { AggregateRoot, type PackScopedRef } from '@storywarden/shared/domain';
+import type { OwnedCollectionRules, OwnedItemPlacement } from './owned-collection-rules';
 import type {
   CharacterCollectionsReconciliation,
   CharacterOwnerRef,
-  OwnedItemInstance
+  ItemMovedToCarried,
+  OwnedItemInstance,
+  RemovedPreparedPower
 } from './owned-collection.types';
 import { OwnedCollectionReconciledEvent } from './events/owned-collection-reconciled.event';
 import { OwnedItemGrantedEvent } from './events/owned-item-granted.event';
@@ -23,12 +26,24 @@ export type OwnedCollectionEvent =
   | PowerUnpreparedEvent
   | OwnedCollectionReconciledEvent;
 
+/** Why a reconciliation unprepares a power the character's advancement no longer grants. */
+const NO_LONGER_GRANTED = 'no longer granted';
+
+/** Where `item` is, as the rules judge it. */
+function placementOf(item: OwnedItem, at: ItemLocation = item.location): OwnedItemPlacement {
+  return { itemRef: item.itemRef.toData(), ...at.toData() };
+}
+
 /**
  * What one character owns: its item instances, each carried, equipped or assigned, and the powers
- * it has prepared. Only a granted power can be prepared. A reconciliation after a sheet reload
- * unprepares every power that is no longer granted. It is not part of `Character`: a sheet reload
- * and an item move never need each other's invariants, and the reload reconciles both in one
- * transaction. The repository writes what the events changed, one statement each, in order.
+ * it has prepared. Only a granted power can be prepared, and an item moves or a power is prepared
+ * only where the pinned module's rules (`OwnedCollectionRules`) allow it next to the rest of the
+ * collection. A reconciliation after a sheet reload brings the collection in line with the
+ * reloaded sheet: it moves every item the rules no longer allow where it is back to carried, and
+ * unprepares every power that is no longer granted or that the rules no longer allow. It is not
+ * part of `Character`: a sheet reload and an item move never need each other's invariants, and
+ * the reload reconciles both in one transaction. The repository writes what the events changed,
+ * one statement each, in order.
  */
 export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   private readonly items: Map<string, OwnedItem>;
@@ -82,9 +97,20 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
     this.apply(new OwnedItemGrantedEvent(this.owner, itemInstanceId, itemRef, quantity));
   }
 
-  /** Moves the item to `to`. */
-  moveItem(itemInstanceId: string, to: ItemLocation): void {
+  /** Moves the item to `to`, where `rules` must allow it next to the other placed items. */
+  moveItem(itemInstanceId: string, to: ItemLocation, rules: OwnedCollectionRules): void {
     const item = this.item(itemInstanceId);
+    const refusal = to.isCarried
+      ? null
+      : rules.refuseItemPlacement(placementOf(item, to), this.placementsBut(item.id));
+
+    if (refusal !== null) {
+      throw InvalidOwnedCollectionChangeError.placementRefused(
+        item.itemRef.toData(),
+        to.toData(),
+        refusal
+      );
+    }
 
     this.apply(
       new OwnedItemLocationChangedEvent(
@@ -98,11 +124,23 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
   }
 
   /**
-   * Prepares a power among `grantedPowerRefs`. A power that is prepared already stays prepared.
+   * Prepares a power among `grantedPowerRefs` that `rules` allow next to the other prepared
+   * powers. A power that is prepared already stays prepared.
    */
-  preparePower(powerRef: PackScopedRef, grantedPowerRefs: readonly PackScopedRef[]): void {
+  preparePower(
+    powerRef: PackScopedRef,
+    grantedPowerRefs: readonly PackScopedRef[],
+    rules: OwnedCollectionRules
+  ): void {
     if (!grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted))) {
       throw InvalidOwnedCollectionChangeError.powerNotGranted(powerRef);
+    }
+
+    const others = this.preparedPowers().filter((prepared) => !PackRef.of(powerRef).is(prepared));
+    const refusal = rules.refusePreparation(powerRef, others);
+
+    if (refusal !== null) {
+      throw InvalidOwnedCollectionChangeError.preparationRefused(powerRef, refusal);
     }
 
     this.apply(new PowerPreparedEvent(this.owner, powerRef));
@@ -113,23 +151,95 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
     this.apply(new PowerUnpreparedEvent(this.owner, powerRef));
   }
 
-  /** Unprepares every prepared power that is not among `grantedPowerRefs`. */
-  reconcile(grantedPowerRefs: readonly PackScopedRef[]): CharacterCollectionsReconciliation {
-    const removedPreparedPowers: PackScopedRef[] = [];
+  /**
+   * Brings the collection in line with `rules` and `grantedPowerRefs`. It walks the items that are
+   * not carried oldest first, keeps each one `rules` allow next to the ones it kept before, and
+   * moves the others back to carried; then it walks the prepared powers in order (by kind, then
+   * id), unprepares each one that is not granted, keeps each one `rules` allow next to the ones it
+   * kept before, and unprepares the others. So an item or power the rules refuse on its own always
+   * goes, and over a limit the first ones in that order stay.
+   */
+  reconcile(
+    grantedPowerRefs: readonly PackScopedRef[],
+    rules: OwnedCollectionRules
+  ): CharacterCollectionsReconciliation {
+    const reconciliation = {
+      itemsMovedToCarried: this.reconcileItems(rules),
+      removedPreparedPowers: this.reconcilePowers(grantedPowerRefs, rules)
+    };
+
+    this.apply(new OwnedCollectionReconciledEvent(this.owner, reconciliation));
+    return reconciliation;
+  }
+
+  /** Where the items other than `itemInstanceId` that are not carried are, oldest first. */
+  private placementsBut(itemInstanceId: string): OwnedItemPlacement[] {
+    return [...this.items.values()]
+      .filter((item) => item.id !== itemInstanceId && !item.location.isCarried)
+      .map((item) => placementOf(item));
+  }
+
+  private reconcileItems(rules: OwnedCollectionRules): ItemMovedToCarried[] {
+    const kept: OwnedItemPlacement[] = [];
+    const moved: ItemMovedToCarried[] = [];
+
+    for (const item of [...this.items.values()]) {
+      const from = item.location.toData();
+
+      if (from.location === 'carried') {
+        continue;
+      }
+
+      const placement = placementOf(item);
+      const reason = rules.refuseItemPlacement(placement, kept);
+
+      if (reason === null) {
+        kept.push(placement);
+        continue;
+      }
+
+      this.apply(
+        new OwnedItemLocationChangedEvent(
+          this.owner,
+          item.id,
+          placement.itemRef,
+          from,
+          ItemLocation.carried().toData()
+        )
+      );
+      moved.push({
+        itemInstanceId: item.id,
+        itemRef: placement.itemRef,
+        from,
+        reason
+      });
+    }
+
+    return moved;
+  }
+
+  private reconcilePowers(
+    grantedPowerRefs: readonly PackScopedRef[],
+    rules: OwnedCollectionRules
+  ): RemovedPreparedPower[] {
+    const kept: PackScopedRef[] = [];
+    const removed: RemovedPreparedPower[] = [];
 
     for (const powerRef of this.preparedPowers()) {
-      if (grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted))) {
+      const reason = grantedPowerRefs.some((granted) => PackRef.of(powerRef).is(granted))
+        ? rules.refusePreparation(powerRef, kept)
+        : NO_LONGER_GRANTED;
+
+      if (reason === null) {
+        kept.push(powerRef);
         continue;
       }
 
       this.unpreparePower(powerRef);
-      removedPreparedPowers.push(powerRef);
+      removed.push({ powerRef, reason });
     }
 
-    const reconciliation = { removedPreparedPowers };
-
-    this.apply(new OwnedCollectionReconciledEvent(this.owner, reconciliation));
-    return reconciliation;
+    return removed;
   }
 
   protected onOwnedItemGrantedEvent(event: OwnedItemGrantedEvent): void {
