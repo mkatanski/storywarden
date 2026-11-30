@@ -2464,17 +2464,21 @@ transaction, except `AbandonTurnsInProgressCommand`, which fails each turn and l
 
 The campaigns commands, one transaction each:
 
-| Command                                               | Writes that succeed or fail together                                                     |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| create a campaign                                     | the campaign row with its policy seed, then its first policy file                        |
-| ensure a campaign                                     | the campaign row with its policy seed, then the default policy file of a new campaign    |
-| draft a policy version                                | the version's lifecycle row and its `policy_change` entry, then its policy file          |
-| activate a policy version                             | the lifecycle rows, the campaign row and the `policy_change` entry                       |
-| start a session                                       | the session row, then the recap and the scene it carries over from the session before it |
-| ensure a session                                      | the session row of a new session, then its default scene                                 |
-| update a scene                                        | the scene and its `scene_updated` entry                                                  |
-| save a checkpoint                                     | the checkpoint and its `checkpoint_saved` entry                                          |
-| end a session, update a recap, write a campaign draft | one statement each (closing the row, the recap, the canon entry), no transaction         |
+| Command                                | Writes that succeed or fail together                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| create a campaign                      | the campaign row with its policy seed, then its first policy file                        |
+| ensure a campaign                      | the campaign row with its policy seed, then the default policy file of a new campaign    |
+| draft a policy version                 | the version's lifecycle row and its `policy_change` entry, then its policy file          |
+| activate a policy version              | the lifecycle rows, the campaign row and the `policy_change` entry                       |
+| start a session                        | the session row, then the recap and the scene it carries over from the session before it |
+| ensure a session                       | the session row of a new session, then its default scene                                 |
+| update a scene                         | the scene and its `scene_updated` entry                                                  |
+| save a checkpoint                      | the checkpoint and its `checkpoint_saved` entry                                          |
+| end a session                          | its read, then, if it was open, the closed row and its caller's entry                    |
+| update a recap, write a campaign draft | one statement each (the recap, the canon entry), no transaction                          |
+
+Ending a session reads it inside its transaction, so a session that another connection closed
+meanwhile ends nothing and logs no entry; `SessionEndedEvent` is published after the commit.
 
 A repository call that opens its own transaction (the campaign insert with its seed, a policy
 version upsert or activation) nests in the command's as a savepoint. A policy
