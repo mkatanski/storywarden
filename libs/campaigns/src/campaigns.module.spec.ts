@@ -125,7 +125,7 @@ describe('CampaignsModule', () => {
 
     consumer.policyFiles.ensureDefault(campaignId, { locale: 'en', version: 1 });
     const draft = await commandBus.execute(
-      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm')
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none')
     );
     const drafted = await commandBus.execute(
       new WriteCampaignDraftCommand({

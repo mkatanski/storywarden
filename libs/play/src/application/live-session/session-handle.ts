@@ -55,7 +55,8 @@ export class SessionHandles {
         suggest,
         session
       }),
-      policy: createSessionPolicy({ commandBus, queryBus }, session),
+      // The TUI's `/policy`: the owner's own terminal, with full control of the policy.
+      policy: createSessionPolicy({ commandBus, queryBus }, session, 'none'),
       runGmTurn: (text) => commandBus.execute(new PlayTurnCommand(session, text)),
       searchRules: async (query) => {
         const hit = (await commandBus.execute(new LookUpRulesCommand(session, query))).at(0);
