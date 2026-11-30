@@ -33,13 +33,20 @@ describe('profileParameterIssues', () => {
     ]);
   });
 
-  it('reports a malformed placeholder', () => {
-    expect(profileParameterIssues(saveWith([ability], '/saves/{ability/{ability}'))).toEqual([
-      "path /saves/{ability/{ability} has a malformed placeholder; write {name}, with a parameter's name"
-    ]);
-    expect(profileParameterIssues(saveWith([ability], '/saves/{Ability}/{ability}'))).toEqual([
-      "path /saves/{Ability}/{ability} has a malformed placeholder; write {name}, with a parameter's name"
-    ]);
+  it('reports a malformed placeholder, and one that shares its path segment', () => {
+    const malformed = (path: string) =>
+      `path ${path} has a malformed placeholder; a placeholder is a whole path segment, /{name}/, with a parameter's name`;
+
+    for (const path of [
+      '/saves/{ability/{ability}',
+      '/saves/{Ability}/{ability}',
+      // Two arguments, or an argument and text, could join into one segment such as
+      // `constructor`, which the pointer rules refuse.
+      '/saves/{ability}{ability}',
+      '/saves/__{ability}__'
+    ]) {
+      expect(profileParameterIssues(saveWith([ability], path))).toEqual([malformed(path)]);
+    }
   });
 
   it('reports a parameter that no path uses, one declared twice and a value listed twice', () => {

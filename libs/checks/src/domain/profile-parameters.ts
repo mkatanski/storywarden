@@ -4,6 +4,7 @@ import type { CheckProfile, SummedValue } from './check.types';
 
 const PARAMETER_NAME = /^[a-z][a-z0-9_]*$/;
 const PLACEHOLDER = /\{([a-z][a-z0-9_]*)\}/g;
+const PLACEHOLDER_SEGMENT = /^\{[a-z][a-z0-9_]*\}$/;
 const ARGUMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** What an argument must look like, as the errors the GM reads describe it. */
@@ -11,7 +12,8 @@ const ARGUMENT_FORMAT = 'letters, digits, _ and -';
 
 /**
  * Whether `value` can fill a placeholder: one JSON Pointer segment of letters, digits, _ and -
- * that the pointer rules allow, so a filled path stays one safe pointer.
+ * that the pointer rules allow. A placeholder is a whole segment of its path, so a filled path
+ * stays one safe pointer: no two arguments, and no argument and text, join into one segment.
  */
 export function isProfileArgument(value: string): boolean {
   return ARGUMENT.test(value) && safeJsonPointerPathSchema.safeParse(`/${value}`).success;
@@ -117,11 +119,15 @@ function parameterListIssues(parameters: readonly ProfileParameter[]): string[] 
 }
 
 function pathIssues(path: string, declared: ReadonlySet<string>): string[] {
-  const strayBrace = /[{}]/.test(path.replace(PLACEHOLDER, ''));
+  const malformed = path
+    .split('/')
+    .some((segment) => /[{}]/.test(segment) && !PLACEHOLDER_SEGMENT.test(segment));
 
   return [
-    ...(strayBrace
-      ? [`path ${path} has a malformed placeholder; write {name}, with a parameter's name`]
+    ...(malformed
+      ? [
+          `path ${path} has a malformed placeholder; a placeholder is a whole path segment, /{name}/, with a parameter's name`
+        ]
       : []),
     ...placeholdersOf(path)
       .filter((name) => !declared.has(name))
