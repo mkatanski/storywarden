@@ -243,10 +243,11 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
 - For a module's license or attribution: `systems/README.md` ("Licenses"), which says which module
   is under which license; a module with material under another license keeps that `LICENSE` and
-  notice in its version folder. The 5e module's `LICENSE` and the SRD 5.2.1 attribution at the top
-  of its `README.md` are pinned word for word by
-  `libs/game-systems/src/bundled-systems/dnd5e-basic/module-manifest.spec.ts`, and their place in
-  the extension by `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts`
+  notice in its version folder. `libs/game-systems/src/bundled-systems/dnd5e-basic/module-manifest.spec.ts`
+  pins the 5e module's `LICENSE` byte for byte (the SHA-256 of the CC BY 4.0 legal code) and the
+  SRD 5.2.1 attribution, word for word, as the first paragraph of its `README.md`;
+  `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` checks that every module folder with
+  a `LICENSE` reaches the extension with that `LICENSE` and its `README.md` unchanged
 
 ## A plugin, the advancement provider contract or the provider registry
 

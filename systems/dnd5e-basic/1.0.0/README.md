@@ -105,6 +105,11 @@ Attribution 4.0 International License (CC-BY-4.0), not under the code license of
 the rest of the repository. `LICENSE` holds the license's legal code, and the
 statement at the top of this file is the attribution the SRD 5.2.1 asks for.
 
+The module's rules and compendium records are adapted from the SRD 5.2.1, not
+copied from it: their `summary` and `text` fields summarize the SRD's rules in
+new words, their data restate its names and numbers in this module's format, and
+they cover only the selection this README lists.
+
 This module is based on the local SRD 5.2.1 source documents used during
 authoring:
 

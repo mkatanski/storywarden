@@ -53,15 +53,25 @@ function filesUnder(dir: string): string[] {
     .sort();
 }
 
+/** The names of the folders in `dir`, sorted; files such as a Finder `.DS_Store` do not count. */
+function foldersIn(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/** The repository's module folders, as `<id>/<version>` relative to its systems root. */
+function repositoryModuleFolders(): string[] {
+  return foldersIn(REPO_SYSTEMS_ROOT).flatMap((id) =>
+    foldersIn(path.join(REPO_SYSTEMS_ROOT, id)).map((version) => `${id}/${version}`)
+  );
+}
+
 /** The repository's system modules, as `<id>@<version>`. */
 function repositoryModules(): string[] {
-  return readdirSync(REPO_SYSTEMS_ROOT, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((system) =>
-      readdirSync(path.join(REPO_SYSTEMS_ROOT, system.name)).map(
-        (version) => `${system.name}@${version}`
-      )
-    )
+  return repositoryModuleFolders()
+    .map((folder) => folder.replace('/', '@'))
     .sort();
 }
 
@@ -157,17 +167,24 @@ describe('the Claude Desktop extension', () => {
     expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([512, 512]);
   });
 
-  it('carries the code license with its Required Notice, and the SRD module its own license and attribution', async () => {
+  it('carries the code license with its Required Notice, and every module with a LICENSE of its own that LICENSE and its README', async () => {
     const extensionDir = await unpackedExtension();
     const license = readFileSync(path.join(extensionDir, 'LICENSE'), 'utf8');
 
     expect(license).toBe(readFileSync(REPO_LICENSE, 'utf8'));
     expect(license.split('\n')[0]).toBe('# PolyForm Shield License 1.0.0');
     expect(license).toMatch(/^Required Notice: Copyright .+$/m);
-    for (const file of ['dnd5e-basic/1.0.0/LICENSE', 'dnd5e-basic/1.0.0/README.md']) {
-      expect(readFileSync(path.join(extensionDir, 'systems', file), 'utf8')).toBe(
-        readFileSync(path.join(REPO_SYSTEMS_ROOT, file), 'utf8')
-      );
+
+    const licensedModules = repositoryModuleFolders().filter((folder) =>
+      existsSync(path.join(REPO_SYSTEMS_ROOT, folder, 'LICENSE'))
+    );
+    expect(licensedModules).not.toEqual([]);
+    for (const folder of licensedModules) {
+      for (const file of [`${folder}/LICENSE`, `${folder}/README.md`]) {
+        expect(readFileSync(path.join(extensionDir, 'systems', file), 'utf8')).toBe(
+          readFileSync(path.join(REPO_SYSTEMS_ROOT, file), 'utf8')
+        );
+      }
     }
   });
 
