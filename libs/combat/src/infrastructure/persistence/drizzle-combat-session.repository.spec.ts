@@ -365,7 +365,7 @@ describe('DrizzleCombatSessionRepository', () => {
 
     const combat = sessions.load(sessionId);
 
-    combat.detachSubjectCombatants('enc_1', wolf.subject);
+    combat.detachSubjectCombatants(wolf.subject);
     expect(sessions.save(combat, origin)).toEqual([
       expect.objectContaining({
         sequence: 6,
