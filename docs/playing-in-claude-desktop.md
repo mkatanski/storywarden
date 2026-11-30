@@ -90,7 +90,7 @@ Storywarden keeps your campaigns in a folder named `Storywarden`:
 - **Mac:** `~/Library/Application Support/Storywarden`. To open it, choose Go > Go to Folder in Finder and paste that path.
 - **Windows:** `%APPDATA%\Storywarden`. To open it, paste that path into the address bar of File Explorer. This is where it should be; nobody has checked it on Windows yet. If you installed Claude Desktop from the Microsoft Store or with WinGet, Windows may keep the folder under `%LOCALAPPDATA%\Packages\` instead, in the folder whose name starts with `Claude_`, under `LocalCache\Roaming\Storywarden`.
 
-Inside are the campaign database, `codex-dm.sqlite` (the name comes from the project's earlier name), and a `campaigns` folder with each campaign's settings. While Claude Desktop runs Storywarden you may also see `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm`: they belong to the database while it is in use.
+Inside are the campaign database, `storywarden.sqlite`, and a `campaigns` folder with each campaign's settings. While Claude Desktop runs Storywarden you may also see `storywarden.sqlite-wal` and `storywarden.sqlite-shm`: they belong to the database while it is in use.
 
 The extension itself sits in another folder, which Claude Desktop replaces whenever you update or reinstall Storywarden. Storywarden never saves anything there.
 
