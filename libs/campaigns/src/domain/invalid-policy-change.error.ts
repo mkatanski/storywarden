@@ -11,14 +11,39 @@ export class InvalidPolicyChangeError extends Error {
    */
   private constructor(
     message: string,
-    readonly path: string | null
+    readonly path: string | null,
+    options?: ErrorOptions
   ) {
-    super(message);
+    super(message, options);
   }
 
   /** The new value is empty. */
   static emptyValue(): InvalidPolicyChangeError {
     return new InvalidPolicyChangeError('Policy value cannot be empty', null);
+  }
+
+  /**
+   * The new value is not YAML. `accepted` describes the values the path takes, and `cause` is the
+   * parser's error.
+   */
+  static notYaml(path: string, accepted: string, cause: unknown): InvalidPolicyChangeError {
+    return new InvalidPolicyChangeError(
+      `Invalid policy value for ${path}: not valid YAML; value is ${accepted}`,
+      null,
+      { cause }
+    );
+  }
+
+  /**
+   * The policy schema refuses the new value at the path. `accepted` describes the values the path
+   * takes, and `cause` is the schema's error.
+   */
+  static invalidValue(path: string, accepted: string, cause: unknown): InvalidPolicyChangeError {
+    return new InvalidPolicyChangeError(
+      `Invalid policy value for ${path}; value is ${accepted}`,
+      null,
+      { cause }
+    );
   }
 
   /** The path names no field. */

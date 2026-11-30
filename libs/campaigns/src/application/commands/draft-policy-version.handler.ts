@@ -5,7 +5,7 @@ import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { CampaignNotFoundError } from '../../domain/campaign-not-found.error';
 import { InvalidPolicyChangeError } from '../../domain/invalid-policy-change.error';
-import { withPolicyValue } from '../../domain/policy/policy-change';
+import { acceptedPolicyValues, withPolicyValue } from '../../domain/policy/policy-change';
 import { enforcePolicyChangeGuard } from '../../domain/policy/policy-change-guard';
 import type { CampaignPolicy } from '../../domain/policy/policy.types';
 import { CampaignPolicyFiles } from '../ports/campaign-policy-files.port';
@@ -14,8 +14,19 @@ import { PolicyVersionRepository } from '../ports/policy-version.repository';
 import { DraftPolicyVersionCommand } from './draft-policy-version.command';
 import { appendPolicyChange } from './append-policy-change';
 
-function parsePolicyValue(rawValue: string): unknown {
-  const parsed: unknown = YAML.parse(rawValue);
+/**
+ * The value at `path`, which the owner or the model writes as YAML. A value that is not YAML is
+ * refused with the values the path takes, and the parser's error as its cause; a path no change
+ * may set is refused before that, by `acceptedPolicyValues`.
+ */
+function parsePolicyValue(path: string, rawValue: string): unknown {
+  let parsed: unknown;
+
+  try {
+    parsed = YAML.parse(rawValue);
+  } catch (error) {
+    throw InvalidPolicyChangeError.notYaml(path, acceptedPolicyValues(path), error);
+  }
 
   if (parsed === undefined) {
     throw InvalidPolicyChangeError.emptyValue();
@@ -53,7 +64,7 @@ export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVer
 
         const drafting = this.publisher.mergeObjectContext(loaded);
         const activePolicy = this.files.read(campaignId, drafting.activePolicyVersion);
-        const changedPolicy = withPolicyValue(activePolicy, path, parsePolicyValue(rawValue));
+        const changedPolicy = withPolicyValue(activePolicy, path, parsePolicyValue(path, rawValue));
 
         enforcePolicyChangeGuard(guard, changedPolicy, () => activePolicy);
 

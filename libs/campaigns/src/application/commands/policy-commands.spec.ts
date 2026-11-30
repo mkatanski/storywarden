@@ -2,6 +2,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, it, vi } from 'vitest';
+import { YAMLParseError } from 'yaml';
+import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { PolicyActivatedEvent } from '../../domain/events/policy-activated.event';
@@ -179,7 +181,28 @@ describe('the policy commands and queries', () => {
     await expect(draft('tone.npcWarmth.level', 'high')).rejects.toThrow(
       'Invalid policy path: tone.npcWarmth.level'
     );
-    await expect(draft('tone.npcWarmth', 'scorching')).rejects.toThrow(/npcWarmth/);
+    // A value the schema refuses, or one that is not YAML, names the values the path takes, with
+    // the schema's or the parser's error as its cause; a path no change may set is refused first.
+    await expect(draft('tone.npcWarmth', 'scorching')).rejects.toMatchObject({
+      name: 'InvalidPolicyChangeError',
+      message: 'Invalid policy value for tone.npcWarmth; value is one of: cold, neutral, warm',
+      path: null,
+      cause: expect.any(z.ZodError)
+    });
+    await expect(draft('tone.npcWarmth', '{ warm')).rejects.toMatchObject({
+      name: 'InvalidPolicyChangeError',
+      message:
+        'Invalid policy value for tone.npcWarmth: not valid YAML; value is one of: cold, neutral, ' +
+        'warm',
+      path: null,
+      cause: expect.any(YAMLParseError)
+    });
+    await expect(draft('engine.showDcs', 'yes: [')).rejects.toThrow(
+      'Invalid policy value for engine.showDcs: not valid YAML; value is true or false'
+    );
+    await expect(draft('tone.loudness', '{ warm')).rejects.toThrow(
+      'Invalid policy path: tone.loudness'
+    );
 
     expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
     await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);

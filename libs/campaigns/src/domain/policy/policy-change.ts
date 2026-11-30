@@ -2,45 +2,82 @@ import { z } from 'zod';
 import { InvalidPolicyChangeError } from '../invalid-policy-change.error';
 import { campaignPolicySchema, type CampaignPolicy } from './policy.types';
 
-/**
- * The fields a policy change may set, each by its dotted path (`section.field`, such as
- * `judgment.failForward`), read from the policy schema's sections so the list follows the schema.
- * The schema version and the version are no section, and no change may set them.
- */
-export const SETTABLE_POLICY_PATHS: readonly string[] = Object.entries(
-  campaignPolicySchema.shape
-).flatMap(([section, schema]) =>
-  schema instanceof z.ZodObject
-    ? Object.keys(schema.shape).map((field) => `${section}.${field}`)
-    : []
-);
+/** A section of the policy, or a field of one, that a change may set. */
+type SettableTarget = {
+  section: string;
+  /** Null when the change sets the whole section. */
+  field: string | null;
+  /** The values it takes, in the words of the error that refuses another value. */
+  accepted: string;
+};
 
-/** Names that lead from an object to its prototype instead of to a field of the policy. */
-const PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** The values a field of the policy takes, read from its schema. */
+function describeValues(schema: z.ZodType): string {
+  if (schema instanceof z.ZodEnum) {
+    return `one of: ${schema.options.join(', ')}`;
+  }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (schema instanceof z.ZodBoolean) {
+    return 'true or false';
+  }
+
+  if (schema instanceof z.ZodString && schema.minLength !== null) {
+    return `a text of at least ${String(schema.minLength)} characters`;
+  }
+
+  return `a ${schema.type}`;
 }
 
 /**
- * `policy` with the field at `pathExpression` (dot-separated, such as `judgment.failForward`) set
- * to `value`. The path must name a field the policy has, not the schema version or the version, and
- * the changed policy must still be a valid policy; `policy` itself stays unchanged.
- *
- * The path walks only the policy's own fields. A path is text from the owner or an MCP client's
- * model, and plain indexing would follow `__proto__` or `constructor.prototype` to
- * `Object.prototype` and set a field of every object in the process, before the schema could
- * refuse the result.
+ * Each section of the policy schema and each field of a section, by its dotted path (`tone`,
+ * `tone.npcWarmth`): the paths a change may set, and no other. The schema version and the version
+ * are no section, and no change may set them. A path is text from the owner or an MCP client's
+ * model, and a Map answers only for its own keys, so `__proto__` or `constructor.prototype` names
+ * no path and never reaches `Object.prototype`.
  */
-export function withPolicyValue(
-  policy: CampaignPolicy,
-  pathExpression: string,
-  value: unknown
-): CampaignPolicy {
-  const segments = pathExpression.split('.').filter(Boolean);
-  const leaf = segments.at(-1);
+const SETTABLE_TARGETS: ReadonlyMap<string, SettableTarget> = new Map(
+  Object.entries(campaignPolicySchema.shape).flatMap(
+    ([section, schema]): [string, SettableTarget][] => {
+      if (!(schema instanceof z.ZodObject)) {
+        return [];
+      }
 
-  if (!leaf) {
+      const fields = Object.entries(schema.shape).map(
+        ([field, fieldSchema]: [string, z.ZodType]) => ({
+          field,
+          accepted: describeValues(fieldSchema)
+        })
+      );
+      const sectionFields = fields.map(({ field, accepted }) => `${field} (${accepted})`);
+
+      return [
+        [section, { section, field: null, accepted: `an object with ${sectionFields.join(', ')}` }],
+        ...fields.map(({ field, accepted }): [string, SettableTarget] => [
+          `${section}.${field}`,
+          { section, field, accepted }
+        ])
+      ];
+    }
+  )
+);
+
+/**
+ * The fields a policy change may set, each by its dotted path (`section.field`, such as
+ * `judgment.failForward`), read from the policy schema's sections so the list follows the schema.
+ */
+export const SETTABLE_POLICY_PATHS: readonly string[] = [...SETTABLE_TARGETS.entries()]
+  .filter(([, { field }]) => field !== null)
+  .map(([path]) => path);
+
+/**
+ * The section or field at `pathExpression` (dot-separated, such as `judgment.failForward`), which
+ * must be one a change may set: not empty, not the schema version or the version, and one the
+ * policy has.
+ */
+function settableTarget(pathExpression: string): SettableTarget {
+  const segments = pathExpression.split('.').filter(Boolean);
+
+  if (segments.length === 0) {
     throw InvalidPolicyChangeError.emptyPath();
   }
 
@@ -48,28 +85,46 @@ export function withPolicyValue(
     throw InvalidPolicyChangeError.readOnlyPath(pathExpression);
   }
 
-  if (segments.some((segment) => PROTOTYPE_KEYS.has(segment))) {
+  const target = SETTABLE_TARGETS.get(segments.join('.'));
+
+  if (!target) {
     throw InvalidPolicyChangeError.invalidPath(pathExpression);
   }
 
-  const nextPolicy: Record<string, unknown> = structuredClone(policy);
-  let current = nextPolicy;
+  return target;
+}
 
-  for (const segment of segments.slice(0, -1)) {
-    const child = Object.hasOwn(current, segment) ? current[segment] : undefined;
+/**
+ * The values the section or field at `pathExpression` takes, read from the policy schema, for an
+ * error that refuses a value to name them: `one of: cold, neutral, warm`, `true or false`. Refuses
+ * a path no change may set, as `withPolicyValue` does, so a caller that checks a value before it
+ * sets one refuses a wrong path first.
+ */
+export function acceptedPolicyValues(pathExpression: string): string {
+  return settableTarget(pathExpression).accepted;
+}
 
-    if (!isRecord(child)) {
-      throw InvalidPolicyChangeError.invalidPath(pathExpression);
-    }
+/**
+ * `policy` with the section or field at `pathExpression` (dot-separated, such as
+ * `judgment.failForward`) set to `value`. The path must be one a change may set, and the changed
+ * policy must still be a valid policy; a value the schema refuses fails with the values the path
+ * takes. `policy` itself stays unchanged.
+ */
+export function withPolicyValue(
+  policy: CampaignPolicy,
+  pathExpression: string,
+  value: unknown
+): CampaignPolicy {
+  const { section, field, accepted } = settableTarget(pathExpression);
+  const sections: Record<string, unknown> = policy;
+  // A section is an object, so a field's change copies its section with the field replaced.
+  const nextSection =
+    field === null ? value : Object.assign({}, sections[section], { [field]: value });
+  const parsed = campaignPolicySchema.safeParse({ ...sections, [section]: nextSection });
 
-    current = child;
+  if (!parsed.success) {
+    throw InvalidPolicyChangeError.invalidValue(pathExpression, accepted, parsed.error);
   }
 
-  if (!Object.hasOwn(current, leaf)) {
-    throw InvalidPolicyChangeError.invalidPath(pathExpression);
-  }
-
-  current[leaf] = value;
-
-  return campaignPolicySchema.parse(nextPolicy);
+  return parsed.data;
 }
