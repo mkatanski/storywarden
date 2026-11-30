@@ -149,7 +149,7 @@ costs at most an empty implicit turn and a permission prompt, never a change wit
 ```
 
 - The registry keeps the flag on every tool (`RegisteredTool.readOnly`, `SessionTool.readOnly`).
-- An external GM's read-only call outside a turn opens no implicit turn (design doc 7.6). It still
+- A GM's read-only call outside a turn opens no implicit turn (design doc 7.6). It still
   runs as a queued turn change, after the calls sent before it; a session that ended refuses it
   with `Session <id> has ended`. Outside a turn, the `rules_lookup` entry carries no turn: that is
   the one tool event allowed to lack one, and only because the tool is read-only.
@@ -212,8 +212,9 @@ Both paths serve the same registry, so the tools, their order and their contract
   tools, every one listed from the start. It registers each in order on the MCP SDK's server, a
   read-only one with `readOnlyHint: true` and a destructive one with `destructiveHint: true`, and
   connects the stdio transport. A session tool runs
-  through `ExternalGmToolRegistries` on the session the connection opened, so a write outside a
-  turn opens an implicit turn, combat changes work, and `record_narrative_influence` is listed.
+  through `GmToolRegistries` on the session the connection opened, as the internal GM's tools do,
+  so a write outside a turn opens an implicit turn, combat changes work, and
+  `record_narrative_influence` is listed.
   Its logger writes to stderr, because stdout carries the protocol.
 
 The repo keeps its own decorator and registry instead of `@nestjs/mcp`, which registers tools by
@@ -257,7 +258,7 @@ expose.
   `(input, connection: HostConnection)`; TypeScript refuses another context. `HostConnection` is
   what one client connection plays: the chosen campaign with its character handle
   (`CharacterHandles`, which keeps the draft in progress) and its open session with that
-  session's `ExternalGmToolRegistries` tools, and every campaign it played before, so choosing one
+  session's `GmToolRegistries` tools, and every campaign it played before, so choosing one
   again resumes its live session and turn. Read it with `requireCampaign()` and
   `requireSession()`, whose errors name the host tools to call first, and run anything that plays
   the open session through `runInSession(call)`: a call the session refuses because it ended
@@ -274,7 +275,7 @@ expose.
   session tool refused because its session ended drops the session and names `open_session`
   (`HostConnection.runInSession`), as every host tool that plays the open session does.
 - A tool that dispatches play's turn, opening or wrap-up commands, or opens and chooses sessions,
-  belongs here and never in `TOOL_PROVIDERS`: the external GM's wrapper runs every tool of
+  belongs here and never in `TOOL_PROVIDERS`: the GM's wrapper runs every tool of
   `TOOL_PROVIDERS` as a queued turn change, and such a tool's command, queued from inside that
   call, would wait for it forever. `host-tool-registries.spec.ts` checks that no host tool goes
   through the wrapper.
