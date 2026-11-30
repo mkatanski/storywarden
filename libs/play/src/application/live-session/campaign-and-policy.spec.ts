@@ -374,6 +374,32 @@ tone:
     ]);
   });
 
+  it("lets the owner lower the kid safety level through the session's policy, the TUI's /policy", async () => {
+    const dataDir = await createTempDir();
+    const session = await createLiveSession(
+      {
+        OPENAI_API_KEY: 'test-key',
+        CODEX_DM_DATA_DIR: dataDir
+      },
+      testAppPaths
+    );
+
+    await expect(session.policy.set('tone.kidSafetyLevel', 'strict')).resolves.toEqual({
+      version: 2
+    });
+    await expect(session.policy.activate(2)).resolves.toEqual({ version: 2 });
+    // An MCP client's model may not go below the active level; the owner in the TUI may.
+    await expect(session.policy.set('tone.kidSafetyLevel', 'standard')).resolves.toEqual({
+      version: 3
+    });
+    await expect(session.policy.activate(3)).resolves.toEqual({ version: 3 });
+    await expect(session.policy.show()).resolves.toMatchObject({
+      policySummary: { version: 3, kidSafetyLevel: 'standard' }
+    });
+    await session.policy.activate(2);
+    await expect(session.policy.activate(1)).resolves.toEqual({ version: 1 });
+  });
+
   it('shows the active policy as a compact summary', async () => {
     const dataDir = await createTempDir();
     const session = await createLiveSession(

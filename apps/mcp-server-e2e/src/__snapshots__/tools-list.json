@@ -2,6 +2,9 @@
   {
     "name": "activate_campaign_policy",
     "description": "Make a policy version of the campaign the active one, from the next turn on. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
+    "annotations": {
+      "destructiveHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -14388,6 +14391,9 @@
   {
     "name": "set_campaign_policy",
     "description": "Write the campaign's next draft policy version: the active one with the field at path set to value, written as YAML (true, warm). path is one of: engine.locale, engine.showDcs, engine.allowHiddenRolls, judgment.rollDisposition, judgment.failForward, judgment.informationGenerosity, judgment.retreatSafetyValve, judgment.rewardCadence, tone.narrationDensity, tone.npcWarmth, tone.kidSafetyLevel; get_campaign_policy shows their values. The draft applies once activate_campaign_policy activates it. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
+    "annotations": {
+      "destructiveHint": true
+    },
     "inputSchema": {
       "type": "object",
       "properties": {

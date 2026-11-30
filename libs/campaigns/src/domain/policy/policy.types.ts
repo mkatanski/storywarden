@@ -8,6 +8,8 @@ export const retreatSafetyValveSchema = z.enum(['off', 'soft', 'strong']);
 export const rewardCadenceSchema = z.enum(['sparse', 'standard', 'generous']);
 export const narrationDensitySchema = z.enum(['terse', 'balanced', 'rich']);
 export const npcWarmthSchema = z.enum(['cold', 'neutral', 'warm']);
+// From the least to the most cautious: the kid safety floor (`policy-change-guard.ts`) relies on
+// this order.
 export const kidSafetyLevelSchema = z.enum(['standard', 'cautious', 'strict']);
 
 export const campaignPolicySchema = z

@@ -63,6 +63,20 @@ class CounterTools {
   }
 }
 
+/** A tool class with one tool whose write a client should have the player approve. */
+class ChangeTools {
+  @Tool({
+    name: 'reset_total',
+    description: 'Undoes a choice the owner made.',
+    input: emptyInput,
+    output: totalOutput,
+    destructive: true
+  })
+  resetTotal(): Promise<z.output<typeof totalOutput>> {
+    return Promise.resolve({ total: 0 });
+  }
+}
+
 /** A tool class whose tool answers with the session of the call. */
 class SessionTools {
   @Tool({
@@ -179,6 +193,15 @@ describe('@Tool', () => {
     expect(toolNamed(tools, 'bonus').readOnly).toBe(false);
   });
 
+  it('marks a tool destructive only when it says so', () => {
+    const counter = new CounterTools(0);
+    const reset = toolNamed(new ChangeTools(), 'reset_total');
+
+    expect([reset.readOnly, reset.destructive]).toEqual([false, true]);
+    expect(toolNamed(counter, 'add_seed').destructive).toBe(false);
+    expect(toolNamed(counter, 'bonus').destructive).toBe(false);
+  });
+
   it('asks a tool whether one of its results is hidden, and a tool that does not say hides none', () => {
     const tools = new CounterTools(0);
 
@@ -257,6 +280,19 @@ describe('@Tool', () => {
         return Promise.resolve({ total: call.sessionId.length });
       }
 
+      // @ts-expect-error -- a tool that changes nothing has no write to approve
+      @Tool({
+        name: 'read_only_destructive',
+        description: 'x',
+        input: emptyInput,
+        output: totalOutput,
+        readOnly: true,
+        destructive: true
+      })
+      readOnlyDestructive(): Promise<z.output<typeof totalOutput>> {
+        return Promise.resolve({ total: 1 });
+      }
+
       // @ts-expect-error -- a static method would register on the class, not on each instance
       @Tool({ name: 'static_tool', description: 'x', input: emptyInput, output: totalOutput })
       static staticTool(): Promise<z.output<typeof totalOutput>> {
@@ -270,7 +306,8 @@ describe('@Tool', () => {
       'wrong_input',
       'extra_input',
       'not_a_promise',
-      'wrong_context'
+      'wrong_context',
+      'read_only_destructive'
     ]);
     expect(toolsOf(MismatchedTools)).toEqual([]);
   });

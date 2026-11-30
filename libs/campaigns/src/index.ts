@@ -61,6 +61,7 @@ export { buildGmEnginePolicy, buildGmPolicySummary } from './domain/policy/polic
 export type { CampaignPolicy, GmEnginePolicy, GmPolicySummary } from './domain/policy/policy.types';
 export { campaignPolicySchema } from './domain/policy/policy.types';
 export { SETTABLE_POLICY_PATHS } from './domain/policy/policy-change';
+export type { PolicyChangeGuard } from './domain/policy/policy-change-guard';
 export { InvalidPolicyChangeError } from './domain/invalid-policy-change.error';
 export { listCheckpointLabels, listRecentDialogue } from './application/session-records';
 export type { SceneState } from './domain/scene.types';

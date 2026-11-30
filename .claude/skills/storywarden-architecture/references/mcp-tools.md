@@ -160,6 +160,20 @@ costs at most an empty implicit turn and a permission prompt, never a change wit
   changed but the event log, where only `rules_lookup` is logged, with no turn; a read-only tool
   it does not call fails it.
 
+## Destructive tools
+
+A tool whose write a client should have the player approve, because it can undo a choice the
+owner made, says `destructive: true`; today only the owner's policy changes,
+`set_campaign_policy` and `activate_campaign_policy`. `ToolOptions`'s type refuses it next to
+`readOnly: true`, since MCP's `destructiveHint` means something only for a tool that writes. The
+registry keeps the flag (`RegisteredTool.destructive`, `SessionTool.destructive`), and the MCP
+server lists the tool with `annotations: { destructiveHint: true }`. A tool that writes and does
+not say so carries no annotation, and MCP's default for `destructiveHint` is true: leaving it out
+does not mean "not destructive", so the explicit hint marks the tool only for clients that act on
+an explicit flag. Do not add `destructiveHint: false` to the other writes; that is an open owner
+decision. The annotation is a hint, never a guard: a rule the model must not break, such as "never
+lower the kid safety level", lives in the domain and the command (design doc 6.5).
+
 ## Hidden results
 
 A tool whose result can be hidden from the players declares `hidesResult`, a predicate over one
@@ -196,7 +210,8 @@ Both paths serve the same registry, so the tools, their order and their contract
   argument (`--data-file` and `--systems-root` are optional). `StdioServer` takes the tools of one
   connection from play's `HostToolRegistries.connect()`: the 30 host tools, then all 57 session
   tools, every one listed from the start. It registers each in order on the MCP SDK's server, a
-  read-only one with `readOnlyHint: true`, and connects the stdio transport. A session tool runs
+  read-only one with `readOnlyHint: true` and a destructive one with `destructiveHint: true`, and
+  connects the stdio transport. A session tool runs
   through `ExternalGmToolRegistries` on the session the connection opened, so a write outside a
   turn opens an implicit turn, combat changes work, and `record_narrative_influence` is listed.
   Its logger writes to stderr, because stdout carries the protocol.

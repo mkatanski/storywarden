@@ -3,6 +3,7 @@ import { EventLogRepository } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
 import { promiseTry } from '@storywarden/shared/util';
 import { PolicyVersionNotFoundError } from '../../domain/policy-version-not-found.error';
+import { enforcePolicyChangeGuard } from '../../domain/policy/policy-change-guard';
 import type { CampaignPolicy } from '../../domain/policy/policy.types';
 import { CampaignPolicyFiles } from '../ports/campaign-policy-files.port';
 import { CampaignRepository } from '../ports/campaign.repository';
@@ -12,9 +13,10 @@ import { appendPolicyChange } from './append-policy-change';
 
 /**
  * Reads the version's policy file first, so a missing or invalid file refuses the activation; then
- * has the campaign activate the version with the file's locale, and writes the lifecycle rows, the
- * campaign row and the `policy_change` entry in one transaction; then publishes
- * `PolicyActivatedEvent`.
+ * checks it against the command's guard, which reads the active version's file only when the guard
+ * compares with it; then has the campaign activate the version with the file's locale, and writes
+ * the lifecycle rows, the campaign row and the `policy_change` entry in one transaction; then
+ * publishes `PolicyActivatedEvent`.
  */
 @CommandHandler(ActivatePolicyVersionCommand)
 export class ActivatePolicyVersionHandler implements ICommandHandler<ActivatePolicyVersionCommand> {
@@ -27,7 +29,7 @@ export class ActivatePolicyVersionHandler implements ICommandHandler<ActivatePol
     private readonly publisher: EventPublisher
   ) {}
 
-  execute({ session, version }: ActivatePolicyVersionCommand): Promise<CampaignPolicy> {
+  execute({ session, version, guard }: ActivatePolicyVersionCommand): Promise<CampaignPolicy> {
     return promiseTry(() => {
       const { campaignId } = session;
       const policy = this.files.read(campaignId, version);
@@ -41,6 +43,9 @@ export class ActivatePolicyVersionHandler implements ICommandHandler<ActivatePol
 
         const activating = this.publisher.mergeObjectContext(loaded);
 
+        enforcePolicyChangeGuard(guard, policy, () =>
+          this.files.read(campaignId, activating.activePolicyVersion)
+        );
         activating.activatePolicyVersion(policy.version, policy.engine.locale);
         this.policyVersions.activate({
           campaignId,

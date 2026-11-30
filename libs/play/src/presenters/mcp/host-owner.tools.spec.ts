@@ -197,6 +197,47 @@ describe('HostOwnerTools', () => {
     expect(turnsOf(context, sessionId)).toEqual([]);
   });
 
+  it('lets the model raise the kid safety level but never lower it, by a draft or an activation', async () => {
+    const { tools, storage, sessionId } = await startPlaying();
+    const loweredFrom = (floor: string, level: string) =>
+      `This change would lower the campaign's kid safety level from ${floor} to ${level}, ` +
+      "which only the campaign's owner can do, in the terminal app (/policy) or in the " +
+      "campaign's policy file.";
+
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'tone.kidSafetyLevel', value: 'strict' })
+    ).resolves.toEqual({ version: 2 });
+    await expect(tools.execute('activate_campaign_policy', { version: 2 })).resolves.toEqual({
+      version: 2
+    });
+
+    // Neither a draft below the active level nor the earlier version, at standard, gets through.
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'tone.kidSafetyLevel', value: 'standard' })
+    ).rejects.toThrow(loweredFrom('strict', 'standard'));
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'tone.kidSafetyLevel', value: 'cautious' })
+    ).rejects.toThrow(loweredFrom('strict', 'cautious'));
+    // The floor checks the policy a change makes, so setting the whole section lowers nothing.
+    await expect(
+      tools.execute('set_campaign_policy', {
+        path: 'tone',
+        value: '{ narrationDensity: balanced, npcWarmth: neutral, kidSafetyLevel: standard }'
+      })
+    ).rejects.toThrow(loweredFrom('strict', 'standard'));
+    await expect(tools.execute('activate_campaign_policy', { version: 1 })).rejects.toThrow(
+      loweredFrom('strict', 'standard')
+    );
+    await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({
+      version: 2,
+      tone: { kidSafetyLevel: 'strict' }
+    });
+    expect(sessionEvents(storage, sessionId).map(({ kind, payload }) => [kind, payload])).toEqual([
+      ['policy_change', { changeKind: 'version_created', path: 'tone.kidSafetyLevel', version: 2 }],
+      ['policy_change', { changeKind: 'version_activated', version: 2 }]
+    ]);
+  });
+
   it("exports the first character's YAML and reloads it, in a turn as every host character write", async () => {
     const { tools, storage, sessionId, characterId } = await startPlaying();
 

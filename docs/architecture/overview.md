@@ -191,6 +191,8 @@ Each campaign stores an active policy version in the database. The matching file
 
 Policy controls objective runtime settings such as DC display and hidden rolls, and also prompt-guided settings such as fail-forward and DM style.
 
+A policy change runs under a guard its client chooses. The TUI's `/policy` has full control. The MCP server's owner tools run under the kid safety floor: a draft or an activation may raise `tone.kidSafetyLevel` or keep it, never lower it, because a request in the chat, where the player may be a child, can steer the client's model. The owner lowers it in the TUI or in the policy file.
+
 ## Narrative Resolution Boundary
 
 Narrative state is projected into the GM context packet, but the core resolution engine does not consult narrative tables directly in `v1`.

@@ -108,7 +108,9 @@ describe('the transactions of the campaign commands', () => {
   it('draft a policy version: its lifecycle row, its policy_change entry and its file in one transaction', async () => {
     const { commandBus, session, trace } = await openTracedCampaign();
 
-    await commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'));
+    await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none')
+    );
 
     expect(trace()).toEqual([
       'BEGIN',
@@ -122,10 +124,12 @@ describe('the transactions of the campaign commands', () => {
 
   it('activate a policy version: its lifecycle rows, the campaign row and the policy_change entry in one transaction', async () => {
     const { commandBus, session, trace } = await openTracedCampaign();
-    await commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'));
+    await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none')
+    );
     trace();
 
-    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2));
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'));
 
     expect(trace()).toEqual([
       'BEGIN',

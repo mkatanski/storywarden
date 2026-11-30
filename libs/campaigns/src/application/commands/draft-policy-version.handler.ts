@@ -6,6 +6,7 @@ import { promiseTry } from '@storywarden/shared/util';
 import { CampaignNotFoundError } from '../../domain/campaign-not-found.error';
 import { InvalidPolicyChangeError } from '../../domain/invalid-policy-change.error';
 import { withPolicyValue } from '../../domain/policy/policy-change';
+import { enforcePolicyChangeGuard } from '../../domain/policy/policy-change-guard';
 import type { CampaignPolicy } from '../../domain/policy/policy.types';
 import { CampaignPolicyFiles } from '../ports/campaign-policy-files.port';
 import { CampaignRepository } from '../ports/campaign.repository';
@@ -24,10 +25,10 @@ function parsePolicyValue(rawValue: string): unknown {
 }
 
 /**
- * Reads the active policy, sets the value, has the campaign draft its next version, and writes
- * that version's lifecycle row, its `policy_change` entry and its file in one transaction, the
- * file last, so a file that cannot be written rolls the row and the entry back; then publishes
- * `PolicyVersionDraftedEvent`.
+ * Reads the active policy, sets the value, checks the changed policy against the command's guard,
+ * has the campaign draft its next version, and writes that version's lifecycle row, its
+ * `policy_change` entry and its file in one transaction, the file last, so a file that cannot be
+ * written rolls the row and the entry back; then publishes `PolicyVersionDraftedEvent`.
  */
 @CommandHandler(DraftPolicyVersionCommand)
 export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVersionCommand> {
@@ -40,7 +41,7 @@ export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVer
     private readonly publisher: EventPublisher
   ) {}
 
-  execute({ session, path, rawValue }: DraftPolicyVersionCommand): Promise<CampaignPolicy> {
+  execute({ session, path, rawValue, guard }: DraftPolicyVersionCommand): Promise<CampaignPolicy> {
     return promiseTry(() => {
       const { campaignId } = session;
       const { campaign, draft } = this.transactions.run(() => {
@@ -53,6 +54,9 @@ export class DraftPolicyVersionHandler implements ICommandHandler<DraftPolicyVer
         const drafting = this.publisher.mergeObjectContext(loaded);
         const activePolicy = this.files.read(campaignId, drafting.activePolicyVersion);
         const changedPolicy = withPolicyValue(activePolicy, path, parsePolicyValue(rawValue));
+
+        enforcePolicyChangeGuard(guard, changedPolicy, () => activePolicy);
+
         const drafted = {
           ...changedPolicy,
           version: drafting.draftPolicyVersion()

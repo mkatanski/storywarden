@@ -91,6 +91,7 @@ export function createToolRegistryOf<C>(
       input: tool.input,
       output: tool.output,
       readOnly: tool.readOnly,
+      destructive: tool.destructive,
       hidesResult: tool.hidesResult,
       invoke: (rawInput, context) => tool.invoke(rawInput, context)
     }));
@@ -117,6 +118,7 @@ export function createToolRegistryOf<C>(
           input: tool.input,
           output: tool.output,
           readOnly: tool.readOnly,
+          destructive: tool.destructive,
           hidesResult: tool.hidesResult,
           invoke: (rawInput) => tool.invoke(rawInput, context)
         })),

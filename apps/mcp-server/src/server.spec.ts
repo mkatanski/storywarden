@@ -266,17 +266,27 @@ describe('startMcpServer', () => {
     expect(mcpHarness.registerTool).toHaveBeenCalledTimes(87);
   });
 
-  it('annotates the read-only tools with readOnlyHint, and no other tool', async () => {
+  it('annotates the read-only tools with readOnlyHint, the destructive ones with destructiveHint, and no other tool', async () => {
     const app = await startMcpServer(await createServerPaths());
+    const tools = connectionTools(app);
 
     expect(
       [...mcpHarness.tools].map(([name, { config }]) => [name, config['annotations']])
     ).toEqual(
-      connectionTools(app).map((tool) => [
+      tools.map((tool) => [
         tool.name,
-        tool.readOnly ? { readOnlyHint: true } : undefined
+        tool.readOnly
+          ? { readOnlyHint: true }
+          : tool.destructive
+            ? { destructiveHint: true }
+            : undefined
       ])
     );
+    // The owner's policy changes, which a client that acts on the explicit hint asks about.
+    expect(tools.filter((tool) => tool.destructive).map((tool) => tool.name)).toEqual([
+      'set_campaign_policy',
+      'activate_campaign_policy'
+    ]);
   });
 
   it("marks the text of a hidden result for the model only, and leaves an open result's alone", async () => {
