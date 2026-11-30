@@ -103,10 +103,11 @@ function noCharacterTo(action: 'export' | 'reload'): Error {
  * (`/policy show|diff|set|activate`) and the first character's YAML (`/character export|reload`).
  * They dispatch the commands and queries those commands dispatch; `get_campaign_policy` answers
  * with the policy by section rather than `/policy show`'s summary of it, so the model sees the
- * paths `set_campaign_policy` takes. The owner's reads and policy
- * changes run as turn changes of the session that open no turn (`HostConnection.runOwnerCall`);
- * the character writes run in a turn, as every host character write in a session does
- * (`HostConnection.writeCharacters`).
+ * paths `set_campaign_policy` takes. The policy changes run under the kid safety floor, and MCP
+ * clients see an explicit `destructiveHint` on them, so a client that acts on it asks first. The
+ * owner's reads and policy changes run as turn changes of the session that open no turn
+ * (`HostConnection.runOwnerCall`); the character writes run in a turn, as every host character
+ * write in a session does (`HostConnection.writeCharacters`).
  */
 @Injectable()
 export class HostOwnerTools {
@@ -203,7 +204,8 @@ export class HostOwnerTools {
       'get_campaign_policy shows their values. The draft applies once activate_campaign_policy ' +
       `activates it. ${OWNER_TOOL}`,
     input: setCampaignPolicyInput,
-    output: policyVersionSchema
+    output: policyVersionSchema,
+    destructive: true
   })
   async setCampaignPolicy(
     { path, value }: z.output<typeof setCampaignPolicyInput>,
@@ -224,7 +226,8 @@ export class HostOwnerTools {
     name: 'activate_campaign_policy',
     description: `Make a policy version of the campaign the active one, from the next turn on. ${OWNER_TOOL}`,
     input: activateCampaignPolicyInput,
-    output: policyVersionSchema
+    output: policyVersionSchema,
+    destructive: true
   })
   activateCampaignPolicy(
     { version }: z.output<typeof activateCampaignPolicyInput>,
@@ -283,8 +286,17 @@ export class HostOwnerTools {
     return reloaded.value;
   }
 
-  /** The campaign policy as the session sees it, the TUI's `/policy` use cases. */
+  /**
+   * The campaign policy as the session sees it, the TUI's `/policy` use cases, under the kid safety
+   * floor: a request in the chat, where the player may be a child, can steer the client's model,
+   * so its changes may raise the kid safety level but never lower it. The owner lowers it in the
+   * TUI or in the policy file.
+   */
   private policyOf(session: SessionContext): SessionPolicy {
-    return createSessionPolicy({ commandBus: this.commandBus, queryBus: this.queryBus }, session);
+    return createSessionPolicy(
+      { commandBus: this.commandBus, queryBus: this.queryBus },
+      session,
+      'kidSafetyFloor'
+    );
   }
 }

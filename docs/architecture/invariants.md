@@ -26,6 +26,7 @@ These are the constraints that should not be broken casually.
   - module locale
   - module default locale
 - Campaign policy is versioned and file-backed.
+- A policy change through an MCP client may raise the campaign's kid safety level, never lower it. The owner's policy tools dispatch campaigns' `DraftPolicyVersionCommand` and `ActivatePolicyVersionCommand` with the guard `kidSafetyFloor`, and `enforcePolicyChangeGuard` refuses a draft or an activation whose `tone.kidSafetyLevel` is below the active version's (`KidSafetyLevelLoweredError`); only the TUI's `/policy` and the policy file lower it (`policy-change-guard.spec.ts`, `policy-commands.spec.ts`, `host-owner.tools.spec.ts`).
 - Locale values used in filesystem paths must be validated as safe path segments.
 
 ## Story vs Mechanics

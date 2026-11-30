@@ -81,7 +81,7 @@ describe('the policy commands and queries', () => {
     expect((await queryBus.execute(new GetActivePolicyQuery(session))).version).toBe(1);
 
     const draft = await commandBus.execute(
-      new DraftPolicyVersionCommand(session, 'judgment.failForward', 'strong')
+      new DraftPolicyVersionCommand(session, 'judgment.failForward', 'strong', 'none')
     );
     expect(draft.version).toBe(2);
     expect(draft.judgment.failForward).toBe('strong');
@@ -101,7 +101,7 @@ describe('the policy commands and queries', () => {
     ]);
 
     const secondDraft = await commandBus.execute(
-      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm')
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none')
     );
     expect(secondDraft.version).toBe(3);
 
@@ -118,7 +118,7 @@ describe('the policy commands and queries', () => {
       }).tone.npcWarmth
     ).toBe('warm');
 
-    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2));
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'));
 
     expect(campaigns.get(campaignId)).toEqual(
       expect.objectContaining({
@@ -154,8 +154,10 @@ describe('the policy commands and queries', () => {
   it('publish the drafted and the activated version after their writes', async () => {
     const { commandBus, published, session, campaignId } = await openPolicyCampaign();
 
-    await commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'));
-    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2));
+    await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none')
+    );
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'));
 
     expect(published).toEqual([
       new PolicyVersionDraftedEvent(campaignId, 2),
@@ -167,7 +169,7 @@ describe('the policy commands and queries', () => {
     const { commandBus, policyVersions, eventLog, published, session, campaignId, campaignDir } =
       await openPolicyCampaign();
     const draft = (pathExpression: string, rawValue: string) =>
-      commandBus.execute(new DraftPolicyVersionCommand(session, pathExpression, rawValue));
+      commandBus.execute(new DraftPolicyVersionCommand(session, pathExpression, rawValue, 'none'));
 
     await expect(draft('.', 'warm')).rejects.toThrow('Policy path cannot be empty');
     await expect(draft('version', '3')).rejects.toThrow('Policy path is read-only: version');
@@ -193,7 +195,7 @@ describe('the policy commands and queries', () => {
     });
 
     await expect(
-      commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'))
+      commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none'))
     ).rejects.toThrow('disk full');
     expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
     expect(eventLog.listOwnerAudit('session-1')).toEqual([]);
@@ -208,7 +210,7 @@ describe('the policy commands and queries', () => {
     });
 
     await expect(
-      commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm'))
+      commandBus.execute(new DraftPolicyVersionCommand(session, 'tone.npcWarmth', 'warm', 'none'))
     ).rejects.toThrow('event log unavailable');
     expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
     await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);
@@ -218,15 +220,15 @@ describe('the policy commands and queries', () => {
   it('roll an activation back, and publish nothing, when its policy_change entry cannot be recorded', async () => {
     const { commandBus, campaigns, policyVersions, eventLog, published, session, campaignId } =
       await openPolicyCampaign();
-    await commandBus.execute(new DraftPolicyVersionCommand(session, 'engine.locale', 'pl'));
+    await commandBus.execute(new DraftPolicyVersionCommand(session, 'engine.locale', 'pl', 'none'));
     published.length = 0;
     vi.spyOn(eventLog, 'append').mockImplementation(() => {
       throw new Error('event log unavailable');
     });
 
-    await expect(commandBus.execute(new ActivatePolicyVersionCommand(session, 2))).rejects.toThrow(
-      'event log unavailable'
-    );
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'))
+    ).rejects.toThrow('event log unavailable');
     expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 1, locale: 'en' });
     expect(policyVersions.listByCampaign(campaignId)).toEqual([
       expect.objectContaining({ version: 1, status: 'active' }),
@@ -240,7 +242,7 @@ describe('the policy commands and queries', () => {
     const missing: SessionContext = { campaignId: 'missing', system, sessionId: 'session-1' };
 
     await expect(
-      commandBus.execute(new DraftPolicyVersionCommand(missing, 'tone.npcWarmth', 'warm'))
+      commandBus.execute(new DraftPolicyVersionCommand(missing, 'tone.npcWarmth', 'warm', 'none'))
     ).rejects.toThrow('Missing campaign: missing');
     await expect(queryBus.execute(new GetActivePolicyQuery(missing))).rejects.toThrow(
       'Missing campaign: missing'
@@ -251,9 +253,9 @@ describe('the policy commands and queries', () => {
     const { commandBus, policyVersions, published, session, campaignId, campaignDir } =
       await openPolicyCampaign();
 
-    await expect(commandBus.execute(new ActivatePolicyVersionCommand(session, 4))).rejects.toThrow(
-      /policy\.v4\.yaml/
-    );
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 4, 'none'))
+    ).rejects.toThrow(/policy\.v4\.yaml/);
 
     await fs.writeFile(
       path.join(campaignDir, 'policy', 'policy.v4.yaml'),
@@ -261,12 +263,111 @@ describe('the policy commands and queries', () => {
       'utf8'
     );
 
-    await expect(commandBus.execute(new ActivatePolicyVersionCommand(session, 4))).rejects.toThrow(
-      `Cannot activate missing policy version 4 for campaign ${campaignId}`
-    );
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 4, 'none'))
+    ).rejects.toThrow(`Cannot activate missing policy version 4 for campaign ${campaignId}`);
     expect(policyVersions.listByCampaign(campaignId)).toEqual([
       expect.objectContaining({ version: 1, status: 'active' })
     ]);
     expect(published).toEqual([]);
+  });
+});
+
+/** The refusal of a change under the kid safety floor that lowers the level. */
+function loweredFrom(floor: string, level: string) {
+  return (
+    `This change would lower the campaign's kid safety level from ${floor} to ${level}, which ` +
+    "only the campaign's owner can do, in the terminal app (/policy) or in the campaign's policy " +
+    'file.'
+  );
+}
+
+describe('the policy commands under the kid safety floor', () => {
+  it('draft a version that raises or keeps the kid safety level, and refuse one that lowers it, writing nothing', async () => {
+    const { commandBus, policyVersions, eventLog, published, session, campaignId, campaignDir } =
+      await openPolicyCampaign();
+    const draft = (pathExpression: string, rawValue: string) =>
+      commandBus.execute(
+        new DraftPolicyVersionCommand(session, pathExpression, rawValue, 'kidSafetyFloor')
+      );
+
+    await expect(draft('tone.kidSafetyLevel', 'strict')).resolves.toMatchObject({
+      version: 2,
+      tone: { kidSafetyLevel: 'strict' }
+    });
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'kidSafetyFloor'));
+    published.length = 0;
+    const auditBefore = eventLog.listOwnerAudit('session-1');
+
+    await expect(draft('tone.kidSafetyLevel', 'cautious')).rejects.toThrow(
+      loweredFrom('strict', 'cautious')
+    );
+    await expect(draft('tone.kidSafetyLevel', 'standard')).rejects.toThrow(
+      loweredFrom('strict', 'standard')
+    );
+    expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1, 2]);
+    await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual([
+      'policy.v1.yaml',
+      'policy.v2.yaml'
+    ]);
+    expect(eventLog.listOwnerAudit('session-1')).toEqual(auditBefore);
+    expect(published).toEqual([]);
+
+    // A change of another field keeps the level, so the floor lets it through.
+    await expect(draft('tone.npcWarmth', 'warm')).resolves.toMatchObject({
+      version: 3,
+      tone: { npcWarmth: 'warm', kidSafetyLevel: 'strict' }
+    });
+  });
+
+  it('activate a version that raises the kid safety level, and refuse one that lowers it, changing nothing', async () => {
+    const { commandBus, campaigns, policyVersions, eventLog, published, session, campaignId } =
+      await openPolicyCampaign();
+    await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.kidSafetyLevel', 'strict', 'none')
+    );
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'kidSafetyFloor'))
+    ).resolves.toMatchObject({ version: 2, tone: { kidSafetyLevel: 'strict' } });
+    published.length = 0;
+    const auditBefore = eventLog.listOwnerAudit('session-1');
+
+    // Version 1, at standard, is still there to activate again; under the floor it is refused.
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 1, 'kidSafetyFloor'))
+    ).rejects.toThrow(loweredFrom('strict', 'standard'));
+    expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 2 });
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'superseded' }),
+      expect.objectContaining({ version: 2, status: 'active' })
+    ]);
+    expect(eventLog.listOwnerAudit('session-1')).toEqual(auditBefore);
+    expect(published).toEqual([]);
+
+    // Activating the active version again keeps the level.
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'kidSafetyFloor'))
+    ).resolves.toMatchObject({ version: 2 });
+  });
+
+  it('without the guard, draft and activate a version that lowers the kid safety level, as the owner does', async () => {
+    const { commandBus, campaigns, session, campaignId } = await openPolicyCampaign();
+    await commandBus.execute(
+      new DraftPolicyVersionCommand(session, 'tone.kidSafetyLevel', 'strict', 'none')
+    );
+    await commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'));
+
+    await expect(
+      commandBus.execute(
+        new DraftPolicyVersionCommand(session, 'tone.kidSafetyLevel', 'standard', 'none')
+      )
+    ).resolves.toMatchObject({ version: 3, tone: { kidSafetyLevel: 'standard' } });
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 3, 'none'))
+    ).resolves.toMatchObject({ version: 3, tone: { kidSafetyLevel: 'standard' } });
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 1, 'none'))
+    ).resolves.toMatchObject({ version: 1, tone: { kidSafetyLevel: 'standard' } });
+    expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 1 });
   });
 });

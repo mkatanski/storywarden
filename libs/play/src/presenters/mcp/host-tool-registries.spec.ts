@@ -71,6 +71,12 @@ const readOnlyHostTools = [
   'diff_campaign_policy'
 ];
 
+/**
+ * The host tools whose write a client should have the player approve, so MCP clients see
+ * `destructiveHint`: the owner's policy changes. No session tool is destructive.
+ */
+const destructiveTools = ['set_campaign_policy', 'activate_campaign_policy'];
+
 const chosen = z.object({ campaign: z.object({ id: z.string() }) });
 const opened = z.object({ session: z.object({ id: z.string() }) });
 const imported = z.object({ characterId: z.string() });
@@ -123,6 +129,9 @@ describe('HostToolRegistries', () => {
     expect(
       tools.tools.filter((tool) => !hostTools.includes(tool.name)).map((tool) => tool.readOnly)
     ).toEqual(sessionTools.map((tool) => tool.readOnly));
+    expect(tools.tools.filter((tool) => tool.destructive).map((tool) => tool.name)).toEqual(
+      destructiveTools
+    );
   });
 
   it("runs none of play's tools through the external GM's wrapper, whose calls are turn changes", async () => {
