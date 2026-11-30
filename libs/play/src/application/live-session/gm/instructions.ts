@@ -1,9 +1,13 @@
-import type { GmLifecycleContext, GmRunContext } from './gm.types';
+import { allowedArguments } from '@storywarden/checks';
+import type { GmLifecycleContext, GmResolutionProfile, GmRunContext } from './gm.types';
 
-/** What the standing instructions are built from: the play mode, the prompts and the policy. */
+/**
+ * What the standing instructions are built from: the play mode, the prompts, the module's
+ * resolution profiles and the policy.
+ */
 export type GmStandingContext = Pick<
   GmRunContext,
-  'playMode' | 'promptBundle' | 'enginePolicy' | 'policySummary'
+  'playMode' | 'promptBundle' | 'resolutionProfiles' | 'enginePolicy' | 'policySummary'
 >;
 
 /**
@@ -39,12 +43,42 @@ function gmPrompts({ promptBundle }: Pick<GmRunContext, 'promptBundle'>) {
   return [promptBundle.gm_contract, promptBundle.gm_narration, promptBundle.rules_rulings];
 }
 
-/** The prompt fragments that are set, then the engine policy and the policy summary. */
+/** One profile as the GM reads it: its id, its kind, and what each of its parameters takes. */
+function describeProfile({ id, kind, parameters = [] }: GmResolutionProfile) {
+  const takes =
+    parameters.length === 0
+      ? 'no profileArguments'
+      : parameters
+          .map((parameter) => `${parameter.name}: ${allowedArguments(parameter)}`)
+          .join('; ');
+
+  return `- ${id} (${kind}): ${takes}`;
+}
+
+/**
+ * The module's resolution profiles, which the resolve tools name, with the arguments each takes;
+ * nothing for a module without profiles.
+ */
+function resolutionProfilesSection(profiles: readonly GmResolutionProfile[]) {
+  if (profiles.length === 0) {
+    return undefined;
+  }
+
+  return [
+    'Resolution profiles of this module: pass the id as profileId to resolve_check, resolve_save, resolve_attack or resolve_contest, by its kind, and each parameter it lists in profileArguments.',
+    ...profiles.map(describeProfile)
+  ].join('\n');
+}
+
+/**
+ * The prompt fragments that are set and the module's resolution profiles, then the engine policy
+ * and the policy summary.
+ */
 function promptAndPolicySections(
-  context: Pick<GmRunContext, 'enginePolicy' | 'policySummary'>,
+  context: Pick<GmRunContext, 'resolutionProfiles' | 'enginePolicy' | 'policySummary'>,
   prompts: (string | undefined)[]
 ) {
-  const promptSections = prompts.filter(
+  const promptSections = [...prompts, resolutionProfilesSection(context.resolutionProfiles)].filter(
     (value): value is string => typeof value === 'string' && value.length > 0
   );
   const enginePolicySection = `Runtime engine policy:\n${JSON.stringify(context.enginePolicy, null, 2)}`;
@@ -56,7 +90,8 @@ ${promptSections.length > 0 ? '\n\n' : ''}${enginePolicySection}\n\n${policySect
 
 /**
  * The standing instructions of a turn: the contract, the play mode, the campaign's and the module's
- * contract, narration and rulings fragments, the engine policy and the policy summary.
+ * contract, narration and rulings fragments, the module's resolution profiles, the engine policy
+ * and the policy summary.
  */
 export function buildGmTurnInstructions(context: GmStandingContext) {
   const sections = promptAndPolicySections(context, gmPrompts(context));

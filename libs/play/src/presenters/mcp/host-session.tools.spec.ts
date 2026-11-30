@@ -80,7 +80,7 @@ describe('HostSessionTools', () => {
     });
   });
 
-  it('hands the model the protocol and the standing GM instructions: the contract, the module prompts and the policy', async () => {
+  it('hands the model the protocol and the standing GM instructions: the contract, the module prompts and profiles, and the policy', async () => {
     const context = await openWithCampaign();
     await context.tools.execute('import_character', { templateId: 'apprentice-scout' });
 
@@ -98,6 +98,9 @@ describe('HostSessionTools', () => {
     expect(gm.instructions).toContain('You are not acting as a coding assistant in this runtime.');
     expect(gm.instructions).toContain('Session play mode: solo');
     expect(gm.instructions).toContain('Policy summary:');
+    // The resolution profiles of the campaign's module, which the resolve tools name.
+    expect(gm.instructions).toContain('Resolution profiles of this module:');
+    expect(gm.instructions).toContain('- stealth (check): no profileArguments');
   });
 
   it('keeps the live session it opened when called again, with its turn in progress', async () => {

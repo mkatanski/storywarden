@@ -56,7 +56,8 @@ export class GetLifecycleContextHandler implements IQueryHandler<GetLifecycleCon
         defaultLocale: system.defaultLocale,
         fragments: DEFAULT_PROMPT_FRAGMENTS,
         optionalFragments: ['session_opening', 'session_wrap_up']
-      })
+      }),
+      resolutionProfiles: system.resolution?.profiles ?? []
     };
   }
 }

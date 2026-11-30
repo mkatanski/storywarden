@@ -38,3 +38,43 @@ describe('the standing instructions', () => {
     expect(instructions).toContain(POLICY_PRECEDENCE_RULE);
   });
 });
+
+describe("the standing instructions' resolution profiles", () => {
+  it('name each profile of the module with its kind and the arguments each parameter takes', () => {
+    for (const instructions of [
+      buildGmTurnInstructions(baseGmRunContext),
+      buildGmLifecycleInstructions(baseGmLifecycleContext)
+    ]) {
+      expect(instructions).toContain(
+        [
+          'Resolution profiles of this module: pass the id as profileId to resolve_check, resolve_save, resolve_attack or resolve_contest, by its kind, and each parameter it lists in profileArguments.',
+          '- saving_throw (save): ability: one of strength, wisdom (the ability of the saving throw)',
+          '- weapon_attack (attack): no profileArguments'
+        ].join('\n')
+      );
+    }
+  });
+
+  it('describe an id parameter by the ids it takes', () => {
+    const instructions = buildGmTurnInstructions({
+      ...baseGmRunContext,
+      resolutionProfiles: [
+        {
+          id: 'weapon_attack',
+          kind: 'attack',
+          parameters: [{ name: 'weapon', kind: 'id', description: 'an equipped weapon' }]
+        }
+      ]
+    });
+
+    expect(instructions).toContain(
+      '- weapon_attack (attack): weapon: an id of letters, digits, _ and - (an equipped weapon)'
+    );
+  });
+
+  it('leave the section out for a module without profiles', () => {
+    expect(buildGmTurnInstructions({ ...baseGmRunContext, resolutionProfiles: [] })).not.toContain(
+      'Resolution profiles'
+    );
+  });
+});
