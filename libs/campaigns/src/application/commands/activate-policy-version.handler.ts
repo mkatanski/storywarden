@@ -50,11 +50,7 @@ export class ActivatePolicyVersionHandler implements ICommandHandler<ActivatePol
         this.policyVersions.activate({
           campaignId,
           version: policy.version,
-          activatedAt: new Date().toISOString()
-        });
-        this.campaigns.setActivePolicy({
-          id: campaignId,
-          activePolicyVersion: policy.version,
+          activatedAt: new Date().toISOString(),
           locale: policy.engine.locale
         });
         appendPolicyChange(this.eventLog, session, {

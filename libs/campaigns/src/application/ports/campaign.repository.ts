@@ -16,9 +16,6 @@ export type CampaignInput = {
   activePolicyVersion?: number;
 };
 
-/** Input of `CampaignRepository.setActivePolicy`. */
-export type SetActivePolicyInput = { id: string; activePolicyVersion: number; locale: string };
-
 /**
  * The campaigns, each pinned to one system module version, with the policy version that is
  * active for it. Adding a campaign also seeds the lifecycle row of its active policy version, in
@@ -34,6 +31,4 @@ export abstract class CampaignRepository {
   abstract load(id: string): Campaign | null;
   /** Newest first. */
   abstract list(): CampaignRecord[];
-  /** Makes an existing policy version the active one and sets the campaign's locale. */
-  abstract setActivePolicy(input: SetActivePolicyInput): void;
 }
