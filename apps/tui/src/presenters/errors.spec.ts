@@ -30,6 +30,12 @@ describe('presentUseCaseError', () => {
   it('reports a missing draft', () => {
     expect(presentUseCaseError({ kind: 'no_active_draft' })).toBe('No active character draft.');
   });
+
+  it('names the campaign without an open session', () => {
+    expect(presentUseCaseError({ kind: 'no_open_session', campaignId: 'c-1' })).toBe(
+      'Campaign c-1 has no open session.'
+    );
+  });
 });
 
 describe('presentNoCharacters', () => {

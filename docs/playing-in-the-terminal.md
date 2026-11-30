@@ -59,6 +59,7 @@ Before you play with children, raise the campaign's kid safety level. Every new 
 ## Sessions
 
 - `/campaign end-session` ends the session: the GM wraps it up with a short look back, and Storywarden closes it. The next time you resume the campaign, its next session opens.
+- A session that fails to open stays open, and the next `/campaign resume` tries it again. If it keeps failing, `/campaign end-session <campaign-id>` ends it at once, without a wrap-up, and the session's audit records that it ended so; the next `/campaign resume` opens the campaign's next session. While you add a campaign's first character, `/campaign end-session` without an id does the same for that campaign.
 - `/quit` leaves the TUI and keeps the session open. `/campaign list` shows your campaigns and their ids, and `/campaign resume <campaign-id>` opens the campaign's open session again, or its next one.
 - When a session opens again, the GM gets the recap and the recent dialogue from the database, not the whole conversation: Storywarden keeps the story, not the chat.
 - Play one campaign in one place at a time. The TUI and Claude Desktop can use the same data directory, but one session played from two processes at once is not supported. Claude Desktop keeps Storywarden running for as long as it runs, so quit Claude Desktop before you resume one of its campaigns here.
@@ -74,6 +75,7 @@ Type `/` to see the commands you can use at that moment.
 - `/campaign resume <campaign-id>` reconnects to the latest open session or opens a new one
 - `/campaign status` shows the active campaign and session
 - `/campaign end-session` runs GM-guided wrap-up and closes the active session
+- `/campaign end-session <campaign-id>` ends a campaign's open session without a wrap-up, for a session that keeps failing to open
 - `/campaign draft <theme>` drafts a local campaign seed during a session and promotes it to canon
 - `/character list` shows campaign character summaries
 - `/character import <template-id>` copies a bundled system template or user library template into the campaign

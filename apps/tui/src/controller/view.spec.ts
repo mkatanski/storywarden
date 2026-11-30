@@ -14,6 +14,7 @@ const IDLE_COMMANDS = [
   'campaign list',
   'campaign create',
   'campaign resume',
+  'campaign end-session',
   'quit'
 ].sort();
 const CREATE_SYSTEM_COMMANDS = ['systems', 'quit'].sort();
@@ -23,6 +24,7 @@ const CREATE_CHARACTER_COMMANDS = [
   'character create',
   'character import',
   'character choose',
+  'campaign end-session',
   'quit'
 ].sort();
 const SESSION_COMMANDS = [

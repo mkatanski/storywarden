@@ -1,17 +1,26 @@
-import type { Storywarden } from '@storywarden/play';
+import type {
+  CampaignNotFound,
+  ResumeOutcome,
+  SessionHandle,
+  Storywarden,
+  UseCaseResult
+} from '@storywarden/play';
 import {
   presentCampaignDrafted,
   presentCampaigns,
   presentCampaignStatus,
-  presentSessionEnd
+  presentSessionEnd,
+  presentSessionEndedWithoutWrapUp
 } from '../presenters/campaigns';
 import { presentUseCaseError } from '../presenters/errors';
 import {
   CHARACTER_ONBOARDING_MESSAGE,
   NO_ACTIVE_CAMPAIGN_MESSAGE,
-  presentCampaignHelp
+  NO_SESSION_TO_END_MESSAGE,
+  presentCampaignHelp,
+  presentOpeningFailedHint
 } from '../presenters/messages';
-import { answer, gmReply, systemReply, type RouteResult, type TuiState } from './state';
+import { answer, errorReply, gmReply, systemReply, type RouteResult, type TuiState } from './state';
 
 type CampaignAction = (
   storywarden: Storywarden,
@@ -55,7 +64,11 @@ function create(_storywarden: Storywarden, state: TuiState): RouteResult {
   };
 }
 
-/** `/campaign resume <campaign-id>`: onboarding when there is no playable character yet. */
+/**
+ * `/campaign resume <campaign-id>`: onboarding when there is no playable character yet. A session
+ * that fails to open stays open, so the error comes with the command that ends one that keeps
+ * failing.
+ */
 async function resume(
   storywarden: Storywarden,
   state: TuiState,
@@ -73,7 +86,13 @@ async function resume(
     return answer('Usage: /campaign resume <campaign-id>');
   }
 
-  const resumed = await storywarden.resumeCampaign(campaignId);
+  let resumed: UseCaseResult<ResumeOutcome, CampaignNotFound>;
+
+  try {
+    resumed = await storywarden.resumeCampaign(campaignId);
+  } catch (error) {
+    return { replies: [errorReply(error), systemReply(presentOpeningFailedHint(campaignId))] };
+  }
 
   if (!resumed.ok) {
     return answer(presentUseCaseError(resumed.error));
@@ -105,13 +124,26 @@ function status(_storywarden: Storywarden, state: TuiState): RouteResult {
   }
 }
 
-/** `/campaign end-session`: the wrap-up, then `Session ended.`; the TUI returns to idle. */
-async function endSession(_storywarden: Storywarden, state: TuiState): Promise<RouteResult> {
-  if (state.kind !== 'session') {
-    return answer('No active session.');
+/** The campaign whose session `/campaign end-session` ends: the one named, or the active one. */
+function campaignToEnd(state: TuiState, named: string | undefined): string | null {
+  if (named) {
+    return named;
   }
 
-  const ended = presentSessionEnd(await state.session.end());
+  switch (state.kind) {
+    case 'session':
+      return state.session.campaign.id;
+    case 'onboarding':
+      return state.onboarding.campaign.id;
+    case 'idle':
+    case 'dialog':
+      return null;
+  }
+}
+
+/** The live session's wrap-up, then `Session ended.`; the TUI returns to idle. */
+async function wrapUp(session: SessionHandle): Promise<RouteResult> {
+  const ended = presentSessionEnd(await session.end());
 
   return {
     replies:
@@ -120,6 +152,34 @@ async function endSession(_storywarden: Storywarden, state: TuiState): Promise<R
         : [gmReply(ended.gm), systemReply(ended.system)],
     next: { kind: 'idle' }
   };
+}
+
+/**
+ * `/campaign end-session [<campaign-id>]`, for the active campaign or the one the id names. The live
+ * session ends with the GM's wrap-up (`wrapUp`). A campaign's open session that no live session of
+ * the TUI plays, such as one that keeps failing to open, ends at once, without a wrap-up, and the
+ * TUI stays where it is.
+ */
+async function endSession(
+  storywarden: Storywarden,
+  state: TuiState,
+  rest: string[]
+): Promise<RouteResult> {
+  const campaignId = campaignToEnd(state, rest[0]?.trim());
+
+  if (!campaignId) {
+    return answer(NO_SESSION_TO_END_MESSAGE);
+  }
+
+  if (state.kind === 'session' && state.session.campaign.id === campaignId) {
+    return wrapUp(state.session);
+  }
+
+  const ended = await storywarden.endSessionWithoutWrapUp(campaignId);
+
+  return answer(
+    ended.ok ? presentSessionEndedWithoutWrapUp(ended.value) : presentUseCaseError(ended.error)
+  );
 }
 
 /** `/campaign draft <theme>`, only during a session. */

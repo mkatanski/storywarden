@@ -296,11 +296,11 @@ behaviour; do it only on purpose, and say so in the pull request.
   registration order of all 57 tools (`TOOL_PROVIDERS`), the 56 without a turn context (only
   `record_narrative_influence` needs one), and that every tool's fixture parses, parses
   idempotently and converts to JSON Schema. `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`
-  pins play's 30 host tools, which the MCP server lists before them.
+  pins play's 31 host tools, which the MCP server lists before them.
 - **Tool contracts:** the `tools/list` snapshot. It sorts tools by name, so it does not pin order.
   Re-baseline it with `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u` and
-  review the diff: it is exactly what an MCP client sees. It holds the 87 tools the MCP server
-  serves: the 30 host tools and the 57 session tools.
+  review the diff: it is exactly what an MCP client sees. It holds the 88 tools the MCP server
+  serves: the 31 host tools and the 57 session tools.
 - **Golden session:** `golden-session.spec.ts`.
 - **Tool events in their turn:**
   `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` calls every tool in

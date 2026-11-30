@@ -2,6 +2,7 @@ import type {
   CampaignDraftResult,
   CampaignSummary,
   SessionEndResult,
+  SessionInfo,
   SystemSummary
 } from '@storywarden/play';
 
@@ -58,6 +59,11 @@ export function presentSessionEnd(result: SessionEndResult): {
   }
 
   return { gm: null, system: `GM wrap-up failed: ${result.message}\n\nSession ended.` };
+}
+
+/** A campaign's open session that ended at once, with no GM wrap-up. */
+export function presentSessionEndedWithoutWrapUp(session: SessionInfo): string {
+  return `${session.title} ended without a wrap-up.`;
 }
 
 export function presentCampaignDrafted(result: CampaignDraftResult): string {
