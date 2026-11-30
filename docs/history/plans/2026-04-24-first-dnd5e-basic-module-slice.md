@@ -12,18 +12,18 @@
 
 ## Source And Scope Constants
 
-Use these chapters of the SRD 5.2.1 (https://www.dndbeyond.com/srd) as authoritative source material:
+Use these chapters of the SRD 5.2.1 (https://www.dndbeyond.com/srd), from a local markdown copy with one file per chapter (`SRD-5.2.1/`), as authoritative source material:
 
-- Character Creation
-- Classes: Fighter
-- Classes: Cleric
-- Character Origins
-- Feats
-- Equipment
-- Spells
-- Rules Glossary
-- Monsters
-- Animals
+- Character Creation (`02-character-creation.md`)
+- Classes: Fighter (`03-classes/fighter.md`)
+- Classes: Cleric (`03-classes/cleric.md`)
+- Character Origins (`04-character-origins.md`)
+- Feats (`05-feats.md`)
+- Equipment (`06-equipment.md`)
+- Spells (`07-spells/*.md`)
+- Rules Glossary (`08-rules-glossary.md`)
+- Monsters (`11-monsters/*.md`)
+- Animals (`12-animals/*.md`)
 
 Every shipped record uses `sourceId: srd_5_2_1`.
 
