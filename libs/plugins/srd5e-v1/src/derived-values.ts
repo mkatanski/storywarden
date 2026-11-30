@@ -5,7 +5,10 @@ import type { Srd5eLookup } from './lookup';
 
 // The SRD 5.2.1 rules the provider applies to the numbers a module's compendium holds.
 
-/** The spell levels whose slots the derived cache always holds, as the module's resources read them. */
+/**
+ * The spell levels the derived cache always holds slots for, since the module's resources read
+ * them.
+ */
 const SPELL_SLOT_LEVELS = [1, 2] as const;
 
 export function sumTrackRanks(tracks: Array<{ rank?: number }>) {

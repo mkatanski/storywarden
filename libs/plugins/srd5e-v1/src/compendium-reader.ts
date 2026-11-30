@@ -44,7 +44,10 @@ function indexByKind(compendium: AdvancementCompendium) {
   const byKind = new Map<string, AdvancementCompendiumRecord[]>();
 
   for (const record of compendium) {
-    byKind.set(record.kind, [...(byKind.get(record.kind) ?? []), record]);
+    const records = byKind.get(record.kind) ?? [];
+
+    records.push(record);
+    byKind.set(record.kind, records);
   }
 
   return byKind;
@@ -98,8 +101,8 @@ export function createCompendiumReader(compendium: AdvancementCompendium) {
       const record = find('class', nameOrId, true);
 
       return {
-        id: record.id,
         ...read(record, classDataSchema),
+        id: record.id,
         offeredSpells: targetsOf(record, 'offers_spell')
       };
     },
@@ -115,12 +118,12 @@ export function createCompendiumReader(compendium: AdvancementCompendium) {
       return { id: record.id, grantedFeats: targetsOf(record, 'grants_feat') };
     },
     feature: (id: string): Srd5eFeature => ({
-      id,
-      ...read(find('feature', id), featureDataSchema)
+      ...read(find('feature', id), featureDataSchema),
+      id
     }),
     item: (id: string): Srd5eItem => {
       const record = find('item', id);
-      const item = { id, ...read(record, itemDataSchema) };
+      const item = { ...read(record, itemDataSchema), id };
 
       switch (item.itemType) {
         case 'weapon':
