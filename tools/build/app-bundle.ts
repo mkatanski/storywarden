@@ -32,11 +32,24 @@ function copyMigrations(): Plugin {
 }
 
 /**
- * The oldest Node every app runs on, `engines` in the root `package.json`. Claude Desktop runs the
- * MCP server on the Node of its Electron, Node 24, while development and CI run Node 26; the bundle
- * lowers any syntax newer than this Node so that code written on Node 26 still loads there.
+ * The oldest Node every app runs on, as rolldown's target: the floor of `engines` in the root
+ * `package.json`, so `>=24.15.0` gives `node24.15`. Claude Desktop runs the MCP server on the Node
+ * of its Electron, Node 24, while development and CI run Node 26; the bundle lowers any syntax newer
+ * than the floor, so code written on Node 26 still loads there. `nx.json` makes `engines` an input
+ * of every `build`.
  */
-const NODE_TARGET = 'node24.15';
+function nodeTarget(): string {
+  const { engines } = JSON.parse(
+    readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
+  ) as { engines: { node: string } };
+  const floor = /^>=(\d+)\.(\d+)\.\d+$/.exec(engines.node);
+
+  if (!floor) {
+    throw new Error(`engines.node must name a floor such as ">=24.15.0", not "${engines.node}".`);
+  }
+
+  return `node${floor[1]}.${floor[2]}`;
+}
 
 export type AppBundleOptions = {
   /** The app's entry, relative to the app's folder. */
@@ -57,7 +70,7 @@ export function defineAppBundle({ input, external }: AppBundleOptions): Rolldown
     // Oxc compiles the app's code as its tsconfig says: legacy decorators with their metadata, and
     // the TUI's JSX.
     tsconfig: 'tsconfig.app.json',
-    transform: { target: NODE_TARGET },
+    transform: { target: nodeTarget() },
     external: (id) =>
       external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
     plugins: [copyMigrations()],

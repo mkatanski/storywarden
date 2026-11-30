@@ -37,6 +37,17 @@
         "outputs": [
           "{projectRoot}/extension/dist"
         ]
+      },
+      "test": {
+        "inputs": [
+          "...",
+          {
+            "json": "{workspaceRoot}/package.json",
+            "fields": [
+              "engines"
+            ]
+          }
+        ]
       }
     }
   }

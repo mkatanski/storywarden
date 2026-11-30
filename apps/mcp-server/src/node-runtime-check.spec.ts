@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { unsupportedNodeMessage, type NodeRuntime } from './node-runtime-check';
 
@@ -14,7 +15,35 @@ function messageFor(version: string) {
   );
 }
 
+/**
+ * The floor of `engines` in the root `package.json`, `>=<major>.<minor>.<patch>`, which the Claude
+ * Desktop extension's manifest and every bundle's syntax target take too.
+ */
+function enginesFloor(): { major: number; minor: number } {
+  const { engines } = JSON.parse(
+    readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')
+  ) as { engines: { node: string } };
+  const [major = Number.NaN, minor = Number.NaN] = engines.node
+    .replace(/^>=/, '')
+    .split('.')
+    .map(Number);
+
+  return { major, minor };
+}
+
 describe('unsupportedNodeMessage', () => {
+  it('accepts the floor of engines and refuses the Node just below it, naming the floor', () => {
+    const { major, minor } = enginesFloor();
+    const below = nodeWithSqlite(`${String(major)}.${String(minor - 1)}.9`);
+
+    expect(unsupportedNodeMessage(nodeWithSqlite(`${String(major)}.${String(minor)}.0`))).toBe(
+      undefined
+    );
+    expect(unsupportedNodeMessage(below)).toContain(
+      `needs Node.js ${String(major)}.${String(minor)} or newer`
+    );
+  });
+
   it('accepts the running Node, which has node:sqlite', () => {
     expect(unsupportedNodeMessage(process)).toBeUndefined();
   });
