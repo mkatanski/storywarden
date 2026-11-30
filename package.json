@@ -16,7 +16,7 @@
     "dev": "nx run @storywarden/tui:build --tui=false && node apps/tui/dist/main.js",
     "module:check": "nx run @storywarden/module-check:check-modules",
     "test": "nx run-many -t test e2e",
-    "test:watch": "nx run @storywarden/mcp-server:build --tui=false && vitest",
+    "test:watch": "nx run @storywarden/mcp-server:pack-extension --tui=false && vitest",
     "check": "nx run-many -t typecheck",
     "lint": "nx run-many -t lint",
     "format": "prettier --write .",
@@ -43,6 +43,7 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
     "@eslint/js": "^10.0.1",
     "@nestjs/testing": "^12.6.3",
     "@nx/devkit": "24.1.0",
@@ -101,6 +102,7 @@
           "{workspaceRoot}/vitest.config.mts",
           "{workspaceRoot}/drizzle.config.ts",
           "{workspaceRoot}/apps/*/rolldown.config.ts",
+          "{workspaceRoot}/apps/mcp-server/extension/*.ts",
           "{workspaceRoot}/apps/*/package.json",
           "{workspaceRoot}/{apps,libs,tools}/**/vitest.config.mts",
           {

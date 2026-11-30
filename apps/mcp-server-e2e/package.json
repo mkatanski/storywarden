@@ -19,6 +19,12 @@
               "@storywarden/mcp-server"
             ],
             "target": "build"
+          },
+          {
+            "projects": [
+              "@storywarden/mcp-server"
+            ],
+            "target": "pack-extension"
           }
         ]
       }

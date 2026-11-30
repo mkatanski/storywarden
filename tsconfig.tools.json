@@ -13,6 +13,7 @@
     "vitest.config.mts",
     "drizzle.config.ts",
     "apps/*/rolldown.config.ts",
+    "apps/mcp-server/extension/*.ts",
     "apps/*/package.json",
     "apps/*/vitest.config.mts",
     "libs/*/vitest.config.mts",
