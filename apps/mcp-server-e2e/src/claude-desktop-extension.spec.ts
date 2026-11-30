@@ -28,6 +28,7 @@ afterEach(releaseStdioResources);
 const PACKED_EXTENSION = fileURLToPath(
   new URL('../../mcp-server/extension/dist/storywarden.mcpb', import.meta.url)
 );
+const REPO_LICENSE = new URL('../../../LICENSE', import.meta.url);
 
 const manifestSchema = z.object({
   version: z.string(),
@@ -105,9 +106,9 @@ async function startAsClaudeDesktop(extensionDir: string) {
 describe('the Claude Desktop extension', () => {
   it('declares a Node server on the Node floor of engines, with no setting to fill in', async () => {
     const manifest = readJson(path.join(await unpackedExtension(), 'manifest.json'));
-    const { version } = readJson(new URL('../../mcp-server/package.json', import.meta.url)) as {
-      version: string;
-    };
+    const { version, license } = readJson(
+      new URL('../../mcp-server/package.json', import.meta.url)
+    ) as { version: string; license: string };
     const { engines } = readJson(new URL('../../../package.json', import.meta.url)) as {
       engines: { node: string };
     };
@@ -116,6 +117,7 @@ describe('the Claude Desktop extension', () => {
       manifest_version: '0.3',
       name: 'storywarden',
       version,
+      license,
       icon: 'icon.png',
       server: {
         type: 'node',
@@ -138,6 +140,7 @@ describe('the Claude Desktop extension', () => {
     );
 
     expect(files.filter((file) => !/^(server|systems)\//.test(file))).toEqual([
+      'LICENSE',
       'icon.png',
       'manifest.json'
     ]);
@@ -152,6 +155,20 @@ describe('the Claude Desktop extension', () => {
     const icon = readFileSync(path.join(extensionDir, 'icon.png'));
     expect(icon.subarray(1, 4).toString('latin1')).toBe('PNG');
     expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([512, 512]);
+  });
+
+  it('carries the code license with its Required Notice, and the SRD module its own license and attribution', async () => {
+    const extensionDir = await unpackedExtension();
+    const license = readFileSync(path.join(extensionDir, 'LICENSE'), 'utf8');
+
+    expect(license).toBe(readFileSync(REPO_LICENSE, 'utf8'));
+    expect(license.split('\n')[0]).toBe('# PolyForm Shield License 1.0.0');
+    expect(license).toMatch(/^Required Notice: Copyright .+$/m);
+    for (const file of ['dnd5e-basic/1.0.0/LICENSE', 'dnd5e-basic/1.0.0/README.md']) {
+      expect(readFileSync(path.join(extensionDir, 'systems', file), 'utf8')).toBe(
+        readFileSync(path.join(REPO_SYSTEMS_ROOT, file), 'utf8')
+      );
+    }
   });
 
   it('starts as Claude Desktop starts it and plays from the data directory, writing nothing into its folder', async () => {

@@ -29,6 +29,7 @@
             ]
           },
           "{workspaceRoot}/systems/**/*",
+          "{workspaceRoot}/LICENSE",
           {
             "externalDependencies": [
               "@anthropic-ai/mcpb"
