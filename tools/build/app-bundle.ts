@@ -31,6 +31,13 @@ function copyMigrations(): Plugin {
   };
 }
 
+/**
+ * The oldest Node every app runs on, `engines` in the root `package.json`. Claude Desktop runs the
+ * MCP server on the Node of its Electron, Node 24, while development and CI run Node 26; the bundle
+ * lowers any syntax newer than this Node so that code written on Node 26 still loads there.
+ */
+const NODE_TARGET = 'node24.15';
+
 export type AppBundleOptions = {
   /** The app's entry, relative to the app's folder. */
   input: string;
@@ -50,6 +57,7 @@ export function defineAppBundle({ input, external }: AppBundleOptions): Rolldown
     // Oxc compiles the app's code as its tsconfig says: legacy decorators with their metadata, and
     // the TUI's JSX.
     tsconfig: 'tsconfig.app.json',
+    transform: { target: NODE_TARGET },
     external: (id) =>
       external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
     plugins: [copyMigrations()],
