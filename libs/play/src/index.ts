@@ -50,6 +50,7 @@ export type {
   PolicyDiffEntry
 } from '@storywarden/campaigns';
 // The root module the apps import, and what the MCP server app serves its clients with: the
-// provider the module exports.
+// provider the module exports, and the server's instructions.
 export { PlayModule } from './play.module';
 export { HostToolRegistries } from './presenters/mcp/host-tool-registries';
+export { HOST_SERVER_INSTRUCTIONS } from './presenters/mcp/gm-protocol';

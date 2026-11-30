@@ -2,6 +2,7 @@ import { CommandHandler, QueryBus, type ICommandHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
 import { GetSessionQuery } from '@storywarden/campaigns';
 import { toErrorMessage } from '@storywarden/shared/util';
+import { assertSessionOpen } from '../../domain/session-progress';
 import { buildGmLifecycleBrief, type GmBrief } from '../live-session/gm/gm-brief';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { TurnChanges } from '../live-session/turn-changes';
@@ -10,7 +11,8 @@ import { BeginSessionOpeningCommand } from './begin-session-opening.command';
 import { logOpeningFailed } from './lifecycle-entries';
 
 /**
- * Begins the opening as a turn change: reads the session's recap, logs `session_opening_started`,
+ * Begins the opening as a turn change: reads the session's recap, refuses a session that ended
+ * (`SessionEndedError`, before anything is logged), logs `session_opening_started`,
  * builds the opening's GM context and its brief, and keeps the opening, of its kind, as the
  * session's begun step. A brief that cannot be built logs `session_opening_failed` and rejects,
  * with no step begun. The opening runs outside any turn, so its entries carry none.
@@ -27,7 +29,9 @@ export class BeginSessionOpeningHandler implements ICommandHandler<BeginSessionO
   execute({ session, openingKind }: BeginSessionOpeningCommand): Promise<GmBrief> {
     return this.turnChanges.beginning(session, async () => {
       const { sessionId } = session;
-      const { recap } = await this.queryBus.execute(new GetSessionQuery(sessionId));
+      const { recap, status } = await this.queryBus.execute(new GetSessionQuery(sessionId));
+
+      assertSessionOpen(status, sessionId);
 
       this.eventLog.append(
         sessionId,

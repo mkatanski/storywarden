@@ -3,12 +3,22 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import type { ToolContract } from '@storywarden/core/mcp';
-import { HostToolRegistries } from '@storywarden/play';
+import { HOST_SERVER_INSTRUCTIONS, HostToolRegistries } from '@storywarden/play';
 
-/** A tool result as an MCP reply: the JSON as text, and the value as structured content. */
-function buildReply<T extends Record<string, unknown>>(value: T) {
+/**
+ * A tool result as an MCP reply: the JSON as text, and the value as structured content. The text of
+ * a result hidden from the players, such as a hidden roll's, is marked for the model only; a client
+ * may keep it from the player, and the GM's instructions say not to reveal it either way.
+ */
+function buildReply<T extends Record<string, unknown>>(value: T, hidden: boolean) {
   return {
-    content: [{ type: 'text' as const, text: JSON.stringify(value) }],
+    content: [
+      {
+        type: 'text' as const,
+        text: JSON.stringify(value),
+        ...(hidden ? { annotations: { audience: ['assistant' as const] } } : {})
+      }
+    ],
     structuredContent: value
   };
 }
@@ -35,11 +45,15 @@ function annotationsOf(tool: ToolContract): ToolAnnotations | undefined {
  * holds what that connection plays, its campaign and its open session, and the server holds the
  * registry for as long as it serves. Each tool's `invoke` holds the call contract, so a tool answers
  * here exactly as it does in process. A read-only tool carries the `readOnlyHint` annotation and a
- * destructive one `destructiveHint` (`annotationsOf`).
+ * destructive one `destructiveHint` (`annotationsOf`). The server's `instructions` copy the GM
+ * protocol that `open_session` returns, for the clients that read them.
  */
 @Injectable()
 export class StdioServer implements OnModuleDestroy {
-  private readonly server = new McpServer({ name: 'codex-dm', version: '0.1.0' });
+  private readonly server = new McpServer(
+    { name: 'codex-dm', version: '0.1.0' },
+    { instructions: HOST_SERVER_INSTRUCTIONS }
+  );
 
   constructor(private readonly hostToolRegistries: HostToolRegistries) {}
 
@@ -56,7 +70,11 @@ export class StdioServer implements OnModuleDestroy {
           outputSchema: tool.output,
           ...(annotations ? { annotations } : {})
         },
-        async (args) => buildReply(await tool.invoke(args))
+        async (args) => {
+          const result = await tool.invoke(args);
+
+          return buildReply(result, tool.hidesResult(result));
+        }
       );
     }
 

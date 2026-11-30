@@ -18,8 +18,10 @@ From an MCP client, such as Claude Desktop, the client's model is the GM:
 
 1. the client starts the MCP server (`apps/mcp-server/`) with no required argument; it opens the per-user database and lists every tool at once
 2. the model lists systems and campaigns, creates or chooses a campaign, adds a character and opens the campaign's session with play's host tools (`libs/play/src/presenters/mcp/`); the connection, which the server holds, keeps the campaign and the open session
-3. the model calls the session tools for mechanics and state, on the session it opened; each runs as an external GM's call (`ExternalGmToolRegistries`), and one that writes outside a turn opens an implicit turn first, so its events carry a turn
-4. the client keeps the chat; Storywarden keeps the state. Turn, opening and wrap-up tools for the model are not built yet
+3. `open_session` hands the model the GM protocol, the standing GM instructions (`GetGmSessionBriefQuery`: the contract, the module's prompts, the policy) and the story so far, once; MCP mode relies on tool results alone, because Claude Desktop drops a server's `instructions`
+4. the model narrates the opening (`begin_session_opening`, `record_session_opening`), then for each player message begins a turn (`begin_turn`, which returns the turn's context packet), calls the session tools for mechanics and state, and completes the turn with its narration (`complete_turn`); the wrap-up (`begin_session_wrap_up`, `record_session_wrap_up`) ends the session. These dispatch the same engine operations the internal GM's compositions run
+5. each session tool runs as an external GM's call (`ExternalGmToolRegistries`) in the turn in progress; one that writes outside a begun turn opens an implicit turn first, so its events carry a turn
+6. the client keeps the chat; Storywarden keeps the state. A new chat picks the session up from the stored turns, and hidden results stay hidden only because the GM is told not to reveal them
 
 ## Major Subsystems
 
@@ -88,8 +90,8 @@ Responsibilities:
 - `libs/campaigns/src/infrastructure/persistence/drizzle-checkpoint.repository.ts`
 - each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
 - `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and `ExternalGmToolRegistries`, which runs each tool call of an external GM as a turn change, in an implicit turn when it writes outside a turn)
-- `libs/play/src/presenters/mcp/` (play's host tools for an MCP client, which take the client connection, `HostConnection`, instead of a session: list systems and campaigns, create and choose a campaign, its characters and templates, a character draft, open the campaign's session and show what the connection plays; and `HostToolRegistries`, which binds them and every session tool to a new connection)
-- `apps/mcp-server/src/` (`StdioServer`, which registers its connection's tools with the MCP SDK, `server.ts` and the `main.ts` process entry point)
+- `libs/play/src/presenters/mcp/` (play's host tools for an MCP client, which take the client connection, `HostConnection`, instead of a session: list systems and campaigns, create and choose a campaign, its characters and templates, a character draft, open the campaign's session and show what the connection plays, narrate its opening, its turns and its wrap-up, and write a campaign draft; `GM_PROTOCOL`, how the model drives a session; and `HostToolRegistries`, which binds them and every session tool to a new connection)
+- `apps/mcp-server/src/` (`StdioServer`, which registers its connection's tools with the MCP SDK, sends the server's `instructions` and marks hidden results for the model only, `server.ts` and the `main.ts` process entry point)
 
 Responsibilities:
 

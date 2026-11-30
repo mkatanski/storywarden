@@ -189,6 +189,28 @@ describe('check tools', () => {
     ]);
   });
 
+  it('hides from the players a result whose roll or target is hidden, as its event is', async () => {
+    const { registry } = await setup();
+    const checkResult = {
+      ...baseResult,
+      kind: 'check',
+      profileId: 'stealth',
+      target: { kind: 'dc', value: 12, visibility: 'public' }
+    };
+
+    for (const tool of registry.tools) {
+      expect(tool.hidesResult(checkResult), tool.name).toBe(false);
+      expect(tool.hidesResult({ ...checkResult, rollVisibility: 'hidden' }), tool.name).toBe(true);
+      expect(
+        tool.hidesResult({
+          ...checkResult,
+          target: { ...checkResult.target, visibility: 'hidden' }
+        }),
+        tool.name
+      ).toBe(true);
+    }
+  });
+
   it('returns the rejection of a command unchanged', async () => {
     const { registry, handlers } = await setup();
     handlers.resolveCheck.mockRejectedValue(new Error('Resolution profile not found: stealth'));

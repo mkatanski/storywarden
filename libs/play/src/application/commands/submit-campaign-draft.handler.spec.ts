@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
+import { EndSessionCommand } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
@@ -108,6 +109,25 @@ describe('SubmitCampaignDraftHandler', () => {
         })
       )
     ).rejects.toThrow('Campaign draft theme cannot be blank');
+    expect(storage.campaign.canon.listByCampaign('default-campaign')).toEqual([]);
+    await expect(listCampaignFiles(dataDir)).resolves.toEqual(campaignFilesBefore);
+    expect(campaignDraftedEvents(context)).toEqual([]);
+  });
+
+  it('refuses a session that ended, and promotes, writes and logs nothing', async () => {
+    const context = await openLiveSessionContext();
+    const { dataDir, storage, commandBus, session } = context;
+    await commandBus.execute(new EndSessionCommand(session));
+    const campaignFilesBefore = await listCampaignFiles(dataDir);
+
+    await expect(
+      commandBus.execute(
+        new SubmitCampaignDraftCommand(session, 'mysterious ruins', {
+          title: 'The Bell of Tides',
+          synopsis: 'A ruined abbey.'
+        })
+      )
+    ).rejects.toThrow(`Session ${session.sessionId} has ended`);
     expect(storage.campaign.canon.listByCampaign('default-campaign')).toEqual([]);
     await expect(listCampaignFiles(dataDir)).resolves.toEqual(campaignFilesBefore);
     expect(campaignDraftedEvents(context)).toEqual([]);

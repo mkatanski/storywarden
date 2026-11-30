@@ -58,6 +58,7 @@ export class ExternalGmToolRegistries {
       output: tool.output,
       readOnly: tool.readOnly,
       destructive: tool.destructive,
+      hidesResult: tool.hidesResult,
       invoke(rawInput) {
         return turnChanges.runToolCall(session, tool, () => tool.invoke(rawInput, session));
       }

@@ -1,5 +1,3 @@
-import type { QueryBus } from '@nestjs/cqrs';
-import { GetSessionQuery } from '@storywarden/campaigns';
 import {
   createToolRegistryOf,
   type RegisteredTool,
@@ -28,6 +26,7 @@ function bindTool(
     output: contract.output,
     readOnly: contract.readOnly,
     destructive: contract.destructive,
+    hidesResult: contract.hidesResult,
     invoke
   };
 }
@@ -54,6 +53,8 @@ function assertUniqueNames(tools: readonly ToolContract[]): void {
  * external GM tools, so one that writes runs in a turn, begun or implicit. Play's own tools never
  * run through that wrapper, because their commands queue turn changes of the session themselves;
  * a host character write in an open session queues its own (`HostConnection.writeCharacters`).
+ * A call that the session refuses because it ended drops the session from the connection and
+ * names `open_session` (`HostConnection.runInSession`), for session and host tools alike.
  *
  * It holds no connection: `connect()` makes one, which the registry it returns holds for the
  * caller, the app that serves the client.
@@ -65,8 +66,7 @@ export class HostToolRegistries {
   constructor(
     hostToolProviders: readonly ToolProvider[],
     toolRegistries: ToolRegistries,
-    private readonly connectionServices: HostConnectionServices,
-    private readonly queryBus: QueryBus
+    private readonly connectionServices: HostConnectionServices
   ) {
     this.hostTools = createToolRegistryOf(HOST_TOOLS, hostToolProviders, REGISTRY_OPTIONS);
     this.sessionTools = toolRegistries.create(REGISTRY_OPTIONS).tools;
@@ -84,7 +84,11 @@ export class HostToolRegistries {
         bindTool(tool, (rawInput) => tool.invoke(rawInput, connection))
       ),
       ...this.sessionTools.map((tool) =>
-        bindTool(tool, (rawInput) => this.runSessionTool(connection, tool.name, rawInput))
+        bindTool(tool, (rawInput) =>
+          connection.runInSession(({ tools: sessionTools }) =>
+            sessionTools.execute(tool.name, rawInput)
+          )
+        )
       )
     ];
     const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -97,41 +101,5 @@ export class HostToolRegistries {
         return tool ? tool.invoke(input) : Promise.reject(new Error(`Unknown tool: ${name}`));
       }
     };
-  }
-
-  /**
-   * Runs the session tool `name` in the session the connection has open. A call that a session
-   * refuses because it ended drops the session from the connection, and tells the model to open
-   * the next one.
-   */
-  private async runSessionTool(
-    connection: HostConnection,
-    name: string,
-    rawInput: unknown
-  ): Promise<Record<string, unknown>> {
-    const { session, tools } = connection.requireSession();
-
-    try {
-      return await tools.execute(name, rawInput);
-    } catch (error) {
-      if (await this.hasEnded(session.sessionId)) {
-        connection.dropSession();
-        throw new Error(
-          `Session ${session.sessionId} has ended: call open_session to open the campaign's next session.`,
-          { cause: error }
-        );
-      }
-
-      throw error;
-    }
-  }
-
-  /** Whether the session's row says it ended; a lookup that fails says nothing, so it is false. */
-  private async hasEnded(sessionId: string): Promise<boolean> {
-    try {
-      return (await this.queryBus.execute(new GetSessionQuery(sessionId))).status === 'closed';
-    } catch {
-      return false;
-    }
   }
 }

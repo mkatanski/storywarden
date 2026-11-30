@@ -18,9 +18,9 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 ## Direction
 
-Storywarden is moving towards two ways to play on one engine. The API-key runtimes are built, and the MCP server's host mode, which creates and opens campaigns and sessions for an MCP client; today the app runs as described in the rest of this README.
+Storywarden is moving towards two ways to play on one engine. The API-key runtimes are built, and so is a whole session from an MCP client; today the app runs as described in the rest of this README.
 
-- **Play from an MCP client.** The MCP server will become a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions. The client's model is the GM. Creating campaigns and characters and opening sessions work today (see "The MCP server"); turns, the opening and the wrap-up are next. Installing it should take one click, so players who never open a terminal can use it.
+- **Play from an MCP client.** The MCP server is becoming a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions, with the client's model as the GM, and the owner's audit and policy tools. All of that works today (see "The MCP server"). Installing it should take one click, so players who never open a terminal can use it.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
 - **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`CODEX_DM_PROVIDER=anthropic_api` or `CODEX_DM_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
@@ -107,7 +107,19 @@ In Claude Desktop's `claude_desktop_config.json`, for example:
 }
 ```
 
-It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules. The client's model lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft, and opens the campaign's session (`open_session`); every other tool works on that session. Once a session is open, every change runs in a turn and lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing. The owner's tools give you the TUI's owner commands when you ask for them: the audit and a turn's explanation (`get_owner_audit`, `explain_turn`), the campaign policy (`get_campaign_policy`, `diff_campaign_policy`, `set_campaign_policy`, `activate_campaign_policy`) and the first character's YAML (`export_first_character`, `reload_first_character`). The policy tools can raise the campaign's kid safety level but never lower it: lower it in the TUI's `/policy` or in the policy file. They carry an explicit `destructiveHint`, so a client that acts on it asks you before it changes the policy. The server has no tools for the GM's turns, the opening and the wrap-up yet, and a client can show the player any tool result, so hidden rolls are hidden there only by convention.
+It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules.
+
+Playing from the client's chat:
+
+- Ask the model to start or continue a game. It lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft with you, and opens the campaign's session (`open_session`).
+- `open_session` hands the model its GM instructions (the GM contract, the module's prompts and the campaign policy) and how to drive the session with the tools; the model needs nothing else from you. It calls it again at the start of every chat.
+- The model narrates the session's opening, then answers each of your messages as a GM turn: it begins the turn, runs the mechanics (checks, combat, resources, rules lookups) with the tools, and records its narration before it shows it to you. Every change lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing.
+- Say you want to stop, and the model wraps the session up, which ends it. The next `open_session` opens the campaign's next session.
+- A new chat continues where the last one stopped: Storywarden keeps the story (the recap and the recent dialogue), not the chat. You can also continue the same campaign in the TUI.
+- The model can draft a campaign seed for a theme you give it during a session, as `/campaign draft` does.
+- The owner's tools give you the TUI's owner commands when you ask for them: the audit and a turn's explanation (`get_owner_audit`, `explain_turn`), the campaign policy (`get_campaign_policy`, `diff_campaign_policy`, `set_campaign_policy`, `activate_campaign_policy`) and the first character's YAML (`export_first_character`, `reload_first_character`). The policy tools can raise the campaign's kid safety level but never lower it: lower it in the TUI's `/policy` or in the policy file. They carry an explicit `destructiveHint`, so a client that acts on it asks you before it changes the policy.
+
+**Hidden rolls are not secret in an MCP client.** The client can show you every tool call and its result, and a hidden roll's result is among them. The model is told never to reveal hidden results. The server marks the text of a hidden result for the model only, but it sends the same result as structured data too, which carries no such mark, so your client keeps a hidden roll from you only if it shows you neither. Only the TUI keeps hidden rolls secret. The owner's audit (`/audit` in the TUI, `get_owner_audit` and `explain_turn` over MCP) lists them for MCP sessions too.
 
 Don't play the same campaign in the TUI and an MCP client at the same time: one session played from two processes at once is not supported, and Claude Desktop keeps the server running for as long as it runs. Close one before you resume the campaign in the other.
 
@@ -152,6 +164,7 @@ See `docs/distribution-notes.md` for repository-distribution guardrails and the 
 ## Features
 
 - live GM runtime on the Claude or OpenAI API with your own API key, and the tools in process
+- a whole session from an MCP client such as Claude Desktop, with the client's model as the GM: the opening, turns and wrap-up as tools, and the GM's instructions in the tool results
 - deterministic local MCP tool bridge for rules, compendium, scene state, checkpoints, characters, mechanics, combat and time, and narrative state
 - SQLite source of truth
 - versioned system modules loaded from `systems/<system-id>/<version>/`

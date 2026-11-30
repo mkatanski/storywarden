@@ -92,6 +92,7 @@ export function createToolRegistryOf<C>(
       output: tool.output,
       readOnly: tool.readOnly,
       destructive: tool.destructive,
+      hidesResult: tool.hidesResult,
       invoke: (rawInput, context) => tool.invoke(rawInput, context)
     }));
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -118,6 +119,7 @@ export function createToolRegistryOf<C>(
           output: tool.output,
           readOnly: tool.readOnly,
           destructive: tool.destructive,
+          hidesResult: tool.hidesResult,
           invoke: (rawInput) => tool.invoke(rawInput, context)
         })),
         execute: (name, input) => execute(name, input, context)

@@ -161,13 +161,20 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   outside a turn opens none), `apps/mcp-server/src/server.spec.ts` (`readOnlyHint` and
   `destructiveHint`) and `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` (the
   destructive tools)
+- For a tool's `hidesResult`: the tool class's spec (`checks.tools.spec.ts` for the checks) and
+  `apps/mcp-server/src/server.spec.ts` (a hidden result's text marked for the model only)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - For play's host tools, `HostConnection` or `HostToolRegistries`: `libs/play/src/presenters/mcp/*.spec.ts`
-  (`host-tool-registries.spec.ts` pins the 19 host tools' order and read-only flags, and checks no
+  (`host-tool-registries.spec.ts` pins the 30 host tools' order, read-only flags and destructive ones, and checks no
   host tool runs through the external GM's wrapper),
   `libs/play/src/application/commands/open-external-gm-session.handler.spec.ts`,
-  `apps/mcp-server/src/*.spec.ts` and `apps/mcp-server-e2e/src/host-mode.spec.ts`, and design doc
-  6.5
+  `apps/mcp-server/src/*.spec.ts`, `apps/mcp-server-e2e/src/host-mode.spec.ts` and
+  `golden-session.spec.ts`, and design doc 6.5
+- For the GM protocol (`gm-protocol.ts`), `open_session`'s result or the session brief
+  (`GetGmSessionBriefQuery`): `host-session.tools.spec.ts`,
+  `libs/play/src/application/queries/get-gm-session-brief.handler.spec.ts`, the golden session,
+  and the protocol's description in design doc 6.5, the README's "The MCP server" and
+  `docs/current-state.md`
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai-providers/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas
   to the APIs

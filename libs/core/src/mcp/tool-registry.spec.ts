@@ -24,8 +24,8 @@ const session: SessionContext = {
 };
 
 /**
- * A tool class with one tool per name; `echo` is read-only, `gated` needs a turn context, `broken`
- * is destructive.
+ * A tool class with one tool per name; `echo` is read-only and hides an echo of `secret`, `gated`
+ * needs a turn context, `broken` is destructive.
  */
 class EchoTools {
   constructor(private readonly prefix: string) {}
@@ -35,7 +35,8 @@ class EchoTools {
     description: 'Echo text.',
     input: textInput,
     output: textOutput,
-    readOnly: true
+    readOnly: true,
+    hidesResult: ({ text }) => text.endsWith(':secret')
   })
   echo({ text }: z.output<typeof textInput>): Promise<z.output<typeof textOutput>> {
     return Promise.resolve({ text: `${this.prefix}:${text}` });
@@ -217,13 +218,14 @@ describe('createToolRegistry', () => {
     );
   });
 
-  it('lists the seven fields of each tool, with invoke bound', async () => {
+  it('lists the eight fields of each tool, with invoke bound', async () => {
     const registry = createToolRegistry([new EchoTools('class')], withTurn);
     const echo = defined(registry.tools[0]);
 
     expect(Object.keys(echo).sort()).toEqual([
       'description',
       'destructive',
+      'hidesResult',
       'input',
       'invoke',
       'name',
@@ -249,6 +251,18 @@ describe('createToolRegistry', () => {
 
     expect(effects(registry.tools)).toEqual(expected);
     expect(effects(registry.bind(session).tools)).toEqual(expected);
+  });
+
+  it('keeps whether a result of each tool is hidden, in the registry and bound to a session', () => {
+    const registry = createToolRegistry([new EchoTools('class')], withTurn);
+
+    for (const tools of [registry.tools, registry.bind(session).tools]) {
+      const echo = defined(tools[0]);
+
+      expect(echo.hidesResult({ text: 'class:secret' })).toBe(true);
+      expect(echo.hidesResult({ text: 'class:open' })).toBe(false);
+      expect(defined(tools[1]).hidesResult({ text: 'class:secret' })).toBe(false);
+    }
   });
 
   it('hands each call the session it names', async () => {
@@ -295,7 +309,7 @@ describe('createToolRegistry', () => {
   });
 
   describe('bind', () => {
-    it('lists the same tools with the same seven fields, bound to the session', async () => {
+    it('lists the same tools with the same eight fields, bound to the session', async () => {
       const registry = createToolRegistry([new EchoTools('class'), new SessionIdTools()], withTurn);
       const bound = registry.bind(session);
       const echo = defined(bound.tools[0]);
@@ -304,6 +318,7 @@ describe('createToolRegistry', () => {
       expect(Object.keys(echo).sort()).toEqual([
         'description',
         'destructive',
+        'hidesResult',
         'input',
         'invoke',
         'name',
