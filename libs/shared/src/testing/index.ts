@@ -3,3 +3,4 @@
 export { defined } from './defined';
 export { expect } from './expect';
 export { notStubbed } from './fakes';
+export { runThroughLink, type ProgramRun } from './run-through-link';
