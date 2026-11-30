@@ -49,6 +49,16 @@ export class NarrativeLifecycleError extends Error {
     );
   }
 
+  /**
+   * A relationship's successor has another kind or other endpoints: the relationship that
+   * supersedes another keeps its natural key.
+   */
+  static successorKey(stateId: string): NarrativeLifecycleError {
+    return new NarrativeLifecycleError(
+      `Cannot supersede relationship ${stateId}: its successor must have the same kind and endpoints`
+    );
+  }
+
   /** A retired NPC or location ref stays retired: registering it again does not revive it. */
   static retiredRef(refKind: string, refId: string): NarrativeLifecycleError {
     return new NarrativeLifecycleError(
