@@ -7,7 +7,7 @@ import { loadConfig } from './env';
 describe('ConfigModule', () => {
   it('provides the configuration loadConfig reads from the environment it was given', async () => {
     const env = {
-      CODEX_DM_PROVIDER: 'openai_api',
+      STORYWARDEN_PROVIDER: 'openai_api',
       OPENAI_API_KEY: 'sk-test',
       OPENAI_MODEL: 'gpt-test',
       OPENAI_REASONING_EFFORT: 'high'
@@ -24,8 +24,8 @@ describe('ConfigModule', () => {
   it("fails the bootstrap with loadConfig's error for an invalid value", async () => {
     await expect(
       Test.createTestingModule({
-        imports: [ConfigModule.forRoot({ CODEX_DM_PROVIDER: 'openai_api' })]
+        imports: [ConfigModule.forRoot({ STORYWARDEN_PROVIDER: 'openai_api' })]
       }).compile()
-    ).rejects.toThrow('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
+    ).rejects.toThrow('OPENAI_API_KEY is required when STORYWARDEN_PROVIDER=openai_api');
   });
 });

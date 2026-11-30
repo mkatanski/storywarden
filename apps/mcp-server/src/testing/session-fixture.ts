@@ -8,7 +8,7 @@ const tempDirs: string[] = [];
 
 /** An empty temporary directory, removed by `cleanupTempDirs`. */
 export async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-mcp-server-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-mcp-server-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -21,7 +21,7 @@ export async function cleanupTempDirs() {
 /** The server's paths: a database file not created yet, and the repository's system modules. */
 export async function createServerPaths(): Promise<McpServerPaths> {
   return {
-    dataFile: path.join(await createTempDir(), 'codex-dm.sqlite'),
+    dataFile: path.join(await createTempDir(), 'storywarden.sqlite'),
     systemsRoot: REPO_SYSTEMS_ROOT
   };
 }

@@ -36,7 +36,10 @@ type Exit = { code: number | null; signal: NodeJS.Signals | null };
  * it is serving; `exited` settles when the process ends.
  */
 async function startServer(nodeOptions: string[] = []) {
-  const dataFile = path.join(await createTempDir('codex-dm-mcp-shutdown-'), 'codex-dm.sqlite');
+  const dataFile = path.join(
+    await createTempDir('storywarden-mcp-shutdown-'),
+    'storywarden.sqlite'
+  );
   const server = spawn(process.execPath, [
     ...nodeOptions,
     BUILT_MCP_SERVER_ENTRY,
@@ -72,7 +75,7 @@ async function startServer(nodeOptions: string[] = []) {
       params: {
         protocolVersion: '2025-06-18',
         capabilities: {},
-        clientInfo: { name: 'codex-dm-shutdown-test', version: '0.0.0' }
+        clientInfo: { name: 'storywarden-shutdown-test', version: '0.0.0' }
       }
     })}\n`
   );

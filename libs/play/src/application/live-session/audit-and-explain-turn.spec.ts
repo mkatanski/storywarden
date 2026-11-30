@@ -36,7 +36,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
@@ -49,14 +49,14 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
 
     await session.runGmTurn('Open the sealed door.');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const database = drizzleDatabaseOn(db);
     const turns = new DrizzleTurnRepository(database);
@@ -94,7 +94,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
@@ -102,7 +102,7 @@ describe('createLiveSession', () => {
     await session.runGmTurn('Open the sealed door.');
     await session.policy.set('judgment.failForward', 'strong');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const database = drizzleDatabaseOn(db);
     const turns = new DrizzleTurnRepository(database);
@@ -148,11 +148,11 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createEchoGm().runtime }
     );
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const database = drizzleDatabaseOn(db);
     const turns = new DrizzleTurnRepository(database);
@@ -203,7 +203,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime }
     );
@@ -212,7 +212,7 @@ describe('createLiveSession', () => {
     await session.policy.set('judgment.failForward', 'strong');
     await session.policy.activate(2);
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const database = drizzleDatabaseOn(db);
     const turns = new DrizzleTurnRepository(database);
@@ -294,7 +294,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -327,7 +327,7 @@ describe('createLiveSession', () => {
       })
     );
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const database = drizzleDatabaseOn(db);
     const turns = new DrizzleTurnRepository(database);
@@ -359,7 +359,7 @@ describe('createLiveSession', () => {
 
   it('recovers pending narrative influence explanations after a restart when the turn already has a gm response event', async () => {
     const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const dataFile = path.join(dataDir, 'storywarden.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
@@ -433,7 +433,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -461,7 +461,7 @@ describe('createLiveSession', () => {
 
   it('shows a turn the GM was still running when its process stopped as abandoned in getAudit and explainTurn', async () => {
     const dataDir = await createTempDir();
-    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+    const env = { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir };
     const stalled = createScriptedAgentRuntime();
     let markRunning: () => void = () => undefined;
     const running = new Promise<void>((resolve) => {
@@ -525,11 +525,11 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `INSERT INTO runtime_characters (
@@ -575,7 +575,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime({ respond: () => 'ok' }).runtime }
     );
@@ -598,7 +598,7 @@ describe('createLiveSession', () => {
     const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -609,7 +609,7 @@ describe('createLiveSession', () => {
     const secondSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -620,7 +620,7 @@ describe('createLiveSession', () => {
 
     await firstSession.runGmTurn('Scout ahead.');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const turns = new DrizzleTurnRepository(drizzleDatabaseOn(db));
     const foreignTurn = turns.getLatestForSession(firstSession.session.id);

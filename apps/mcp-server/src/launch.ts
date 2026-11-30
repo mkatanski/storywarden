@@ -8,10 +8,10 @@ import { startMcpServer } from './server';
 
 /**
  * Where the server finds the database and the system modules when its arguments do not say: the
- * data directory of the user's machine, unless `CODEX_DM_DATA_DIR` names another, as the TUI finds
- * it, and the modules installed with the bundle at `bundleUrl`. Each is resolved only for a missing
- * argument, so arguments that name both never read the home folder. Neither depends on the working
- * directory, which is `/` when Claude Desktop starts the server.
+ * data directory of the user's machine, unless `STORYWARDEN_DATA_DIR` names another, as the TUI
+ * finds it, and the modules installed with the bundle at `bundleUrl`. Each is resolved only for a
+ * missing argument, so arguments that name both never read the home folder. Neither depends on the
+ * working directory, which is `/` when Claude Desktop starts the server.
  */
 function defaultPaths(bundleUrl: string): McpServerPathDefaults {
   return {
@@ -51,7 +51,7 @@ export function launchMcpServer(bundleUrl: string): void {
       process.stdin.once('end', () => {
         void app.close();
       });
-      console.error('codex-dm MCP server running on stdio');
+      console.error('Storywarden MCP server running on stdio');
     })
     .catch((error: unknown) => {
       console.error(toErrorMessage(error));

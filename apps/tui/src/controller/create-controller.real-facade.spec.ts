@@ -32,7 +32,7 @@ const openFacades: DisposableStorywarden[] = [];
 const openStorages: PlayStorage[] = [];
 
 async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-real-facade-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-tui-real-facade-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -40,7 +40,7 @@ async function createTempDir() {
 /** The facade on the repository's systems, with the test's injections. */
 async function open(dataDir: string, injected: Omit<OpenStorywardenOptions, keyof AppPaths>) {
   const storywarden = await openStorywarden(
-    { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+    { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
   );
   openFacades.push(storywarden);
@@ -49,7 +49,7 @@ async function open(dataDir: string, injected: Omit<OpenStorywardenOptions, keyo
 
 /** A second connection to the same database, to read what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openPlayStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dataDir, 'storywarden.sqlite'));
   openStorages.push(storage);
   return storage;
 }

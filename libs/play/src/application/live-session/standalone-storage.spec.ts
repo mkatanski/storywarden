@@ -39,7 +39,7 @@ afterEach(async () => {
 });
 
 function env(dataDir: string) {
-  return { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+  return { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir };
 }
 
 describe('createLiveSession', () => {
@@ -51,7 +51,7 @@ describe('createLiveSession', () => {
     });
 
     expect(openedDatabases().map((database) => database.dataFile)).toEqual([
-      path.join(dataDir, 'codex-dm.sqlite')
+      path.join(dataDir, 'storywarden.sqlite')
     ]);
     expect(session.listEvents()).toEqual(expect.any(Array));
 
@@ -103,6 +103,6 @@ describe('createLiveSession', () => {
       })
     ).rejects.toThrow(/sessionId must be a single safe path segment/);
     expect(createdApps).toEqual([]);
-    await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
+    await expect(fs.access(path.join(dataDir, 'storywarden.sqlite'))).rejects.toThrow();
   });
 });

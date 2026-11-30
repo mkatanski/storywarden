@@ -142,7 +142,7 @@ describe('character creation', () => {
   });
 
   it('rejects invalid mutations and invalid step usage', async () => {
-    const rootDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-creation-invalid-'));
+    const rootDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-creation-invalid-'));
     const systemDir = path.join(rootDir, 'systems', 'example-fantasy', '0.2.0');
 
     copyExampleModule(exampleModuleRoot, systemDir);

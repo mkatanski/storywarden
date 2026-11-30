@@ -18,10 +18,10 @@ const tempDirs: string[] = [];
 const openStorages: PlayStorage[] = [];
 
 async function createFixture(options: { withSession: boolean }) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-characters-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-characters-'));
   tempDirs.push(dir);
 
-  const storage = openPlayStorage(path.join(dir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dir, 'storywarden.sqlite'));
   openStorages.push(storage);
 
   const campaignId = storage.campaign.campaigns.create({

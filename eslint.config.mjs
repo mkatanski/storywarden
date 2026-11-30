@@ -10,7 +10,7 @@ export default defineConfig(
   // Registers the @nx plugin and ignores .nx/.
   ...nx.configs['flat/base'],
   {
-    ignores: ['**/dist/', '**/out-tsc/', 'coverage/', '.worktrees/', '.codex-dm-data/']
+    ignores: ['**/dist/', '**/out-tsc/', 'coverage/', '.worktrees/', '.storywarden-data/']
   },
   {
     files: ['**/*.{ts,tsx,mts}'],

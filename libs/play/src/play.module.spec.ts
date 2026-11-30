@@ -101,7 +101,7 @@ const tempDirs: string[] = [];
 const openApps: (INestApplicationContext | TestingModule)[] = [];
 
 async function createTempDir() {
-  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-play-module-'));
+  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'storywarden-play-module-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -127,8 +127,8 @@ describe('PlayModule', () => {
     const dataDir = await createTempDir();
     const app = await create({
       env: {
-        CODEX_DM_DATA_DIR: dataDir,
-        CODEX_DM_PROVIDER: 'openai_api',
+        STORYWARDEN_DATA_DIR: dataDir,
+        STORYWARDEN_PROVIDER: 'openai_api',
         OPENAI_API_KEY: 'sk-test',
         OPENAI_MODEL: 'gpt-test'
       },
@@ -137,7 +137,7 @@ describe('PlayModule', () => {
 
     expect(app.get<AppConfig>(AppConfig).ai?.model).toBe('gpt-test');
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
-      path.join(dataDir, 'codex-dm.sqlite')
+      path.join(dataDir, 'storywarden.sqlite')
     );
     expect(app.get<GameDatabase>(GameDatabase).connection.isOpen).toBe(true);
     expect(app.get<TransactionRunner>(TransactionRunner).run(() => 'done')).toBe('done');
@@ -148,7 +148,7 @@ describe('PlayModule', () => {
   });
 
   it('provides the audit and rules repositories on the one connection', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const { connection } = app.get<GameDatabase>(GameDatabase);
     const sessionId = seedSession(connection, { campaignId: seedCampaign(connection) });
     const turn = app.get<TurnRepository>(TurnRepository).start({ sessionId, policyVersionId: 1 });
@@ -175,7 +175,7 @@ describe('PlayModule', () => {
   });
 
   it('provides the game systems registry on its systems root, and binds the advancement providers port', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const builtIn = app.get<BuiltInAdvancementProviders>(BuiltInAdvancementProviders);
 
     expect(app.get<AdvancementProviders>(AdvancementProviders)).toBe(builtIn);
@@ -188,17 +188,17 @@ describe('PlayModule', () => {
   });
 
   it('starts without an AI provider, with an agent runtime that rejects every run', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const runtime = app.get<AgentRuntime>(AgentRuntime);
 
     expect(app.get<AppConfig>(AppConfig).ai).toBeUndefined();
     await expect(
       runtime.openSession({ instructions: 'GM rules', toolAccess: { tools: [] } }).run('Hello.')
-    ).rejects.toThrow('CODEX_DM_PROVIDER is not set');
+    ).rejects.toThrow('STORYWARDEN_PROVIDER is not set');
   });
 
   it('provides the characters services, with their system source on the registry and their combatant removal and session encounters on combat', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const systems = app.get<CharactersSystemSource>(CharactersSystemSource);
     const combatantRemoval = app.get<CombatantRemoval>(CombatantRemoval);
@@ -224,7 +224,7 @@ describe('PlayModule', () => {
   it("binds the character rules lookups to the registry's, or to the lookups it is given", async () => {
     const dataDir = await createTempDir();
     const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
-    const served = await create({ env: { CODEX_DM_DATA_DIR: dataDir } });
+    const served = await create({ env: { STORYWARDEN_DATA_DIR: dataDir } });
     const given = new StaticCharacterRulesLookups();
     const replaced = await create({
       env: {},
@@ -239,7 +239,7 @@ describe('PlayModule', () => {
   });
 
   it('provides the campaigns and narrative handlers, with the narrative system source on the registry', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const systems = app.get<NarrativeSystemSource>(NarrativeSystemSource);
     const campaigns = app.get<CampaignRepository>(CampaignRepository);
@@ -277,7 +277,7 @@ describe('PlayModule', () => {
   });
 
   it('provides the combat state query and the check commands, with their system sources on the registry', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const { connection } = app.get<GameDatabase>(GameDatabase);
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const loaded = app.get<GameSystemRegistry>(GameSystemRegistry).get(pin);
@@ -309,7 +309,7 @@ describe('PlayModule', () => {
   });
 
   it('provides the rules tools their system source on the registry', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const pin = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
     const systems = app.get<RulesSystemSource>(RulesSystemSource);
 
@@ -318,7 +318,7 @@ describe('PlayModule', () => {
   });
 
   it("provides play's own use cases and handlers, and binds its prompt bundles to the file system", async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
 
     expect(app.get<PromptBundles>(PromptBundles)).toBeInstanceOf(FileSystemPromptBundles);
     for (const provider of [
@@ -371,7 +371,7 @@ describe('PlayModule', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         PlayModule.forRoot({
-          env: { CODEX_DM_DATA_DIR: await createTempDir() },
+          env: { STORYWARDEN_DATA_DIR: await createTempDir() },
           systemsRoot: REPO_SYSTEMS_ROOT,
           ai: AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())
         })
@@ -386,7 +386,7 @@ describe('PlayModule', () => {
 
   it("keeps the campaigns in the context's database file, on its one connection", async () => {
     const dataDir = await createTempDir();
-    const app = await create({ env: { CODEX_DM_DATA_DIR: dataDir } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: dataDir } });
     const campaigns = app.get<CampaignRepository>(CampaignRepository);
     const campaignId = campaigns.create({
       systemModuleId: 'example-fantasy',
@@ -397,7 +397,7 @@ describe('PlayModule', () => {
     const { connection } = app.get<GameDatabase>(GameDatabase);
 
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
-      path.join(dataDir, 'codex-dm.sqlite')
+      path.join(dataDir, 'storywarden.sqlite')
     );
     expect(campaigns.get(campaignId)?.name).toBe('Storage');
     expect(connection.prepare('SELECT name FROM campaigns WHERE id = ?').get(campaignId)).toEqual({
@@ -406,7 +406,7 @@ describe('PlayModule', () => {
   });
 
   it("rolls back a failed transaction of the context's transaction runner", async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const campaigns = app.get<CampaignRepository>(CampaignRepository);
     let campaignId = '';
 
@@ -427,7 +427,7 @@ describe('PlayModule', () => {
   });
 
   it('closes its one connection when the context closes, and closing twice is safe', async () => {
-    const app = await create({ env: { CODEX_DM_DATA_DIR: await createTempDir() } });
+    const app = await create({ env: { STORYWARDEN_DATA_DIR: await createTempDir() } });
     const { connection } = app.get<GameDatabase>(GameDatabase);
 
     await app.close();
@@ -451,28 +451,28 @@ describe('PlayModule', () => {
     const app = await create({ env: {}, machine: { platform: 'darwin', homeDir } });
 
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
-      path.join(homeDir, 'Library/Application Support/Storywarden/codex-dm.sqlite')
+      path.join(homeDir, 'Library/Application Support/Storywarden/storywarden.sqlite')
     );
     expect(fs.existsSync(app.get<DatabaseOptions>(DatabaseOptions).file)).toBe(true);
   });
 
-  it('prefers the data directory CODEX_DM_DATA_DIR names over the one of the machine', async () => {
+  it('prefers the data directory STORYWARDEN_DATA_DIR names over the one of the machine', async () => {
     const dataDir = await createTempDir();
     const app = await create({
-      env: { CODEX_DM_DATA_DIR: dataDir },
+      env: { STORYWARDEN_DATA_DIR: dataDir },
       machine: { platform: 'linux', homeDir: await createTempDir() }
     });
 
     expect(app.get<DatabaseOptions>(DatabaseOptions).file).toBe(
-      path.join(dataDir, 'codex-dm.sqlite')
+      path.join(dataDir, 'storywarden.sqlite')
     );
   });
 
-  it('fails when neither a data file, CODEX_DM_DATA_DIR nor a machine names the data directory', async () => {
+  it('fails when neither a data file, STORYWARDEN_DATA_DIR nor a machine names the data directory', async () => {
     await expect(
       createPlayApplication({ env: {}, systemsRoot: REPO_SYSTEMS_ROOT })
     ).rejects.toThrow(
-      'CODEX_DM_DATA_DIR is not set, and without the platform and home folder there is no default data directory'
+      'STORYWARDEN_DATA_DIR is not set, and without the platform and home folder there is no default data directory'
     );
   });
 
@@ -481,11 +481,11 @@ describe('PlayModule', () => {
 
     await expect(
       createPlayApplication({
-        env: { CODEX_DM_DATA_DIR: dataDir, CODEX_DM_PROVIDER: 'openai_api' },
+        env: { STORYWARDEN_DATA_DIR: dataDir, STORYWARDEN_PROVIDER: 'openai_api' },
         systemsRoot: REPO_SYSTEMS_ROOT
       })
-    ).rejects.toThrow('OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api');
-    expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
+    ).rejects.toThrow('OPENAI_API_KEY is required when STORYWARDEN_PROVIDER=openai_api');
+    expect(fs.existsSync(path.join(dataDir, 'storywarden.sqlite'))).toBe(false);
   });
 
   it('fails with the provider message and opens no database when its AI module finds no provider in the environment', async () => {
@@ -493,13 +493,13 @@ describe('PlayModule', () => {
 
     await expect(
       createPlayApplication({
-        env: { CODEX_DM_DATA_DIR: dataDir, OPENAI_API_KEY: 'sk-test' },
+        env: { STORYWARDEN_DATA_DIR: dataDir, OPENAI_API_KEY: 'sk-test' },
         systemsRoot: REPO_SYSTEMS_ROOT,
         ai: AiModule
       })
     ).rejects.toThrow(
-      'CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
+      'STORYWARDEN_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
     );
-    expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
+    expect(fs.existsSync(path.join(dataDir, 'storywarden.sqlite'))).toBe(false);
   });
 });

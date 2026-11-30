@@ -10,9 +10,9 @@ import { drizzleDatabaseOn, migrationNames } from '@storywarden/core/testing';
 const tempDirs: string[] = [];
 
 async function createTempDatabasePath() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-migrations-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-migrations-'));
   tempDirs.push(dir);
-  return path.join(dir, 'codex-dm.sqlite');
+  return path.join(dir, 'storywarden.sqlite');
 }
 
 /** The migrations a history table records, in the order they were recorded. */

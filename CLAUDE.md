@@ -11,23 +11,21 @@ NestJS and Nx, stores its state in SQLite through Drizzle, and runs the GM on th
 API with the player's own key, with the GM's deterministic tools in the same process. A local MCP
 server serves the same tools over stdio.
 
-The npm package, the MCP server name, the environment variables (`CODEX_DM_*`) and the database
-file (`codex-dm.sqlite`) keep the project's earlier name, `codex-dm`. The per-user data directory
-is already named `Storywarden` (`~/Library/Application Support/Storywarden` on macOS,
-`$XDG_DATA_HOME/Storywarden` on Linux, `%APPDATA%\Storywarden` on Windows); development sets
-`CODEX_DM_DATA_DIR=.codex-dm-data` in `.env`.
+The per-user data directory is named `Storywarden` (`~/Library/Application Support/Storywarden`
+on macOS, `$XDG_DATA_HOME/Storywarden` on Linux, `%APPDATA%\Storywarden` on Windows); development
+sets `STORYWARDEN_DATA_DIR=.storywarden-data` in `.env`.
 
 ## Current Status
 
 Done:
 
 - the deterministic tools, which the GM runs in process and the MCP server serves over stdio
-- the OpenAI API runtime (`CODEX_DM_PROVIDER=openai_api`): the GM and the campaign studio on the
+- the OpenAI API runtime (`STORYWARDEN_PROVIDER=openai_api`): the GM and the campaign studio on the
   Responses API, with the tools in process and the session history kept client-side
-- the Claude API runtime (`CODEX_DM_PROVIDER=anthropic_api`): the GM and the campaign studio on
+- the Claude API runtime (`STORYWARDEN_PROVIDER=anthropic_api`): the GM and the campaign studio on
   an Anthropic API key, tools in process, one append-only history per session, server-side
   compaction
-- no Codex: the Codex runtime and its turn context file are gone, and `CODEX_DM_PROVIDER` has no
+- no Codex: the Codex runtime and its turn context file are gone, and `STORYWARDEN_PROVIDER` has no
   default, so the TUI stops at startup without it, naming its values and the key each needs
 - SQLite persistence with versioned migrations, on Node's built-in `node:sqlite`, so no app
   carries a native module; the apps run on Node 24.15 or newer (`engines`), development and CI on
@@ -103,7 +101,7 @@ whole session from an MCP client are built so far. New work should move towards 
   turn, the session opening and wrap-up, campaign drafts) are being split into operations that an
   external GM can drive: a brief, then a command that records the result.
 - **API-key runtimes (done).** The Codex subprocess is gone. The TUI's GM runs on an OpenAI or
-  Anthropic API key, chosen by the player with `CODEX_DM_PROVIDER` (no default), with its tools in
+  Anthropic API key, chosen by the player with `STORYWARDEN_PROVIDER` (no default), with its tools in
   process. Each runtime keeps its session's conversation history itself
   (`libs/core/src/ai-providers/adapters/openai/` and `adapters/claude/`). Only the TUI's
   bundle carries the provider SDKs; the MCP server runs no GM and binds none.
@@ -234,7 +232,7 @@ ports, commands and queries.
 - `eslint.config.mjs`, `eslint/`: the flat config with the dependency constraints, the layer
   rule generator (`layers.mjs`) and the local rule `no-type-import-injection.mjs`
 - `nx.json`, `tsconfig.base.json`: the Nx plugins and the compiler options (legacy decorators
-  with metadata); the root `package.json` is the Nx project `codex-dm` (`scope:tooling`)
+  with metadata); the root `package.json` is the Nx project `storywarden` (`scope:tooling`)
 - `systems/`: the versioned system modules
 
 ## Layout and Import Rules
@@ -308,7 +306,7 @@ The npm scripts run Nx targets, which Nx caches; add `--skip-nx-cache` to a targ
 again.
 
 - `npm run dev`: builds the TUI bundle, then runs the TUI with `node` as npm's direct child, so
-  ink owns the terminal. It needs `CODEX_DM_PROVIDER` and its API key, in the environment or in
+  ink owns the terminal. It needs `STORYWARDEN_PROVIDER` and its API key, in the environment or in
   `.env`. `nx run @storywarden/tui:serve --tui=false` does the same through Nx; without
   `--tui=false`, Nx's terminal UI takes the keystrokes
 - `npm test`: `nx run-many -t test e2e`, every project's specs and the end-to-end specs. The

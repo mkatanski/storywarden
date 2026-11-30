@@ -195,7 +195,7 @@ Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/{ai,ai-providers}/**/*.spec.ts`, including `structured-output.spec.ts` (the
   port's `StructuredOutputError`) and `ai-providers/ai.module.spec.ts` (the message without
-  `CODEX_DM_PROVIDER`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+  `STORYWARDEN_PROVIDER`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
   `libs/core/src/ai-providers/adapters/openai/openai-reasoning-effort.spec.ts` and
   `adapters/claude/claude-effort.spec.ts` fail type checking when an SDK update adds or removes an
@@ -317,7 +317,7 @@ environment the TUI's entry passes on.
 - `apps/tui/src/env-file.spec.ts` (no file, a file, the environment winning, an unreadable file)
 - the built TUI (`npx nx run @storywarden/tui:build`) run with `node` from a folder with no
   `.env` and stdin not a terminal: it stops at the TTY check, not on the missing file
-- `apps/tui/src/tui.module.spec.ts`: without `CODEX_DM_PROVIDER` the context refuses to start,
+- `apps/tui/src/tui.module.spec.ts`: without `STORYWARDEN_PROVIDER` the context refuses to start,
   naming the variable, its values and their keys, and opens no database
 - README "Environment" and design doc 4.1 ("Configuration" and "The AI provider")
 

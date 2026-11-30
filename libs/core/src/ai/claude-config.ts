@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { readEnvChoice } from '../config/env-choice';
 import type { EnvInput } from '../config/env-input';
+import { PROVIDER_ENV } from './provider-env';
 
 // Mirrors the effort levels of `@anthropic-ai/sdk`, which this folder must not import: every app
 // reads this config. `ai-providers/adapters/claude/claude-effort.spec.ts` fails type checking when
@@ -18,7 +19,7 @@ export const claudeAiConfigSchema = z.object({
 
 export type ClaudeAiConfig = z.infer<typeof claudeAiConfigSchema>;
 
-/** The `CODEX_DM_PROVIDER` values the Claude adapter owns. */
+/** The `STORYWARDEN_PROVIDER` values the Claude adapter owns. */
 export const CLAUDE_PROVIDER_ENV_VALUES = ['anthropic_api'] as const;
 
 /** The variable that holds the API key the Claude adapter needs. */
@@ -33,14 +34,14 @@ const DEFAULT_MODEL = 'claude-opus-5-5';
 const DEFAULT_EFFORT: ClaudeEffort = 'medium';
 
 /**
- * Reads the Claude config from the environment for `CODEX_DM_PROVIDER=anthropic_api`:
+ * Reads the Claude config from the environment for `STORYWARDEN_PROVIDER=anthropic_api`:
  * `ANTHROPIC_API_KEY` (required), `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT`.
  */
 export function claudeConfigFromEnv(env: EnvInput): ClaudeAiConfig {
   const apiKey = env[CLAUDE_API_KEY_ENV]?.trim();
 
   if (!apiKey) {
-    throw new Error(`${CLAUDE_API_KEY_ENV} is required when CODEX_DM_PROVIDER=anthropic_api`);
+    throw new Error(`${CLAUDE_API_KEY_ENV} is required when ${PROVIDER_ENV}=anthropic_api`);
   }
 
   return claudeAiConfigSchema.parse({

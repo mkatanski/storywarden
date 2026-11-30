@@ -68,7 +68,7 @@ afterEach(async () => {
  * `example-fantasy@0.2.0`.
  */
 async function compileCharactersModule() {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-module-'));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-module-'));
   tempDirs.push(dataDir);
   const registry = createGameSystemRegistry();
   const advancementProviders = new BuiltInAdvancementProviders();

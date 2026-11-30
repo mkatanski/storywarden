@@ -41,7 +41,7 @@ const draftPlayMode = (request: ScriptedGenerateRequest) =>
 describe('createLiveSession', () => {
   it('hydrates a live session from the policy locale even when the campaign locale differs', async () => {
     const dataDir = await createTempDir();
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-pl';
@@ -85,7 +85,7 @@ tone:
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, campaignId, agentRuntime: scripted.runtime }
     );
@@ -130,7 +130,7 @@ tone:
     await fs.writeFile(path.join(overrideDir, 'gm_contract.md'), override, 'utf8');
     const scripted = createScriptedAgentRuntime({ respond: () => 'ok' });
     const session = await createLiveSession(
-      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
@@ -146,7 +146,7 @@ tone:
 
   it('rejects an existing campaign when its pinned policy file is missing', async () => {
     const dataDir = await createTempDir();
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-missing-policy';
@@ -165,7 +165,7 @@ tone:
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
-          CODEX_DM_DATA_DIR: dataDir
+          STORYWARDEN_DATA_DIR: dataDir
         },
         { ...testAppPaths, campaignId }
       )
@@ -174,7 +174,7 @@ tone:
 
   it('rejects campaign system module ids that escape the systems root during bootstrap', async () => {
     const dataDir = await createTempDir();
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
     const campaignId = 'campaign-escape';
@@ -193,7 +193,7 @@ tone:
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
-          CODEX_DM_DATA_DIR: dataDir
+          STORYWARDEN_DATA_DIR: dataDir
         },
         { ...testAppPaths, campaignId }
       )
@@ -207,7 +207,7 @@ tone:
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
-          CODEX_DM_DATA_DIR: dataDir
+          STORYWARDEN_DATA_DIR: dataDir
         },
         { ...testAppPaths, campaignId: '../escape' }
       )
@@ -221,17 +221,17 @@ tone:
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
-          CODEX_DM_DATA_DIR: dataDir
+          STORYWARDEN_DATA_DIR: dataDir
         },
         { ...testAppPaths, sessionId: '../escape' }
       )
     ).rejects.toThrow(/sessionId must be a single safe path segment/);
-    await expect(fs.access(path.join(dataDir, 'codex-dm.sqlite'))).rejects.toThrow();
+    await expect(fs.access(path.join(dataDir, 'storywarden.sqlite'))).rejects.toThrow();
   });
 
   it('fails fast when the rules lookups serve no lookup for an enabled advancement-derived-state system', async () => {
     const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const dataFile = path.join(dataDir, 'storywarden.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
 
@@ -265,7 +265,7 @@ tone:
       createLiveSession(
         {
           OPENAI_API_KEY: 'test-key',
-          CODEX_DM_DATA_DIR: dataDir
+          STORYWARDEN_DATA_DIR: dataDir
         },
         {
           ...testAppPaths,
@@ -282,7 +282,7 @@ tone:
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -315,7 +315,7 @@ tone:
       '# The Bell of Tides (solo)\n\nBuilt from mysterious ruins.\n'
     );
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const canon = new DrizzleCanonRepository(drizzleDatabaseOn(db));
 
@@ -347,7 +347,7 @@ tone:
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -402,7 +402,7 @@ tone:
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       testAppPaths
     );
@@ -428,7 +428,7 @@ tone:
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       testAppPaths
     );
@@ -465,14 +465,14 @@ tone:
     const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, campaignId: 'campaign-a', agentRuntime: sharedDraft.runtime }
     );
     const secondSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, campaignId: 'campaign-b', agentRuntime: sharedDraft.runtime }
     );

@@ -10,7 +10,7 @@ export function Header({ view }: Props) {
   return (
     <Box flexDirection="column">
       <Box flexDirection="row">
-        <Text bold>codex-dm</Text>
+        <Text bold>Storywarden</Text>
         {activeCampaign ? (
           <>
             <Text dimColor> · </Text>

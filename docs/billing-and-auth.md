@@ -9,19 +9,19 @@ The goal is to support interchangeable runtime modes without mixing them:
 - `anthropic_api`
 - `openai_api`
 
-The app always runs in exactly one mode at a time, and the player chooses it: `CODEX_DM_PROVIDER` has no default.
+The app always runs in exactly one mode at a time, and the player chooses it: `STORYWARDEN_PROVIDER` has no default.
 
 ## Choosing A Mode
 
-Set `CODEX_DM_PROVIDER` to one of the modes below, and the API key that mode needs. Without it, the TUI stops at startup with a message that names the variable, its values and the key each needs:
+Set `STORYWARDEN_PROVIDER` to one of the modes below, and the API key that mode needs. Without it, the TUI stops at startup with a message that names the variable, its values and the key each needs:
 
 ```
-CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).
+STORYWARDEN_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).
 ```
 
 The MCP server process starts without a provider: it runs no GM.
 
-Earlier versions also ran the GM through Codex on a ChatGPT login (`codex_subscription`, the old default). That mode was removed; `CODEX_DM_PROVIDER=codex_subscription` now stops the app with the list of values it takes.
+Earlier versions also ran the GM through Codex on a ChatGPT login (`codex_subscription`, the old default). That mode was removed; `STORYWARDEN_PROVIDER=codex_subscription` now stops the app with the list of values it takes.
 
 ## Current Runtime Modes
 
@@ -31,7 +31,7 @@ Use this mode when you want the GM and the campaign studio to run on Claude, bil
 
 Operationally:
 
-- set `CODEX_DM_PROVIDER=anthropic_api`
+- set `STORYWARDEN_PROVIDER=anthropic_api`
 - set `ANTHROPIC_API_KEY`
 - optionally set `ANTHROPIC_MODEL` (default `claude-opus-5-5`) and `ANTHROPIC_EFFORT` (default `medium`)
 
@@ -48,7 +48,7 @@ Use this mode when you want the app billed to a normal OpenAI API organization.
 
 Operationally:
 
-- set `CODEX_DM_PROVIDER=openai_api`
+- set `STORYWARDEN_PROVIDER=openai_api`
 - set `OPENAI_API_KEY`
 - optionally set `OPENAI_MODEL` (default `gpt-6.2-sol`) and `OPENAI_REASONING_EFFORT` (default `medium`)
 
@@ -66,7 +66,7 @@ Storywarden does not blend providers or billing modes in the same runtime.
 
 The implementation follows that rule:
 
-- provider selection happens in `loadAiConfig` (`libs/core/src/ai/ai-config.ts`), which hands the environment to the env reader of the adapter that owns the `CODEX_DM_PROVIDER` value
+- provider selection happens in `loadAiConfig` (`libs/core/src/ai/ai-config.ts`), which hands the environment to the env reader of the adapter that owns the `STORYWARDEN_PROVIDER` value
 - `anthropic_api` goes to `claudeConfigFromEnv` (`libs/core/src/ai/claude-config.ts`), which produces `{ provider: 'claude', apiKey, model, effort }`
 - `openai_api` goes to `openAiConfigFromEnv` (`libs/core/src/ai/openai-config.ts`), which produces `{ provider: 'openai', apiKey, model, reasoningEffort }`
 - each reader reads only its own provider's variables, so a key of the other provider in the environment is never read
@@ -115,6 +115,6 @@ If such features are added later, they should be documented as a new explicit pr
 
 For Storywarden as it exists today:
 
-- the GM runs on your own OpenAI or Anthropic API key, chosen with `CODEX_DM_PROVIDER`
+- the GM runs on your own OpenAI or Anthropic API key, chosen with `STORYWARDEN_PROVIDER`
 - there is no default provider and no subscription-backed mode
 - every GM turn and every campaign draft is billed to that key
