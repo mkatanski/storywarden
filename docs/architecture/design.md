@@ -447,10 +447,18 @@ Only `game-systems` imports a plugin, in one file:
   `CheckModulesHandler`).
 - `ContextPortsModule` binds the port for the other contexts (5.4), because `characters` may not
   import `game-systems`.
+- A provider keeps no copy of a module's data. Its `createLookup(compendium)` builds the lookup it
+  compiles with from the compendium records of the module that names it (characters'
+  `AdvancementCompendium`, a shape a loaded module's records match), and game-systems'
+  `RegistryCharacterRulesLookups` serves that lookup for a pin through characters'
+  `CharacterRulesLookups` port (5.2). The `srd5e_v1` lookup reads classes, subclasses, species,
+  backgrounds, features, items and skills, and refuses a record a sheet names that the compendium
+  lacks.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`
-from `@storywarden/characters` instead of importing game-systems.
+from `@storywarden/characters` instead of importing game-systems, and its lookup from a compendium
+of its own; the specs in `libs/game-systems/src/bundled-systems/` compile on the real modules.
 
 ---
 
@@ -837,8 +845,8 @@ What a context value holds:
   turn, as the shared kernel's `CampaignContext` and `SessionContext`. No library extends them.
 - **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
   system definitions do (5.3) and the character rules lookups do (`CharacterRulesLookups`, whose
-  `advancementDerivedStateLookup(pin)` serves the default lookup of the pinned module's advancement
-  provider).
+  `advancementDerivedStateLookup(pin)` serves the lookup the pinned module's advancement provider
+  builds from that module's compendium).
 - **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
   `StartCharacterDraftCommand`, or the active policy version is a field of audit's
   `GetTurnExplanationQuery`.
