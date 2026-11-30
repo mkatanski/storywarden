@@ -250,7 +250,7 @@ Implemented in SW-127, except a GitHub release (item 8) and the manual proof in 
 
 What SW-127 built, from the recommendation above.
 
-**The target.** `npx nx run @storywarden/mcp-server:pack-extension` builds the server bundle (`build`), then runs `apps/mcp-server/extension/assemble-extension.ts`, which Node runs as it is, with its types stripped, and `mcpb pack` from `@anthropic-ai/mcpb` 2.1.2, a dev dependency pinned exactly. `mcpb pack` validates the manifest, the icon included, before it packs. The target is cached; its inputs are the server bundle, `apps/mcp-server/extension/`, the server's `package.json`, `engines` in the root `package.json`, `systems/`, the root `LICENSE` and the `mcpb` version. Its output is `apps/mcp-server/extension/dist/`: the assembled folder `storywarden/` and the packed `storywarden.mcpb`, about 0.8 MB packed and 3.6 MB unpacked, in 87 files.
+**The target.** `npx nx run @storywarden/mcp-server:pack-extension` builds the server bundle (`build`), then runs `apps/mcp-server/extension/assemble-extension.ts`, which Node runs as it is, with its types stripped, and `mcpb pack` from `@anthropic-ai/mcpb` 2.1.2, a dev dependency pinned exactly. `mcpb pack` validates the manifest, the icon included, before it packs. The target is cached; its inputs are the server bundle, `apps/mcp-server/extension/`, the server's `package.json`, `engines` in the root `package.json`, `systems/`, the root `LICENSE` and the `mcpb` version. Its output is `apps/mcp-server/extension/dist/`: the assembled folder `storywarden/` and the packed `storywarden.mcpb`, about 0.8 MB packed and 3.7 MB unpacked, in 88 files.
 
 ```
 storywarden.mcpb
