@@ -1,6 +1,6 @@
 import { describe, it } from 'vitest';
 import * as z from 'zod';
-import type { SessionContext } from '@storywarden/shared/domain';
+import type { CampaignContext, SessionContext } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
 import { SESSION_TOOLS, Tool, ToolKind, toolDecorator } from './tool.decorator';
 
@@ -264,5 +264,15 @@ describe('@Tool', () => {
       'wrong_context'
     ]);
     expect(toolsOf(MismatchedTools)).toEqual([]);
+  });
+
+  it('refuses, at type level, to widen a kind to a broader context than its tools take', () => {
+    // The `@ts-expect-error` below fails `npm run check` if a session kind can be read as a kind
+    // of campaign tools, whose callers could then hand a session tool a context with no session.
+    // @ts-expect-error -- a campaign context is no session context
+    const widened: ToolKind<CampaignContext> = SESSION_TOOLS;
+    const narrowed: ToolKind<SessionContext> = SESSION_TOOLS;
+
+    expect(widened).toBe(narrowed);
   });
 });

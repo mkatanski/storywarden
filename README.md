@@ -82,7 +82,7 @@ In the live REPL:
 - `/policy diff <from> <to>` shows field-level differences between policy versions
 - `/policy set <path> <value>` writes the next draft policy version
 - `/policy activate <version>` activates a policy version for the next turn
-- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers
+- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers, each with the id of its turn, which `/explain-turn` takes
 - `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version and its hidden mechanics
 - `/quit` exits the session
 
@@ -107,7 +107,7 @@ In Claude Desktop's `claude_desktop_config.json`, for example:
 }
 ```
 
-It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules. The client's model lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft, and opens the campaign's session (`open_session`); every other tool works on that session. Once a session is open, every change runs in a turn and lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing. The server has no tools for the GM's turns, the opening and the wrap-up yet, and a client can show the player any tool result, so hidden rolls are hidden there only by convention.
+It opens the per-user database (see Local database), so the TUI's campaigns are there too. `--data-file <file>` and `--systems-root <folder>` override the database and the system modules. The client's model lists systems and campaigns, creates or chooses a campaign, lists the character templates and imports one or steps through a character draft, and opens the campaign's session (`open_session`); every other tool works on that session. Once a session is open, every change runs in a turn and lands in the session's audit, as in the TUI; creating a campaign, and character work before its first session, log nothing. The owner's tools give you the TUI's owner commands when you ask for them: the audit and a turn's explanation (`get_owner_audit`, `explain_turn`), the campaign policy (`get_campaign_policy`, `diff_campaign_policy`, `set_campaign_policy`, `activate_campaign_policy`) and the first character's YAML (`export_first_character`, `reload_first_character`). The server has no tools for the GM's turns, the opening and the wrap-up yet, and a client can show the player any tool result, so hidden rolls are hidden there only by convention.
 
 Don't play the same campaign in the TUI and an MCP client at the same time: one session played from two processes at once is not supported, and Claude Desktop keeps the server running for as long as it runs. Close one before you resume the campaign in the other.
 

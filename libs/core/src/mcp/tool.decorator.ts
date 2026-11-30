@@ -43,10 +43,15 @@ export type ToolMethod<I extends z.ZodObject, O extends z.ZodObject, This, C> = 
 /**
  * One tool method of one instance: its contract and availability, and `invoke` bound to it, which
  * hands the method the context of the call.
+ *
+ * `invoke` is a function-typed property, not a method: TypeScript checks a method's parameters
+ * both ways, so a kind of tool could be widened to a broader context than its tools take
+ * (`const kind: ToolKind<CampaignContext> = SESSION_TOOLS`), and a caller could then hand a session
+ * tool a context with no session. A property's parameters are checked strictly, which refuses it.
  */
 export type BoundTool<C> = ToolContract & {
   isAvailable(options: ToolRegistryOptions): boolean;
-  invoke(rawInput: unknown, context: C): Promise<Record<string, unknown>>;
+  readonly invoke: (rawInput: unknown, context: C) => Promise<Record<string, unknown>>;
 };
 
 /** Only `value`: `TypedPropertyDescriptor` also has `set`, which would make the check invariant. */

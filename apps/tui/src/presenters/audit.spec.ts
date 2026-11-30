@@ -6,7 +6,7 @@ describe('presentAudit', () => {
     expect(presentAudit([])).toBe('Audit: no hidden mechanics recorded yet.');
   });
 
-  it('reduces event-log entries to kind, payload, and visibility', () => {
+  it('reduces event-log entries to kind, turn id, payload and visibility, so each leads to /explain-turn', () => {
     expect(
       presentAudit([
         {
@@ -24,7 +24,35 @@ describe('presentAudit', () => {
         [
           {
             kind: 'dc_assigned',
+            turnId: 'turn-1',
             payload: { dc: 15, label: 'Survival' },
+            visibility: 'owner_audit'
+          }
+        ],
+        null,
+        2
+      )}`
+    );
+  });
+
+  it('leaves the turn out of an event that belongs to no turn', () => {
+    expect(
+      presentAudit([
+        {
+          eventId: 3,
+          kind: 'policy_change',
+          payload: { changeKind: 'version_activated', version: 2 },
+          visibility: 'owner_audit',
+          turnId: null,
+          policyVersionId: null
+        }
+      ])
+    ).toBe(
+      `Audit: ${JSON.stringify(
+        [
+          {
+            kind: 'policy_change',
+            payload: { changeKind: 'version_activated', version: 2 },
             visibility: 'owner_audit'
           }
         ],
@@ -110,6 +138,7 @@ describe('presentTurnExplanation', () => {
             explanation,
             {
               kind: 'resolution_resolved',
+              turnId: 't1',
               payload: { total: 7, classification: 'failure' },
               visibility: 'gm_hidden'
             }

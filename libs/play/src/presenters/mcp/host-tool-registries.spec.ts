@@ -34,7 +34,15 @@ const hostTools = [
   'start_character_draft',
   'answer_character_draft',
   'open_session',
-  'get_play_status'
+  'get_play_status',
+  'get_owner_audit',
+  'explain_turn',
+  'get_campaign_policy',
+  'diff_campaign_policy',
+  'set_campaign_policy',
+  'activate_campaign_policy',
+  'export_first_character',
+  'reload_first_character'
 ];
 
 /** The host tools that change no row and no file, so MCP clients see `readOnlyHint`. */
@@ -44,7 +52,11 @@ const readOnlyHostTools = [
   'choose_campaign',
   'list_campaign_characters',
   'list_character_templates',
-  'get_play_status'
+  'get_play_status',
+  'get_owner_audit',
+  'explain_turn',
+  'get_campaign_policy',
+  'diff_campaign_policy'
 ];
 
 const chosen = z.object({ campaign: z.object({ id: z.string() }) });
@@ -90,7 +102,7 @@ describe('HostToolRegistries', () => {
       ...hostTools,
       ...sessionTools.map((tool) => tool.name)
     ]);
-    expect(tools.tools).toHaveLength(68);
+    expect(tools.tools).toHaveLength(76);
     expect(
       tools.tools
         .filter((tool) => hostTools.includes(tool.name) && tool.readOnly)
@@ -125,6 +137,9 @@ describe('HostToolRegistries', () => {
     await tools.execute('start_character_draft', {});
     await tools.execute('get_play_status', {});
     await tools.execute('open_session', {});
+    await tools.execute('get_owner_audit', {});
+    await tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' });
+    await tools.execute('export_first_character', {});
     await tools.execute('get_scene_state', {});
 
     expect(wrapped).toEqual(['get_scene_state']);

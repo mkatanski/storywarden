@@ -1,5 +1,6 @@
 import { HostCampaignTools } from './host-campaign.tools';
 import { HostCharacterTools } from './host-character.tools';
+import { HostOwnerTools } from './host-owner.tools';
 import { HostSessionTools } from './host-session.tools';
 
 /**
@@ -12,5 +13,6 @@ import { HostSessionTools } from './host-session.tools';
 export const HOST_TOOL_PROVIDERS = [
   HostCampaignTools,
   HostCharacterTools,
-  HostSessionTools
+  HostSessionTools,
+  HostOwnerTools
 ] as const;

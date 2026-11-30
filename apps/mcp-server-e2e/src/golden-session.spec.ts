@@ -145,9 +145,15 @@ describe('golden session', () => {
     // implicit turn; public mechanics stay out of it.
     await expect(readOwnerAudit(session)).resolves.toEqual(
       expect.arrayContaining([
-        { kind: 'resolution_resolved', payload: played.hiddenCheck, visibility: 'gm_hidden' },
+        {
+          kind: 'resolution_resolved',
+          turnId: serverTurnId,
+          payload: played.hiddenCheck,
+          visibility: 'gm_hidden'
+        },
         {
           kind: 'implicit_turn_opened',
+          turnId: serverTurnId,
           payload: { tool: 'update_scene_state' },
           visibility: 'owner_audit'
         }
