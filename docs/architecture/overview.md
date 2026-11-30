@@ -10,7 +10,7 @@ High-level loop:
 2. opening the live session (`OpenLiveSessionCommand`, `libs/play/src/application/commands/open-live-session.handler.ts`) loads the campaign, its pinned system module, policy and prompt bundle, closes what an earlier process left in progress in the session (`CloseAbandonedProgressCommand`), and opens the GM; each turn is `PlayTurnCommand` (`play-turn.handler.ts`), the internal GM's turn: it begins the turn (`BeginGmTurnCommand`), runs the GM on the turn's brief and completes the turn with the narration (`CompleteGmTurnCommand`); the opening and the wrap-up go the same way
 3. `GetTurnContextQuery` (`libs/play/src/application/queries/get-turn-context.handler.ts`) assembles a context packet, and `gm/gm-brief.ts` makes it the GM brief: the standing instructions, the packet and the player's input
 4. the GM runs on the configured provider's API (`STORYWARDEN_PROVIDER`: OpenAI or Anthropic) with the brief rendered as its input
-5. the GM calls the deterministic tools, in the app's own process, when mechanics or durable state are involved; their events carry the turn in progress
+5. the GM calls the deterministic tools, in the app's own process, when mechanics or durable state are involved; each call runs as a turn change (`GmToolRegistries`), so its events carry the turn in progress, and one that writes during the opening or the wrap-up opens an implicit turn first
 6. tool results persist to SQLite
 7. the use case returns typed results; the TUI presenters turn them into player-facing text
 
@@ -20,7 +20,7 @@ From an MCP client, such as Claude Desktop, the client's model is the GM:
 2. the model lists systems and campaigns, creates or chooses a campaign, adds a character and opens the campaign's session with play's host tools (`libs/play/src/presenters/mcp/`); the connection, which the server holds, keeps the campaign and the open session
 3. `open_session` hands the model the GM protocol, the standing GM instructions (`GetGmSessionBriefQuery`: the contract, the module's prompts, the policy) and the story so far, once; MCP mode relies on tool results alone, because Claude Desktop drops a server's `instructions`
 4. the model narrates the opening (`begin_session_opening`, `record_session_opening`), then for each player message begins a turn (`begin_turn`, which returns the turn's context packet), calls the session tools for mechanics and state, and completes the turn with its narration (`complete_turn`); the wrap-up (`begin_session_wrap_up`, `record_session_wrap_up`) ends the session. These dispatch the same engine operations the internal GM's compositions run
-5. each session tool runs as an external GM's call (`ExternalGmToolRegistries`) in the turn in progress; one that writes outside a begun turn opens an implicit turn first, so its events carry a turn
+5. each session tool runs as an external GM's call, through `GmToolRegistries` as the internal GM's tools do, in the turn in progress; one that writes outside a begun turn opens an implicit turn first, so its events carry a turn
 6. the client keeps the chat; Storywarden keeps the state. A new chat picks the session up from the stored turns, and hidden results stay hidden only because the GM is told not to reveal them
 
 ## Major Subsystems
@@ -36,7 +36,7 @@ The workspace layout is in `docs/architecture/design.md`, section 1. Which proje
 - `libs/play/src/application/characters/` (`CharacterHandles`, which hands out `CampaignCharacters`)
 - `libs/play/src/application/studio/` (the campaign studio: the draft's schema and check, its brief, and the draft agent; `GetCampaignDraftBriefQuery` and `SubmitCampaignDraftCommand` let any model write a draft, and `DraftCampaignCommand` runs them with the draft agent)
 - `libs/play/src/application/api/` (contract types)
-- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, `ToolRegistries`, and `ExternalGmToolRegistries`, the tools of a session an external GM drives, where a call of a tool that writes outside any turn opens an implicit turn)
+- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, `ToolRegistries`, and `GmToolRegistries`, the tools of a live session's GM, internal or external, where a call of a tool that writes outside any turn opens an implicit turn)
 - `libs/play/src/application/module-examples/` (the module example runner, which only specs import)
 
 Responsibilities:
@@ -89,7 +89,7 @@ Responsibilities:
 - `libs/rules/`
 - `libs/campaigns/src/infrastructure/persistence/drizzle-checkpoint.repository.ts`
 - each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
-- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and `ExternalGmToolRegistries`, which runs each tool call of an external GM as a turn change, in an implicit turn when it writes outside a turn)
+- `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and `GmToolRegistries`, which runs each tool call of the session's GM, internal or external, as a turn change, in an implicit turn when it writes outside a turn)
 - `libs/play/src/presenters/mcp/` (play's host tools for an MCP client, which take the client connection, `HostConnection`, instead of a session: list systems and campaigns, create and choose a campaign, its characters and templates, a character draft, open the campaign's session, show what the connection plays and end a session that keeps failing to open, narrate its opening, its turns and its wrap-up, and write a campaign draft; `GM_PROTOCOL`, how the model drives a session; and `HostToolRegistries`, which binds them and every session tool to a new connection)
 - `apps/mcp-server/src/` (`StdioServer`, which registers its connection's tools with the MCP SDK, sends the server's `instructions` and marks hidden results for the model only, `server.ts` and the `main.ts` process entry point)
 
@@ -222,4 +222,4 @@ Every event log entry carries a visibility tag:
 
 `/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.
 
-In a session an external GM drives, a tool that writes, called outside any turn, opens an implicit turn, so its events still carry a turn. A read-only tool opens none: it changes nothing, and only the rules lookup logs, with no turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).
+A tool that writes, called by the session's GM outside any turn, opens an implicit turn, so its events still carry a turn: an external GM's call at any time, and the internal GM's during the opening and the wrap-up. A read-only tool opens none: it changes nothing, and only the rules lookup logs, with no turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).

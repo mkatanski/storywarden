@@ -154,8 +154,8 @@ export interface SessionContext extends CampaignContext {
   `turn: undefined` (`cqrs.md`).
 - **A live session's commands carry the exact session value `OpenLiveSessionCommand` returned.**
   `LiveSessionRuntimes` keys the session's internal GM (none for an external GM) and its turn in
-  progress by that object; a copy of it is not a live session. The tools of an external GM
-  (`ExternalGmToolRegistries`) run each call on that value as one turn change (`TurnChanges`).
+  progress by that object; a copy of it is not a live session. The tools of its GM, internal or
+  external (`GmToolRegistries`), run each call on that value as one turn change (`TurnChanges`).
 - Repositories take plain ids.
 
 ## `GameSystemRegistry` and the system ports

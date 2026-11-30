@@ -63,8 +63,8 @@ export function stepToEnd<K extends LifecycleStep['kind']>(
 }
 
 /**
- * A session ends once, and nothing plays in it after that: a wrap-up is recorded, and an external
- * GM's read-only call runs outside a turn, only while the session is open.
+ * A session ends once, and nothing plays in it after that: a wrap-up is recorded, and a GM's
+ * read-only call runs outside a turn, only while the session is open.
  */
 export function assertSessionOpen(status: 'open' | 'closed', sessionId: string): void {
   if (status === 'closed') {

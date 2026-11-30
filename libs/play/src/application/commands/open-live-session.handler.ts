@@ -26,7 +26,7 @@ import { liveSessionIds } from '../live-session/live-session-target';
 import { SessionStartup } from '../live-session/session-startup';
 import { campaignContextOf, sessionContextOf } from '../play-contexts';
 import { GetRuntimeResourcesQuery } from '../queries/get-runtime-resources.query';
-import { ToolRegistries } from '../tool-server/tool-registries';
+import { GmToolRegistries } from '../tool-server/gm-tool-registries';
 import { CloseAbandonedProgressCommand } from './close-abandoned-progress.command';
 import {
   OpenLiveSessionCommand,
@@ -52,7 +52,7 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
     private readonly queryBus: QueryBus,
     private readonly rulesLookups: CharacterRulesLookups,
     private readonly startup: SessionStartup,
-    private readonly toolRegistries: ToolRegistries,
+    private readonly gmTools: GmToolRegistries,
     private readonly agentRuntime: AgentRuntime,
     private readonly runtimes: LiveSessionRuntimes
   ) {}
@@ -109,11 +109,12 @@ export class OpenLiveSessionHandler implements ICommandHandler<OpenLiveSessionCo
   }
 
   /**
-   * The internal GM on the context's agent runtime, with the session's tools in process. The live
-   * session always has the turn in progress, so every tool is listed.
+   * The internal GM on the context's agent runtime, with the session's tools in process, each call
+   * a turn change as an external GM's is (`GmToolRegistries`): in the turn the GM began, and in an
+   * implicit turn for a tool that writes during the opening or the wrap-up.
    */
   private openGm(session: SessionContext): GmSession {
-    const { tools } = this.toolRegistries.create({ turnContextAvailable: true }).bind(session);
+    const { tools } = this.gmTools.forSession(session);
 
     return createGmSession(this.agentRuntime, { tools });
   }

@@ -4,7 +4,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { EndSessionCommand, GetSessionQuery } from '@storywarden/campaigns';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
 import { defined, expect } from '@storywarden/shared/testing';
-import { ExternalGmToolRegistries } from '../../application/tool-server/external-gm-tool-registries';
+import { GmToolRegistries } from '../../application/tool-server/gm-tool-registries';
 import { ToolRegistries } from '../../application/tool-server/tool-registries';
 import {
   closeHostConnections,
@@ -142,7 +142,7 @@ describe('HostToolRegistries', () => {
 
   it("runs none of play's tools through the external GM's wrapper, whose calls are turn changes", async () => {
     const { app, tools } = await openHostConnection();
-    const externalGmTools = app.get(ExternalGmToolRegistries);
+    const externalGmTools = app.get(GmToolRegistries);
     const forSession = externalGmTools.forSession.bind(externalGmTools);
     const wrapped: string[] = [];
     vi.spyOn(externalGmTools, 'forSession').mockImplementation((session) => {

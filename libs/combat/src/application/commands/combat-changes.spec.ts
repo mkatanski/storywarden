@@ -91,7 +91,7 @@ describe('CombatChanges', () => {
     expect(published).toEqual([]);
   });
 
-  it('refuses a change outside a turn, and stores nothing of it', async () => {
+  it('refuses a change outside a turn in words that say what to do, and stores nothing of it', async () => {
     const { execute, session, sessionId, progression, published } = await openCombat();
     const outsideTurn: SessionContext = {
       campaignId: session.campaignId,
@@ -101,7 +101,9 @@ describe('CombatChanges', () => {
 
     await expect(
       execute(outsideTurn, { kind: 'advance_time', unit: 'minute', amount: 10 })
-    ).rejects.toThrow('Cadence mutations require active turn metadata');
+    ).rejects.toThrow(
+      'Combat can only change during a turn, and no turn is in progress. Begin a turn, then make the change again.'
+    );
     expect(progression.listBySession(sessionId)).toEqual([]);
     expect(published).toEqual([]);
   });

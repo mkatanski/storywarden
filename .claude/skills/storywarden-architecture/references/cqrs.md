@@ -324,9 +324,10 @@ the narration.
   `wrap_up_failed` with the session ended when its brief cannot be built;
   `RecordSessionWrapUpCommand` records it and ends the session, `FailSessionWrapUpCommand` fails
   it and ends the session all the same.
-- `OpenImplicitTurnCommand(session, tool)`: an implicit turn for an external GM's call of a tool
-  that writes, dispatched only inside that call's turn change (`TurnChanges.runToolCall`); a
-  read-only call outside a turn opens none.
+- `OpenImplicitTurnCommand(session, tool)`: an implicit turn for a GM's call of a tool that
+  writes outside a turn, an external GM's or the internal GM's during the opening or wrap-up,
+  dispatched only inside that call's turn change (`TurnChanges.runToolCall`); a read-only call
+  outside a turn opens none.
 - One builder makes the brief, `live-session/gm/gm-brief.ts` (`GmBrief`: kind, instructions,
   context packet, locale, request); the internal GM renders it with `renderGmInput`. An external
   GM that keeps its own chat takes the session up once with `GetGmSessionBriefQuery`
@@ -335,10 +336,13 @@ the narration.
 
 `PlayTurnHandler`, `NarrateOpeningHandler` and `WrapUpSessionHandler` are the internal GM's
 compositions: begin, the GM's run on the brief, record. They are handlers, not sagas, because the
-steps run in order and a failure reaches the caller. A new client never copies a step: it
-dispatches the operations, or a composition when it runs the internal GM. The MCP server's host
-tools (`presenters/mcp/host-turn.tools.ts`, `host-opening.tools.ts`, `host-wrap-up.tools.ts`) are
-such a client: each dispatches one operation for the client's model.
+steps run in order and a failure reaches the caller. The GM's run is no turn change: its tools
+(`GmToolRegistries`, the same an external GM gets) queue each call as one, in the begun turn or,
+for a write during the opening or wrap-up, an implicit turn that the record or failure ends. A
+new client never copies a step: it dispatches the operations, or a composition when it runs the
+internal GM. The MCP server's host tools (`presenters/mcp/host-turn.tools.ts`,
+`host-opening.tools.ts`, `host-wrap-up.tools.ts`) are such a client: each dispatches one operation
+for the client's model.
 
 **What a live session has in progress**, its turn and the begun step of its opening or wrap-up,
 lives in `LiveSessionRuntimes`, keyed by the `SessionContext` value that `OpenLiveSessionCommand`
@@ -349,7 +353,7 @@ play's `domain/` (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`; 
 `LifecycleStepError`, `SessionEndedError`). Anything that changes what is in progress runs
 through `TurnChanges` (`live-session/turn-changes.ts`), which queues it on the session's runtime so
 no two changes interleave across their awaits: `beginning` for a begin, `endingStep` for a record
-or failure, `runToolCall` for an external GM's tool call, which is one change from its implicit
+or failure, `runToolCall` for a GM's tool call, which is one change from its implicit
 turn to its last write (a read-only call outside a turn opens no turn, but still queues), and
 `runWithoutImplicitTurn` for a change that holds nothing a turn holds, such as the owner's policy
 change, which campaigns logs in no turn. Do not

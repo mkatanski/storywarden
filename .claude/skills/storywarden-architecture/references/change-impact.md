@@ -46,9 +46,11 @@ find every heading that matches what you touched, run the specs it lists
   `live-session-runtimes.spec.ts`,
   `libs/play/src/application/commands/close-abandoned-progress.handler.spec.ts` (what an earlier
   process left in progress, closed when the session opens again),
-  `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts`,
-  `tool-providers.turn-events.spec.ts`, `apps/mcp-server-e2e/src/golden-session.spec.ts`, and
-  design doc 7.6
+  `libs/play/src/application/tool-server/gm-tool-registries.spec.ts`,
+  `tool-providers.turn-events.spec.ts`, the internal GM's compositions'
+  `libs/play/src/application/commands/{play-turn,narrate-opening,wrap-up-session}.handler.spec.ts`
+  (its tool calls in the begun turn, or in an implicit turn during the opening and wrap-up),
+  `apps/mcp-server-e2e/src/golden-session.spec.ts`, and design doc 7.6
 - `apps/tui/src/tui.module.spec.ts` and `apps/tui/src/controller/*.spec.ts`
 - `apps/mcp-server/src/mcp-server.module.spec.ts` (its root module imports `PlayModule`) and
   `apps/mcp-server-e2e/src/golden-session.spec.ts`
@@ -130,8 +132,8 @@ Includes any handler's append: its visibility or its turn.
 - `libs/play/src/application/live-session/*.spec.ts`
 - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` (every tool's events
   carry the GM turn; outside a turn only the read-only rules lookup logs, with no turn),
-  `external-gm-tool-registries.spec.ts` (an external GM's calls of tools that write run in a begun
-  or implicit turn, read-only calls open none),
+  `gm-tool-registries.spec.ts` (an external GM's calls of tools that write run in a begun or
+  implicit turn, read-only calls open none),
   `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` and
   `apps/mcp-server/src/host-session.turns.spec.ts` (the MCP server's session tools write in an
   implicit turn), and `apps/mcp-server-e2e/src/host-mode.spec.ts`
@@ -167,8 +169,8 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   (every tool called in one GM turn, each event in that turn; every read-only tool called outside
   a turn, changing no row but the event log)
 - For a tool's `readOnly` or `destructive` flag:
-  `libs/play/src/application/tool-server/external-gm-tool-registries.spec.ts` (a read-only call
-  outside a turn opens none), `apps/mcp-server/src/server.spec.ts` (`readOnlyHint` and
+  `libs/play/src/application/tool-server/gm-tool-registries.spec.ts` (a read-only call outside a
+  turn opens none), `apps/mcp-server/src/server.spec.ts` (`readOnlyHint` and
   `destructiveHint`) and `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` (the
   destructive tools)
 - For a tool's `hidesResult`: the tool class's spec (`checks.tools.spec.ts` for the checks) and
@@ -176,7 +178,7 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - For play's host tools, `HostConnection` or `HostToolRegistries`: `libs/play/src/presenters/mcp/*.spec.ts`
   (`host-tool-registries.spec.ts` pins the 31 host tools' order, read-only flags and destructive ones, and checks no
-  host tool runs through the external GM's wrapper),
+  host tool runs through the GM's wrapper),
   `libs/play/src/application/commands/open-external-gm-session.handler.spec.ts`,
   `apps/mcp-server/src/*.spec.ts`, `apps/mcp-server-e2e/src/host-mode.spec.ts` and
   `golden-session.spec.ts`, and design doc 6.5

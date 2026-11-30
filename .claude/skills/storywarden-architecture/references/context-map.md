@@ -127,8 +127,8 @@ slash syntax, and the root module of the runtime.
   dispatches `CloseAbandonedProgressCommand` (the turns and the begun step an earlier process
   left in progress, closed at a session's first open in the context); the GM's
   operations (design doc 7.6) `BeginGmTurnCommand`, `CompleteGmTurnCommand`,
-  `FailGmTurnCommand`, `OpenImplicitTurnCommand` (an implicit turn for an external GM's call
-  of a tool that writes), `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`,
+  `FailGmTurnCommand`, `OpenImplicitTurnCommand` (an implicit turn for a GM's call of a tool
+  that writes outside a turn), `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`,
   `FailSessionOpeningCommand`, `BeginSessionWrapUpCommand`, `RecordSessionWrapUpCommand`,
   `FailSessionWrapUpCommand`; the internal GM's compositions `PlayTurnCommand`,
   `NarrateOpeningCommand`, `WrapUpSessionCommand`; `EndSessionWithoutWrapUpCommand`, which ends
@@ -167,9 +167,10 @@ slash syntax, and the root module of the runtime.
   (`campaign-draft-theme.ts`), `NoCampaignDraftError`, and the draft agent on the `AgentRuntime`
   port (`draft-agent.ts`).
 - `application/tool-server/`: `TOOL_PROVIDERS` (every tool class in registration order),
-  `ToolRegistries` (the registry per `turnContextAvailable`), `ExternalGmToolRegistries` (the
-  tools of a session an external GM drives: each call is one turn change, in the turn in progress
-  or, for a tool that writes, an implicit turn opened for it).
+  `ToolRegistries` (the registry per `turnContextAvailable`), `GmToolRegistries` (the tools of a
+  live session's GM, the internal GM's in process and an external GM's over MCP: each call is one
+  turn change, in the turn in progress or, for a tool that writes, an implicit turn opened for
+  it).
 - `presenters/mcp/`: the MCP host tools for an MCP client (design doc 6.5).
   `HOST_TOOL_PROVIDERS` (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`,
   `HostOpeningTools`, `HostTurnTools`, `HostWrapUpTools`, `HostCampaignDraftTools`,
@@ -182,7 +183,7 @@ slash syntax, and the root module of the runtime.
   `open_session` while none is open; `GM_PROTOCOL` and `HOST_SERVER_INSTRUCTIONS`
   (`gm-protocol.ts`), how the client's model drives a session, which `open_session` returns and
   the server's `instructions` copy; `dto/host.dto.ts`, `dto/gm.dto.ts` and `dto/owner.dto.ts`.
-  They are not in `TOOL_PROVIDERS`, so the external GM's wrapper never runs one.
+  They are not in `TOOL_PROVIDERS`, so the GM's wrapper never runs one.
 - `application/ports/`: `PromptBundles`, with its file-system adapter in `infrastructure/`.
 - `application/play-contexts.ts`: builds `CampaignContext` and `SessionContext` values; the
   session's `turn` is a getter read at each access.
