@@ -1897,7 +1897,7 @@
   },
   {
     "name": "begin_session_opening",
-    "description": "Begin the open session's opening: a new session's opening scene, or a resumed session's briefing before the player's next move. Narrate it from the brief, then call record_session_opening.",
+    "description": "Begin the open session's opening: a new session's opening scene, or a resumed session's briefing before the player's next move. Narrate it from the brief, then call record_session_opening. Your GM instructions come from open_session: call it at the start of every chat, and again if they are no longer in it. Never reveal a result marked hidden.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -2044,7 +2044,7 @@
   },
   {
     "name": "begin_turn",
-    "description": "Begin the GM turn that answers one player message: logs the message and returns the turn's id and the session's state to narrate from. Run the mechanics with the session tools, then call complete_turn.",
+    "description": "Begin the GM turn that answers one player message: logs the message and returns the turn's id and the session's state to narrate from. Run the mechanics with the session tools, then call complete_turn. Your GM instructions come from open_session: call it at the start of every chat, and again if they are no longer in it. Never reveal a result marked hidden.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -6720,7 +6720,7 @@
   },
   {
     "name": "get_play_status",
-    "description": "Show what this connection plays: the chosen campaign, its open session and the character draft in progress, each null when there is none.",
+    "description": "Show what this connection plays: the chosen campaign, its open session and the character draft in progress, each null when there is none. A session open here may come from an earlier chat: call open_session to take it up with your GM instructions.",
     "annotations": {
       "readOnlyHint": true
     },
