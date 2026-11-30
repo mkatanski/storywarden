@@ -48,7 +48,8 @@ export class GetTurnContextHandler implements IQueryHandler<GetTurnContextQuery>
       }),
       enginePolicy: runtimeResources.enginePolicy,
       policySummary: runtimeResources.policySummary,
-      promptBundle: runtimeResources.promptBundle
+      promptBundle: runtimeResources.promptBundle,
+      resolutionProfiles: runtimeResources.system.resolution?.profiles ?? []
     };
   }
 

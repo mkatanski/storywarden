@@ -198,6 +198,7 @@ describe('MCP server over stdio', () => {
 
     const check = await callTool(client, 'resolve_check', {
       profileId: 'ability_check',
+      profileArguments: { ability: 'wisdom' },
       actorSubject: { kind: 'character', id: characterId },
       actor: { source: 'hidden_roll' },
       target: { kind: 'dc', value: 12, visibility: 'public' }
@@ -206,6 +207,7 @@ describe('MCP server over stdio', () => {
     expect(check).toMatchObject({
       kind: 'check',
       profileId: 'ability_check',
+      profileArguments: { ability: 'wisdom' },
       sourceOfResolution: 'hidden_roll',
       rollVisibility: 'hidden'
     });

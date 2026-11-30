@@ -10,12 +10,52 @@ import {
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
-import { ResolveContestCommand } from '@storywarden/checks';
+import {
+  ResolveCheckCommand,
+  ResolveContestCommand,
+  ResolveSaveCommand,
+  type CheckProfile
+} from '@storywarden/checks';
 import { checksSession, closeChecks, openChecks } from '@storywarden/checks/testing';
 import { compileStarterDerivedCache, moduleUrl, pointerTerms } from '../../testing/srd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
 afterEach(closeChecks);
+
+/**
+ * Every way to fill `path`'s placeholders with the values `profile`'s parameters take. An `id`
+ * parameter takes values no module lists, so a profile with one needs its ids from the spec.
+ */
+function filledPaths(profile: CheckProfile, path: string): string[] {
+  return (profile.parameters ?? []).reduce(
+    (paths, parameter) => {
+      if (parameter.kind !== 'enum') {
+        throw new Error(`List the ids parameter ${parameter.name} of ${profile.id} takes`);
+      }
+
+      return paths.flatMap((filled) =>
+        parameter.values.map((value) => filled.replaceAll(`{${parameter.name}}`, value))
+      );
+    },
+    [path]
+  );
+}
+
+/** The two starter characters as check subjects, by the ids the specs give them. */
+async function openStarterChecks() {
+  const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
+  const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
+  const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
+
+  return openChecks(system.resolution?.profiles ?? [], (subject) =>
+    subject.id === 'fighter' ? fighter : subject.id === 'cleric' ? cleric : null
+  );
+}
+
+const fighterSubject = { kind: 'character' as const, id: 'fighter' };
+const clericSubject = { kind: 'character' as const, id: 'cleric' };
+const autoSuccess = { source: 'auto' as const, reasonCode: 'spec' };
+const dc = { kind: 'dc' as const, value: 10, visibility: 'public' as const };
 
 describe('srd5e-basic module', () => {
   it('declares srd5e-basic runtime mechanics definitions', () => {
@@ -47,6 +87,7 @@ describe('srd5e-basic module', () => {
     expect(system.resolution?.profiles.map((profile) => profile.id).sort()).toEqual([
       'ability_check',
       'saving_throw',
+      'skill_check',
       'spell_attack',
       'spell_save',
       'weapon_attack'
@@ -61,6 +102,13 @@ describe('srd5e-basic module', () => {
       system.resolution?.profiles.find((profile) => profile.id === 'spell_save')
     ).toMatchObject({
       kind: 'contest',
+      parameters: [
+        {
+          name: 'ability',
+          kind: 'enum',
+          values: ['strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma']
+        }
+      ],
       actorModifier: {
         terms: [
           {
@@ -84,7 +132,7 @@ describe('srd5e-basic module', () => {
           {
             source: 'derived_cache',
             scope: 'opponent',
-            path: '/saves/default/total'
+            path: '/saves/{ability}/total'
           }
         ]
       },
@@ -122,27 +170,90 @@ describe('srd5e-basic module', () => {
 
           const subject = term.scope === 'actor' ? actor : opponent;
           const root = term.source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache;
-          expect(getPointer(root, term.path), `${fileName} ${profile.id} ${term.path}`).toEqual(
-            expect.any(Number)
-          );
+
+          for (const path of filledPaths(profile, term.path)) {
+            expect(getPointer(root, path), `${fileName} ${profile.id} ${path}`).toEqual(
+              expect.any(Number)
+            );
+          }
         }
       }
     }
   });
 
-  it('keeps generic ability check and saving throw profile defaults neutral until ability selection exists', () => {
-    const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
-    const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
+  it("adds a Fighter's proficiency to its Strength save, but not to its Wisdom save", async () => {
+    const { commandBus } = await openStarterChecks();
+    const save = (ability: string) =>
+      commandBus.execute(
+        new ResolveSaveCommand(checksSession, {
+          profileId: 'saving_throw',
+          profileArguments: { ability },
+          actorSubject: fighterSubject,
+          actor: autoSuccess,
+          target: dc
+        })
+      );
 
-    // The current generic profiles have no ability/save selector. Do not hide a
-    // best-ability choice behind /checks/default or /saves/default.
-    for (const { fileName, derivedCache } of [
-      { fileName: 'ironvale-fighter.yaml', derivedCache: fighter.derivedCache },
-      { fileName: 'briarbridge-cleric.yaml', derivedCache: cleric.derivedCache }
-    ]) {
-      expect(getPointer(derivedCache, '/checks/default/total'), fileName).toBe(0);
-      expect(getPointer(derivedCache, '/saves/default/total'), fileName).toBe(0);
-    }
+    // Strength 17 (+3) and the proficiency bonus (+2); Wisdom 12 (+1) alone.
+    await expect(save('strength')).resolves.toMatchObject({
+      profileArguments: { ability: 'strength' },
+      modifiers: [{ label: 'Saving throw total', value: 5, source: 'derived_cache' }],
+      total: 5
+    });
+    await expect(save('wisdom')).resolves.toMatchObject({
+      profileArguments: { ability: 'wisdom' },
+      total: 1
+    });
+  });
+
+  it('adds proficiency to a skill check only for a skill the sheet records', async () => {
+    const { commandBus } = await openStarterChecks();
+    const check = (profileId: string, profileArguments: Record<string, string>) =>
+      commandBus.execute(
+        new ResolveCheckCommand(checksSession, {
+          profileId,
+          profileArguments,
+          actorSubject: clericSubject,
+          actor: autoSuccess,
+          target: dc
+        })
+      );
+
+    // The Acolyte's Religion: Intelligence 10 (+0) and the proficiency bonus (+2).
+    await expect(check('skill_check', { skill: 'religion' })).resolves.toMatchObject({
+      total: 2
+    });
+    // Arcana, from the same Intelligence, without proficiency.
+    await expect(check('skill_check', { skill: 'arcana' })).resolves.toMatchObject({ total: 0 });
+    // A plain Wisdom check (17, +3) adds no proficiency.
+    await expect(check('ability_check', { ability: 'wisdom' })).resolves.toMatchObject({
+      total: 3
+    });
+  });
+
+  it('refuses a check or save without its argument, or with one the profile does not take', async () => {
+    const { commandBus, eventLog } = await openStarterChecks();
+    const check = (profileId: string, profileArguments?: Record<string, string>) =>
+      commandBus.execute(
+        new ResolveCheckCommand(checksSession, {
+          profileId,
+          ...(profileArguments ? { profileArguments } : {}),
+          actorSubject: clericSubject,
+          actor: autoSuccess,
+          target: dc
+        })
+      );
+
+    await expect(check('ability_check')).rejects.toThrow(
+      'Resolution profile ability_check needs profileArguments.ability: one of strength, dexterity, constitution, intelligence, wisdom, charisma'
+    );
+    await expect(check('skill_check', { skill: 'lockpicking' })).rejects.toThrow(
+      'Resolution profile skill_check cannot take "lockpicking" for profileArguments.skill: one of acrobatics,'
+    );
+    await expect(check('skill_check', { ability: 'wisdom' })).rejects.toThrow(
+      'Resolution profile skill_check has no parameter "ability"; it takes profileArguments skill'
+    );
+    expect(eventLog.events).toEqual([]);
   });
 
   it('reconciles starter resources from non-zero derived cache maxima where supported', () => {
@@ -209,7 +320,7 @@ describe('srd5e-basic module', () => {
     }
   });
 
-  it('models spell_save as caster passive DC against a target rolled save', async () => {
+  it("models spell_save as caster passive DC against the target's rolled save of the spell's ability", async () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const cleric = compileStarterDerivedCache('briarbridge-cleric.yaml');
     const fighter = compileStarterDerivedCache('ironvale-fighter.yaml');
@@ -228,6 +339,7 @@ describe('srd5e-basic module', () => {
     const result = await commandBus.execute(
       new ResolveContestCommand(checksSession, {
         profileId: 'spell_save',
+        profileArguments: { ability: 'wisdom' },
         actorSubject: {
           kind: 'character',
           id: 'cleric'
@@ -256,10 +368,11 @@ describe('srd5e-basic module', () => {
         source: 'derived_cache'
       }
     ]);
+    // The Fighter's Wisdom save: Wisdom 12 (+1), without proficiency.
     expect(result.opponentModifiers).toEqual([
       {
         label: 'Saving throw total',
-        value: 0,
+        value: 1,
         source: 'derived_cache'
       }
     ]);

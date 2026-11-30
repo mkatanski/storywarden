@@ -318,7 +318,10 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 - **`checks`**: checks, saves, attacks and contests, their resolution contracts and evaluators, and
   the dice; the dice and check tools. It holds no state: a resolution reads profiles and sheets and
   writes one audit entry, and a free roll writes one too. Every roll draws its seed from the
-  engine (`DiceSeeds`), never from a tool's input (7.5).
+  engine (`DiceSeeds`), never from a tool's input (7.5). A profile may declare parameters, which a
+  request fills with `profileArguments` and the `{name}` placeholders of its term paths read;
+  checks validates them when a module loads and when a request resolves, and holds no rule of any
+  one game (`systems/README.md`, "Resolution Profiles").
 - **`campaigns`**: campaigns and their pin, policy versions and policy files, sessions with their
   scene and recap, checkpoints, canon and campaign drafts; the scene tools.
 - **`narrative`**: typed narrative refs, relationships, consequences, threads, their projection
@@ -1564,8 +1567,9 @@ session is open already) or a long chat lost its result.
   `instructions` (`docs/claude-desktop-extension.md`), and MCP mode relies on tools only. So
   `open_session` returns, every time it opens or picks up a session, `gm`: the protocol, the
   standing instructions and the locale, from play's `GetGmSessionBriefQuery` (the GM contract, the
-  play mode, the campaign's and the module's contract, narration and rulings prompts, the engine
-  policy and the policy summary: exactly the instructions of every turn's brief,
+  play mode, the campaign's and the module's contract, narration and rulings prompts, the module's
+  resolution profiles with the arguments each takes, the engine policy and the policy summary:
+  exactly the instructions of every turn's brief,
   `buildGmTurnInstructions`), and `story`: the session's recap and recent dialogue. Calling it
   again for the open session changes nothing and returns them again, which the protocol tells a
   model that lost track of them.
@@ -1844,7 +1848,7 @@ the GM context of a turn (`GetTurnContextQuery`) or of the opening or wrap-up
 ```ts
 export type GmBrief = {
   readonly kind: 'turn' | 'session_opening' | 'session_wrap_up';
-  readonly instructions: string; // contract, play mode, prompt fragments, engine policy, policy summary
+  readonly instructions: string; // contract, play mode, prompt fragments, resolution profiles, engine policy, policy summary
   readonly contextPacket: ContextPacket; // rules, scene, combat, narrative, party, recap, dialogue
   readonly locale?: string; // when the policy names one
   readonly request: string; // the player's input, or what the opening or wrap-up asks for
@@ -2101,8 +2105,10 @@ libs/checks/src/
     check-subjects.ts                      reads the subjects through characters' sheets
   domain/
     events/         check-resolved.event.ts (and save, attack, contest)
-    value-objects/  dice-expression.ts, modifier.ts, check-outcome.ts, check-visibility.ts
+    value-objects/  dice-expression.ts, modifier.ts, check-outcome.ts, check-visibility.ts,
+                    profile-arguments.ts
     check-resolution.ts, participant-resolution.ts, rolled-total.ts   stateless domain rules
+    profile-parameters.ts                 a profile's parameters and the placeholders of its paths
     check-profile-not-found.error.ts, invalid-check-request.error.ts, ...
     check.types.ts                         the request and result data
   infrastructure/   crypto-dice-seeds.ts   the seeds, from node:crypto's randomInt
@@ -2156,7 +2162,7 @@ the ports and the other contexts' services it reads, positionally. In order:
    another context's through that context's exported query, service or port.
 2. After the last `await`, in one synchronous segment: load what the write depends on (the
    aggregate, and any state a domain rule checks), run the domain rules (an aggregate's method, or a
-   stateless domain function such as `resolveCheck(profile, actor, request)`), and write (save the
+   stateless domain function such as `resolveCheck(profile, profileArguments, actor, request)`), and write (save the
    aggregate, append the audit entries). Writes that must succeed or fail together run in one
    `this.transactions.run(() => …)` that also holds those loads, as 7.3 shows; a command whose only
    write is one statement runs it without `TransactionRunner`, because the statement is atomic by

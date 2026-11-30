@@ -13,7 +13,9 @@ describe('srd5e-basic module', () => {
     expect(entries.map((entry) => (entry.ok ? entry.value.id : entry.fileName)).sort()).toEqual([
       'channel_divinity_turn_undead',
       'cleric_guiding_bolt',
+      'cleric_religion_check',
       'fighter_attack',
+      'fighter_strength_save',
       'goblin_encounter',
       'short_rest_recovery',
       'undead_encounter'

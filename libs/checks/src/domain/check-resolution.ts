@@ -21,6 +21,7 @@ import type {
 import { InvalidCheckRequestError } from './invalid-check-request.error';
 import { CheckOutcome } from './value-objects/check-outcome';
 import { CheckVisibility } from './value-objects/check-visibility';
+import type { ProfileArguments } from './value-objects/profile-arguments';
 
 /** A contest request whose participants have both passed `assertNoAutomaticParticipant`. */
 export type ContestableRequest = ContestResolutionRequest & {
@@ -42,6 +43,13 @@ function createAttackTargetValue(profile: CheckProfileOf<'attack'>): SummedValue
   };
 }
 
+/** The arguments a result records, when its profile has parameters. */
+function recordedArguments(profileArguments: ProfileArguments) {
+  const data = profileArguments.toData();
+
+  return data ? { profileArguments: data } : {};
+}
+
 /**
  * The outcome of a participant measured against `targetValue`: an automatic resolution succeeds
  * without measuring.
@@ -58,17 +66,18 @@ function outcomeOf(
 }
 
 /**
- * Resolves a check of `actor` against the request's difficulty, with `profile`'s modifier and a
- * roll from `drawSeed`.
+ * Resolves a check of `actor` against the request's difficulty, with `profile`'s modifier read at
+ * `profileArguments` and a roll from `drawSeed`.
  */
 export function resolveCheck(
   profile: CheckProfileOf<'check'>,
+  profileArguments: ProfileArguments,
   actor: CheckSubject,
   request: CheckResolutionRequest,
   drawSeed: DrawSeed
 ): CheckResolutionResult {
   const resolved = resolveParticipantTotal(
-    { actor, opponent: null },
+    { actor, opponent: null, profileArguments },
     request.actor,
     profile.modifier,
     profile.passive,
@@ -84,6 +93,7 @@ export function resolveCheck(
   return {
     kind: 'check',
     profileId: profile.id,
+    ...recordedArguments(profileArguments),
     sourceOfResolution: resolved.sourceOfResolution,
     rollVisibility: resolved.rollVisibility,
     classification: outcome.classification,
@@ -99,17 +109,18 @@ export function resolveCheck(
 }
 
 /**
- * Resolves a save of `actor` against the request's difficulty, with `profile`'s modifier and a
- * roll from `drawSeed`.
+ * Resolves a save of `actor` against the request's difficulty, with `profile`'s modifier read at
+ * `profileArguments` and a roll from `drawSeed`.
  */
 export function resolveSave(
   profile: CheckProfileOf<'save'>,
+  profileArguments: ProfileArguments,
   actor: CheckSubject,
   request: SaveResolutionRequest,
   drawSeed: DrawSeed
 ): SaveResolutionResult {
   const resolved = resolveParticipantTotal(
-    { actor, opponent: null },
+    { actor, opponent: null, profileArguments },
     request.actor,
     profile.modifier,
     profile.passive,
@@ -125,6 +136,7 @@ export function resolveSave(
   return {
     kind: 'save',
     profileId: profile.id,
+    ...recordedArguments(profileArguments),
     sourceOfResolution: resolved.sourceOfResolution,
     rollVisibility: resolved.rollVisibility,
     classification: outcome.classification,
@@ -145,6 +157,7 @@ export function resolveSave(
  */
 function attackTarget(
   profile: CheckProfileOf<'attack'>,
+  profileArguments: ProfileArguments,
   actor: CheckSubject,
   opponent: CheckSubject | null,
   request: AttackResolutionRequest
@@ -159,7 +172,8 @@ function attackTarget(
 
   const evaluatedTarget = evaluateSummedValue(createAttackTargetValue(profile), {
     actor,
-    opponent
+    opponent,
+    profileArguments
   });
 
   return {
@@ -170,19 +184,20 @@ function attackTarget(
 }
 
 /**
- * Resolves an attack of `actor` on `opponent` (if the request names one) with `profile` and a roll
- * from `drawSeed`.
+ * Resolves an attack of `actor` on `opponent` (if the request names one) with `profile`, read at
+ * `profileArguments`, and a roll from `drawSeed`.
  */
 export function resolveAttack(
   profile: CheckProfileOf<'attack'>,
+  profileArguments: ProfileArguments,
   actor: CheckSubject,
   opponent: CheckSubject | null,
   request: AttackResolutionRequest,
   drawSeed: DrawSeed
 ): AttackResolutionResult {
-  const target = attackTarget(profile, actor, opponent, request);
+  const target = attackTarget(profile, profileArguments, actor, opponent, request);
   const resolved = resolveParticipantTotal(
-    { actor, opponent },
+    { actor, opponent, profileArguments },
     request.actor,
     profile.modifier,
     undefined,
@@ -193,6 +208,7 @@ export function resolveAttack(
   return {
     kind: 'attack',
     profileId: profile.id,
+    ...recordedArguments(profileArguments),
     sourceOfResolution: resolved.sourceOfResolution,
     rollVisibility: resolved.rollVisibility,
     classification: outcome.classification,
@@ -222,18 +238,20 @@ export function assertNoAutomaticParticipant(
 }
 
 /**
- * Resolves a contest of `actor` against `opponent` with `profile`: the actor wins with the higher
- * total, and a tie goes to the side the profile names. The result is hidden when either roll is.
- * A side that rolls draws its seed from `drawSeed`, the actor before the opponent.
+ * Resolves a contest of `actor` against `opponent` with `profile`, read at `profileArguments`: the
+ * actor wins with the higher total, and a tie goes to the side the profile names. The result is
+ * hidden when either roll is. A side that rolls draws its seed from `drawSeed`, the actor before
+ * the opponent.
  */
 export function resolveContest(
   profile: CheckProfileOf<'contest'>,
+  profileArguments: ProfileArguments,
   actor: CheckSubject,
   opponent: CheckSubject,
   request: ContestableRequest,
   drawSeed: DrawSeed
 ): ContestResolutionResult {
-  const subjects = { actor, opponent };
+  const subjects = { actor, opponent, profileArguments };
   const actorResolved = resolveParticipantTotal(
     subjects,
     request.actor,
@@ -258,6 +276,7 @@ export function resolveContest(
   return {
     kind: 'contest',
     profileId: profile.id,
+    ...recordedArguments(profileArguments),
     sourceOfResolution: actorResolved.sourceOfResolution,
     rollVisibility: rollVisibility.level,
     classification: CheckOutcome.judged(actorWins, request.requestedClassification).classification,

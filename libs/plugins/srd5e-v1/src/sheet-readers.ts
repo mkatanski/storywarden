@@ -30,6 +30,22 @@ export function abilitiesFromSheet(moduleSheet: Record<string, unknown>) {
   return readRecord(mechanicsFromSheet(moduleSheet).abilities);
 }
 
+/**
+ * The skills the sheet records proficiency in, from every source it lists them under
+ * (`/mechanics/skillProficiencies/class`, `/background`, ...).
+ */
+export function skillProficienciesFromSheet(moduleSheet: Record<string, unknown>) {
+  const bySource = readRecord(mechanicsFromSheet(moduleSheet).skillProficiencies);
+
+  return new Set(
+    Object.values(bySource).flatMap((skills) =>
+      Array.isArray(skills)
+        ? skills.filter((skill): skill is string => typeof skill === 'string')
+        : []
+    )
+  );
+}
+
 function equippedFromSheet(moduleSheet: Record<string, unknown>) {
   return readRecord(mechanicsFromSheet(moduleSheet).equipped);
 }

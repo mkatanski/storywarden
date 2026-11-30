@@ -15,7 +15,20 @@ const dexSave: CheckProfile = {
     terms: [{ label: 'Dex save', source: 'derived_cache', scope: 'actor', path: '/dex' }]
   }
 };
-const hero: CheckSubject = { moduleSheet: {}, derivedCache: { dex: 3 } };
+const abilitySave: CheckProfile = {
+  id: 'saving_throw',
+  kind: 'save',
+  parameters: [{ name: 'ability', kind: 'enum', values: ['dexterity', 'wisdom'] }],
+  modifier: {
+    terms: [
+      { label: 'Save total', source: 'derived_cache', scope: 'actor', path: '/saves/{ability}' }
+    ]
+  }
+};
+const hero: CheckSubject = {
+  moduleSheet: {},
+  derivedCache: { dex: 3, saves: { dexterity: 3, wisdom: -1 } }
+};
 
 function saveRequest(targetVisibility: 'public' | 'hidden'): SaveResolutionRequest {
   return {
@@ -28,7 +41,11 @@ function saveRequest(targetVisibility: 'public' | 'hidden'): SaveResolutionReque
 
 /** The save of `hero`, whose rolls draw 11, a natural 9 on a d20. */
 function openSaves() {
-  return openChecks([dexSave], (subject) => (subject.id === 'pc-1' ? hero : null), [11]);
+  return openChecks(
+    [dexSave, abilitySave],
+    (subject) => (subject.id === 'pc-1' ? hero : null),
+    [11]
+  );
 }
 
 describe('ResolveSaveHandler', () => {
@@ -66,5 +83,62 @@ describe('ResolveSaveHandler', () => {
 
     expect(result.rollVisibility).toBe('public');
     expect(eventLog.events.map((event) => event.visibility)).toEqual(['gm_hidden']);
+  });
+
+  it("reads the save at the request's profile arguments and records them in the result", async () => {
+    const { commandBus, eventLog } = await openSaves();
+
+    const result = await commandBus.execute(
+      new ResolveSaveCommand(checksSession, {
+        ...saveRequest('public'),
+        profileId: 'saving_throw',
+        profileArguments: { ability: 'wisdom' }
+      })
+    );
+
+    expect(result).toMatchObject({
+      profileId: 'saving_throw',
+      profileArguments: { ability: 'wisdom' },
+      modifiers: [{ label: 'Save total', value: -1, source: 'derived_cache' }]
+    });
+    expect(eventLog.events.map((event) => event.payload)).toEqual([result]);
+  });
+
+  it('refuses a missing, unknown or invalid argument, and logs nothing', async () => {
+    const { commandBus, eventLog, published } = await openSaves();
+    const save = (profileArguments?: Record<string, string>) =>
+      commandBus.execute(
+        new ResolveSaveCommand(checksSession, {
+          ...saveRequest('public'),
+          profileId: 'saving_throw',
+          ...(profileArguments ? { profileArguments } : {})
+        })
+      );
+
+    await expect(save()).rejects.toThrow(
+      'Resolution profile saving_throw needs profileArguments.ability: one of dexterity, wisdom'
+    );
+    await expect(save({ ability: 'wisdom', skill: 'stealth' })).rejects.toThrow(
+      'Resolution profile saving_throw has no parameter "skill"; it takes profileArguments ability'
+    );
+    await expect(save({ ability: 'charisma' })).rejects.toThrow(
+      'Resolution profile saving_throw cannot take "charisma" for profileArguments.ability: one of dexterity, wisdom'
+    );
+    expect(eventLog.events).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('refuses an argument before it looks up the subject', async () => {
+    const { commandBus } = await openSaves();
+
+    await expect(
+      commandBus.execute(
+        new ResolveSaveCommand(checksSession, {
+          ...saveRequest('public'),
+          actorSubject: { kind: 'character', id: 'nobody' },
+          profileArguments: { ability: 'wisdom' }
+        })
+      )
+    ).rejects.toThrow('Resolution profile dex_save has no parameter "ability"');
   });
 });

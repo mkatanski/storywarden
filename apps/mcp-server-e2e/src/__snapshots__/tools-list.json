@@ -6556,7 +6556,7 @@
   },
   {
     "name": "get_owner_audit",
-    "description": "The open session's owner audit, newest first: the GM's recorded explanations, every roll with its seed, public or hidden, and the other hidden events no explanation covers, such as hidden DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn takes. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story. It reveals hidden mechanics, so show its result to the owner only.",
+    "description": "The open session's owner audit, newest first: the GM's recorded explanations and the hidden events no explanation covers, such as hidden rolls and DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn takes. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story. It reveals hidden mechanics, so show its result to the owner only.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -11203,13 +11203,23 @@
   },
   {
     "name": "resolve_attack",
-    "description": "Resolve a module-defined attack deterministically.",
+    "description": "Resolve a module-defined attack. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -11265,6 +11275,11 @@
                     "hidden_roll"
                   ]
                 },
+                "seed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -11286,7 +11301,8 @@
                 }
               },
               "required": [
-                "source"
+                "source",
+                "seed"
               ]
             },
             {
@@ -11386,6 +11402,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -11714,13 +11739,23 @@
   },
   {
     "name": "resolve_check",
-    "description": "Resolve a module-defined check deterministically.",
+    "description": "Resolve a module-defined check. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -11755,6 +11790,11 @@
                     "hidden_roll"
                   ]
                 },
+                "seed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -11776,7 +11816,8 @@
                 }
               },
               "required": [
-                "source"
+                "source",
+                "seed"
               ]
             },
             {
@@ -11871,6 +11912,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -12199,13 +12249,23 @@
   },
   {
     "name": "resolve_contest",
-    "description": "Resolve a module-defined contest deterministically.",
+    "description": "Resolve a module-defined contest. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -12261,6 +12321,11 @@
                     "hidden_roll"
                   ]
                 },
+                "seed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -12282,7 +12347,8 @@
                 }
               },
               "required": [
-                "source"
+                "source",
+                "seed"
               ]
             },
             {
@@ -12333,6 +12399,11 @@
                     "hidden_roll"
                   ]
                 },
+                "seed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -12354,7 +12425,8 @@
                 }
               },
               "required": [
-                "source"
+                "source",
+                "seed"
               ]
             },
             {
@@ -12422,6 +12494,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -13244,13 +13325,23 @@
   },
   {
     "name": "resolve_save",
-    "description": "Resolve a module-defined save deterministically.",
+    "description": "Resolve a module-defined save. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -13285,6 +13376,11 @@
                     "hidden_roll"
                   ]
                 },
+                "seed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -13306,7 +13402,8 @@
                 }
               },
               "required": [
-                "source"
+                "source",
+                "seed"
               ]
             },
             {
@@ -13401,6 +13498,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -13864,20 +13970,11 @@
   },
   {
     "name": "roll_dice",
-    "description": "Roll dice in NdM notation with an optional flat modifier, such as 2d6+1. Storywarden draws the seed and logs the roll.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "notation": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "notation"
-      ],
-      "$schema": "http://json-schema.org/draft-07/schema#"
+    "description": "Roll deterministic dice using a provided seed.",
+    "annotations": {
+      "readOnlyHint": true
     },
-    "outputSchema": {
+    "inputSchema": {
       "type": "object",
       "properties": {
         "notation": {
@@ -13887,6 +13984,19 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "notation",
+        "seed"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "notation": {
+          "type": "string"
         },
         "rolls": {
           "type": "array",
@@ -13909,7 +14019,6 @@
       },
       "required": [
         "notation",
-        "seed",
         "rolls",
         "modifier",
         "total"

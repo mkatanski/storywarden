@@ -65,6 +65,7 @@ describe('a database from before the Drizzle migrations', () => {
     const { session } = openedSession.parse(await callTool(client, 'open_session', {}));
     await callTool(client, 'resolve_check', {
       profileId: 'ability_check',
+      profileArguments: { ability: 'wisdom' },
       actorSubject: { kind: 'character', id: characterId },
       actor: { source: 'hidden_roll' },
       target: { kind: 'dc', value: 10, visibility: 'public' }

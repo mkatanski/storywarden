@@ -24,14 +24,20 @@ export class GetGmSessionBriefHandler implements IQueryHandler<GetGmSessionBrief
     const { queryBus } = this;
     // The campaign's own context, without the session's turn.
     const campaign: CampaignContext = { campaignId: session.campaignId, system: session.system };
-    const { enginePolicy, policySummary, promptBundle } = await queryBus.execute(
+    const { enginePolicy, policySummary, promptBundle, system } = await queryBus.execute(
       new GetRuntimeResourcesQuery(campaign)
     );
     const { playMode } = await requireCampaign(queryBus, campaign.campaignId);
     const { recap } = await queryBus.execute(new GetSessionQuery(session.sessionId));
 
     return buildGmSessionBrief(
-      { playMode, promptBundle, enginePolicy, policySummary },
+      {
+        playMode,
+        promptBundle,
+        resolutionProfiles: system.resolution?.profiles ?? [],
+        enginePolicy,
+        policySummary
+      },
       { recap, recentDialogue: readRecentDialogue(this.eventLog, session.sessionId) }
     );
   }

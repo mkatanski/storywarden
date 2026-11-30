@@ -130,6 +130,7 @@ async function playFirstChat(client: Client) {
         name: 'resolve_check',
         arguments: {
           profileId: 'ability_check',
+          profileArguments: { ability: 'wisdom' },
           actorSubject: rowan,
           actor: { source: 'hidden_roll' },
           target: { kind: 'dc', value: 12, visibility: 'public' }
