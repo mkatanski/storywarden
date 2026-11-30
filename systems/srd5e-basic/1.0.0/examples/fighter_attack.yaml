@@ -50,7 +50,7 @@ characters:
         actionSurgeMax: 1
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 5 } }
+      attacks: { greatsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
   - id: goblin_warrior
@@ -97,13 +97,15 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { scimitar: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
 request:
   method: attack
   payload:
     profileId: weapon_attack
+    profileArguments:
+      weapon: greatsword
     actorSubject:
       kind: character
       id: rowan_ironvale
@@ -116,6 +118,8 @@ request:
 expect:
   kind: attack
   profileId: weapon_attack
+  profileArguments:
+    weapon: greatsword
   sourceOfResolution: rolled
   classification: success
   target:

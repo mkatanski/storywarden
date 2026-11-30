@@ -57,7 +57,7 @@ characters:
         intelligence: { total: -1 }
         wisdom: { total: 1 }
         charisma: { total: 0 }
-      attacks: { default: { hitBonus: 5 } }
+      attacks: { greatsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
 request:

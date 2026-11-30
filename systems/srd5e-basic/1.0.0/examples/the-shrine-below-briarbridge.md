@@ -8,7 +8,7 @@ The party follows the old Briarbridge road after travelers report goblin movemen
 
 Proof focus:
 
-- Rowan Ironvale can make a weapon attack against a Goblin Warrior using the `weapon_attack` profile.
+- Rowan Ironvale can make a weapon attack with his greatsword against a Goblin Warrior using the `weapon_attack` profile.
 - The first combat start can include Rowan, Elian, a Goblin Minion, and a Goblin Warrior.
 - The active encounter starts at round 1 with the expected action slots opened for the active combatant.
 

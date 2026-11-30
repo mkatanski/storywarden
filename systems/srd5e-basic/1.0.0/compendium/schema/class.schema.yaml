@@ -4,17 +4,27 @@ required:
   - primaryAbility
   - savingThrowProficiencies
   - skillProficiencyChoices
+  - weaponProficiencies
+  - armorTraining
   - supportedLevels
+  - levels
 definitions:
   ability:
     type: string
     enum:
-      - Strength
-      - Dexterity
-      - Constitution
-      - Intelligence
-      - Wisdom
-      - Charisma
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+  skill:
+    type: string
+    pattern: '^[a-z][a-z_]*$'
+  level:
+    type: integer
+    minimum: 1
+    maximum: 3
 properties:
   hitDie:
     type: string
@@ -24,11 +34,7 @@ properties:
   primaryAbility:
     type: array
     items:
-      type: string
-      enum:
-        - Strength
-        - Dexterity
-        - Wisdom
+      $ref: '#/definitions/ability'
     minItems: 1
   savingThrowProficiencies:
     type: array
@@ -49,11 +55,30 @@ properties:
       from:
         type: array
         items:
-          type: string
-          minLength: 1
+          $ref: '#/definitions/skill'
         minItems: 1
         uniqueItems: true
     additionalProperties: false
+  weaponProficiencies:
+    type: array
+    items:
+      type: string
+      enum:
+        - simple
+        - martial
+    uniqueItems: true
+  armorTraining:
+    type: array
+    items:
+      type: string
+      enum:
+        - light
+        - medium
+        - heavy
+        - shield
+    uniqueItems: true
+  spellcastingAbility:
+    $ref: '#/definitions/ability'
   supportedLevels:
     type: object
     required:
@@ -61,10 +86,45 @@ properties:
       - max
     properties:
       min:
-        type: integer
-        minimum: 1
+        $ref: '#/definitions/level'
       max:
-        type: integer
-        maximum: 3
+        $ref: '#/definitions/level'
     additionalProperties: false
+  levels:
+    description: The class's table, one row per supported level.
+    type: array
+    minItems: 1
+    items:
+      type: object
+      required:
+        - level
+        - proficiencyBonus
+      properties:
+        level:
+          $ref: '#/definitions/level'
+        proficiencyBonus:
+          type: integer
+          minimum: 2
+        featureUses:
+          description: Uses of a limited feature at this level, by the feature's id.
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        weaponMastery:
+          type: integer
+          minimum: 0
+        cantrips:
+          type: integer
+          minimum: 0
+        preparedSpells:
+          type: integer
+          minimum: 0
+        spellSlots:
+          description: Spell slots by spell level, from level 1.
+          type: array
+          items:
+            type: integer
+            minimum: 0
+      additionalProperties: false
 additionalProperties: true

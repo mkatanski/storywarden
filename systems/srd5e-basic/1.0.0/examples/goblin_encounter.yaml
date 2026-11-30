@@ -50,7 +50,7 @@ characters:
         actionSurgeMax: 1
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 5 } }
+      attacks: { greatsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
   - id: elian_voss
@@ -106,7 +106,7 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 2
         spellSlots: { 1: 4, 2: 2 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { mace: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
       access: { grantedFeatures: [] }
   - id: goblin_minion
@@ -153,7 +153,7 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { dagger: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
   - id: goblin_warrior
@@ -200,7 +200,7 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { scimitar: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
 request:

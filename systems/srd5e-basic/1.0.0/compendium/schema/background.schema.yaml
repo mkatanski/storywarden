@@ -8,13 +8,19 @@ properties:
     type: array
     items:
       type: string
-      minLength: 1
+      enum:
+        - strength
+        - dexterity
+        - constitution
+        - intelligence
+        - wisdom
+        - charisma
     minItems: 1
   skillProficiencies:
     type: array
     items:
       type: string
-      minLength: 1
+      pattern: '^[a-z][a-z_]*$'
     minItems: 1
   featId:
     type: string

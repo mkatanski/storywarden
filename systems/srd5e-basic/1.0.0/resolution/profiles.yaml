@@ -61,12 +61,16 @@ profiles:
 
   - id: weapon_attack
     kind: attack
+    parameters:
+      - name: weapon
+        kind: id
+        description: the item id of the equipped weapon
     modifier:
       terms:
         - label: Weapon attack hit bonus
           source: derived_cache
           scope: actor
-          path: /attacks/default/hitBonus
+          path: /attacks/{weapon}/hitBonus
     target:
       label: Armor Class
       targetKind: armor_class

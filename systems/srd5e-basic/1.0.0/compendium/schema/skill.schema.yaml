@@ -1,0 +1,14 @@
+type: object
+required:
+  - ability
+properties:
+  ability:
+    type: string
+    enum:
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
+additionalProperties: false

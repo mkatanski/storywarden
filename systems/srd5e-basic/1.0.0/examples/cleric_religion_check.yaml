@@ -75,7 +75,7 @@ characters:
         sleight_of_hand: { total: -1 }
         stealth: { total: -1 }
         survival: { total: 3 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { mace: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
       access: { grantedFeatures: [] }
 request:
