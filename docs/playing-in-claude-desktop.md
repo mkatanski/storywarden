@@ -38,7 +38,7 @@ Claude then walks you through the setup:
    - `reference-adventure`: an example for people who write their own game systems.
 2. **The campaign.** Give it a name and say who plays: `solo` for one player, `kids` for a game with children, or `mixed` for a small group.
 3. **Your character.** Pick a ready-made character, such as the fighter, or build one step by step: Claude asks you the questions and offers the choices.
-4. **The session.** Claude opens the campaign's first session and starts the story.
+4. **The session.** Claude opens the campaign's first session and starts the story. Opening the session also hands Claude its instructions as the game master: how to run the game, the rules of the system and your campaign's settings.
 
 You can have several campaigns. To go back to one, ask Claude to continue it by name.
 
@@ -54,7 +54,7 @@ Some things you can ask for at any time:
 - "Show me my character": your hit points, equipment and spells.
 - "Save a checkpoint called before the bridge": a named save point in the campaign's history.
 
-**A new chat carries on.** Storywarden keeps the story, not the chat. In a new chat, ask Claude to continue your campaign: it picks up where you stopped, with a short reminder of what happened. That also helps when a chat gets very long and Claude starts to lose track of the game.
+**A new chat carries on.** Storywarden keeps the story, not the chat. In a new chat, ask Claude to continue your campaign: it opens the campaign's session again, which gives it back its game master's instructions and the story so far, and picks up where you stopped with a short reminder of what happened. Claude does this at the start of every chat. It also helps when a chat gets very long and Claude starts to lose track of the game.
 
 ## Ending A Session
 
@@ -66,11 +66,17 @@ If you close the chat without ending the session, nothing is lost: the session s
 
 Some rolls are secret, as at a real table: whether you notice an ambush, or how hard a lock is to pick. Claude is told never to tell you those numbers, and only to describe what your character notices.
 
-But Claude Desktop can show you everything in its Storywarden blocks. If you open one, you can see what Claude sent and what Storywarden answered, secret rolls included. Leave the blocks closed if you want to keep the surprises.
+But Claude Desktop can show you everything in its Storywarden blocks. If you open one, you can see what Claude sent and what Storywarden answered, secret rolls included. Storywarden marks a secret roll as meant for Claude only, but it also sends the same answer in a second form that cannot carry that mark, so whether you see it is up to Claude Desktop. Leave the blocks closed if you want to keep the surprises.
 
 Only Storywarden's terminal app keeps secret rolls truly secret, because there the player never sees what the game master's tools return.
 
 As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the campaign's audit, or to explain a turn. That shows everything that was hidden, so use it after a session, not during one.
+
+## Campaign Settings And Kid Safety
+
+Each campaign has settings, such as its tone and how careful the game is with young players. The campaign's owner can ask Claude to show them, compare versions or change them: "As the campaign's owner, show me the campaign settings." A change takes effect from the next turn. Claude changes settings only when the owner asks for it, and Claude Desktop may ask you to confirm before each change.
+
+The kid safety level (`standard`, `cautious` or `strict`) can only go up from the chat, never down. That way nobody in the chat, a child included, can talk Claude into a less careful game. To lower it, the owner uses Storywarden's terminal app (`/policy`), or edits the campaign's settings file in the `Storywarden` folder.
 
 ## Where Your Data Lives
 

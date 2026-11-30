@@ -18,8 +18,8 @@ const session: SessionContext = {
 };
 
 /**
- * A tool class with one read-only tool and one tool gated on the turn context, whose base value
- * comes through the constructor.
+ * A tool class with one read-only tool, whose totals over 100 are hidden from the players, and one
+ * tool gated on the turn context, whose base value comes through the constructor.
  */
 class CounterTools {
   constructor(private readonly base: number) {}
@@ -29,7 +29,8 @@ class CounterTools {
     description: 'Adds the seed to the base.',
     input: rollInput,
     output: totalOutput,
-    readOnly: true
+    readOnly: true,
+    hidesResult: ({ total }) => total > 100
   })
   addSeed(input: z.output<typeof rollInput>): Promise<z.output<typeof totalOutput>> {
     return Promise.resolve({ total: this.base + input.seed });
@@ -176,6 +177,14 @@ describe('@Tool', () => {
 
     expect(toolNamed(tools, 'add_seed').readOnly).toBe(true);
     expect(toolNamed(tools, 'bonus').readOnly).toBe(false);
+  });
+
+  it('asks a tool whether one of its results is hidden, and a tool that does not say hides none', () => {
+    const tools = new CounterTools(0);
+
+    expect(toolNamed(tools, 'add_seed').hidesResult({ total: 101 })).toBe(true);
+    expect(toolNamed(tools, 'add_seed').hidesResult({ total: 3 })).toBe(false);
+    expect(toolNamed(tools, 'bonus').hidesResult({ total: 101 })).toBe(false);
   });
 
   it('runs the tool contract: input parsing and output validation', async () => {

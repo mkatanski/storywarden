@@ -44,8 +44,10 @@ engine (README, "Direction"). In order:
    turn context file is gone.
 3. Done: the MCP server has a host mode, one long-lived server that lists,
    creates and opens campaigns and sessions itself.
-4. MCP tools let the client's model play a whole session as GM, and expose the
-   owner commands (audit, turn explanations, policy).
+4. Done: MCP tools let the client's model play a whole session as GM (the
+   opening, turns, wrap-up and campaign drafts, with the GM's instructions in the
+   tool results), and expose the owner commands (audit, turn explanations,
+   policy, character YAML).
 5. Built: the MCP server ships as a one-click Claude Desktop extension
    (`npx nx run @storywarden/mcp-server:pack-extension`), with a player guide,
    `docs/playing-in-claude-desktop.md`. `docs/claude-desktop-extension.md`

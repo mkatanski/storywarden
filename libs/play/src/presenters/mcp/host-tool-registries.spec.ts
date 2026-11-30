@@ -35,6 +35,17 @@ const hostTools = [
   'answer_character_draft',
   'open_session',
   'get_play_status',
+  'begin_session_opening',
+  'record_session_opening',
+  'fail_session_opening',
+  'begin_turn',
+  'complete_turn',
+  'fail_turn',
+  'begin_session_wrap_up',
+  'record_session_wrap_up',
+  'fail_session_wrap_up',
+  'get_campaign_draft_brief',
+  'submit_campaign_draft',
   'get_owner_audit',
   'explain_turn',
   'get_campaign_policy',
@@ -53,6 +64,7 @@ const readOnlyHostTools = [
   'list_campaign_characters',
   'list_character_templates',
   'get_play_status',
+  'get_campaign_draft_brief',
   'get_owner_audit',
   'explain_turn',
   'get_campaign_policy',
@@ -102,7 +114,7 @@ describe('HostToolRegistries', () => {
       ...hostTools,
       ...sessionTools.map((tool) => tool.name)
     ]);
-    expect(tools.tools).toHaveLength(76);
+    expect(tools.tools).toHaveLength(87);
     expect(
       tools.tools
         .filter((tool) => hostTools.includes(tool.name) && tool.readOnly)
@@ -140,7 +152,14 @@ describe('HostToolRegistries', () => {
     await tools.execute('get_owner_audit', {});
     await tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' });
     await tools.execute('export_first_character', {});
+    await tools.execute('begin_session_opening', {});
+    await tools.execute('record_session_opening', { narration: 'Ash falls.' });
+    await tools.execute('begin_turn', { playerInput: 'I look around.' });
     await tools.execute('get_scene_state', {});
+    await tools.execute('complete_turn', { narration: 'Ash, everywhere.' });
+    await tools.execute('get_campaign_draft_brief', { theme: 'ash' });
+    await tools.execute('begin_session_wrap_up', {});
+    await tools.execute('record_session_wrap_up', { narration: 'The ash settles.' });
 
     expect(wrapped).toEqual(['get_scene_state']);
   });
@@ -251,6 +270,27 @@ describe('HostToolRegistries', () => {
     const next = opened.parse(await tools.execute('open_session', {}));
     expect(next.session.id).not.toBe(sessionId);
     await expect(tools.execute('advance_time', tenMinutes)).resolves.toBeDefined();
+  });
+
+  it('drops a session that ended elsewhere from every host tool that plays it, and names open_session', async () => {
+    for (const [name, input] of [
+      ['begin_session_opening', {}],
+      ['begin_turn', { playerInput: 'I look around.' }],
+      ['record_session_wrap_up', { narration: 'The ash settles.' }],
+      ['import_character', { templateId: 'apprentice-scout' }],
+      ['submit_campaign_draft', { theme: 'ash', draft: { title: 'Ash', synopsis: 'Ash falls.' } }]
+    ] as const) {
+      const { tools, commandBus } = await openHostConnection();
+      const { campaignId, sessionId } = await startPlaying(tools);
+      await commandBus.execute(new EndSessionCommand({ campaignId, system: PIN, sessionId }));
+
+      await expect(tools.execute(name, input), name).rejects.toThrow(
+        `Session ${sessionId} has ended: call open_session to open the campaign's next session.`
+      );
+      await expect(tools.execute('get_play_status', {}), name).resolves.toMatchObject({
+        session: null
+      });
+    }
   });
 
   it("keeps the tool's own error when the session's status cannot be read", async () => {

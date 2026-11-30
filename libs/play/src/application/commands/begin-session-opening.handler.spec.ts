@@ -1,4 +1,5 @@
 import { afterEach, describe, it, vi } from 'vitest';
+import { EndSessionCommand } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
@@ -93,5 +94,17 @@ describe('BeginSessionOpeningHandler', () => {
     expect(sessionEvents(storage, session.sessionId).map(({ kind }) => kind)).toEqual([
       'player_input'
     ]);
+  });
+
+  it('begins no opening in a session that ended, and logs nothing', async () => {
+    const { commandBus, storage, session } = await openLiveSessionContext({
+      request: { gm: 'external' }
+    });
+    await commandBus.execute(new EndSessionCommand(session));
+
+    await expect(
+      commandBus.execute(new BeginSessionOpeningCommand(session, 'new_session'))
+    ).rejects.toThrow(`Session ${session.sessionId} has ended`);
+    expect(sessionEvents(storage, session.sessionId)).toEqual([]);
   });
 });

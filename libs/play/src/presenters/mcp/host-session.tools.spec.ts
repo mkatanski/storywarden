@@ -2,16 +2,22 @@ import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { EndSessionCommand } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
+import { buildGmContract } from '../../application/live-session/gm/instructions';
 import {
   closeHostConnections,
   openHostConnection,
   type HostConnectionContext
 } from '../../testing/host-connection';
+import { HostToolRegistries } from './host-tool-registries';
 
 afterEach(closeHostConnections);
 
 const createdCampaign = z.object({ campaign: z.object({ id: z.string() }) });
 const openedSession = z.object({ session: z.object({ id: z.string() }) });
+const takenUp = z.object({
+  gm: z.object({ protocol: z.string(), instructions: z.string(), locale: z.string().nullable() }),
+  story: z.object({ recap: z.string(), recentDialogue: z.array(z.string()) })
+});
 
 const PIN = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
 
@@ -62,13 +68,34 @@ describe('HostSessionTools', () => {
 
     expect(opened).toEqual({
       campaign: expect.objectContaining({ id: context.campaignId, name: 'Ashfall' }),
-      session: { id: session.id, title: 'Session 1', resumed: false }
+      session: { id: session.id, title: 'Session 1', resumed: false },
+      gm: { protocol: expect.any(String), instructions: expect.any(String), locale: 'en' },
+      story: { recap: '', recentDialogue: [] }
     });
     await expect(context.tools.execute('get_play_status', {})).resolves.toEqual({
       campaign: expect.objectContaining({ id: context.campaignId }),
       session: { id: session.id, title: 'Session 1' },
       characterDraft: null
     });
+  });
+
+  it('hands the model the protocol and the standing GM instructions: the contract, the module prompts and the policy', async () => {
+    const context = await openWithCampaign();
+    await context.tools.execute('import_character', { templateId: 'apprentice-scout' });
+
+    const { gm } = takenUp.parse(await context.tools.execute('open_session', {}));
+
+    expect(gm.protocol).toContain('call begin_turn with the message');
+    expect(gm.protocol).toContain('Hidden results are for you alone');
+    expect(gm.protocol).toContain(
+      'A narrative influence recorded in an implicit turn is discarded'
+    );
+    expect(gm.protocol).toContain('they replace the policy in the GM instructions');
+    expect(gm.protocol).toContain('call begin_session_wrap_up straight away, with no turn');
+    expect(gm.instructions).toContain(buildGmContract());
+    expect(gm.instructions).toContain('You are not acting as a coding assistant in this runtime.');
+    expect(gm.instructions).toContain('Session play mode: solo');
+    expect(gm.instructions).toContain('Policy summary:');
   });
 
   it('keeps the live session it opened when called again, with its turn in progress', async () => {
@@ -84,6 +111,7 @@ describe('HostSessionTools', () => {
       ...first,
       session: expect.objectContaining({ resumed: true })
     });
+    expect(takenUp.parse(again)).toEqual(takenUp.parse(first));
     // The second change ran in the implicit turn the first opened: the live session is the same.
     expect(countRows(context, 'turns')).toEqual({ count: 1 });
     expect(countRows(context, 'sessions')).toEqual({ count: 1 });
@@ -105,6 +133,25 @@ describe('HostSessionTools', () => {
 
     expect(next).toMatchObject({ session: { title: 'Session 2', resumed: false } });
     expect(openedSession.parse(next).session.id).not.toBe(first.session.id);
+  });
+
+  it('resumes the open session on a new connection with the story its stored turns tell', async () => {
+    const context = await openWithCampaign();
+    await context.tools.execute('import_character', { templateId: 'apprentice-scout' });
+    await context.tools.execute('open_session', {});
+    await context.tools.execute('begin_turn', { playerInput: 'I knock on the gate.' });
+    await context.tools.execute('complete_turn', { narration: 'A hatch slides open.' });
+    // A new chat on a new connection, as a server started again gives one.
+    const other = context.app.get(HostToolRegistries).connect();
+    await other.execute('choose_campaign', { campaignId: context.campaignId });
+
+    const resumed = await other.execute('open_session', {});
+
+    expect(resumed).toMatchObject({ session: { resumed: true } });
+    expect(takenUp.parse(resumed).story).toEqual({
+      recap: 'Player: I knock on the gate.\nGM: A hatch slides open.',
+      recentDialogue: ['Player: I knock on the gate.', 'GM: A hatch slides open.']
+    });
   });
 
   it('shows nothing played on a new connection', async () => {

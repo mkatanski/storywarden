@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import type { createLiveSession } from '@storywarden/play/testing';
@@ -151,17 +152,60 @@ export async function openStdioSession(client: Client) {
   return callTool(client, 'open_session', {});
 }
 
+const eventRows = z.array(
+  z.object({
+    kind: z.string(),
+    turnId: z.string().nullable(),
+    visibility: z.string(),
+    payloadJson: z.string()
+  })
+);
+const turnRows = z.array(z.object({ id: z.string(), status: z.string() }));
+
+/**
+ * The session's events, oldest first, with their payloads, and its turns in order, read from the
+ * database file once the server that wrote them has stopped.
+ */
+export function readSessionRecords(databaseFile: string, sessionId: string) {
+  const db = createDatabase(databaseFile);
+
+  try {
+    return {
+      events: eventRows
+        .parse(
+          db
+            .prepare(
+              `SELECT kind, turn_id AS turnId, visibility, payload_json AS payloadJson
+               FROM event_log WHERE session_id = ? ORDER BY id`
+            )
+            .all(sessionId)
+        )
+        .map(({ payloadJson, ...event }) => ({
+          ...event,
+          payload: z.unknown().parse(JSON.parse(payloadJson))
+        })),
+      turns: turnRows.parse(
+        db
+          .prepare('SELECT id, status FROM turns WHERE session_id = ? ORDER BY sequence')
+          .all(sessionId)
+      )
+    };
+  } finally {
+    db.close();
+  }
+}
+
 /** Imports a bundled character template through the live session's characters. */
 export async function importCharacter(session: LiveSession, templateId: string) {
   return (await session.characters.importTemplate(templateId)).characterId;
 }
 
 /**
- * The hidden-mechanics entries of the live session's audit, as the audit presenter shows them:
- * structured explanations as they are, other events as their kind, their turn if they belong to
- * one, their payload and their visibility.
+ * The hidden-mechanics entries of a session's audit, a live session's or a facade session
+ * handle's, as the audit presenter shows them: structured explanations as they are, other events
+ * as their kind, their turn if they belong to one, their payload and their visibility.
  */
-export async function readOwnerAudit(session: LiveSession) {
+export async function readOwnerAudit(session: Pick<LiveSession, 'getAudit'>) {
   return (await session.getAudit()).map((entry) => {
     if ('explanationRef' in entry) {
       return entry;
