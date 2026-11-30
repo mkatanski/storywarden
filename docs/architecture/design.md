@@ -2206,10 +2206,13 @@ Some aggregates and rules worth knowing:
   then adds the new one. The resolution is the one `resolve_narrative_state` records
   (`NarrativeState.resolve`, the `status` column, and `narrative_state_resolved` in the turn),
   logged and published before the new relationship's change, so the event log shows the link, as
-  do `/audit` and `/explain-turn` for a relationship that is not public. `supersedes` without an active relationship of that key is refused: the GM asked to
-  end one, and a silent create would record no link. The new relationship has the old one's kind
-  and endpoints, which pick the relationship it supersedes (`supersede` refuses others), and its
-  own visibility and promotion, like any new relationship; the old one and its events keep theirs.
+  do `/audit` and `/explain-turn` for a relationship that is not public. `supersedes` without an
+  active relationship of that key is refused: the GM asked to end one, and a silent create would
+  record no link. The new relationship has the old one's kind and endpoints, which pick the
+  relationship it supersedes (`supersede` refuses others). It takes the visibility and promotion
+  the request gives, within the kind's rules, and the old one's where the request leaves them out,
+  as an update keeps them: a call that does not repeat a hidden relationship's visibility does not
+  reveal its successor. The old one and its events keep their own.
 - `Session.end()` closes an open session once; `EndSessionCommand` on a closed session writes and
   publishes nothing. `Session` applies the recap rule (the last twelve lines) through the `Recap`
   value object.
