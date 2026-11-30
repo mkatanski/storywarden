@@ -45,6 +45,11 @@ export const COMMAND_CATALOG: Record<Phase, CommandSuggestion[]> = {
       summary: 'apply the next character draft choice',
       argsHint: '<option-id>'
     },
+    {
+      name: 'campaign end-session',
+      summary: "end this campaign's open session without a wrap-up, or the named campaign's",
+      argsHint: '[<campaign-id>]'
+    },
     { name: 'quit', summary: 'exit the session' }
   ],
   session: [
@@ -52,7 +57,9 @@ export const COMMAND_CATALOG: Record<Phase, CommandSuggestion[]> = {
     { name: 'campaign status', summary: 'show the active campaign and session' },
     {
       name: 'campaign end-session',
-      summary: 'run GM-guided wrap-up and close the active session'
+      summary:
+        "run GM-guided wrap-up and close the active session, or end another campaign's open session",
+      argsHint: '[<campaign-id>]'
     },
     {
       name: 'campaign draft',
