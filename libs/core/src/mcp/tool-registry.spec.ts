@@ -283,7 +283,7 @@ describe('createToolRegistry', () => {
   });
 
   describe('bind', () => {
-    it('lists the same tools with the same six fields, bound to the session', async () => {
+    it('lists the same tools with the same seven fields, bound to the session', async () => {
       const registry = createToolRegistry([new EchoTools('class'), new SessionIdTools()], withTurn);
       const bound = registry.bind(session);
       const echo = defined(bound.tools[0]);
@@ -291,6 +291,7 @@ describe('createToolRegistry', () => {
       expect(bound.tools.map((tool) => tool.name)).toEqual(registry.tools.map((tool) => tool.name));
       expect(Object.keys(echo).sort()).toEqual([
         'description',
+        'hidesResult',
         'input',
         'invoke',
         'name',
