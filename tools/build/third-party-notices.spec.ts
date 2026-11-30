@@ -212,7 +212,8 @@ describe('embeddedPackageOf', () => {
 
   it('fails for a virtual module whose package it cannot tell', () => {
     expect(() => embeddedPackageOf('\0virtual:entry')).toThrow(
-      'The bundle includes the virtual module "\\u0000virtual:entry"'
+      'The bundle includes the virtual module "\\u0000virtual:entry", and the notices cannot tell ' +
+        'which package it comes from. Teach embeddedPackageOf'
     );
   });
 });
@@ -254,12 +255,20 @@ describe('collectPackageNotices', () => {
     ]);
   });
 
+  it('fails when rolldown embeds a package that is not installed, naming the command that installs it', () => {
+    expect(() => collectPackageNotices(['\0@storywarden-spec+absent@1.0.0/helper.js'])).toThrow(
+      'The bundle includes code of @storywarden-spec/absent 1.0.0, which rolldown embeds, but it ' +
+        'is not installed. Run: npm install --save-dev --save-exact @storywarden-spec/absent@1.0.0'
+    );
+  });
+
   it('fails when rolldown embeds another version of a package than the one installed', () => {
     expect(() =>
       collectPackageNotices(['\0@oxc-project+runtime@0.0.1/helpers/esm/decorate.js'])
     ).toThrow(
       `@oxc-project/runtime 0.0.1, which rolldown embeds, but node_modules holds ` +
-        `@oxc-project/runtime ${OXC_RUNTIME_VERSION}`
+        `@oxc-project/runtime ${OXC_RUNTIME_VERSION}. Run: npm install --save-dev --save-exact ` +
+        '@oxc-project/runtime@0.0.1'
     );
   });
 

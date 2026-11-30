@@ -280,6 +280,12 @@ Adding, moving or renaming a project, or changing the import rules.
 - `tools/build/*.spec.ts`, which the root project's `test` target runs (`npx nx test storywarden`):
   `third-party-notices.spec.ts` pins how a bundle's third-party notices find its packages and
   quote their licenses
+- An update of rolldown: rolldown embeds Oxc's decorator helpers from `@oxc-project/runtime`, and
+  the notices quote that package's license files as installed, so the root `package.json` pins it
+  in `devDependencies` to the version rolldown embeds (`0.160.0` with rolldown 1.3.4). When a new
+  rolldown embeds another version, every app's build fails and names the command that pins it,
+  `npm install --save-dev --save-exact @oxc-project/runtime@<version>`; `nx.json` makes the
+  package an input of every `build`, so the pin's change rebuilds the apps
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
 
 ## The Claude Desktop extension
@@ -290,8 +296,7 @@ upload step in `.github/workflows/ci.yml`, the third-party notices
 (`tools/build/third-party-notices.ts` and the standard license texts in `tools/build/licenses/`),
 or a package the server bundles. A new package that declares no license, or ships no license file
 and declares one without a standard text in `tools/build/licenses/`, fails the build until that
-text is added. So does an update of rolldown that embeds another version of `@oxc-project/runtime`,
-until the root `package.json` pins that version in its `devDependencies`.
+text is added.
 
 - `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
   the icon

@@ -32,7 +32,11 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   into `apps/mcp-server/extension/dist/`; `module-check` has a `check-modules` target; the `test`
   targets of `tui` and `module-check` depend on their own `build` (a spec starts the bundle). Every
   app's bundle targets the floor of `engines`, which `app-bundle.ts` reads, so `targetDefaults`
-  make `engines` an input of every `build`. `"analytics": false`, because without a value Nx 24
+  make `engines` an input of every `build`, and `@oxc-project/runtime` too: the bundle's
+  third-party notices quote its license files for the decorator helpers rolldown embeds, so the
+  root `package.json` pins it to the version rolldown embeds. After a rolldown update that embeds
+  another version, the build fails and names the command that pins it
+  (`npm install --save-dev --save-exact @oxc-project/runtime@<version>`). `"analytics": false`, because without a value Nx 24
   asks for analytics consent on its first run in a terminal and `npm run dev` would stop at the
   prompt.
 - **TS solution setup**: `composite` and `emitDeclarationOnly` in `tsconfig.base.json`, a

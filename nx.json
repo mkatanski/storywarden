@@ -29,6 +29,9 @@
         {
           "json": "{workspaceRoot}/package.json",
           "fields": ["engines"]
+        },
+        {
+          "externalDependencies": ["@oxc-project/runtime"]
         }
       ]
     }

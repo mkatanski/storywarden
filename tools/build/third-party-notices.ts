@@ -89,7 +89,8 @@ export function embeddedPackageOf(moduleId: string): EmbeddedPackage {
   if (helper === null) {
     throw new Error(
       `The bundle includes the virtual module ${JSON.stringify(moduleId)}, and the notices cannot ` +
-        'tell which package it comes from.'
+        'tell which package it comes from. Teach embeddedPackageOf in ' +
+        'tools/build/third-party-notices.ts to name its package.'
     );
   }
 
@@ -168,7 +169,7 @@ function compareText(a: string, b: string): number {
  * The folder of `name` as installed for the build: the first `node_modules/<name>` above this
  * file, as Node finds a package.
  */
-function installedPackageRoot(name: string): string {
+function installedPackageRoot(name: string): string | undefined {
   for (let dir = path.dirname(fileURLToPath(import.meta.url)); ; dir = path.dirname(dir)) {
     const root = path.join(dir, 'node_modules', name);
 
@@ -176,28 +177,29 @@ function installedPackageRoot(name: string): string {
       return root;
     }
     if (path.dirname(dir) === dir) {
-      throw new Error(
-        `The bundle includes code of ${name}, which rolldown embeds, but ${name} is not installed. ` +
-          'Add it to the devDependencies of the root package.json.'
-      );
+      return undefined;
     }
   }
 }
 
 /**
  * The installed folder of the package a virtual module comes from, which must be the version the
- * module's id names, so the notices quote the license files of the code the bundle includes.
+ * module's id names, so the notices quote the license files of the code the bundle includes. Its
+ * error names the command that installs that version.
  */
 function embeddedPackageRoot(moduleId: string): string {
   const { name, version } = embeddedPackageOf(moduleId);
   const root = installedPackageRoot(name);
-  const installed = readManifest(root).version;
+  const installed = root === undefined ? undefined : readManifest(root).version;
 
-  if (version !== undefined && installed !== version) {
+  if (root === undefined || (version !== undefined && installed !== version)) {
+    const label = version === undefined ? name : `${name} ${version}`;
+    const found =
+      installed === undefined ? 'it is not installed' : `node_modules holds ${name} ${installed}`;
+
     throw new Error(
-      `The bundle includes code of ${name} ${version}, which rolldown embeds, but node_modules ` +
-        `holds ${name} ${installed}. Pin ${name} to ${version} in the devDependencies of the root ` +
-        'package.json.'
+      `The bundle includes code of ${label}, which rolldown embeds, but ${found}. Run: ` +
+        `npm install --save-dev --save-exact ${version === undefined ? name : `${name}@${version}`}`
     );
   }
 
