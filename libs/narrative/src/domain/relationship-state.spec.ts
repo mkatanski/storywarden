@@ -204,6 +204,148 @@ describe('RelationshipState', () => {
     ]);
   });
 
+  it('supersedes itself with a new relationship of its kind and endpoints, which it names as its replacement, with the visibility given and its own promotion left out', () => {
+    const relationship = storedRelationship('active');
+
+    const successor = relationship.supersede(
+      'rel-2',
+      trust,
+      trust.endpoints(seer, oracle),
+      { summary: 'Trust starts over.', visibility: 'gm_hidden', strengthValue: 1 },
+      'betrayal'
+    );
+
+    expect(relationship.toData()).toMatchObject({
+      status: 'superseded',
+      summary: 'The seer trusts the oracle.',
+      visibility: 'public',
+      promotion: 'gm_context',
+      strengthValue: 2
+    });
+    expect(relationship.getUncommittedEvents()).toEqual([
+      new NarrativeStateResolvedEvent('campaign-1', {
+        stateType: 'relationship',
+        stateId: 'rel-1',
+        fromStatus: 'active',
+        toStatus: 'superseded',
+        reasonCode: 'betrayal',
+        replacementStateId: 'rel-2',
+        visibility: 'public'
+      })
+    ]);
+    expect(successor.toData()).toEqual({
+      id: 'rel-2',
+      campaignId: 'campaign-1',
+      kind: 'trust',
+      sourceRefKind: 'npc',
+      sourceRefId: 'oracle',
+      targetRefKind: 'npc',
+      targetRefId: 'seer',
+      summary: 'Trust starts over.',
+      visibility: 'gm_hidden',
+      promotion: 'gm_context',
+      status: 'active',
+      strengthValue: 1,
+      rankKey: null
+    });
+    expect(successor.getUncommittedEvents()).toEqual([
+      new RelationshipStateChangedEvent('campaign-1', {
+        stateId: 'rel-2',
+        kind: 'trust',
+        source: { kind: 'npc', id: 'oracle' },
+        target: { kind: 'npc', id: 'seer' },
+        summary: 'Trust starts over.',
+        visibility: 'gm_hidden',
+        promotion: 'gm_context',
+        status: 'active',
+        strengthValue: 1,
+        rankKey: null
+      })
+    ]);
+  });
+
+  it('gives its successor its own visibility when the change leaves it out, and the promotion the change gives', () => {
+    const relationship = RelationshipState.restore({
+      ...storedRelationship('active').toData(),
+      visibility: 'gm_hidden'
+    });
+
+    const successor = relationship.supersede(
+      'rel-2',
+      trust,
+      trust.endpoints(seer, oracle),
+      { summary: 'The trust is tested.', promotion: 'none' },
+      'omen'
+    );
+
+    expect(successor.toData()).toMatchObject({ visibility: 'gm_hidden', promotion: 'none' });
+    expect(successor.getUncommittedEvents()).toEqual([
+      new RelationshipStateChangedEvent('campaign-1', {
+        stateId: 'rel-2',
+        kind: 'trust',
+        source: { kind: 'npc', id: 'oracle' },
+        target: { kind: 'npc', id: 'seer' },
+        summary: 'The trust is tested.',
+        visibility: 'gm_hidden',
+        promotion: 'none',
+        status: 'active',
+        strengthValue: null,
+        rankKey: null
+      })
+    ]);
+    expect(relationship.toData()).toMatchObject({
+      visibility: 'gm_hidden',
+      promotion: 'gm_context',
+      status: 'superseded'
+    });
+  });
+
+  it.each([
+    ['another kind', new RelationshipKind('rivalry', null), trust.endpoints(seer, oracle)],
+    ['other endpoints', trust, { source: seer, target: oracle }]
+  ] as const)('refuses a successor of %s, and stays active', (_case, kind, endpoints) => {
+    const relationship = storedRelationship('active');
+
+    expect(() =>
+      relationship.supersede('rel-2', kind, endpoints, { summary: 'Elsewhere.' }, 'moved')
+    ).toThrow(
+      'Cannot supersede relationship rel-1: its successor must have the same kind and endpoints'
+    );
+    expect(relationship.status).toBe('active');
+    expect(relationship.getUncommittedEvents()).toEqual([]);
+  });
+
+  it('refuses a successor its kind does not allow, and stays active', () => {
+    const relationship = storedRelationship('active');
+
+    expect(() =>
+      relationship.supersede(
+        'rel-2',
+        trust,
+        trust.endpoints(seer, oracle),
+        { summary: 'Hidden from everyone.', visibility: 'owner_audit' },
+        'betrayal'
+      )
+    ).toThrow('Invalid visibility override for kind');
+    expect(relationship.status).toBe('active');
+    expect(relationship.getUncommittedEvents()).toEqual([]);
+  });
+
+  it.each(['retired', 'superseded'] as const)(
+    'refuses to supersede a %s relationship, or with its own id',
+    (status) => {
+      const change = { summary: 'Again.' };
+      const endpoints = trust.endpoints(seer, oracle);
+
+      expect(() =>
+        storedRelationship(status).supersede('rel-2', trust, endpoints, change, 'again')
+      ).toThrow(`Cannot resolve relationship rel-1: it is ${status}`);
+      expect(() =>
+        storedRelationship('active').supersede('rel-1', trust, endpoints, change, 'again')
+      ).toThrow('Cannot resolve relationship rel-1: a state cannot replace itself');
+    }
+  );
+
   it.each(['resolved', 'closed'] as const)(
     'refuses %s, which relationships do not have',
     (status) => {

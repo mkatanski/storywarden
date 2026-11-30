@@ -255,7 +255,7 @@ The repo is therefore in this state:
   - `gm_context`
   - `mechanical_candidate`
 - guard each record's lifecycle: once a record reaches a terminal status, its status never changes again (promotion still can), a record cannot replace itself, an existing relationship keeps its visibility and promotion, and a retired ref is not registered again
-- keep at most one active relationship of a kind between the same endpoints: after it is retired or superseded, `upsert_relationship_state` with that kind and those endpoints starts a new relationship with its own id, and the upsert leaves the ended one as it was, for the audit
+- keep at most one active relationship of a kind between the same endpoints: after it is retired or superseded, `upsert_relationship_state` with that kind and those endpoints starts a new relationship with its own id, and the upsert leaves the ended one as it was, for the audit; with `supersedes`, the upsert supersedes the active one itself and records the new one as its replacement
 - project bounded narrative context into the GM packet
 - record explicit narrative influence links for later audit/explanation
 

@@ -2234,7 +2234,20 @@ Some aggregates and rules worth knowing:
   `idx_relationship_states_one_active_per_key` holds the rule in the database too, so a write that
   gets past the handler's lookup still cannot add a second active relationship. Because the new
   relationship exists only after the old one ended, `resolve_narrative_state` cannot name it as the
-  old one's replacement.
+  old one's replacement; the upsert does. With `supersedes` (its `reasonCode`),
+  `UpsertRelationshipStateCommand` ends the active relationship with that key in the same
+  transaction, through `RelationshipState.supersede`: it resolves the old one as `superseded`,
+  with the new one's id as its replacement, and saves it, which takes it out of the active set,
+  then adds the new one. The resolution is the one `resolve_narrative_state` records
+  (`NarrativeState.resolve`, the `status` column, and `narrative_state_resolved` in the turn),
+  logged and published before the new relationship's change, so the event log shows the link, as
+  do `/audit` and `/explain-turn` for a relationship that is not public. `supersedes` without an
+  active relationship of that key is refused: the GM asked to end one, and a silent create would
+  record no link. The new relationship has the old one's kind and endpoints, which pick the
+  relationship it supersedes (`supersede` refuses others). It takes the visibility and promotion
+  the request gives, within the kind's rules, and the old one's where the request leaves them out,
+  as an update keeps them: a call that does not repeat a hidden relationship's visibility does not
+  reveal its successor. The old one and its events keep their own.
 - `Session.end()` closes an open session once; `EndSessionCommand` on a closed session writes and
   publishes nothing. `Session` applies the recap rule (the last twelve lines) through the `Recap`
   value object.

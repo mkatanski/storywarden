@@ -246,7 +246,8 @@ describe('the tools in a GM turn', () => {
       reasonCode: 'short_rest'
     });
 
-    // Narrative state, and an influence recorded at once and one left pending for the response.
+    // Narrative state, with a relationship superseded by a new one, and an influence recorded at
+    // once and one left pending for the response.
     const seer = { kind: 'npc', id: 'seer' };
     await call('register_narrative_ref', { refKind: 'npc', refId: 'seer', displayName: 'Seer' });
     await call('register_narrative_ref', {
@@ -294,6 +295,13 @@ describe('the tools in a GM turn', () => {
     await call('record_narrative_influence', {
       stateIds: [thread.id],
       summary: 'The debt steers the party toward the seer.'
+    });
+    await call('upsert_relationship_state', {
+      kind: 'trust',
+      source: seer,
+      target: { kind: 'npc', id: 'oracle' },
+      summary: 'The seer trusts the oracle again, warily.',
+      supersedes: { reasonCode: 'betrayal' }
     });
     await call('resolve_narrative_state', {
       stateType: 'consequence',
