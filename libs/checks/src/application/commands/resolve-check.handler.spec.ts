@@ -42,12 +42,14 @@ describe('ResolveCheckHandler', () => {
 
     const result = await moduleRef
       .get(ResolveCheckHandler)
-      .execute(new ResolveCheckCommand(checksSession, checkRequest({ source: 'rolled', seed: 7 })));
+      .execute(new ResolveCheckCommand(checksSession, checkRequest({ source: 'rolled' })));
 
+    // The roll draws the fixture's seed, 7, a natural 13 on a d20; the log keeps it with the roll.
     expect(result).toMatchObject({
       kind: 'check',
       profileId: 'stealth',
       classification: 'success',
+      rolls: [{ notation: '1d20', seed: 7, rolls: [13], naturalD20: 13 }],
       modifiers: [{ label: 'Stealth', value: 5, source: 'derived_cache' }],
       total: 18
     });
@@ -67,7 +69,7 @@ describe('ResolveCheckHandler', () => {
     const { commandBus, eventLog } = await openStealthChecks();
 
     const hiddenCheck = await commandBus.execute(
-      new ResolveCheckCommand(checksSession, checkRequest({ source: 'hidden_roll', seed: 7 }))
+      new ResolveCheckCommand(checksSession, checkRequest({ source: 'hidden_roll' }))
     );
 
     expect(hiddenCheck.rollVisibility).toBe('hidden');
@@ -86,9 +88,7 @@ describe('ResolveCheckHandler', () => {
     const { commandBus, eventLog } = await openStealthChecks();
     const session: SessionContext = { ...checksCampaign, sessionId: 'session-1' };
 
-    await commandBus.execute(
-      new ResolveCheckCommand(session, checkRequest({ source: 'rolled', seed: 7 }))
-    );
+    await commandBus.execute(new ResolveCheckCommand(session, checkRequest({ source: 'rolled' })));
 
     expect(eventLog.events.map((event) => event.turn)).toEqual([undefined]);
   });
@@ -106,15 +106,13 @@ describe('ResolveCheckHandler', () => {
     await expect(
       commandBus.execute(
         new ResolveCheckCommand(session, {
-          ...checkRequest({ source: 'rolled', seed: 7 }),
+          ...checkRequest({ source: 'rolled' }),
           profileId: 'nope'
         })
       )
     ).rejects.toThrow('Resolution profile not found: nope');
     await expect(
-      commandBus.execute(
-        new ResolveCheckCommand(session, checkRequest({ source: 'rolled', seed: 7 }))
-      )
+      commandBus.execute(new ResolveCheckCommand(session, checkRequest({ source: 'rolled' })))
     ).rejects.toThrow(SyntaxError);
     expect(eventLog.events).toEqual([]);
     expect(published).toEqual([]);

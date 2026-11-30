@@ -3,7 +3,7 @@ import { presentAudit, presentTurnExplanation } from './audit';
 
 describe('presentAudit', () => {
   it('reports an empty audit', () => {
-    expect(presentAudit([])).toBe('Audit: no hidden mechanics recorded yet.');
+    expect(presentAudit([])).toBe('Audit: no rolls or hidden mechanics recorded yet.');
   });
 
   it('reduces event-log entries to kind, turn id, payload and visibility, so each leads to /explain-turn', () => {
@@ -100,7 +100,10 @@ describe('presentTurnExplanation', () => {
   it('adds a message when nothing was recorded', () => {
     expect(presentTurnExplanation(dossier)).toBe(
       `Explain turn: ${JSON.stringify(
-        { ...dossier, message: 'No hidden or policy-relevant decisions recorded for this turn.' },
+        {
+          ...dossier,
+          message: 'No rolls, hidden mechanics or policy-relevant decisions recorded for this turn.'
+        },
         null,
         2
       )}`

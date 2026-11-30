@@ -164,6 +164,9 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
   summary outrank free text replayed from the session.
 - Campaign policy is file-backed and versioned.
 - Durable mechanics and state changes go through deterministic tools.
+- The engine draws every roll's seed (checks' `DiceSeeds`); no tool input takes one, and every
+  roll, `roll_dice` included, is logged with its seed, its result and its turn, and listed in
+  `/audit` and `/explain-turn` whatever its visibility.
 - Rules lookups stay scoped to the active module pack.
 - Every id a tool takes stays in the active campaign, and in the active session where the object
   belongs to one (design doc section 5.8).
@@ -299,7 +302,7 @@ ports, commands and queries.
   `references/change-impact.md` and run the specs it lists. The guards that catch the most:
   - `libs/play/src/application/tool-server/tool-providers.spec.ts`: the order of all 57 tools,
     and the 56 without a turn context
-  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 30 host
+  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 31 host
     tools, which the MCP server lists before the 57, and how session tools bind to a connection
   - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`: every tool called
     in one GM turn, and every event it appends carrying that turn

@@ -2,9 +2,13 @@ import { ValueObject } from '@storywarden/shared/domain';
 import { createSeededRandom } from '../seeded-random';
 import { UnsupportedDiceNotationError } from '../unsupported-dice-notation.error';
 
-/** What one roll of a dice expression shows: each die, the flat modifier and their sum. */
+/**
+ * What one roll of a dice expression shows: the seed it was rolled from, each die, the flat
+ * modifier and their sum.
+ */
 export type DiceRoll = {
   notation: string;
+  seed: number;
   rolls: number[];
   modifier: number;
   total: number;
@@ -62,6 +66,7 @@ export class DiceExpression extends ValueObject<DiceExpressionValue> {
 
     return {
       notation,
+      seed,
       rolls,
       modifier,
       total: rolls.reduce((sum, roll) => sum + roll, 0) + modifier

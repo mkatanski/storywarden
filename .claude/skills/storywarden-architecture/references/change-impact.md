@@ -165,7 +165,7 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
 - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts` with the `tools/list` snapshot in
   `apps/mcp-server-e2e/src/__snapshots__/tools-list.json` (update with `-u`, review the diff)
 - `libs/play/src/application/tool-server/tool-providers.spec.ts` (the order of all 57 tools, the
-  56 without a turn context, and the 15 read-only ones) and `tool-providers.turn-events.spec.ts`
+  56 without a turn context, and the 14 read-only ones) and `tool-providers.turn-events.spec.ts`
   (every tool called in one GM turn, each event in that turn; every read-only tool called outside
   a turn, changing no row but the event log)
 - For a tool's `readOnly` or `destructive` flag:
@@ -177,7 +177,7 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   `apps/mcp-server/src/server.spec.ts` (a hidden result's text marked for the model only)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - For play's host tools, `HostConnection` or `HostToolRegistries`: `libs/play/src/presenters/mcp/*.spec.ts`
-  (`host-tool-registries.spec.ts` pins the 30 host tools' order, read-only flags and destructive ones, and checks no
+  (`host-tool-registries.spec.ts` pins the 31 host tools' order, read-only flags and destructive ones, and checks no
   host tool runs through the GM's wrapper),
   `libs/play/src/application/commands/open-external-gm-session.handler.spec.ts`,
   `apps/mcp-server/src/*.spec.ts`, `apps/mcp-server-e2e/src/host-mode.spec.ts` and

@@ -4666,6 +4666,51 @@
     }
   },
   {
+    "name": "end_session_without_wrap_up",
+    "description": "End the chosen campaign's open session now, with no wrap-up, when open_session keeps failing to open it and the player agrees; the audit records it, and open_session then opens the campaign's next session. A session open here ends with begin_session_wrap_up instead.",
+    "annotations": {
+      "destructiveHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "ended"
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id",
+            "title"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "status",
+        "session"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "evaluate_effect_expiry",
     "description": "Evaluate which active effects should expire for a progression context.",
     "annotations": {
@@ -6556,7 +6601,7 @@
   },
   {
     "name": "get_owner_audit",
-    "description": "The open session's owner audit, newest first: the GM's recorded explanations and the hidden events no explanation covers, such as hidden rolls and DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn takes. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story. It reveals hidden mechanics, so show its result to the owner only.",
+    "description": "The open session's owner audit, newest first: the GM's recorded explanations, every roll with its seed, public or hidden, and the other hidden events no explanation covers, such as hidden DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn takes. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story. It reveals hidden mechanics, so show its result to the owner only.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -11275,11 +11320,6 @@
                     "hidden_roll"
                   ]
                 },
-                "seed": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -11301,8 +11341,7 @@
                 }
               },
               "required": [
-                "source",
-                "seed"
+                "source"
               ]
             },
             {
@@ -11790,11 +11829,6 @@
                     "hidden_roll"
                   ]
                 },
-                "seed": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -11816,8 +11850,7 @@
                 }
               },
               "required": [
-                "source",
-                "seed"
+                "source"
               ]
             },
             {
@@ -12321,11 +12354,6 @@
                     "hidden_roll"
                   ]
                 },
-                "seed": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -12347,8 +12375,7 @@
                 }
               },
               "required": [
-                "source",
-                "seed"
+                "source"
               ]
             },
             {
@@ -12399,11 +12426,6 @@
                     "hidden_roll"
                   ]
                 },
-                "seed": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -12425,8 +12447,7 @@
                 }
               },
               "required": [
-                "source",
-                "seed"
+                "source"
               ]
             },
             {
@@ -13376,11 +13397,6 @@
                     "hidden_roll"
                   ]
                 },
-                "seed": {
-                  "type": "integer",
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
-                },
                 "edge": {
                   "type": "object",
                   "properties": {
@@ -13402,8 +13418,7 @@
                 }
               },
               "required": [
-                "source",
-                "seed"
+                "source"
               ]
             },
             {
@@ -13970,11 +13985,20 @@
   },
   {
     "name": "roll_dice",
-    "description": "Roll deterministic dice using a provided seed.",
-    "annotations": {
-      "readOnlyHint": true
-    },
+    "description": "Roll dice in NdM notation with an optional flat modifier, such as 2d6+1. Storywarden draws the seed and logs the roll.",
     "inputSchema": {
+      "type": "object",
+      "properties": {
+        "notation": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "notation"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
       "type": "object",
       "properties": {
         "notation": {
@@ -13984,19 +14008,6 @@
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
-        }
-      },
-      "required": [
-        "notation",
-        "seed"
-      ],
-      "$schema": "http://json-schema.org/draft-07/schema#"
-    },
-    "outputSchema": {
-      "type": "object",
-      "properties": {
-        "notation": {
-          "type": "string"
         },
         "rolls": {
           "type": "array",
@@ -14019,6 +14030,7 @@
       },
       "required": [
         "notation",
+        "seed",
         "rolls",
         "modifier",
         "total"

@@ -30,7 +30,7 @@ describe('createLiveSession', () => {
           arguments: {
             profileId: 'stealth',
             actorSubject: { kind: 'character', id: 'pc-1' },
-            actor: { source: 'hidden_roll', seed: 7 },
+            actor: { source: 'hidden_roll' },
             target: {
               kind: 'dc',
               value: 12,
@@ -187,7 +187,7 @@ describe('createLiveSession', () => {
             await callTool('resolve_check', {
               profileId: 'stealth',
               actorSubject: { kind: 'character', id: actorCharacterId },
-              actor: { source: 'rolled', seed: 7 },
+              actor: { source: 'rolled' },
               target: {
                 kind: 'dc',
                 value: 12,

@@ -1,10 +1,12 @@
 // Public API of the checks library. Code outside libs/checks/ imports only from here.
-// It exports the module, its port (as a value: it is an injection token), the commands other
-// projects dispatch, the data types, the profiles loader, how a profile's parameter is described
-// to the GM, and the tool classes, providers of the module that play registers.
+// It exports the module, its ports (as values: they are injection tokens; specs override
+// `DiceSeeds` with fixed seeds), the commands other projects dispatch, the data types, the profiles
+// loader, how a profile's parameter is described to the GM, and the tool classes, providers of the
+// module that play registers.
 export { loadCheckProfiles } from './infrastructure/check-profiles.loader';
 export { ChecksSystemSource } from './application/ports/checks-system-source.port';
 export type { ChecksSystem } from './application/ports/checks-system-source.port';
+export { DiceSeeds } from './application/ports/dice-seeds.port';
 export { ChecksModule } from './checks.module';
 export { ResolveAttackCommand } from './application/commands/resolve-attack.command';
 export { ResolveCheckCommand } from './application/commands/resolve-check.command';

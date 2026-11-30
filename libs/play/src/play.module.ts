@@ -25,6 +25,7 @@ import { BeginSessionWrapUpHandler } from './application/commands/begin-session-
 import { CloseAbandonedProgressHandler } from './application/commands/close-abandoned-progress.handler';
 import { CompleteGmTurnHandler } from './application/commands/complete-gm-turn.handler';
 import { DraftCampaignHandler } from './application/commands/draft-campaign.handler';
+import { EndSessionWithoutWrapUpHandler } from './application/commands/end-session-without-wrap-up.handler';
 import { FailGmTurnHandler } from './application/commands/fail-gm-turn.handler';
 import { FailSessionOpeningHandler } from './application/commands/fail-session-opening.handler';
 import { FailSessionWrapUpHandler } from './application/commands/fail-session-wrap-up.handler';
@@ -183,6 +184,7 @@ export class PlayModule {
         BeginSessionWrapUpHandler,
         RecordSessionWrapUpHandler,
         FailSessionWrapUpHandler,
+        EndSessionWithoutWrapUpHandler,
         GmToolRegistries,
         GetCampaignDraftBriefHandler,
         OpenExternalGmSessionHandler,

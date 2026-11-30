@@ -59,6 +59,7 @@ Before you play with children, raise the campaign's kid safety level. Every new 
 ## Sessions
 
 - `/campaign end-session` ends the session: the GM wraps it up with a short look back, and Storywarden closes it. The next time you resume the campaign, its next session opens.
+- A session that fails to open stays open, and the next `/campaign resume` tries it again. If it keeps failing, `/campaign end-session <campaign-id>` ends it at once, without a wrap-up, and the session's audit records that it ended so; the next `/campaign resume` opens the campaign's next session. While you add a campaign's first character, `/campaign end-session` without an id does the same for that campaign.
 - `/quit` leaves the TUI and keeps the session open. `/campaign list` shows your campaigns and their ids, and `/campaign resume <campaign-id>` opens the campaign's open session again, or its next one.
 - When a session opens again, the GM gets the recap and the recent dialogue from the database, not the whole conversation: Storywarden keeps the story, not the chat.
 - Play one campaign in one place at a time. The TUI and Claude Desktop can use the same data directory, but one session played from two processes at once is not supported. Claude Desktop keeps Storywarden running for as long as it runs, so quit Claude Desktop before you resume one of its campaigns here.
@@ -74,6 +75,7 @@ Type `/` to see the commands you can use at that moment.
 - `/campaign resume <campaign-id>` reconnects to the latest open session or opens a new one
 - `/campaign status` shows the active campaign and session
 - `/campaign end-session` runs GM-guided wrap-up and closes the active session
+- `/campaign end-session <campaign-id>` ends a campaign's open session without a wrap-up, for a session that keeps failing to open
 - `/campaign draft <theme>` drafts a local campaign seed during a session and promotes it to canon
 - `/character list` shows campaign character summaries
 - `/character import <template-id>` copies a bundled system template or user library template into the campaign
@@ -87,8 +89,8 @@ Type `/` to see the commands you can use at that moment.
 - `/policy diff <from> <to>` shows field-level differences between policy versions
 - `/policy set <path> <value>` writes the next draft policy version
 - `/policy activate <version>` activates a policy version for the next turn
-- `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers, each with the id of its turn, which `/explain-turn` takes
-- `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version and its hidden mechanics
+- `/audit` shows the rolls and hidden mechanics of the current session: the structured explanations, and every roll and hidden event no explanation covers, each with the id of its turn, which `/explain-turn` takes
+- `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version, its rolls and its hidden mechanics
 - `/quit` leaves the TUI; the session stays open
 
 ## Keys, Mouse And Scrolling
@@ -107,7 +109,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 Some rolls are secret, as at a real table: whether you notice an ambush, or how hard a lock is. In the TUI they stay secret: the GM sees what its tools return, and you see only its narration.
 
-Storywarden still records every hidden roll with its turn. As the campaign's owner you can look at them on purpose: `/audit` lists the hidden mechanics of the open session, each with the id of its turn, and `/explain-turn <turn-id>` (or `/explain-turn latest`) explains one turn, with the policy version it ran under.
+Storywarden rolls every die itself, so the GM never picks a result, and it records every roll with its turn. As the campaign's owner you can look at them on purpose: `/audit` lists every roll of the open session, secret or not, with the seed it was rolled from, and its other hidden mechanics, each with the id of its turn, and `/explain-turn <turn-id>` (or `/explain-turn latest`) explains one turn, with the policy version it ran under.
 
 ## Where Your Data Lives
 

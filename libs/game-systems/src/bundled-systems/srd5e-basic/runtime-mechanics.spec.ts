@@ -395,8 +395,7 @@ describe('srd5e-basic module', () => {
           reasonCode: 'spell_save_dc'
         },
         opponent: {
-          source: 'rolled',
-          seed: 123
+          source: 'rolled'
         }
       })
     );

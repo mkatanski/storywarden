@@ -36,6 +36,7 @@ import { DiffPolicyVersionsHandler } from '../application/queries/diff-policy-ve
 import { GetActivePolicyHandler } from '../application/queries/get-active-policy.handler';
 import { GetCampaignHandler } from '../application/queries/get-campaign.handler';
 import { GetCheckpointHandler } from '../application/queries/get-checkpoint.handler';
+import { GetOpenSessionHandler } from '../application/queries/get-open-session.handler';
 import { GetSceneStateHandler } from '../application/queries/get-scene-state.handler';
 import { GetSessionHandler } from '../application/queries/get-session.handler';
 import { ListCampaignsHandler } from '../application/queries/list-campaigns.handler';
@@ -115,6 +116,7 @@ export async function openCampaigns(
       GetActivePolicyHandler,
       DiffPolicyVersionsHandler,
       GetSessionHandler,
+      GetOpenSessionHandler,
       GetSceneStateHandler,
       GetCheckpointHandler,
       SceneTools,

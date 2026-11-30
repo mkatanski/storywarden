@@ -34,7 +34,7 @@ const characterIdCheckRequest: CheckResolutionRequest = {
   profileId: 'stealth',
   // @ts-expect-error requests name the actor by subject, not by character id
   actorCharacterId: 'pc-1',
-  actor: { source: 'rolled', seed: 7 },
+  actor: { source: 'rolled' },
   target: {
     kind: 'dc',
     value: 8,
@@ -86,10 +86,15 @@ const opponent = {
 
 /**
  * The four resolutions of `checksSession`, each dispatched as its command through the command bus,
- * over `profiles` and the subjects `findSubject` hands out.
+ * over `profiles` and the subjects `findSubject` hands out, with rolls that draw `diceSeeds` in
+ * order (by default 7, a natural 13 on a d20).
  */
-async function createResolver(profiles: CheckProfile[], findSubject: FindSubjectSheet) {
-  const { commandBus } = await openChecks(profiles, findSubject);
+async function createResolver(
+  profiles: CheckProfile[],
+  findSubject: FindSubjectSheet,
+  diceSeeds?: readonly number[]
+) {
+  const { commandBus } = await openChecks(profiles, findSubject, diceSeeds);
 
   return {
     resolveCheck: (request: CheckResolutionRequest) =>
@@ -103,7 +108,8 @@ async function createResolver(profiles: CheckProfile[], findSubject: FindSubject
   };
 }
 
-function createService() {
+/** The resolutions over the spec's profiles and subjects, with rolls that draw `diceSeeds`. */
+function createService(diceSeeds?: readonly number[]) {
   return createResolver(
     [
       {
@@ -216,7 +222,8 @@ function createService() {
         ? actor
         : subject.kind === 'encounter_entity' && subject.id === 'npc-1'
           ? opponent
-          : null
+          : null,
+    diceSeeds
   );
 }
 
@@ -227,7 +234,7 @@ describe('the check commands', () => {
     const result = await service.resolveCheck({
       profileId: 'stealth',
       actorSubject: { kind: 'character', id: 'pc-1' },
-      actor: { source: 'rolled', seed: 7 },
+      actor: { source: 'rolled' },
       target: {
         kind: 'dc',
         value: 8,
@@ -252,12 +259,12 @@ describe('the check commands', () => {
   });
 
   it('resolves a public save', async () => {
-    const service = await createService();
+    const service = await createService([11]);
 
     const result = await service.resolveSave({
       profileId: 'dex_save',
       actorSubject: { kind: 'character', id: 'pc-1' },
-      actor: { source: 'rolled', seed: 11 },
+      actor: { source: 'rolled' },
       target: {
         kind: 'dc',
         value: 10,
@@ -288,7 +295,7 @@ describe('the check commands', () => {
         profileId: 'stealth',
         // @ts-expect-error requests name the actor by subject, not by character id
         actorCharacterId: 'pc-1',
-        actor: { source: 'rolled', seed: 7 },
+        actor: { source: 'rolled' },
         target: {
           kind: 'dc',
           value: 8,
@@ -303,19 +310,19 @@ describe('the check commands', () => {
         // @ts-expect-error requests name the actor by subject, not by character id
         actorCharacterId: 'pc-1',
         opponentCharacterId: 'npc-1',
-        actor: { source: 'rolled', seed: 7 }
+        actor: { source: 'rolled' }
       })
     ).rejects.toThrow(/invalid subject reference/);
   });
 
   it('resolves hidden attacks and stores hidden targets separately from roll facts', async () => {
-    const service = await createService();
+    const service = await createService([19]);
 
     const result = await service.resolveAttack({
       profileId: 'longsword_attack',
       actorSubject: { kind: 'character', id: 'pc-1' },
       opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
-      actor: { source: 'hidden_roll', seed: 19 },
+      actor: { source: 'hidden_roll' },
       targetVisibility: 'hidden'
     });
 
@@ -338,7 +345,7 @@ describe('the check commands', () => {
     const result = await service.resolveAttack({
       profileId: 'longsword_attack',
       actorSubject: { kind: 'character', id: 'pc-1' },
-      actor: { source: 'rolled', seed: 7 },
+      actor: { source: 'rolled' },
       targetOverride: {
         kind: 'dc',
         value: 19,
@@ -359,14 +366,14 @@ describe('the check commands', () => {
   });
 
   it('resolves contests with actor-centric totals and aggregate hidden visibility', async () => {
-    const service = await createService();
+    const service = await createService([11, 7]);
 
     const result = await service.resolveContest({
       profileId: 'grapple_contest',
       actorSubject: { kind: 'character', id: 'pc-1' },
       opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
-      actor: { source: 'rolled', seed: 11 },
-      opponent: { source: 'hidden_roll', seed: 7 }
+      actor: { source: 'rolled' },
+      opponent: { source: 'hidden_roll' }
     });
 
     expect(result).toMatchObject({
@@ -378,7 +385,9 @@ describe('the check commands', () => {
         kind: 'opposed_total',
         participant: 'opponent',
         visibility: 'hidden'
-      }
+      },
+      // The actor rolls first, so it draws the first seed.
+      rolls: [{ seed: 11 }, { seed: 7 }]
     });
   });
 
@@ -391,7 +400,6 @@ describe('the check commands', () => {
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'rolled',
-          seed: 7,
           edge: {
             advantageCount: 1,
             disadvantageCount: 0
@@ -425,7 +433,6 @@ describe('the check commands', () => {
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'rolled',
-          seed: 7,
           edge: {
             advantageCount: 0,
             disadvantageCount: 1
@@ -459,7 +466,6 @@ describe('the check commands', () => {
         actorSubject: { kind: 'character', id: 'pc-1' },
         actor: {
           source: 'rolled',
-          seed: 7,
           edge: {
             advantageCount: 1,
             disadvantageCount: 1
@@ -487,7 +493,8 @@ describe('the check commands', () => {
   });
 
   it('supports passive checks without dice rolls', async () => {
-    const service = await createService();
+    // No seed to draw: a passive check rolls nothing.
+    const service = await createService([]);
 
     expect(
       await service.resolveCheck({
@@ -586,8 +593,7 @@ describe('the check commands', () => {
           reasonCode: 'passive_watch'
         },
         opponent: {
-          source: 'hidden_roll',
-          seed: 7
+          source: 'hidden_roll'
         }
       })
     ).toMatchObject({
@@ -712,8 +718,7 @@ describe('the check commands', () => {
           reasonCode: 'not_supported'
         },
         opponent: {
-          source: 'rolled',
-          seed: 7
+          source: 'rolled'
         }
       })
     ).rejects.toThrow(/auto.*contest/i);
@@ -766,8 +771,7 @@ describe('the check commands', () => {
           reasonCode: 'not_supported'
         },
         opponent: {
-          source: 'rolled',
-          seed: 7
+          source: 'rolled'
         }
       })
     ).rejects.toThrow('Auto resolution is not supported for contests');
@@ -778,8 +782,7 @@ describe('the check commands', () => {
         actorSubject: { kind: 'character', id: 'pc-1' },
         opponentSubject: { kind: 'encounter_entity', id: 'npc-1' },
         actor: {
-          source: 'rolled',
-          seed: 7
+          source: 'rolled'
         },
         opponent: {
           source: 'auto',
@@ -790,13 +793,13 @@ describe('the check commands', () => {
   });
 
   it('rejects success_with_cost when the roll fails', async () => {
-    const service = await createService();
+    const service = await createService([19]);
 
     await expect(
       service.resolveCheck({
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
-        actor: { source: 'rolled', seed: 19 },
+        actor: { source: 'rolled' },
         target: {
           kind: 'dc',
           value: 10,
@@ -808,14 +811,14 @@ describe('the check commands', () => {
   });
 
   it('records nat_1 and nat_20 flags on rolled outcomes', async () => {
-    const service = await createService();
+    const service = await createService([19, 21]);
 
     expect(
       (
         await service.resolveCheck({
           profileId: 'stealth',
           actorSubject: { kind: 'character', id: 'pc-1' },
-          actor: { source: 'rolled', seed: 19 },
+          actor: { source: 'rolled' },
           target: {
             kind: 'dc',
             value: 1,
@@ -830,7 +833,7 @@ describe('the check commands', () => {
         await service.resolveCheck({
           profileId: 'stealth',
           actorSubject: { kind: 'character', id: 'pc-1' },
-          actor: { source: 'rolled', seed: 21 },
+          actor: { source: 'rolled' },
           target: {
             kind: 'dc',
             value: 25,

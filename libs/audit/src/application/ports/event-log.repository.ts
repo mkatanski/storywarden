@@ -20,9 +20,12 @@ export abstract class EventLogRepository {
   ): number;
   /** The newest `limit` events of the session, newest first. */
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
-  /** Every non-public event of the session, oldest first. */
+  /**
+   * Every event of the session the owner audit lists (`isInOwnerAudit`), oldest first: each roll,
+   * whatever its visibility, and each other non-public event.
+   */
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
-  /** Every non-public event of one turn of the session, oldest first. */
+  /** Every event of one turn of the session the owner audit lists, oldest first. */
   abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
   /** Whether the session's log holds the event; an event of another session is not its. */
   abstract includes(sessionId: string, eventId: number): boolean;

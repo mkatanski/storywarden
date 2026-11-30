@@ -150,10 +150,13 @@ type SubjectContestIdentityRequest = {
   opponentSubject: RuntimeSubjectRef;
 };
 
+/**
+ * How one side of a resolution gets its total. A rolled side names no seed: the engine draws it
+ * (`DrawSeed`), so no request picks what the dice show.
+ */
 export type ParticipantRequest =
   | {
       source: 'rolled' | 'hidden_roll';
-      seed: number;
       edge?: {
         advantageCount: number;
         disadvantageCount: number;
@@ -170,6 +173,12 @@ export type ParticipantRequest =
 
 /** A participant of a contest: neither side may succeed automatically. */
 export type ContestParticipantRequest = Exclude<ParticipantRequest, { source: 'auto' }>;
+
+/**
+ * Draws the seed of the next roll. The engine's seed source stands behind it, never a request; a
+ * roll keeps the seed it drew, which replays it.
+ */
+export type DrawSeed = () => number;
 
 /** Whether the players see a roll or a target; `CheckVisibility` holds the rules. */
 export type CheckVisibilityLevel = 'public' | 'hidden';

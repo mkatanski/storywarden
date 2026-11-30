@@ -182,7 +182,7 @@ describe('the tools in a GM turn', () => {
     const bandit = { kind: 'character', id: BANDIT };
 
     // Dice, rules, compendium, characters, scene and checkpoints.
-    await call('roll_dice', { notation: '1d20', seed: 7 });
+    const roll = await call('roll_dice', { notation: '1d20' });
     await call('lookup_rules', { query: 'initiative' });
     await call('get_compendium_entry', { kind: 'creature', idOrName: 'wolf' });
     await call('search_compendium', { kind: 'creature', query: 'wolf' });
@@ -315,27 +315,27 @@ describe('the tools in a GM turn', () => {
     await call('resolve_check', {
       profileId: 'stealth',
       actorSubject: cleric,
-      actor: { source: 'hidden_roll', seed: 7 },
+      actor: { source: 'hidden_roll' },
       target: { kind: 'dc', value: 12, visibility: 'hidden' }
     });
     await call('resolve_save', {
       profileId: 'dex_save',
       actorSubject: cleric,
-      actor: { source: 'rolled', seed: 7 },
+      actor: { source: 'rolled' },
       target: { kind: 'dc', value: 13, visibility: 'public' }
     });
     await call('resolve_attack', {
       profileId: 'longsword_attack',
       actorSubject: cleric,
       opponentSubject: bandit,
-      actor: { source: 'rolled', seed: 7 }
+      actor: { source: 'rolled' }
     });
     await call('resolve_contest', {
       profileId: 'grapple_contest',
       actorSubject: cleric,
       opponentSubject: bandit,
-      actor: { source: 'rolled', seed: 7 },
-      opponent: { source: 'rolled', seed: 8 }
+      actor: { source: 'rolled' },
+      opponent: { source: 'rolled' }
     });
 
     // Combat and encounter entities.
@@ -405,6 +405,7 @@ describe('the tools in a GM turn', () => {
     expect([...new Set(eventsInTurn.map((event) => event.kind))].sort()).toEqual([
       'character_state_reconciled',
       'checkpoint_saved',
+      'dice_rolled',
       'effect_state_changed',
       'effects_expired',
       'encounter_entity_instantiated',
@@ -432,6 +433,11 @@ describe('the tools in a GM turn', () => {
         .filter((event) => event.turnId !== turn.id || event.policyVersionId !== 1)
         .map((event) => `${event.kind} (event ${String(event.eventId)})`)
     ).toEqual([]);
+    // A free roll is logged as the GM got it, with the seed the engine drew.
+    expect(
+      eventsInTurn.filter((event) => event.kind === 'dice_rolled').map((event) => event.payload)
+    ).toEqual([roll]);
+    expect(roll).toMatchObject({ notation: '1d20', seed: expect.any(Number) });
   });
 });
 
@@ -453,7 +459,6 @@ describe('the read-only tools outside a turn', () => {
     };
     const cleric = { kind: 'character', id: CLERIC };
 
-    await call('roll_dice', { notation: '1d20', seed: 7 });
     await call('lookup_rules', { query: 'initiative' });
     await call('get_compendium_entry', { kind: 'creature', idOrName: 'wolf' });
     await call('search_compendium', { kind: 'creature', query: 'wolf' });

@@ -9,6 +9,8 @@ const exampleRuntimeSubjectRefSchema = z
     id: exampleStringSchema
   })
   .strict();
+// An example's roll names its seed, so the example has one fixed outcome. No tool takes a seed:
+// the example harness hands it to the engine's seed source, never in the request.
 const participantRequestSchema = z.union([
   z
     .object({

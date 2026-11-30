@@ -11,3 +11,4 @@ export type CampaignNotFound = { kind: 'campaign_not_found'; campaignId: string 
 export type NoPlayableCharacter = { kind: 'no_playable_character'; campaignId: string };
 export type NoActiveDraft = { kind: 'no_active_draft' };
 export type NoCharacters = { kind: 'no_characters' };
+export type NoOpenSession = { kind: 'no_open_session'; campaignId: string };

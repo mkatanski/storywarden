@@ -98,7 +98,7 @@ describe('check tools', () => {
       registry.execute('resolve_check', {
         profileId: ' stealth ',
         actorSubject: { kind: 'character', id: ' pc-1 ' },
-        actor: { source: 'rolled', seed: 7 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       })
     ).resolves.toMatchObject({ kind: 'check', profileId: 'stealth' });
@@ -106,7 +106,7 @@ describe('check tools', () => {
       registry.execute('resolve_save', {
         profileId: 'dex-save',
         actorSubject,
-        actor: { source: 'rolled', seed: 8 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 13, visibility: 'public' },
         requestedClassification: 'success_with_cost'
       })
@@ -116,7 +116,7 @@ describe('check tools', () => {
         profileId: 'longsword',
         actorSubject,
         opponentSubject,
-        actor: { source: 'rolled', seed: 9 }
+        actor: { source: 'rolled' }
       })
     ).resolves.toMatchObject({ kind: 'attack' });
     await expect(
@@ -124,7 +124,7 @@ describe('check tools', () => {
         profileId: 'grapple',
         actorSubject,
         opponentSubject,
-        actor: { source: 'rolled', seed: 10 },
+        actor: { source: 'rolled' },
         opponent: { source: 'passive', reasonCode: ' prone ' }
       })
     ).resolves.toMatchObject({ kind: 'contest' });
@@ -133,7 +133,7 @@ describe('check tools', () => {
       new ResolveCheckCommand(session, {
         profileId: 'stealth',
         actorSubject,
-        actor: { source: 'rolled', seed: 7 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       })
     );
@@ -141,7 +141,7 @@ describe('check tools', () => {
       new ResolveSaveCommand(session, {
         profileId: 'dex-save',
         actorSubject,
-        actor: { source: 'rolled', seed: 8 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 13, visibility: 'public' },
         requestedClassification: 'success_with_cost'
       })
@@ -151,7 +151,7 @@ describe('check tools', () => {
         profileId: 'longsword',
         actorSubject,
         opponentSubject,
-        actor: { source: 'rolled', seed: 9 }
+        actor: { source: 'rolled' }
       })
     );
     expect(handlers.resolveContest).toHaveBeenCalledWith(
@@ -159,10 +159,36 @@ describe('check tools', () => {
         profileId: 'grapple',
         actorSubject,
         opponentSubject,
-        actor: { source: 'rolled', seed: 10 },
+        actor: { source: 'rolled' },
         opponent: { source: 'passive', reasonCode: 'prone' }
       })
     );
+  });
+
+  it('takes no seed from a participant: one in the input is dropped before dispatch', async () => {
+    const { registry, handlers } = await setup();
+
+    await registry.execute('resolve_contest', {
+      profileId: 'grapple',
+      actorSubject,
+      opponentSubject,
+      actor: { source: 'rolled', seed: 20 },
+      opponent: {
+        source: 'hidden_roll',
+        seed: 1,
+        edge: { advantageCount: 1, disadvantageCount: 0 }
+      }
+    });
+
+    expect(handlers.resolveContest.mock.calls[0]).toStrictEqual([
+      new ResolveContestCommand(session, {
+        profileId: 'grapple',
+        actorSubject,
+        opponentSubject,
+        actor: { source: 'rolled' },
+        opponent: { source: 'hidden_roll', edge: { advantageCount: 1, disadvantageCount: 0 } }
+      })
+    ]);
   });
 
   it('does not forward an absent requestedClassification', async () => {
@@ -177,14 +203,14 @@ describe('check tools', () => {
     await registry.execute('resolve_attack', {
       profileId: 'longsword',
       actorSubject,
-      actor: { source: 'rolled', seed: 9 }
+      actor: { source: 'rolled' }
     });
 
     expect(handlers.resolveAttack.mock.calls[0]).toStrictEqual([
       new ResolveAttackCommand(session, {
         profileId: 'longsword',
         actorSubject,
-        actor: { source: 'rolled', seed: 9 }
+        actor: { source: 'rolled' }
       })
     ]);
   });
@@ -219,7 +245,7 @@ describe('check tools', () => {
       registry.execute('resolve_check', {
         profileId: 'stealth',
         actorSubject,
-        actor: { source: 'rolled', seed: 7 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       })
     ).rejects.toThrow(/^Resolution profile not found: stealth$/);
@@ -232,7 +258,7 @@ describe('check tools', () => {
       registry.execute('resolve_check', {
         profileId: 'stealth',
         actorSubject,
-        actor: { source: 'guessed', seed: 7 },
+        actor: { source: 'guessed' },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool resolve_check: /);
@@ -242,7 +268,7 @@ describe('check tools', () => {
         actorSubject,
         opponentSubject,
         actor: { source: 'auto', reasonCode: '  ' },
-        opponent: { source: 'rolled', seed: 11 }
+        opponent: { source: 'rolled' }
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool resolve_contest: /);
     expect(handlers.resolveCheck).not.toHaveBeenCalled();

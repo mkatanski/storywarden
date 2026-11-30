@@ -35,6 +35,7 @@ const hostTools = [
   'answer_character_draft',
   'open_session',
   'get_play_status',
+  'end_session_without_wrap_up',
   'begin_session_opening',
   'record_session_opening',
   'fail_session_opening',
@@ -73,9 +74,14 @@ const readOnlyHostTools = [
 
 /**
  * The host tools whose write a client should have the player approve, so MCP clients see
- * `destructiveHint`: the owner's policy changes. No session tool is destructive.
+ * `destructiveHint`: ending a session without its wrap-up, and the owner's policy changes. No
+ * session tool is destructive.
  */
-const destructiveTools = ['set_campaign_policy', 'activate_campaign_policy'];
+const destructiveTools = [
+  'end_session_without_wrap_up',
+  'set_campaign_policy',
+  'activate_campaign_policy'
+];
 
 const chosen = z.object({ campaign: z.object({ id: z.string() }) });
 const opened = z.object({ session: z.object({ id: z.string() }) });
@@ -120,7 +126,7 @@ describe('HostToolRegistries', () => {
       ...hostTools,
       ...sessionTools.map((tool) => tool.name)
     ]);
-    expect(tools.tools).toHaveLength(87);
+    expect(tools.tools).toHaveLength(88);
     expect(
       tools.tools
         .filter((tool) => hostTools.includes(tool.name) && tool.readOnly)
@@ -176,7 +182,7 @@ describe('HostToolRegistries', () => {
   it('fails every session tool before a session is open, naming open_session, and writes nothing', async () => {
     const { tools, storage } = await openHostConnection();
 
-    await expect(tools.execute('roll_dice', { notation: '1d6', seed: 1 })).rejects.toThrow(
+    await expect(tools.execute('roll_dice', { notation: '1d6' })).rejects.toThrow(
       'No session is open: call open_session first.'
     );
     await expect(tools.execute('advance_time', tenMinutes)).rejects.toThrow(

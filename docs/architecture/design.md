@@ -305,8 +305,8 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   the GM's response, completes and fails through its commands, and the turns a stopped process
   left in progress are abandoned through one too (7.6); its queries answer `/audit` and
   `/explain-turn`, which list the same owner audit, of a session and of one turn: the structured
-  explanations and the hidden events no explanation covers. Its event log and explanation ports are
-  shared: other contexts write them inside their own transactions (2.2, 7.5).
+  explanations, and the rolls and hidden events no explanation covers. Its event log and
+  explanation ports are shared: other contexts write them inside their own transactions (2.2, 7.5).
 - **`rules`**: rules packs, the compendium and rules search, and the rules tools. Every lookup reads
   one pack, the campaign's pinned module's, whose id the repository port requires.
 - **`characters`**: runtime subjects. Characters (schema, creation, import and export, sheet
@@ -317,10 +317,11 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   the combat tools. The one event-sourced context (7.4).
 - **`checks`**: checks, saves, attacks and contests, their resolution contracts and evaluators, and
   the dice; the dice and check tools. It holds no state: a resolution reads profiles and sheets and
-  writes one audit entry. A profile may declare parameters, which a request fills with
-  `profileArguments` and the `{name}` placeholders of its term paths read; checks validates them
-  when a module loads and when a request resolves, and holds no rule of any one game
-  (`systems/README.md`, "Resolution Profiles").
+  writes one audit entry, and a free roll writes one too. Every roll draws its seed from the
+  engine (`DiceSeeds`), never from a tool's input (7.5). A profile may declare parameters, which a
+  request fills with `profileArguments` and the `{name}` placeholders of its term paths read;
+  checks validates them when a module loads and when a request resolves, and holds no rule of any
+  one game (`systems/README.md`, "Resolution Profiles").
 - **`campaigns`**: campaigns and their pin, policy versions and policy files, sessions with their
   scene and recap, checkpoints, canon and campaign drafts; the scene tools.
 - **`narrative`**: typed narrative refs, relationships, consequences, threads, their projection
@@ -407,7 +408,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 
 Registration order is the order of this table, and within a class the order of its methods
 (section 6). 57 tools in all; `record_narrative_influence` is listed only where a turn is
-available (6.4). Play's 30 host tools are not among them: they have a list of their own (6.5).
+available (6.4). Play's 31 host tools are not among them: they have a list of their own (6.5).
 
 | Class                     | File                                                             | Tools |
 | ------------------------- | ---------------------------------------------------------------- | ----- |
@@ -1237,8 +1238,8 @@ export class CombatTools {
 - The input and output schemas are module-level constants, because the method's types name them:
   its parameter is `z.output<typeof xInput>` and its result `Promise<z.output<typeof xOutput>>`,
   written out.
-- A tool that reads no input names the parameter `_input`; a tool that needs no session
-  (`roll_dice`) leaves the second parameter out. A method without `@Tool` is not a tool.
+- A tool that reads no input names the parameter `_input`; a tool that needs no session leaves the
+  second parameter out. A method without `@Tool` is not a tool.
 - A tool that changes nothing says so with `readOnly: true`: it reads state, or computes its
   answer from its input alone. It may log that it was called (`lookup_rules` logs `rules_lookup`),
   but it changes no other row and no file; `export_character_yaml`, which writes the sheet's
@@ -1246,14 +1247,15 @@ export class CombatTools {
   never a lost one. A GM's read-only call, the internal GM's or an external GM's, opens no
   implicit turn (7.6), and the MCP server lists the tool with `readOnlyHint: true` (6.3).
 - A tool whose write a client should have the player approve, because it can undo a choice the
-  owner made, says so with `destructive: true`, and the MCP server lists it with
-  `destructiveHint: true` (6.3): the owner's policy changes, `set_campaign_policy` and
-  `activate_campaign_policy` (6.5). The two flags exclude each other in `ToolOptions`'s type, as
+  owner made or end a session for good, says so with `destructive: true`, and the MCP server lists
+  it with `destructiveHint: true` (6.3): the owner's policy changes, `set_campaign_policy` and
+  `activate_campaign_policy`, and `end_session_without_wrap_up` (6.5). The two flags exclude each
+  other in `ToolOptions`'s type, as
   MCP's `destructiveHint` means something only when `readOnlyHint` is false. A tool that writes
   and does not say so carries no annotation, so MCP's defaults stand; MCP's default for
   `destructiveHint` is true, so leaving it out does not mean "not destructive", and a client that
-  follows the spec treats every such tool as destructive. The explicit hint marks the two policy
-  changes for clients that act only on an explicit flag.
+  follows the spec treats every such tool as destructive. The explicit hint marks these three
+  for clients that act only on an explicit flag.
 - A tool whose result can be hidden from the players says so with `hidesResult`, a predicate over
   one result that its output schema accepted. The check tools hide a result whose roll or target
   is hidden, the rule that stores its event as `gm_hidden` (`CheckVisibility.ofEvent`). The MCP
@@ -1308,12 +1310,12 @@ export const TOOL_PROVIDERS = [
 Within a class, tools register in method declaration order. `PlayModule` provides `ToolRegistries`
 with a factory whose `inject` is that list, so a tool class that no module provides fails the
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
-context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
+context, 56 without. It also pins which 14 are read-only; `tool-providers.turn-events.spec.ts`
 calls each of those outside a turn and checks that no row changed but the event log, where only
-the rules lookup logs. The MCP server lists play's 30 host tools before these 57, in the order of
+the rules lookup logs. The MCP server lists play's 31 host tools before these 57, in the order of
 their own list (6.5). The `tools/list` snapshot
 (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`) sorts the tools by name and pins their
-contracts byte for byte; it holds the 87 tools the MCP server serves (5.6).
+contracts byte for byte; it holds the 88 tools the MCP server serves (5.6).
 
 Adding a tool:
 
@@ -1411,38 +1413,39 @@ export const HOST_TOOL_PROVIDERS = [
 ] as const;
 ```
 
-| Tool                       | Class                    | Read-only | What it dispatches                                                                                                                          |
-| -------------------------- | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_systems`             | `HostCampaignTools`      | yes       | game-systems' `ListInstalledSystemsQuery`                                                                                                   |
-| `list_campaigns`           | `HostCampaignTools`      | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                                                      |
-| `create_campaign`          | `HostCampaignTools`      | no        | play's `SetUpCampaignCommand`, as the TUI's facade: an installed module and a name; chooses the campaign                                    |
-| `choose_campaign`          | `HostCampaignTools`      | yes       | play's `GetCampaignToPlayQuery`, as the facade's resume: the campaign, its module loaded; chooses it                                        |
-| `list_campaign_characters` | `HostCharacterTools`     | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                                                 |
-| `list_character_templates` | `HostCharacterTools`     | yes       | characters' `ListCharacterTemplatesQuery`; a file that does not read is listed apart, with an error naming it                               |
-| `import_character`         | `HostCharacterTools`     | no        | the character handle: `ImportCharacterCommand`                                                                                              |
-| `start_character_draft`    | `HostCharacterTools`     | no        | the character handle: `StartCharacterDraftCommand`; the draft, kept in the handle, names the step's options                                 |
-| `answer_character_draft`   | `HostCharacterTools`     | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step                                           |
-| `open_session`             | `HostSessionTools`       | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand`; then `GetGmSessionBriefQuery` |
-| `get_play_status`          | `HostSessionTools`       | yes       | nothing: what the connection plays                                                                                                          |
-| `begin_session_opening`    | `HostOpeningTools`       | no        | play's `GetOpeningKindQuery`, then `BeginSessionOpeningCommand` of that kind                                                                |
-| `record_session_opening`   | `HostOpeningTools`       | no        | play's `RecordSessionOpeningCommand`                                                                                                        |
-| `fail_session_opening`     | `HostOpeningTools`       | no        | play's `FailSessionOpeningCommand`                                                                                                          |
-| `begin_turn`               | `HostTurnTools`          | no        | play's `BeginGmTurnCommand`; returns the turn id and the brief's context packet                                                             |
-| `complete_turn`            | `HostTurnTools`          | no        | play's `CompleteGmTurnCommand`                                                                                                              |
-| `fail_turn`                | `HostTurnTools`          | no        | play's `FailGmTurnCommand`, of the turn it names or the one in progress                                                                     |
-| `begin_session_wrap_up`    | `HostWrapUpTools`        | no        | play's `BeginSessionWrapUpCommand`; a session it finds ended is dropped from the connection                                                 |
-| `record_session_wrap_up`   | `HostWrapUpTools`        | no        | play's `RecordSessionWrapUpCommand`, which ends the session; the connection drops it                                                        |
-| `fail_session_wrap_up`     | `HostWrapUpTools`        | no        | play's `FailSessionWrapUpCommand`, which ends the session too; the connection drops it                                                      |
-| `get_campaign_draft_brief` | `HostCampaignDraftTools` | yes       | play's `GetCampaignDraftBriefQuery`                                                                                                         |
-| `submit_campaign_draft`    | `HostCampaignDraftTools` | no        | play's `SubmitCampaignDraftCommand`; a draft that fails the check fails with the zod issues                                                 |
-| `get_owner_audit`          | `HostOwnerTools`         | yes       | audit's `GetOwnerAuditQuery`, as `/audit`: every entry with its turn id                                                                     |
-| `explain_turn`             | `HostOwnerTools`         | yes       | play's `ExplainTurnQuery`, as `/explain-turn`: a turn id or `latest`, the default                                                           |
-| `get_campaign_policy`      | `HostOwnerTools`         | yes       | campaigns' `GetActivePolicyQuery`, as `/policy show`; the policy by section, so its fields show their paths                                 |
-| `diff_campaign_policy`     | `HostOwnerTools`         | yes       | the session's policy, as `/policy diff`: campaigns' `DiffPolicyVersionsQuery`                                                               |
-| `set_campaign_policy`      | `HostOwnerTools`         | no        | the session's policy, as `/policy set`: campaigns' `DraftPolicyVersionCommand`; names `SETTABLE_POLICY_PATHS`                               |
-| `activate_campaign_policy` | `HostOwnerTools`         | no        | the session's policy, as `/policy activate`: campaigns' `ActivatePolicyVersionCommand`                                                      |
-| `export_first_character`   | `HostOwnerTools`         | no        | the character handle, as `/character export`: `ExportCharacterCommand` of the first character, as the player                                |
-| `reload_first_character`   | `HostOwnerTools`         | no        | the character handle, as `/character reload`: `ReloadCharacterCommand` of the first character, as the player                                |
+| Tool                          | Class                    | Read-only | What it dispatches                                                                                                                           |
+| ----------------------------- | ------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_systems`                | `HostCampaignTools`      | yes       | game-systems' `ListInstalledSystemsQuery`                                                                                                    |
+| `list_campaigns`              | `HostCampaignTools`      | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                                                       |
+| `create_campaign`             | `HostCampaignTools`      | no        | play's `SetUpCampaignCommand`, as the TUI's facade: an installed module and a name; chooses the campaign                                     |
+| `choose_campaign`             | `HostCampaignTools`      | yes       | play's `GetCampaignToPlayQuery`, as the facade's resume: the campaign, its module loaded; chooses it                                         |
+| `list_campaign_characters`    | `HostCharacterTools`     | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                                                  |
+| `list_character_templates`    | `HostCharacterTools`     | yes       | characters' `ListCharacterTemplatesQuery`; a file that does not read is listed apart, with an error naming it                                |
+| `import_character`            | `HostCharacterTools`     | no        | the character handle: `ImportCharacterCommand`                                                                                               |
+| `start_character_draft`       | `HostCharacterTools`     | no        | the character handle: `StartCharacterDraftCommand`; the draft, kept in the handle, names the step's options                                  |
+| `answer_character_draft`      | `HostCharacterTools`     | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step                                            |
+| `open_session`                | `HostSessionTools`       | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand`; then `GetGmSessionBriefQuery`  |
+| `get_play_status`             | `HostSessionTools`       | yes       | nothing: what the connection plays                                                                                                           |
+| `end_session_without_wrap_up` | `HostSessionTools`       | no        | play's `EndSessionWithoutWrapUpCommand`: the chosen campaign's open session ends with no wrap-up; refused for a session the connection plays |
+| `begin_session_opening`       | `HostOpeningTools`       | no        | play's `GetOpeningKindQuery`, then `BeginSessionOpeningCommand` of that kind                                                                 |
+| `record_session_opening`      | `HostOpeningTools`       | no        | play's `RecordSessionOpeningCommand`                                                                                                         |
+| `fail_session_opening`        | `HostOpeningTools`       | no        | play's `FailSessionOpeningCommand`                                                                                                           |
+| `begin_turn`                  | `HostTurnTools`          | no        | play's `BeginGmTurnCommand`; returns the turn id and the brief's context packet                                                              |
+| `complete_turn`               | `HostTurnTools`          | no        | play's `CompleteGmTurnCommand`                                                                                                               |
+| `fail_turn`                   | `HostTurnTools`          | no        | play's `FailGmTurnCommand`, of the turn it names or the one in progress                                                                      |
+| `begin_session_wrap_up`       | `HostWrapUpTools`        | no        | play's `BeginSessionWrapUpCommand`; a session it finds ended is dropped from the connection                                                  |
+| `record_session_wrap_up`      | `HostWrapUpTools`        | no        | play's `RecordSessionWrapUpCommand`, which ends the session; the connection drops it                                                         |
+| `fail_session_wrap_up`        | `HostWrapUpTools`        | no        | play's `FailSessionWrapUpCommand`, which ends the session too; the connection drops it                                                       |
+| `get_campaign_draft_brief`    | `HostCampaignDraftTools` | yes       | play's `GetCampaignDraftBriefQuery`                                                                                                          |
+| `submit_campaign_draft`       | `HostCampaignDraftTools` | no        | play's `SubmitCampaignDraftCommand`; a draft that fails the check fails with the zod issues                                                  |
+| `get_owner_audit`             | `HostOwnerTools`         | yes       | audit's `GetOwnerAuditQuery`, as `/audit`: every entry with its turn id                                                                      |
+| `explain_turn`                | `HostOwnerTools`         | yes       | play's `ExplainTurnQuery`, as `/explain-turn`: a turn id or `latest`, the default                                                            |
+| `get_campaign_policy`         | `HostOwnerTools`         | yes       | campaigns' `GetActivePolicyQuery`, as `/policy show`; the policy by section, so its fields show their paths                                  |
+| `diff_campaign_policy`        | `HostOwnerTools`         | yes       | the session's policy, as `/policy diff`: campaigns' `DiffPolicyVersionsQuery`                                                                |
+| `set_campaign_policy`         | `HostOwnerTools`         | no        | the session's policy, as `/policy set`: campaigns' `DraftPolicyVersionCommand`; names `SETTABLE_POLICY_PATHS`                                |
+| `activate_campaign_policy`    | `HostOwnerTools`         | no        | the session's policy, as `/policy activate`: campaigns' `ActivatePolicyVersionCommand`                                                       |
+| `export_first_character`      | `HostOwnerTools`         | no        | the character handle, as `/character export`: `ExportCharacterCommand` of the first character, as the player                                 |
+| `reload_first_character`      | `HostOwnerTools`         | no        | the character handle, as `/character reload`: `ReloadCharacterCommand` of the first character, as the player                                 |
 
 - **The call context is the connection.** A host tool is a `@HostTool` method
   (`presenters/mcp/host-tool.decorator.ts`, the kind `HOST_TOOLS`, 6.1) and takes a
@@ -1589,6 +1592,18 @@ session is open already) or a long chat lost its result.
   wrap-up, and when `begin_session_wrap_up` finds the session ended or its brief unbuildable, the
   connection drops the session; every session tool then names `open_session`, which opens the
   campaign's next session.
+- **A session that keeps failing to open ends without a wrap-up.** A session that `open_session`
+  starts stays open when its opening fails, so the next call tries it again, and one whose own
+  data breaks the opening fails every time. `end_session_without_wrap_up` ends the chosen
+  campaign's open session through play's `EndSessionWithoutWrapUpCommand`, the use case the TUI's
+  `/campaign end-session` runs without a live session: campaigns' `EndSessionCommand` closes the
+  session and logs `session_ended_without_wrap_up`, for the owner's audit and in no turn, in one
+  transaction, so the entry exists exactly when the session ended; nothing is narrated, and a
+  session that closed since it was read answers that there is no open session. A session the
+  connection plays is refused, with the error naming `begin_session_wrap_up`: its live session
+  may hold a turn or a step in progress, and a wrap-up ends the session whether or not it
+  succeeds. The GM protocol does not name the tool: the protocol is about driving a session, and
+  this tool is the owner's way out when no session opens, which its description says.
 - **Continuity across chats.** Storywarden keeps no chat of its own in MCP mode. A new chat (in
   Claude Desktop, one server process serves every chat) picks the session up with `open_session`,
   whose `story`, and then the resumed opening's brief, come from the stored turns.
@@ -1661,9 +1676,8 @@ libs/combat/src/
 A tool injects `CommandBus` or `QueryBus` and holds no logic: its schema parses the input, the
 method maps the input and the call's session to a command or query, dispatches it and returns the
 bus's promise, whose result the registry validates against the output schema (6.1). Every tool
-class dispatches, except `DiceTools`: a tool whose answer is a pure function of its input, which
-reads and writes nothing (`roll_dice`), calls the domain directly
-(`DiceExpression.parse(notation).roll(seed)`); there is nothing to dispatch.
+class dispatches, `DiceTools` too: `roll_dice` draws its seed and logs the roll, so it dispatches
+`RollDiceCommand`.
 
 The same holds for play's facade and handles: `StorywardenService`, the session handle and the
 campaign characters handle dispatch the commands and queries of play and the other contexts, so
@@ -1781,7 +1795,9 @@ bus. The rules:
 - **Audit appends are explicit, inside the command's transaction**, through audit's
   `EventLogRepository`, with `session.turn` as their turn, read at the append (5.5). Every
   context appends to it directly, and so do play's handlers (`player_input` and `gm_response` in
-  the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`). Play
+  the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`).
+  Campaigns' `EndSessionCommand` logs the entry its caller hands it in the transaction that closes
+  the session, such as play's `session_ended_without_wrap_up`. Play
   reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
   for whether a session's opening completed (`GetOpeningKindQuery`), and for a step an earlier
   process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
@@ -1791,8 +1807,9 @@ bus. The rules:
   one required options object, so a new handler cannot forget the turn: it passes
   `session.turn`, which holds the turn in progress if there is one. Only an event that by its
   nature belongs to no turn writes `turn: undefined`: the session's opening and wrap-up, which run
-  outside any GM turn, with the entries that close one an earlier process left begun, and the
-  owner's policy changes and campaign drafts, made between turns. A
+  outside any GM turn, with the entries that close one an earlier process left begun, the end of
+  a session without a wrap-up, which no live session plays, and the owner's policy changes and
+  campaign drafts, made between turns. A
   GM's call of a tool that writes outside any turn, an external GM's or the internal GM's in the
   opening and the wrap-up, opens an implicit turn first, so no event of such a tool lacks one. A
   read-only tool opens none (7.6): the one entry a read-only tool logs, `rules_lookup`, records a
@@ -1802,10 +1819,27 @@ bus. The rules:
   event they append carries that turn; a tool it does not call fails it. Its second scenario calls
   every read-only tool outside a turn: only `rules_lookup` is logged, with no turn, and no other
   row changes.
+- **The engine draws every roll, and logs it with its seed.** No tool input takes a seed. The
+  resolution handlers and `RollDiceHandler` draw each roll's seed from checks' port `DiceSeeds`,
+  which `ChecksModule` binds to `CryptoDiceSeeds` (`randomInt` from `node:crypto`), and the domain
+  rolls from it (`DiceExpression.roll(seed)`), so a stored seed replays the same dice.
+  `resolution_resolved` carries each roll with its seed, with the visibility of its roll and
+  target. A free roll (`roll_dice`) appends `dice_rolled` (the notation, the seed, the dice and the
+  total) as `owner_audit`: it has no visibility of its own, as the GM decides what of it the story
+  shows. Both carry the turn, so `roll_dice` writes, and an external GM's call of it outside a turn
+  opens an implicit turn. Audit names the two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
+  `domain/roll-events.ts`), which checks appends, because the owner audit lists every roll (next
+  rule). Specs fix the seeds by overriding the port (`FixedDiceSeeds`); no option, flag or
+  environment variable of an app does.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
-  explanations with the non-public events that no explanation covers, newest first; the owner
-  audit applies it to a session, a turn's dossier to the turn's explanations and the turn's hidden
-  events (`EventLogRepository.listOwnerAuditOfTurn`), so a hidden roll shows in both.
+  explanations with the events that no explanation covers and the owner audit lists
+  (`isInOwnerAudit`): every roll (`ROLL_EVENT_KINDS`), whatever its visibility, with its seed, so a
+  check the GM rolled again until it passed shows, and every other non-public event. Newest first;
+  other public events stay out. The owner audit applies it to a session, a turn's dossier to the
+  turn's explanations and the turn's events (`EventLogRepository.listOwnerAuditOfTurn`, which
+  selects by the same rule), so a roll shows in both. The TUI's commands and the MCP owner tools ask
+  the same two queries. A roll keeps its visibility: listing a public one to the owner changes
+  nothing the players see.
 - **Turn explanations are a shared port too.** Narrative's influence service stores each
   explanation through `ExplanationRepository` in the transaction that appends its event and deletes
   the pending influence. Audit's own commands manage turns only.
@@ -2082,8 +2116,9 @@ libs/checks/src/
   application/
     commands/   resolve-check.command.ts, resolve-check.handler.ts (and save, attack, contest)
                 append-resolution.ts       the audit append the four handlers share
+                roll-dice.command.ts, roll-dice.handler.ts   a free roll, logged as dice_rolled
     queries/    get-check-profile.query.ts, get-check-profile.handler.ts
-    ports/      checks-system-source.port.ts
+    ports/      checks-system-source.port.ts, dice-seeds.port.ts
     check-subjects.ts                      reads the subjects through characters' sheets
   domain/
     events/         check-resolved.event.ts (and save, attack, contest)
@@ -2093,8 +2128,9 @@ libs/checks/src/
     profile-parameters.ts                 a profile's parameters and the placeholders of its paths
     check-profile-not-found.error.ts, invalid-check-request.error.ts, ...
     check.types.ts                         the request and result data
-  presenters/mcp/   checks.tools.ts (dispatches), dice.tools.ts (pure, calls the domain)
-  testing/          checks-fixture.ts      openChecks: the handlers on real buses
+  infrastructure/   crypto-dice-seeds.ts   the seeds, from node:crypto's randomInt
+  presenters/mcp/   checks.tools.ts, dice.tools.ts (both dispatch)
+  testing/          checks-fixture.ts      openChecks: the handlers on real buses, fixed seeds
 ```
 
 A context with state adds its aggregates and entities to `domain/` and its repository ports to
@@ -2236,7 +2272,8 @@ Some aggregates and rules worth knowing:
   as an update keeps them: a call that does not repeat a hidden relationship's visibility does not
   reveal its successor. The old one and its events keep their own.
 - `Session.end()` closes an open session once; `EndSessionCommand` on a closed session writes and
-  publishes nothing. `Session` applies the recap rule (the last twelve lines) through the `Recap`
+  publishes nothing. It answers whether it ended the session, and logs the entry its caller hands
+  it, if any, in the transaction that closes the session, and only then. `Session` applies the recap rule (the last twelve lines) through the `Recap`
   value object.
 - Play has no aggregate. Its commands are the flows it orchestrates: `OpenLiveSessionCommand`
   (ensure the campaign and the session, close what earlier processes left in progress
@@ -2246,7 +2283,8 @@ Some aggregates and rules worth knowing:
   `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`, `FailSessionOpeningCommand`,
   `BeginSessionWrapUpCommand`, `RecordSessionWrapUpCommand` and `FailSessionWrapUpCommand`, the
   internal GM's compositions `PlayTurnCommand`,
-  `NarrateOpeningCommand` and `WrapUpSessionCommand` (7.6), and `DraftCampaignCommand`; its
+  `NarrateOpeningCommand` and `WrapUpSessionCommand` (7.6), `EndSessionWithoutWrapUpCommand` (the
+  end of a campaign's open session that no live session plays, 6.5), and `DraftCampaignCommand`; its
   queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`, `GetTurnContextQuery`,
   `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Its `domain/` holds the rules of what a
   live session has in progress (`session-progress.ts`, `active-turn.ts`, `lifecycle-step.ts`,
@@ -2301,9 +2339,10 @@ module exports only what other modules inject: the tool classes and the ports.
 - Value objects, aggregates and domain functions: plain specs with the factories, no Nest. An
   aggregate spec is given a history or a restored state, runs a command method, and checks the
   events (combat's `givenHistory` in `testing/combat-session-history.ts`).
-- A library's `testing/` builds its handlers on real buses: `openChecks(profiles, find)` calls
-  `Test.createTestingModule` with `CqrsModule.forRoot()`, the command and query handlers, and fakes
-  or static adapters for the ports (`createFakeEventLog()`, `StaticChecksSystemSource`), then
+- A library's `testing/` builds its handlers on real buses: `openChecks(profiles, find, seeds)`
+  calls `Test.createTestingModule` with `CqrsModule.forRoot()`, the command and query handlers, and
+  fakes or static adapters for the ports (`createFakeEventLog()`, `StaticChecksSystemSource`,
+  `FixedDiceSeeds`, whose rolls draw the seeds a spec names), then
   `await moduleRef.init()`, because `CqrsModule` registers the handlers at bootstrap. It subscribes
   to `EventBus` to collect the published events, and `closeChecks` closes the module after each
   test. The other contexts have the same: `openAudit`, `openRules`, `openCharacters`,
@@ -2451,17 +2490,21 @@ transaction, except `AbandonTurnsInProgressCommand`, which fails each turn and l
 
 The campaigns commands, one transaction each:
 
-| Command                                               | Writes that succeed or fail together                                                     |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| create a campaign                                     | the campaign row with its policy seed, then its first policy file                        |
-| ensure a campaign                                     | the campaign row with its policy seed, then the default policy file of a new campaign    |
-| draft a policy version                                | the version's lifecycle row and its `policy_change` entry, then its policy file          |
-| activate a policy version                             | the lifecycle rows, the campaign row and the `policy_change` entry                       |
-| start a session                                       | the session row, then the recap and the scene it carries over from the session before it |
-| ensure a session                                      | the session row of a new session, then its default scene                                 |
-| update a scene                                        | the scene and its `scene_updated` entry                                                  |
-| save a checkpoint                                     | the checkpoint and its `checkpoint_saved` entry                                          |
-| end a session, update a recap, write a campaign draft | one statement each (closing the row, the recap, the canon entry), no transaction         |
+| Command                                | Writes that succeed or fail together                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| create a campaign                      | the campaign row with its policy seed, then its first policy file                        |
+| ensure a campaign                      | the campaign row with its policy seed, then the default policy file of a new campaign    |
+| draft a policy version                 | the version's lifecycle row and its `policy_change` entry, then its policy file          |
+| activate a policy version              | the lifecycle rows, the campaign row and the `policy_change` entry                       |
+| start a session                        | the session row, then the recap and the scene it carries over from the session before it |
+| ensure a session                       | the session row of a new session, then its default scene                                 |
+| update a scene                         | the scene and its `scene_updated` entry                                                  |
+| save a checkpoint                      | the checkpoint and its `checkpoint_saved` entry                                          |
+| end a session                          | its read, then, if it was open, the closed row and its caller's entry                    |
+| update a recap, write a campaign draft | one statement each (the recap, the canon entry), no transaction                          |
+
+Ending a session reads it inside its transaction, so a session that another connection closed
+meanwhile ends nothing and logs no entry; `SessionEndedEvent` is published after the commit.
 
 A repository call that opens its own transaction (the campaign insert with its seed, a policy
 version upsert or activation) nests in the command's as a savepoint. A policy
@@ -2709,7 +2752,8 @@ no top-level `tests/` folder.
   `openLiveSessionContext` (a live session opened through its command, for the specs of play's
   handlers), `openPlayStorage` (the context libraries' providers on a connection of their own, to
   seed rows and read what the code under test wrote) and `inMemoryPlayContexts` (each module
-  example's context, which its spec hands to the example harness).
+  example's context, which its spec hands to the example harness, with `DiceSeeds` overridden by
+  the seeds the example names).
 - **Fixtures** (YAML, Markdown, JSON) sit in `src/testing/fixtures/` of the library that owns the
   concept: the campaign policy fixtures in `libs/campaigns/src/testing/fixtures/`.
 - **Apps:** an app has no entry points, so its helpers sit in `apps/<app>/src/testing/` and only

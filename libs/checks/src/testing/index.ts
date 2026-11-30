@@ -3,6 +3,7 @@
 export { closeChecks, openChecks } from './checks-fixture';
 export type { ChecksFixture, FindSubjectSheet } from './checks-fixture';
 export { ChecksPortsModule } from './checks-ports';
+export { FixedDiceSeeds } from './fixed-dice-seeds';
 export {
   checksCampaign,
   checksPin,

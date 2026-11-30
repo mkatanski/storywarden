@@ -30,7 +30,6 @@ from the generic recipe below:
   import it in a context module; a context module lists its handlers in `providers` and exports
   none of them.
 - A tool injects `CommandBus` or `QueryBus` and returns `bus.execute(new XCommand(session, input))`.
-  A pure tool (`roll_dice`) calls the domain directly.
 - A command handler may first await reads the write does not depend on (the pinned module's
   data, through its queries or other contexts' services). Then, after the last `await` and in one
   synchronous segment, it loads what the write depends on (the aggregate, any state a rule checks),

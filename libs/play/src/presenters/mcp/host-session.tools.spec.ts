@@ -1,14 +1,18 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { EndSessionCommand } from '@storywarden/campaigns';
-import { expect } from '@storywarden/shared/testing';
+import { defined, expect } from '@storywarden/shared/testing';
 import { buildGmContract } from '../../application/live-session/gm/instructions';
 import { POLICY_PRECEDENCE_RULE } from '../../testing/gm-contract';
 import {
   closeHostConnections,
   openHostConnection,
+  openPlayingHostConnection,
   type HostConnectionContext
 } from '../../testing/host-connection';
+import { sessionEvents } from '../../testing/session-records';
 import { HostToolRegistries } from './host-tool-registries';
 
 afterEach(closeHostConnections);
@@ -39,6 +43,24 @@ async function openWithCampaign(): Promise<HostConnectionContext & { campaignId:
 
 function countRows({ storage }: HostConnectionContext, table: 'sessions' | 'turns') {
   return storage.db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get();
+}
+
+function sessionStatuses({ storage }: HostConnectionContext, campaignId: string) {
+  return storage.campaign.sessions
+    .listByCampaign(campaignId)
+    .map(({ title, status }) => `${title}: ${status}`);
+}
+
+/**
+ * Removes the campaign's pinned policy file, so its session cannot open: `open_session` starts the
+ * session, which stays open, then fails. Returns what puts the file back.
+ */
+async function breakPolicyFile({ storage }: HostConnectionContext, campaignId: string) {
+  const file = path.join(storage.dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml');
+  const policy = await fs.readFile(file, 'utf8');
+  await fs.rm(file);
+
+  return () => fs.writeFile(file, policy);
 }
 
 describe('HostSessionTools', () => {
@@ -168,5 +190,103 @@ describe('HostSessionTools', () => {
       session: null,
       characterDraft: null
     });
+  });
+
+  it('ends the open session that open_session keeps failing to open, logs it for the owner in no turn, and opens the next one after', async () => {
+    const context = await openWithCampaign();
+    const { tools, storage, campaignId } = context;
+    await tools.execute('import_character', { templateId: 'apprentice-scout' });
+    const restorePolicy = await breakPolicyFile(context, campaignId);
+    await expect(tools.execute('open_session', {})).rejects.toThrow('policy.v1.yaml');
+    await expect(tools.execute('open_session', {})).rejects.toThrow('policy.v1.yaml');
+    const failed = defined(storage.campaign.sessions.listByCampaign(campaignId).at(0));
+
+    await expect(tools.execute('end_session_without_wrap_up', {})).resolves.toEqual({
+      status: 'ended',
+      session: { id: failed.id, title: 'Session 1' }
+    });
+
+    expect(sessionStatuses(context, campaignId)).toEqual(['Session 1: closed']);
+    expect(sessionEvents(storage, failed.id)).toEqual([
+      expect.objectContaining({
+        kind: 'session_ended_without_wrap_up',
+        turnId: null,
+        visibility: 'owner_audit'
+      })
+    ]);
+    expect(countRows(context, 'turns')).toEqual({ count: 0 });
+
+    await restorePolicy();
+
+    await expect(tools.execute('open_session', {})).resolves.toMatchObject({
+      session: { title: 'Session 2', resumed: false }
+    });
+  });
+
+  it('refuses to end a session without a chosen campaign, or with no open session in the chosen one', async () => {
+    const { tools } = await openHostConnection();
+
+    await expect(tools.execute('end_session_without_wrap_up', {})).rejects.toThrow(
+      'No campaign is chosen: call create_campaign or choose_campaign first (see list_campaigns).'
+    );
+
+    await tools.execute('create_campaign', {
+      systemId: PIN.systemModuleId,
+      systemVersion: PIN.systemModuleVersion,
+      name: 'Ashfall',
+      playMode: 'solo'
+    });
+
+    await expect(tools.execute('end_session_without_wrap_up', {})).rejects.toThrow(
+      'Campaign Ashfall has no open session to end.'
+    );
+  });
+
+  it("never ends another campaign's open session", async () => {
+    const context = await openWithCampaign();
+    const { tools, campaignId } = context;
+    await tools.execute('import_character', { templateId: 'apprentice-scout' });
+    await breakPolicyFile(context, campaignId);
+    await expect(tools.execute('open_session', {})).rejects.toThrow('policy.v1.yaml');
+    await tools.execute('create_campaign', {
+      systemId: PIN.systemModuleId,
+      systemVersion: PIN.systemModuleVersion,
+      name: 'Emberfall',
+      playMode: 'solo'
+    });
+
+    await expect(tools.execute('end_session_without_wrap_up', {})).rejects.toThrow(
+      'Campaign Emberfall has no open session to end.'
+    );
+    expect(sessionStatuses(context, campaignId)).toEqual(['Session 1: open']);
+  });
+
+  it('refuses to end the session the connection plays, and names the wrap-up that ends it', async () => {
+    const context = await openPlayingHostConnection();
+    const { tools, storage, session } = context;
+    await tools.execute('advance_time', { unit: 'minute', amount: 10 });
+    const logged = sessionEvents(storage, session.sessionId);
+
+    await expect(tools.execute('end_session_without_wrap_up', {})).rejects.toThrow(
+      `Session ${session.sessionId} is open here: end it with begin_session_wrap_up, which ends ` +
+        'it whether or not the wrap-up succeeds.'
+    );
+
+    expect(sessionStatuses(context, context.campaignId)).toEqual(['Session 1: open']);
+    expect(sessionEvents(storage, session.sessionId)).toEqual(logged);
+    await expect(tools.execute('get_play_status', {})).resolves.toMatchObject({
+      session: { id: session.sessionId }
+    });
+  });
+
+  it('drops the session the connection played once it ended elsewhere, and ends nothing', async () => {
+    const context = await openPlayingHostConnection();
+    const { tools, commandBus, session } = context;
+    await commandBus.execute(new EndSessionCommand(session));
+
+    await expect(tools.execute('end_session_without_wrap_up', {})).rejects.toThrow(
+      'Campaign Ashfall has no open session to end.'
+    );
+    await expect(tools.execute('get_play_status', {})).resolves.toMatchObject({ session: null });
   });
 });

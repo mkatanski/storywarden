@@ -67,7 +67,7 @@ describe('a database from before the Drizzle migrations', () => {
       profileId: 'ability_check',
       profileArguments: { ability: 'wisdom' },
       actorSubject: { kind: 'character', id: characterId },
-      actor: { source: 'hidden_roll', seed: 3 },
+      actor: { source: 'hidden_roll' },
       target: { kind: 'dc', value: 10, visibility: 'public' }
     });
     await client.close();

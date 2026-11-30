@@ -5,6 +5,7 @@ import { DEFAULT_SCENE_STATE } from '../../domain/value-objects/scene';
 import { closeCampaigns, openCampaigns } from '../../testing/campaigns-fixture';
 import { GetCampaignQuery } from './get-campaign.query';
 import { GetCheckpointQuery } from './get-checkpoint.query';
+import { GetOpenSessionQuery } from './get-open-session.query';
 import { GetSceneStateQuery } from './get-scene-state.query';
 import { GetSessionQuery } from './get-session.query';
 import { ListCampaignsQuery } from './list-campaigns.query';
@@ -58,6 +59,24 @@ describe('the campaign queries', () => {
     await expect(queryBus.execute(new GetSessionQuery('missing'))).rejects.toThrow(
       'Missing session: missing'
     );
+  });
+
+  it("read the campaign's open session, and null for a campaign without one", async () => {
+    const { queryBus, campaigns, sessions } = await openCampaigns();
+    const campaignId = campaigns.create({ name: 'Ashfall', playMode: 'solo', ...system });
+    const otherId = campaigns.create({ name: 'Emberfall', playMode: 'solo', ...system });
+    const openSession = (id: string) =>
+      queryBus.execute(new GetOpenSessionQuery({ campaignId: id, system }));
+    const closedId = sessions.create({ campaignId, title: 'Session 1' });
+    sessions.close(closedId);
+
+    await expect(openSession(campaignId)).resolves.toBeNull();
+
+    const openId = sessions.create({ campaignId, title: 'Session 2' });
+
+    await expect(openSession(campaignId)).resolves.toEqual(sessions.get(openId));
+    // Another campaign's open session is not its.
+    await expect(openSession(otherId)).resolves.toBeNull();
   });
 
   it("read the session's scene, or the default one", async () => {

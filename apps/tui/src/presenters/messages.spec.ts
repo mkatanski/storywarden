@@ -3,7 +3,9 @@ import {
   CHARACTER_ONBOARDING_MESSAGE,
   NO_ACTIVE_CAMPAIGN_MESSAGE,
   NO_ACTIVE_SESSION_MESSAGE,
+  NO_SESSION_TO_END_MESSAGE,
   presentCampaignHelp,
+  presentOpeningFailedHint,
   presentWelcome
 } from './messages';
 
@@ -18,6 +20,15 @@ describe('messages', () => {
     expect(NO_ACTIVE_SESSION_MESSAGE).toBe(
       'No active session. Use /campaign create or /campaign resume <campaign-id>.'
     );
+    expect(NO_SESSION_TO_END_MESSAGE).toBe(
+      "No active session. To end a campaign's open session without a wrap-up, use /campaign end-session <campaign-id>."
+    );
+  });
+
+  it('names the commands that end and resume a session that failed to open', () => {
+    expect(presentOpeningFailedHint('c-1')).toBe(
+      "If the campaign's session keeps failing to open, /campaign end-session c-1 ends it without a wrap-up, and /campaign resume c-1 then starts the next one."
+    );
   });
 
   it('renders the campaign help', () => {
@@ -27,7 +38,7 @@ describe('messages', () => {
         '/campaign list',
         '/campaign create',
         '/campaign resume <campaign-id>',
-        '/campaign end-session',
+        '/campaign end-session [<campaign-id>]',
         '/campaign status',
         '/campaign draft <theme>'
       ].join('\n')

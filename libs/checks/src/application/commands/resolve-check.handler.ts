@@ -5,21 +5,23 @@ import type { CheckResolutionResult } from '../../domain/check.types';
 import { CheckResolvedEvent } from '../../domain/events/check-resolved.event';
 import { ProfileArguments } from '../../domain/value-objects/profile-arguments';
 import { CheckSubjects } from '../check-subjects';
+import { DiceSeeds } from '../ports/dice-seeds.port';
 import { GetCheckProfileQuery } from '../queries/get-check-profile.query';
 import { appendResolution } from './append-resolution';
 import { ResolveCheckCommand } from './resolve-check.command';
 
 /**
  * Resolves the check against its profile, with the request's arguments for the profile's
- * parameters, and its actor's sheet, logs the result, then publishes `CheckResolvedEvent`. Arguments
- * the profile does not take are refused before the sheet is read. The one write is the audit
- * append, so it needs no transaction.
+ * parameters, and its actor's sheet, with a roll's seed drawn from `DiceSeeds`, logs the result
+ * with the seed, then publishes `CheckResolvedEvent`. Arguments the profile does not take are
+ * refused before the sheet is read. The one write is the audit append, so it needs no transaction.
  */
 @CommandHandler(ResolveCheckCommand)
 export class ResolveCheckHandler implements ICommandHandler<ResolveCheckCommand> {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly subjects: CheckSubjects,
+    private readonly diceSeeds: DiceSeeds,
     private readonly eventLog: EventLogRepository,
     private readonly eventBus: EventBus
   ) {}
@@ -33,7 +35,8 @@ export class ResolveCheckHandler implements ICommandHandler<ResolveCheckCommand>
       profile,
       profileArguments,
       this.subjects.find(session, request.actorSubject),
-      request
+      request,
+      () => this.diceSeeds.next()
     );
 
     appendResolution(this.eventLog, session, result);

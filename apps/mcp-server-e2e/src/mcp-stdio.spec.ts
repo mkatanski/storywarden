@@ -37,6 +37,14 @@ const characterListSchema = z.object({
   )
 });
 
+const diceRollSchema = z.object({
+  notation: z.string(),
+  seed: z.number().int(),
+  rolls: z.array(z.number().int()),
+  modifier: z.number().int(),
+  total: z.number().int()
+});
+
 const resourceMutationSchema = z.object({
   changeKind: z.string(),
   before: z.object({ currentValue: z.number(), maxValue: z.number() }),
@@ -102,26 +110,48 @@ describe('MCP server over stdio', () => {
     }
   });
 
-  it('rolls dice deterministically', async () => {
-    const { client } = await startLiveSessionWithMcpClient();
+  it("rolls dice from a seed the server draws, never the client's, and logs the roll in an implicit turn", async () => {
+    const { session, client } = await startLiveSessionWithMcpClient();
 
-    await expect(callTool(client, 'roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({
+    // The client asks for a seed the server never draws, as its seeds run from 0 to 2^31 - 1, so
+    // the roll shows whose seed it used, whatever the server drew.
+    const roll = diceRollSchema.parse(
+      await callTool(client, 'roll_dice', { notation: '2d6+1', seed: -1 })
+    );
+
+    expect(roll.seed).toBeGreaterThanOrEqual(0);
+    expect(roll.seed).toBeLessThan(2 ** 31);
+    expect(roll).toEqual({
       notation: '2d6+1',
-      rolls: [3, 5],
+      seed: expect.any(Number),
+      rolls: [expect.any(Number), expect.any(Number)],
       modifier: 1,
-      total: 9
+      total: roll.rolls.reduce((sum, die) => sum + die, 1)
     });
+    expect(roll.rolls.every((die) => die >= 1 && die <= 6)).toBe(true);
+    // The roll writes, so outside a turn it opened one, and the owner audits it with its seed.
+    const turnId = defined(
+      session.listEvents().find((event) => event.kind === 'implicit_turn_opened')?.turnId,
+      'the implicit turn'
+    );
+    await expect(readOwnerAudit(session)).resolves.toEqual([
+      { kind: 'dice_rolled', turnId, payload: roll, visibility: 'owner_audit' },
+      {
+        kind: 'implicit_turn_opened',
+        turnId,
+        payload: { tool: 'roll_dice' },
+        visibility: 'owner_audit'
+      }
+    ]);
   });
 
   it('serves tools when launched from a working directory outside the repository', async () => {
     const cwd = await createTempDir('storywarden-mcp-cwd-');
     const { client } = await startLiveSessionWithMcpClient({ cwd });
 
-    await expect(callTool(client, 'roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({
+    await expect(callTool(client, 'roll_dice', { notation: '2d6+1' })).resolves.toMatchObject({
       notation: '2d6+1',
-      rolls: [3, 5],
-      modifier: 1,
-      total: 9
+      modifier: 1
     });
   });
 
@@ -170,7 +200,7 @@ describe('MCP server over stdio', () => {
       profileId: 'ability_check',
       profileArguments: { ability: 'wisdom' },
       actorSubject: { kind: 'character', id: characterId },
-      actor: { source: 'hidden_roll', seed: 7 },
+      actor: { source: 'hidden_roll' },
       target: { kind: 'dc', value: 12, visibility: 'public' }
     });
 

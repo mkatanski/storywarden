@@ -260,9 +260,9 @@ describe('startMcpServer', () => {
   it("serves one connection: the session tools fail until that connection's model opens a session", async () => {
     await startMcpServer(await createServerPaths());
 
-    await expect(
-      getRegisteredTool('roll_dice').handler({ notation: '1d20', seed: 7 })
-    ).rejects.toThrow('No session is open: call open_session first.');
+    await expect(getRegisteredTool('roll_dice').handler({ notation: '1d20' })).rejects.toThrow(
+      'No session is open: call open_session first.'
+    );
   });
 
   it("registers exactly the tools of a connection, in their order: play's host tools, then the session tools", async () => {
@@ -271,7 +271,7 @@ describe('startMcpServer', () => {
 
     expect([...mcpHarness.tools.keys()]).toEqual(names);
     expect(names.slice(0, 2)).toEqual(['list_systems', 'list_campaigns']);
-    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(87);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(88);
   });
 
   it('annotates the read-only tools with readOnlyHint, the destructive ones with destructiveHint, and no other tool', async () => {
@@ -290,8 +290,10 @@ describe('startMcpServer', () => {
             : undefined
       ])
     );
-    // The owner's policy changes, which a client that acts on the explicit hint asks about.
+    // Ending a session without its wrap-up, and the owner's policy changes, which a client that
+    // acts on the explicit hint asks about.
     expect(tools.filter((tool) => tool.destructive).map((tool) => tool.name)).toEqual([
+      'end_session_without_wrap_up',
       'set_campaign_policy',
       'activate_campaign_policy'
     ]);
@@ -316,7 +318,7 @@ describe('startMcpServer', () => {
         profileId: 'ability_check',
         profileArguments: { ability: 'wisdom' },
         actorSubject: { kind: 'character', id: structuredContent.characterId },
-        actor: { source, seed: 7 },
+        actor: { source },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       });
 

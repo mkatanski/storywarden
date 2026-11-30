@@ -28,8 +28,10 @@ const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf-1' };
 
 describe('ResolveContestHandler', () => {
   it('resolves the contest, logs it hidden when a roll is, then publishes ContestResolvedEvent', async () => {
-    const { moduleRef, eventLog, published } = await openChecks([grapple], (subject) =>
-      subject.id === 'pc-1' ? hero : subject.id === 'wolf-1' ? wolf : null
+    const { moduleRef, eventLog, published } = await openChecks(
+      [grapple],
+      (subject) => (subject.id === 'pc-1' ? hero : subject.id === 'wolf-1' ? wolf : null),
+      [11, 7]
     );
 
     const result = await moduleRef.get(ResolveContestHandler).execute(
@@ -37,14 +39,15 @@ describe('ResolveContestHandler', () => {
         profileId: 'grapple',
         actorSubject,
         opponentSubject,
-        actor: { source: 'rolled', seed: 11 },
-        opponent: { source: 'hidden_roll', seed: 7 }
+        actor: { source: 'rolled' },
+        opponent: { source: 'hidden_roll' }
       })
     );
 
     expect(result).toMatchObject({
       kind: 'contest',
       rollVisibility: 'hidden',
+      rolls: [{ seed: 11 }, { seed: 7 }],
       target: { kind: 'opposed_total', participant: 'opponent', visibility: 'hidden' }
     });
     expect(eventLog.events).toEqual([
@@ -68,7 +71,7 @@ describe('ResolveContestHandler', () => {
           profileId: 'grapple',
           actorSubject,
           opponentSubject,
-          actor: { source: 'rolled', seed: 11 },
+          actor: { source: 'rolled' },
           opponent: { source: 'auto', reasonCode: 'pinned' }
         })
       )

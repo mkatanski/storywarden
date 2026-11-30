@@ -287,7 +287,8 @@ function createCampaignIn(
 /**
  * A facade over in-memory handles. `createCampaign` validates and trims the name like the real one
  * and returns `onboarding` (or a fresh onboarding for the new campaign); `resumeCampaign` answers from
- * `resumable` and reports every other id as not found.
+ * `resumable` and reports every other id as not found; `endSessionWithoutWrapUp` ends the session
+ * `openSessions` lists for the campaign once, and reports no open session for every other id.
  */
 export function createFakeStorywarden(
   options: {
@@ -295,9 +296,11 @@ export function createFakeStorywarden(
     campaigns?: CampaignSummary[];
     onboarding?: FakeOnboarding;
     resumable?: Record<string, ResumeOutcome>;
+    openSessions?: Record<string, SessionInfo>;
   } = {}
 ): FakeStorywarden {
   const systems = options.systems ?? [EXAMPLE_FANTASY, SRD5E_BASIC];
+  const openSessions = new Map(Object.entries(options.openSessions ?? {}));
 
   return {
     listSystems: vi.fn<Storywarden['listSystems']>(() => Promise.resolve(systems)),
@@ -314,6 +317,17 @@ export function createFakeStorywarden(
         outcome
           ? { ok: true, value: outcome }
           : { ok: false, error: { kind: 'campaign_not_found', campaignId } }
+      );
+    }),
+    endSessionWithoutWrapUp: vi.fn<Storywarden['endSessionWithoutWrapUp']>((campaignId) => {
+      const session = openSessions.get(campaignId);
+
+      openSessions.delete(campaignId);
+
+      return Promise.resolve(
+        session
+          ? { ok: true, value: session }
+          : { ok: false, error: { kind: 'no_open_session', campaignId } }
       );
     })
   };

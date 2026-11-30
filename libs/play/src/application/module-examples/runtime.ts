@@ -11,13 +11,15 @@ import {
 import type { SessionContext, SystemModulePin } from '@storywarden/shared/domain';
 import { GameSystemRegistry, type ModuleExample } from '@storywarden/game-systems';
 import { campaignContextOf } from '../play-contexts';
+import { exampleDiceSeeds } from './example-dice-seeds';
 
 /**
  * Opens the application context one example runs in, on a fresh database and the systems root its
- * module is installed under; the harness closes it after the example. Specs pass
+ * module is installed under, with rolls that draw `diceSeeds` in order: the seeds the example
+ * names, which no request carries. The harness closes it after the example. Specs pass
  * `inMemoryPlayContexts(systemsRoot)` from play's `testing/`.
  */
-export type OpenExampleContext = () => Promise<INestApplicationContext>;
+export type OpenExampleContext = (diceSeeds: readonly number[]) => Promise<INestApplicationContext>;
 
 export type ExampleRuntime = {
   /** The example's session, in its turn, which the commands take. */
@@ -34,17 +36,17 @@ export type ExampleRuntime = {
 };
 
 /**
- * A runtime for one example: an application context of its own from `openContext`, with a campaign
- * pinned to `pin`, a session, a turn and the example's characters. The module comes from the
- * context's registry, so every service reads the one installed under its systems root; a pin it
- * has no module for fails.
+ * A runtime for one example: an application context of its own from `openContext`, whose rolls
+ * draw the seeds the example names, with a campaign pinned to `pin`, a session, a turn and the
+ * example's characters. The module comes from the context's registry, so every service reads the
+ * one installed under its systems root; a pin it has no module for fails.
  */
 export async function createExampleRuntime(
   pin: SystemModulePin,
-  exampleCharacters: ModuleExample['characters'],
+  example: ModuleExample,
   openContext: OpenExampleContext
 ): Promise<ExampleRuntime> {
-  const app = await openContext();
+  const app = await openContext(exampleDiceSeeds(example));
 
   try {
     const system = app.get(GameSystemRegistry).get(pin);
@@ -76,7 +78,7 @@ export async function createExampleRuntime(
     };
     const characterSchemaValidator = createCharacterSchemaValidator(system.character.schemaPath);
 
-    for (const character of exampleCharacters) {
+    for (const character of example.characters) {
       const moduleSheet = characterSchemaValidator.validate(character.moduleSheet);
 
       characterRepo.upsert({
@@ -93,7 +95,7 @@ export async function createExampleRuntime(
     }
 
     // Examples reconcile projection only: no events, no derived-state repair, no rules index.
-    for (const character of exampleCharacters) {
+    for (const character of example.characters) {
       const record = characterRepo.get(character.id);
 
       if (record) {

@@ -90,7 +90,7 @@ Responsibilities:
 - `libs/campaigns/src/infrastructure/persistence/drizzle-checkpoint.repository.ts`
 - each library's `src/presenters/mcp/` (one tool class per area, a provider of the library's module, whose `@Tool` methods are the MCP tools and take the session of each call) and `libs/core/src/mcp/` (the `@Tool` decorator, the tool registry and the tool contract)
 - `libs/play/src/application/tool-server/` (`TOOL_PROVIDERS`, the tool classes in registration order, `ToolRegistries`, the registry over the tool providers of the application context, and `GmToolRegistries`, which runs each tool call of the session's GM, internal or external, as a turn change, in an implicit turn when it writes outside a turn)
-- `libs/play/src/presenters/mcp/` (play's host tools for an MCP client, which take the client connection, `HostConnection`, instead of a session: list systems and campaigns, create and choose a campaign, its characters and templates, a character draft, open the campaign's session and show what the connection plays, narrate its opening, its turns and its wrap-up, and write a campaign draft; `GM_PROTOCOL`, how the model drives a session; and `HostToolRegistries`, which binds them and every session tool to a new connection)
+- `libs/play/src/presenters/mcp/` (play's host tools for an MCP client, which take the client connection, `HostConnection`, instead of a session: list systems and campaigns, create and choose a campaign, its characters and templates, a character draft, open the campaign's session, show what the connection plays and end a session that keeps failing to open, narrate its opening, its turns and its wrap-up, and write a campaign draft; `GM_PROTOCOL`, how the model drives a session; and `HostToolRegistries`, which binds them and every session tool to a new connection)
 - `apps/mcp-server/src/` (`StdioServer`, which registers its connection's tools with the MCP SDK, sends the server's `instructions` and marks hidden results for the model only, `server.ts` and the `main.ts` process entry point)
 
 Responsibilities:
@@ -218,8 +218,8 @@ Every event log entry carries a visibility tag:
 - `owner_audit`
 - `reveal_later`
 
-`/audit` should surface durable non-public entries for the current session, each entry of a turn with the turn's id. Over MCP, the owner's tool `get_owner_audit` returns the same entries, and `explain_turn` answers as `/explain-turn` does.
+`/audit` should surface durable non-public entries and every roll, public ones too, for the current session, each entry of a turn with the turn's id. Over MCP, the owner's tool `get_owner_audit` returns the same entries, and `explain_turn` answers as `/explain-turn` does.
 
-`/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.
+`/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its rolls and hidden events that no explanation covers.
 
 A tool that writes, called by the session's GM outside any turn, opens an implicit turn, so its events still carry a turn: an external GM's call at any time, and the internal GM's during the opening and the wrap-up. A read-only tool opens none: it changes nothing, and only the rules lookup logs, with no turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).
