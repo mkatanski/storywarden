@@ -58,10 +58,10 @@ properties:
   saveAbility:
     type: string
     enum:
-      - Strength
-      - Dexterity
-      - Constitution
-      - Intelligence
-      - Wisdom
-      - Charisma
+      - strength
+      - dexterity
+      - constitution
+      - intelligence
+      - wisdom
+      - charisma
 additionalProperties: false

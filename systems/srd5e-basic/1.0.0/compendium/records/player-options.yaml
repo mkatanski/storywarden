@@ -1044,7 +1044,7 @@ records:
       level: 1
       sourceType: class
       sourceId: cleric
-      spellcastingAbility: Wisdom
+      spellcastingAbility: wisdom
   - kind: feature
     id: divine_order
     name: Divine Order
@@ -1134,7 +1134,7 @@ records:
       damageTypes:
         - Necrotic
         - Radiant
-      saveAbility: Constitution
+      saveAbility: constitution
   - kind: feature
     id: turn_undead
     name: Turn Undead
@@ -1170,7 +1170,7 @@ records:
       sourceId: cleric
       rangeFeet: 30
       targetCreatureType: Undead
-      saveAbility: Wisdom
+      saveAbility: wisdom
       duration: 1 minute
       conditionIds:
         - frightened

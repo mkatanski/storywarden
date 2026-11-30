@@ -1,15 +1,10 @@
 import type { Srd5eClass, Srd5eSpecies } from './compendium-reader';
 import type { Srd5eClassLevel } from './compendium-records';
+import { ClassLevelOutOfRangeError } from './class-level-out-of-range.error';
 import { InvalidCompendiumRecordError } from './invalid-compendium-record.error';
 import type { Srd5eLookup } from './lookup';
 
 // The SRD 5.2.1 rules the provider applies to the numbers a module's compendium holds.
-
-/**
- * The spell levels the derived cache always holds slots for, since the module's resources read
- * them.
- */
-const SPELL_SLOT_LEVELS = [1, 2] as const;
 
 export function sumTrackRanks(tracks: Array<{ rank?: number }>) {
   return tracks.reduce((sum, track) => sum + (track.rank ?? 0), 0);
@@ -38,10 +33,10 @@ export function classLevelOf(
   const row = characterClass.levels.find((entry) => entry.level === level);
 
   if (!row) {
-    throw new InvalidCompendiumRecordError(
-      'class',
+    throw new ClassLevelOutOfRangeError(
       characterClass.id,
-      `has no row for level ${String(level)} in its levels table`
+      level,
+      characterClass.levels.map((entry) => entry.level)
     );
   }
 
@@ -166,23 +161,17 @@ export function spellcasting(input: {
 }
 
 /**
- * The uses of the class's limited features at its level, under the derived cache keys the
- * module's resources read.
+ * The class's limited features at its level, by feature id (`second_wind: 2`), as the class table
+ * gives them; a feature the class lacks at that level has none, which the module's resources read
+ * as their default.
  */
-export function featureResources(classLevel: Srd5eClassLevel | undefined) {
-  const uses: Partial<Record<string, number>> = classLevel?.featureUses ?? {};
-
-  return {
-    secondWindMax: uses.second_wind ?? 0,
-    actionSurgeMax: uses.action_surge ?? 0,
-    channelDivinityMax: uses.channel_divinity ?? 0
-  };
+export function featureUses(classLevel: Srd5eClassLevel | undefined): Record<string, number> {
+  return { ...classLevel?.featureUses };
 }
 
-/** The class's spell slots at its level, by spell level, with none for the levels it lacks. */
+/** The class's spell slots at its level, by spell level from 1, as the class table gives them. */
 export function spellSlots(classLevel: Srd5eClassLevel | undefined): Record<number, number> {
-  return {
-    ...Object.fromEntries(SPELL_SLOT_LEVELS.map((spellLevel) => [spellLevel, 0])),
-    ...Object.fromEntries((classLevel?.spellSlots ?? []).map((slots, index) => [index + 1, slots]))
-  };
+  return Object.fromEntries(
+    (classLevel?.spellSlots ?? []).map((slots, index) => [index + 1, slots])
+  );
 }

@@ -46,10 +46,8 @@ characters:
       defense: { hitPointsMax: 28, armorClass: 16 }
       resources:
         hitDiceMax: 3
-        secondWindMax: 2
-        actionSurgeMax: 1
-        channelDivinityMax: 0
-        spellSlots: { 1: 0, 2: 0 }
+        featureUses: { second_wind: 2, action_surge: 1 }
+        spellSlots: {}
       saves:
         strength: { total: 5 }
         dexterity: { total: 1 }
@@ -59,7 +57,6 @@ characters:
         charisma: { total: 0 }
       attacks: { greatsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
-      access: { grantedFeatures: [] }
 request:
   method: save
   payload:

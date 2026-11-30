@@ -122,7 +122,6 @@ const srd5eBasicPin: CampaignContext['system'] = {
 
 const advancementLookup = {
   resolveTrackRef: vi.fn(() => ({ kind: 'class', id: 'fighter' })),
-  resolveNumericScale: vi.fn(() => 2),
   resolveGrantedAccess: vi.fn(() => [])
 };
 

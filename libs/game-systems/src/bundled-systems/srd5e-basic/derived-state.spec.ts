@@ -42,14 +42,18 @@ describe('srd5e-basic derived state', () => {
     expect(compileStarterDerivedCache('ironvale-fighter.yaml').derivedCache).toMatchObject({
       progression: { totalLevel: 3, proficiencyBonus: 2 },
       defense: { hitPointsMax: 28, armorClass: 16 },
-      resources: { hitDiceMax: 3, secondWindMax: 2, actionSurgeMax: 1, channelDivinityMax: 0 },
+      resources: {
+        hitDiceMax: 3,
+        featureUses: { second_wind: 2, action_surge: 1 },
+        spellSlots: {}
+      },
       attacks: { greatsword: { hitBonus: 5 } }
     });
     expect(compileStarterDerivedCache('briarbridge-cleric.yaml').derivedCache).toMatchObject({
       progression: { totalLevel: 3, proficiencyBonus: 2 },
       // 8 + 2, 5 + 2 at levels 2 and 3, and Dwarven Toughness's 1 per level.
       defense: { hitPointsMax: 27, armorClass: 14 },
-      resources: { channelDivinityMax: 2, spellSlots: { 1: 4, 2: 2 } },
+      resources: { featureUses: { channel_divinity: 2 }, spellSlots: { 1: 4, 2: 2 } },
       attacks: { mace: { hitBonus: 4 } },
       spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
     });

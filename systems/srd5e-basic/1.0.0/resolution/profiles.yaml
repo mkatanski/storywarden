@@ -64,7 +64,7 @@ profiles:
     parameters:
       - name: weapon
         kind: id
-        description: the item id of the equipped weapon
+        description: the item id of one of the actor's equipped weapons
     modifier:
       terms:
         - label: Weapon attack hit bonus

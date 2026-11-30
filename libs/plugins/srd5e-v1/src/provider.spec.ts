@@ -140,10 +140,8 @@ describe('srd5eV1Provider', () => {
       defense: { hitPointsMax: 28, armorClass: 16 },
       resources: {
         hitDiceMax: 3,
-        secondWindMax: 2,
-        actionSurgeMax: 1,
-        channelDivinityMax: 0,
-        spellSlots: { 1: 0, 2: 0 }
+        featureUses: { second_wind: 2, action_surge: 1 },
+        spellSlots: {}
       },
       checks: { strength: { total: 3 }, intelligence: { total: -1 } },
       saves: { strength: { total: 5 }, constitution: { total: 4 }, wisdom: { total: 1 } },
@@ -171,9 +169,7 @@ describe('srd5eV1Provider', () => {
       // 8 + 2, then 5 + 2 twice, and Dwarven Toughness's 1 per level.
       defense: { hitPointsMax: 27, armorClass: 14 },
       resources: {
-        secondWindMax: 0,
-        actionSurgeMax: 0,
-        channelDivinityMax: 2,
+        featureUses: { channel_divinity: 2 },
         spellSlots: { 1: 4, 2: 2 }
       },
       saves: { wisdom: { total: 5 }, charisma: { total: 3 }, strength: { total: 2 } },
@@ -182,7 +178,7 @@ describe('srd5eV1Provider', () => {
     });
     expect(
       derived({ className: 'Cleric', level: 1, abilities: clericAbilities }).resources
-    ).toMatchObject({ channelDivinityMax: 0, spellSlots: { 1: 2, 2: 0 } });
+    ).toEqual({ hitDiceMax: 1, featureUses: {}, spellSlots: { 1: 2 } });
   });
 
   it('adds Dexterity to light armor in full, to medium armor up to 2, and not to heavy armor', () => {
@@ -292,7 +288,7 @@ describe('srd5eV1Provider', () => {
     expect(derived({ level: 0, abilities: { dexterity: 14 } })).toMatchObject({
       progression: { totalLevel: 0, proficiencyBonus: 0 },
       defense: { hitPointsMax: 0, armorClass: 12 },
-      resources: { hitDiceMax: 0, secondWindMax: 0, spellSlots: { 1: 0, 2: 0 } },
+      resources: { hitDiceMax: 0, featureUses: {}, spellSlots: {} },
       saves: { dexterity: { total: 2 } },
       attacks: {},
       access: { grantedFeatures: [] }
@@ -325,7 +321,7 @@ describe('srd5eV1Provider', () => {
     );
   });
 
-  it('refuses an item in a slot it does not fit, and a level the class table lacks', () => {
+  it("refuses an item in a slot it does not fit, and a sheet's level the class table lacks", () => {
     expect(() => derived({ className: 'Fighter', equipped: { armor: 'longbow' } })).toThrow(
       `The item "longbow" of the module's compendium is not armor`
     );
@@ -336,7 +332,7 @@ describe('srd5eV1Provider', () => {
       `The item "torch" of the module's compendium is not a weapon`
     );
     expect(() => derived({ className: 'Scholar', level: 2 })).toThrow(
-      `The class "scholar" of the module's compendium has no row for level 2 in its levels table`
+      `The sheet's level 2 is beyond the table of class "scholar" (levels 1)`
     );
   });
 

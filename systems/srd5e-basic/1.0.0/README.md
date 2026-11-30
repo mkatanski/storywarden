@@ -95,16 +95,21 @@ The resolution profiles take parameters, which the GM passes as
 - `saving_throw`: `ability`; it adds the ability modifier, and the proficiency
   bonus for the saving throws of the character's class (Fighter: Strength and
   Constitution; Cleric: Wisdom and Charisma).
-- `spell_save`: `ability`, the saving throw the spell calls for, which the
-  target rolls against the caster's spell save DC.
-- `weapon_attack`: `weapon`, the item id of an equipped weapon; it adds that
-  weapon's attack bonus. A weapon the character has not equipped has no bonus,
-  and the attack fails.
+- `spell_save`: `ability`, the saving throw the spell calls for (the spell
+  record's `saveAbility`), which the target rolls against the caster's spell
+  save DC.
+- `weapon_attack`: `weapon`, the item id of one of the actor's equipped
+  weapons; it adds that weapon's attack bonus. A weapon the character has not
+  equipped has no bonus, and the attack fails with an error that names the path
+  it read (`/attacks/<weapon>/hitBonus`).
 - `spell_attack` takes none.
 
 The `srd5e_v1` provider computes these totals into the derived cache, under
 `/checks/<ability>`, `/skills/<skill>`, `/saves/<ability>` and
-`/attacks/<weapon>/hitBonus`.
+`/attacks/<weapon>/hitBonus`. The resources read the class's limited features
+from `/resources/featureUses/<feature id>` and its spell slots from
+`/resources/spellSlots/<spell level>`; a class without one gets the resource's
+default of 0.
 
 ## What The Provider Reads From The Compendium
 
@@ -115,8 +120,9 @@ number from the compendium records, and applies the SRD 5.2.1 rules to them:
   `armorTraining`, `spellcastingAbility`, the `offers_spell` relationships, and
   `levels`, the class table with one row per level: `proficiencyBonus`,
   `featureUses` by feature id (`second_wind`, `action_surge`,
-  `channel_divinity`), `spellSlots` by spell level, and, which the provider does
-  not read yet, `weaponMastery`, `cantrips` and `preparedSpells`.
+  `channel_divinity`), which the provider copies to the derived cache as they
+  are, `spellSlots` by spell level, and, which the provider does not read yet,
+  `weaponMastery`, `cantrips` and `preparedSpells`.
 - `subclass`: `classId`, the class a subclass selection belongs to.
 - `species`: its `grants_feature` relationships; a granted `feature`'s
   `hitPointBonusPerLevel` raises the Hit Point maximum (Dwarven Toughness).
@@ -137,8 +143,11 @@ proficient with the weapon's category.
 
 A sheet names its class, species and background by the record's name or id, and
 its items and skills by id. A class, species, background, item or skill the
-compendium lacks, an item in a slot it does not fit, and a record without the
-data above fail the compile with an error that names the record.
+compendium lacks, an item in a slot it does not fit, a record without the data
+above, and a level beyond the class table fail the compile with an error that
+names the character and the record. When a session opens, a stored character
+that fails to compile keeps its stored derived state and the owner audit names
+it; a call that compiles it on purpose, such as a sheet reload, fails.
 
 The `skill_check` profile's values and the character schema's skill enums list
 the skills again, because neither format can read the compendium; the specs in
@@ -164,6 +173,13 @@ not a campaign seed, not an adventure schema, and not a scene artifact model.
 The current one-operation example harness cannot express combined transactions
 such as spell attack plus spell-slot spend or Channel Divinity spend plus effect
 application. Those limitations are called out in the proof checklist.
+
+An example authors each character's derived cache, because the harness runs the
+tools without the provider. Every authored value must be what the `srd5e_v1`
+provider compiles from the character's sheet, except a creature stand-in's hit
+points and Armor Class, which are its creature record's;
+`libs/game-systems/src/bundled-systems/srd5e-basic/example-derived-caches.spec.ts`
+checks it.
 
 ## SRD Sources And License
 

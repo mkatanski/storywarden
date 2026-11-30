@@ -8,7 +8,7 @@ import {
   abilityModifier,
   armorClass,
   classLevelOf,
-  featureResources,
+  featureUses,
   hitPointBonusPerLevel,
   hitPointsMax,
   spellSlots,
@@ -32,7 +32,8 @@ import {
  * again when the stored one names another version, so a change to the derived cache's shape bumps
  * it: version 2 replaced the `checks.default` and `saves.default` zeroes with totals per ability
  * and skill, and version 3 replaced `attacks.default` with an attack bonus per equipped weapon and
- * reads every number from the module's compendium.
+ * the fixed feature resource keys with the class table's `featureUses`, and reads every number from
+ * the module's compendium.
  */
 const PROVIDER_VERSION = '3';
 
@@ -102,7 +103,7 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
         },
         resources: {
           hitDiceMax: totalLevel,
-          ...featureResources(classLevel),
+          featureUses: featureUses(classLevel),
           spellSlots: spellSlots(classLevel)
         },
         ...proficiencyTotals({

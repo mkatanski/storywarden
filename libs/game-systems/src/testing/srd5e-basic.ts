@@ -118,16 +118,22 @@ export function relationshipTargets(kind: string, id: string, relationshipKind: 
   );
 }
 
+let loaded: ReturnType<typeof loadSystemModule> | undefined;
+
+/** `srd5e-basic` as the registry loads it, read from disk once per spec file. */
+function srd5eBasicModule() {
+  loaded ??= loadSystemModule(moduleUrl, builtInAdvancementProviders);
+
+  return loaded;
+}
+
 /**
  * The lookup the `srd5e_v1` provider builds from `srd5e-basic`'s compendium, as the runtime's
  * rules lookups serve it to the derived-state service.
  */
 export function srd5eBasicLookup(): AdvancementDerivedStateLookup {
   return defined(
-    createAdvancementLookup(
-      loadSystemModule(moduleUrl, builtInAdvancementProviders),
-      builtInAdvancementProviders
-    ),
+    createAdvancementLookup(srd5eBasicModule(), builtInAdvancementProviders),
     'srd5e-basic advancement lookup'
   );
 }
@@ -137,7 +143,7 @@ export function compileSrd5eBasicSheet(
   moduleSheet: Record<string, unknown>,
   runtimeCollections?: DerivedRuntimeCollectionsView
 ) {
-  const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
+  const system = srd5eBasicModule();
 
   return defined(builtInAdvancementProviders.srd5e_v1, 'srd5e_v1 provider').compile({
     characterId: 'pc_1',
