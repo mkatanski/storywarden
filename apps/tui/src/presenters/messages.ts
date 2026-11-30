@@ -4,6 +4,8 @@ export const NO_ACTIVE_CAMPAIGN_MESSAGE =
   'No active campaign. Use /campaign create or /campaign resume <campaign-id>.';
 export const NO_ACTIVE_SESSION_MESSAGE =
   'No active session. Use /campaign create or /campaign resume <campaign-id>.';
+export const NO_SESSION_TO_END_MESSAGE =
+  "No active session. To end a campaign's open session without a wrap-up, use /campaign end-session <campaign-id>.";
 
 export function presentCampaignHelp(): string {
   return [
@@ -11,10 +13,15 @@ export function presentCampaignHelp(): string {
     '/campaign list',
     '/campaign create',
     '/campaign resume <campaign-id>',
-    '/campaign end-session',
+    '/campaign end-session [<campaign-id>]',
     '/campaign status',
     '/campaign draft <theme>'
   ].join('\n');
+}
+
+/** What the player can do about a campaign's session that failed to open. */
+export function presentOpeningFailedHint(campaignId: string): string {
+  return `If the campaign's session keeps failing to open, /campaign end-session ${campaignId} ends it without a wrap-up, and /campaign resume ${campaignId} then starts the next one.`;
 }
 
 export function presentWelcome(): string {

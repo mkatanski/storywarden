@@ -6,6 +6,7 @@ import type {
   EmptyCampaignName,
   NoActiveDraft,
   NoCharacters,
+  NoOpenSession,
   NoPlayableCharacter,
   SystemNotInstalled,
   UseCaseResult
@@ -77,4 +78,7 @@ export type Storywarden = {
     input: CreateCampaignInput
   ): Promise<UseCaseResult<CampaignOnboarding, SystemNotInstalled | EmptyCampaignName>>;
   resumeCampaign(campaignId: string): Promise<UseCaseResult<ResumeOutcome, CampaignNotFound>>;
+  endSessionWithoutWrapUp(
+    campaignId: string
+  ): Promise<UseCaseResult<SessionInfo, CampaignNotFound | NoOpenSession>>;
 };

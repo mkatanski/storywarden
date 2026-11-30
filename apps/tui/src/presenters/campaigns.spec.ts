@@ -4,6 +4,7 @@ import {
   presentCampaigns,
   presentCampaignStatus,
   presentSessionEnd,
+  presentSessionEndedWithoutWrapUp,
   presentSystems
 } from './campaigns';
 
@@ -105,6 +106,14 @@ describe('presentSessionEnd', () => {
       gm: null,
       system: 'GM wrap-up failed: boom\n\nSession ended.'
     });
+  });
+});
+
+describe('presentSessionEndedWithoutWrapUp', () => {
+  it('names the session that ended', () => {
+    expect(presentSessionEndedWithoutWrapUp({ id: 's-1', title: 'Session 2' })).toBe(
+      'Session 2 ended without a wrap-up.'
+    );
   });
 });
 

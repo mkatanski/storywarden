@@ -302,7 +302,7 @@ ports, commands and queries.
   `references/change-impact.md` and run the specs it lists. The guards that catch the most:
   - `libs/play/src/application/tool-server/tool-providers.spec.ts`: the order of all 57 tools,
     and the 56 without a turn context
-  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 30 host
+  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 31 host
     tools, which the MCP server lists before the 57, and how session tools bind to a connection
   - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`: every tool called
     in one GM turn, and every event it appends carrying that turn

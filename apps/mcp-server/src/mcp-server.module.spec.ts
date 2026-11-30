@@ -50,7 +50,7 @@ describe('McpServerModule', () => {
   it("serves play's host tools and every session tool to each connection", async () => {
     const { tools } = (await compile(await createServerPaths())).get(HostToolRegistries).connect();
 
-    expect(tools).toHaveLength(87);
+    expect(tools).toHaveLength(88);
     expect(tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['create_campaign', 'open_session', 'record_narrative_influence'])
     );

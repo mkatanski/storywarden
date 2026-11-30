@@ -14,12 +14,15 @@ const NO_ACTIVE_SESSION =
   'No active session. Use /campaign create or /campaign resume <campaign-id>.';
 const NO_ACTIVE_CAMPAIGN =
   'No active campaign. Use /campaign create or /campaign resume <campaign-id>.';
+const NO_SESSION_TO_END =
+  "No active session. To end a campaign's open session without a wrap-up, use /campaign " +
+  'end-session <campaign-id>.';
 const CAMPAIGN_HELP = [
   'Campaign commands:',
   '/campaign list',
   '/campaign create',
   '/campaign resume <campaign-id>',
-  '/campaign end-session',
+  '/campaign end-session [<campaign-id>]',
   '/campaign status',
   '/campaign draft <theme>'
 ].join('\n');
@@ -64,9 +67,34 @@ describe('the TUI controller outside a session', () => {
       system('No active campaign. Use /campaign resume <campaign-id> first.')
     ]);
     await expect(controller.submit('/campaign end-session')).resolves.toEqual([
-      system('No active session.')
+      system(NO_SESSION_TO_END)
     ]);
     expect(controller.getView().phase).toBe('idle');
+  });
+
+  it("ends a campaign's open session without a wrap-up by its id, and stays idle", async () => {
+    const storywarden = createFakeStorywarden({
+      openSessions: { 'campaign-1': { id: 'session-1', title: 'Session 1' } }
+    });
+    const controller = createTuiController(storywarden);
+
+    await expect(controller.submit('/campaign end-session campaign-1')).resolves.toEqual([
+      system('Session 1 ended without a wrap-up.')
+    ]);
+    expect(storywarden.endSessionWithoutWrapUp).toHaveBeenCalledWith('campaign-1');
+    expect(controller.getView().phase).toBe('idle');
+    await expect(controller.submit('/campaign end-session campaign-1')).resolves.toEqual([
+      system('Campaign campaign-1 has no open session.')
+    ]);
+
+    storywarden.endSessionWithoutWrapUp.mockResolvedValueOnce({
+      ok: false,
+      error: { kind: 'campaign_not_found', campaignId: 'missing-campaign' }
+    });
+
+    await expect(controller.submit('/campaign end-session missing-campaign')).resolves.toEqual([
+      system('Campaign not found: missing-campaign')
+    ]);
   });
 
   it('lists installed systems', async () => {
@@ -199,6 +227,33 @@ describe('/campaign during a session', () => {
     expect(session.draftCampaign).toHaveBeenCalledWith('storm frontier');
   });
 
+  it("ends the live session with the wrap-up, also by its campaign's id, and another campaign's open session without one", async () => {
+    const session = createFakeSession();
+    const storywarden = createFakeStorywarden({
+      resumable: { 'campaign-1': { kind: 'session', session, opening: { text: 'Opening.' } } },
+      openSessions: {
+        'campaign-1': { id: 'session-1', title: 'Session 1' },
+        'campaign-2': { id: 'session-9', title: 'Session 9' }
+      }
+    });
+    const controller = createTuiController(storywarden);
+    await controller.submit('/campaign resume campaign-1');
+
+    await expect(controller.submit('/campaign end-session campaign-2')).resolves.toEqual([
+      system('Session 9 ended without a wrap-up.')
+    ]);
+    expect(session.end).not.toHaveBeenCalled();
+    expect(controller.getView().phase).toBe('session');
+    await expect(controller.submit('/campaign end-session campaign-1')).resolves.toEqual([
+      gm('Wrap-up: The camp settles.'),
+      system('Session ended.')
+    ]);
+    expect(session.end).toHaveBeenCalledTimes(1);
+    expect(storywarden.endSessionWithoutWrapUp).toHaveBeenCalledTimes(1);
+    expect(storywarden.endSessionWithoutWrapUp).toHaveBeenCalledWith('campaign-2');
+    expect(controller.getView().phase).toBe('idle');
+  });
+
   it('closes the session even when GM wrap-up generation fails', async () => {
     const { controller, session } = await sessionController();
 
@@ -230,7 +285,7 @@ describe('/campaign during a session', () => {
       system('No active campaign. Use /campaign resume <campaign-id> first.')
     ]);
     await expect(controller.submit('/campaign end-session')).resolves.toEqual([
-      system('No active session.')
+      system(NO_SESSION_TO_END)
     ]);
     await expect(controller.submit('look around')).resolves.toEqual([system(NO_ACTIVE_SESSION)]);
     expect(session.draftCampaign).not.toHaveBeenCalled();

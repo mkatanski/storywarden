@@ -16,6 +16,9 @@ const NO_ACTIVE_SESSION =
   'No active session. Use /campaign create or /campaign resume <campaign-id>.';
 const NO_ACTIVE_CAMPAIGN =
   'No active campaign. Use /campaign create or /campaign resume <campaign-id>.';
+const OPENING_FAILED_HINT =
+  "If the campaign's session keeps failing to open, /campaign end-session campaign-1 ends it " +
+  'without a wrap-up, and /campaign resume campaign-1 then starts the next one.';
 
 const system = (text: string): Reply => ({ role: 'system', text });
 const gm = (text: string): Reply => ({ role: 'gm', text });
@@ -278,8 +281,9 @@ describe('character onboarding', () => {
     await expect(controller.submit('/campaign draft misty vale')).resolves.toEqual([
       system('No active session.')
     ]);
+    // Without a live session, it ends the onboarding campaign's open session, which it has none of.
     await expect(controller.submit('/campaign end-session')).resolves.toEqual([
-      system('No active session.')
+      system('Campaign campaign-1 has no open session.')
     ]);
     await expect(controller.submit('/campaign create')).resolves.toEqual([
       system('Campaign onboarding is already in progress.')
@@ -301,14 +305,15 @@ describe('character onboarding', () => {
     expect(controller.getView().phase).toBe('campaign_create:character');
   });
 
-  it('returns to idle with the character reply and an Error when the opening after onboarding fails', async () => {
+  it('returns to idle with the character reply, an Error and the command that ends the session when the opening after onboarding fails', async () => {
     const { controller, onboarding, storywarden } = await onboardingController();
 
     onboarding.startSession.mockRejectedValueOnce(new Error('opening failed'));
 
     await expect(controller.submit('/character import apprentice-scout')).resolves.toEqual([
       system('Character imported: char-1'),
-      system('Error: opening failed')
+      system('Error: opening failed'),
+      system(OPENING_FAILED_HINT)
     ]);
     expect(controller.getView()).toEqual({
       phase: 'idle',
@@ -326,9 +331,33 @@ describe('character onboarding', () => {
     storywarden.resumeCampaign.mockRejectedValueOnce(new Error('opening failed'));
 
     await expect(controller.submit('/campaign resume campaign-1')).resolves.toEqual([
-      system('Error: opening failed')
+      system('Error: opening failed'),
+      system(OPENING_FAILED_HINT)
     ]);
     expect(controller.getView().phase).toBe('idle');
+  });
+
+  it("ends the onboarding campaign's open session without a wrap-up, and stays in onboarding", async () => {
+    const characters = createFakeCharacters();
+    const onboarding = createFakeOnboarding({ characters });
+    const storywarden = createFakeStorywarden({
+      onboarding,
+      openSessions: { 'campaign-1': { id: 'session-1', title: 'Session 1' } }
+    });
+    const controller = createTuiController(storywarden);
+    await controller.submit('/campaign create');
+    await controller.submit('example-fantasy@0.2.0');
+    await controller.submit('Misty Vale');
+    await controller.submit('solo');
+
+    await expect(controller.submit('/campaign end-session')).resolves.toEqual([
+      system('Session 1 ended without a wrap-up.')
+    ]);
+    expect(storywarden.endSessionWithoutWrapUp).toHaveBeenCalledWith('campaign-1');
+    expect(controller.getView().phase).toBe('campaign_create:character');
+    await expect(controller.submit('/campaign end-session')).resolves.toEqual([
+      system('Campaign campaign-1 has no open session.')
+    ]);
   });
 
   it('starts the session only after an action that added a character', async () => {

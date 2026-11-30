@@ -197,7 +197,7 @@ The regression guards decide whether a switch is safe: the MCP stdio test with i
 snapshot (byte for byte), and the tool-order spec
 (`libs/play/src/application/tool-server/tool-providers.spec.ts`: 57 tools in registration order,
 56 without a turn context, and `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: play's
-30 host tools before them). Before switching libraries, check:
+31 host tools before them). Before switching libraries, check:
 
 - the order in which tools are listed (discovery order versus the registry's `TOOL_PROVIDERS`
   order);

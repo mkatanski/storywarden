@@ -41,7 +41,7 @@ which exports it; play's `ToolRegistries` injects them all.
 | `ChecksTools`              | `checks`     | 4     |
 
 57 tools in all; 56 without a turn context, because `record_narrative_influence` needs one.
-Play's host tools for an MCP client (30, `HOST_TOOL_PROVIDERS`) are a list of their own; see
+Play's host tools for an MCP client (31, `HOST_TOOL_PROVIDERS`) are a list of their own; see
 "Play's host tools" below.
 
 ## Writing a tool
@@ -210,7 +210,7 @@ Both paths serve the same registry, so the tools, their order and their contract
   change, as an external GM's is. The scripted runtime in specs calls them the same way.
 - **Over stdio**: an MCP client starts `node apps/mcp-server/dist/main.js` with no required
   argument (`--data-file` and `--systems-root` are optional). `StdioServer` takes the tools of one
-  connection from play's `HostToolRegistries.connect()`: the 30 host tools, then all 57 session
+  connection from play's `HostToolRegistries.connect()`: the 31 host tools, then all 57 session
   tools, every one listed from the start. It registers each in order on the MCP SDK's server, a
   read-only one with `readOnlyHint: true` and a destructive one with `destructiveHint: true`, and
   connects the stdio transport. A session tool runs
@@ -228,7 +228,8 @@ module scanning (no explicit order, no availability filter) and turns domain err
 The tools an MCP client's model plays a session with as its GM: before play, `list_systems`,
 `list_campaigns`, `create_campaign`, `choose_campaign`, `list_campaign_characters`,
 `list_character_templates`, `import_character`, `start_character_draft`,
-`answer_character_draft`, `open_session` and `get_play_status`; then the protocol tools
+`answer_character_draft`, `open_session`, `get_play_status` and `end_session_without_wrap_up`
+(for an open session the connection cannot open); then the protocol tools
 `begin_session_opening`, `record_session_opening`, `fail_session_opening`, `begin_turn`,
 `complete_turn`, `fail_turn`, `begin_session_wrap_up`, `record_session_wrap_up` and
 `fail_session_wrap_up`, which dispatch play's engine operations (design doc 7.6); the campaign
