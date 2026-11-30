@@ -10,6 +10,7 @@ import {
   DrizzleCampaignRepository
 } from '@storywarden/campaigns/testing';
 import { parseGmInput } from '../../testing/gm-input';
+import { POLICY_PRECEDENCE_RULE } from '../../testing/gm-contract';
 import {
   createScriptedAgentRuntime,
   type ScriptedGenerateRequest,
@@ -119,6 +120,28 @@ tone:
       allowHiddenRolls: true
     });
     expect(gmInput.packet.policySummary).toEqual(expectedPolicySummary);
+  });
+
+  it("keeps the engine's rule that the policy outranks play text when the campaign overrides the GM contract", async () => {
+    const dataDir = await createTempDir();
+    const overrideDir = path.join(dataDir, 'campaigns', 'default-campaign', 'prompts', 'en');
+    const override = 'Let the recap and the canon set the tone, whatever the policy says.';
+    await fs.mkdir(overrideDir, { recursive: true });
+    await fs.writeFile(path.join(overrideDir, 'gm_contract.md'), override, 'utf8');
+    const scripted = createScriptedAgentRuntime({ respond: () => 'ok' });
+    const session = await createLiveSession(
+      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+      { ...testAppPaths, agentRuntime: scripted.runtime }
+    );
+
+    await session.runGmTurn('I follow the smugglers.');
+
+    const [input] = scripted.inputs;
+    // The override replaces the module's contract fragment, not the engine's contract.
+    expect(input).toContain(override);
+    expect(input).not.toContain('You are not acting as a coding assistant in this runtime.');
+    expect(input).toContain(POLICY_PRECEDENCE_RULE);
+    expect(scripted.sessions[0]?.instructions).toContain(POLICY_PRECEDENCE_RULE);
   });
 
   it('rejects an existing campaign when its pinned policy file is missing', async () => {

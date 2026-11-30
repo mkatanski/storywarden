@@ -5,6 +5,7 @@ import { renderGmInput } from './gm-input';
 import { createGmSession } from './gm-session';
 import { buildGmContract, GM_SESSION_INSTRUCTIONS } from './instructions';
 import { baseGmLifecycleContext, baseGmRunContext } from '../../../testing/gm-contexts';
+import { POLICY_PRECEDENCE_RULE } from '../../../testing/gm-contract';
 import { createScriptedAgentRuntime } from '@storywarden/core/testing';
 
 const turnBrief = buildGmTurnBrief(baseGmRunContext, 'I step onto the bridge.');
@@ -26,6 +27,22 @@ describe('GM_SESSION_INSTRUCTIONS', () => {
     );
     expect(GM_SESSION_INSTRUCTIONS).not.toContain('coding assistant');
     expect(GM_SESSION_INSTRUCTIONS).not.toContain('shell');
+  });
+});
+
+describe('the internal GM', () => {
+  it('hears in its session and in every step that the policy outranks text replayed from the session', async () => {
+    const { scripted, gm } = setUp();
+    scripted.queueRuns({ reply: 'The bridge holds.' }, { reply: 'The watch begins.' });
+
+    await gm.runTurn(turnBrief);
+    await gm.runLifecycle(lifecycleBrief);
+
+    expect(scripted.sessions[0]?.instructions).toContain(POLICY_PRECEDENCE_RULE);
+    expect(scripted.inputs).toHaveLength(2);
+    for (const input of scripted.inputs) {
+      expect(input).toContain(POLICY_PRECEDENCE_RULE);
+    }
   });
 });
 
