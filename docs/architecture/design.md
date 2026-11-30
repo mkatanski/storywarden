@@ -1240,8 +1240,8 @@ export class CombatTools {
   answer from its input alone. It may log that it was called (`lookup_rules` logs `rules_lookup`),
   but it changes no other row and no file; `export_character_yaml`, which writes the sheet's
   file, writes. A tool that does not say so writes, so a forgotten flag costs an implicit turn,
-  never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
-  server lists the tool with `readOnlyHint: true` (6.3).
+  never a lost one. A GM's read-only call, the internal GM's or an external GM's, opens no
+  implicit turn (7.6), and the MCP server lists the tool with `readOnlyHint: true` (6.3).
 - A tool whose write a client should have the player approve, because it can undo a choice the
   owner made, says so with `destructive: true`, and the MCP server lists it with
   `destructiveHint: true` (6.3): the owner's policy changes, `set_campaign_policy` and
@@ -1359,8 +1359,9 @@ output validation, error texts), for both paths:
   the player; `structuredContent` has no annotations. Whether Claude Desktop honours the audience
   is the owner's check (SW-135); either way the GM is told not to reveal hidden results (6.5).
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
-  from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
-  for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
+  from the same registry, through the wrapper the MCP path uses,
+  `GmToolRegistries.forSession(session)`, so each call is one turn change (7.6), for the internal
+  GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
 
 The MCP SDK is v1. Moving to SDK v2 changes `$schema` in every `tools/list` entry and the SDK's
 error texts; it does not depend on Nest.
@@ -2001,7 +2002,9 @@ read-only tool (6.1) opens none:
   began, one after another when the model calls several at once, and opens no implicit turn.
   During the opening and the wrap-up a call of a tool that writes opens an implicit turn, so the
   GM can end a fight or advance time there, and the record or the failure of the step ends that
-  turn before it writes its own entries.
+  turn before it writes its own entries. An influence recorded there is discarded then, so the
+  engine's GM contract (`buildGmContract`, above) tells every GM to record one only while it
+  answers a player's input.
 - **Combat's refusal.** Combat refuses a change that reaches it with no turn in progress,
   because each progression record names its turn, in words that tell the GM what to do
   (`requireTurn` in combat):

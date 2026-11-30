@@ -203,9 +203,10 @@ spec, `tool.decorator.spec.ts`, `tool-registry.spec.ts` and `apps/mcp-server/src
 
 Both paths serve the same registry, so the tools, their order and their contract cannot drift:
 
-- **In process**: the live session builds its registry with `turnContextAvailable: true` and
-  hands `bind(session)`'s tools to the agent runtime (`AgentToolAccess.tools`), the only
-  way the internal GM reaches them; the scripted runtime in specs calls them the same way.
+- **In process**: the live session hands its GM's tools, `GmToolRegistries.forSession(session)`
+  over the registry with `turnContextAvailable: true`, to the agent runtime
+  (`AgentToolAccess.tools`), the only way the internal GM reaches them; each call is one turn
+  change, as an external GM's is. The scripted runtime in specs calls them the same way.
 - **Over stdio**: an MCP client starts `node apps/mcp-server/dist/main.js` with no required
   argument (`--data-file` and `--systems-root` are optional). `StdioServer` takes the tools of one
   connection from play's `HostToolRegistries.connect()`: the 30 host tools, then all 57 session

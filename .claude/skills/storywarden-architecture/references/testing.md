@@ -134,9 +134,10 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
   live session opened through `OpenLiveSessionCommand`, for the specs of play's handlers, which
   dispatch on its buses with its `session`; `storage` reads what they wrote.
   `request: { gm: 'external' }` opens a session an external GM drives. The internal GM's tool
-  calls (`scripted.queueRuns`) and an external GM's may open implicit turns outside a begun turn. `dataDir` (an earlier context's `dataDir`) opens the session again in a new
-  context on the same database, as a process started again does: what the earlier context left in
-  progress is closed then (`close-abandoned-progress.handler.spec.ts`).
+  calls (`scripted.queueRuns`) and an external GM's may open implicit turns outside a begun turn.
+  `dataDir` (an earlier context's `dataDir`) opens the session again in a new context on the same
+  database, as a process started again does: what the earlier context left in progress is closed
+  then (`close-abandoned-progress.handler.spec.ts`).
   `session-records.ts` reads its events (`sessionEvents`) and turns (`sessionTurns`) and queues a
   pending influence of a turn (`queueInfluence`).
 - `createSessionFixture()`: a campaign, a session and a started turn, for the session use cases and

@@ -337,10 +337,11 @@ the narration.
 compositions: begin, the GM's run on the brief, record. They are handlers, not sagas, because the
 steps run in order and a failure reaches the caller. The GM's run is no turn change: its tools
 (`GmToolRegistries`, the same an external GM gets) queue each call as one, in the begun turn or,
-for a write during the opening or wrap-up, an implicit turn that the record or failure ends. A new client never copies a step: it
-dispatches the operations, or a composition when it runs the internal GM. The MCP server's host
-tools (`presenters/mcp/host-turn.tools.ts`, `host-opening.tools.ts`, `host-wrap-up.tools.ts`) are
-such a client: each dispatches one operation for the client's model.
+for a write during the opening or wrap-up, an implicit turn that the record or failure ends. A
+new client never copies a step: it dispatches the operations, or a composition when it runs the
+internal GM. The MCP server's host tools (`presenters/mcp/host-turn.tools.ts`,
+`host-opening.tools.ts`, `host-wrap-up.tools.ts`) are such a client: each dispatches one operation
+for the client's model.
 
 **What a live session has in progress**, its turn and the begun step of its opening or wrap-up,
 lives in `LiveSessionRuntimes`, keyed by the `SessionContext` value that `OpenLiveSessionCommand`

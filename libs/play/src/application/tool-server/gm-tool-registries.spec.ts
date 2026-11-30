@@ -7,6 +7,7 @@ import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
+import { latch } from '../../testing/latch';
 import type { PlayStorage } from '../../testing/play-storage';
 import { sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from '../commands/begin-gm-turn.command';
@@ -41,16 +42,6 @@ function seedScout(storage: PlayStorage) {
        VALUES ('pc-1', 'default-campaign', 'example-fantasy', '0.2.0', 'player', 1, '{}', ?)`
     )
     .run(JSON.stringify({ checks: { stealth: { total: 5 } } }));
-}
-
-/** A promise and the function that resolves it, for a spec that releases a step itself. */
-function latch() {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-
-  return { opened, open };
 }
 
 /** A call of `record_narrative_influence` held after its turn and before its write. */

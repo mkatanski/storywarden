@@ -1,13 +1,16 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import type { TurnMetadata } from '@storywarden/shared/domain';
 import { defined, expect } from '@storywarden/shared/testing';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
+import { TurnChanges } from '../live-session/turn-changes';
 import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
+import { latch } from '../../testing/latch';
 import type { PlayStorage } from '../../testing/play-storage';
 import { sessionTurns } from '../../testing/session-records';
+import { FailGmTurnHandler } from './fail-gm-turn.handler';
 import { PlayTurnCommand } from './play-turn.command';
 import { PlayTurnHandler } from './play-turn.handler';
 
@@ -128,6 +131,57 @@ describe('PlayTurnHandler', () => {
       'get_scene_state',
       'register_narrative_ref'
     ]);
+  });
+
+  it('fails the turn of a GM run that throws while a tool call still runs, once the call settled', async () => {
+    const { app, commandBus, storage, session, scripted } = await openLiveSessionContext();
+    // The GM's next tool call holds inside its turn change, after its turn and before its write.
+    const turnChanges = app.get(TurnChanges);
+    const runToolCall = turnChanges.runToolCall.bind(turnChanges);
+    const callHeld = latch();
+    const callReleased = latch();
+    vi.spyOn(turnChanges, 'runToolCall').mockImplementationOnce((changed, tool, call) =>
+      runToolCall(changed, tool, async () => {
+        callHeld.open();
+        await callReleased.opened;
+        return call();
+      })
+    );
+    const failHandler = app.get(FailGmTurnHandler);
+    const fail = failHandler.execute.bind(failHandler);
+    const failRequested = latch();
+    vi.spyOn(failHandler, 'execute').mockImplementationOnce((command) => {
+      failRequested.open();
+      return fail(command);
+    });
+    let toolCall: Promise<Record<string, unknown>> | undefined;
+    scripted.queueRuns(async ({ callTool }) => {
+      toolCall = callTool('advance_time', { unit: 'minute', amount: 10 });
+      await callHeld.opened;
+      throw new Error('The GM lost the thread.');
+    });
+
+    const played = commandBus.execute(new PlayTurnCommand(session, 'I wait.'));
+    await failRequested.opened;
+
+    // The turn's failure waits for the call, which still writes into the turn.
+    expect(storage.turns.getLatestForSession(session.sessionId)?.status).toBe('in_progress');
+    callReleased.open();
+    await expect(played).rejects.toThrow('The GM lost the thread.');
+    await expect(defined(toolCall, 'the tool call')).resolves.toMatchObject({ ok: true });
+
+    const turn = defined(storage.turns.getLatestForSession(session.sessionId), 'turn');
+    expect(turn.status).toBe('failed');
+    expect(
+      storage.eventLog
+        .listRecent(session.sessionId, 50)
+        .reverse()
+        .map(({ kind, turnId }) => [kind, turnId])
+    ).toEqual([
+      ['player_input', turn.id],
+      ['progression_committed', turn.id]
+    ]);
+    expect(session.turn).toBeUndefined();
   });
 
   it('fails a turn whose GM fails, links its player input and discards its pending influences', async () => {
