@@ -2,6 +2,7 @@ import type { SystemModulePin } from '@storywarden/shared/domain';
 import type { EffectsDocument, ResourcesDocument } from '../../domain/character-state.types';
 import type { AdvancementDerivedActorStateConfig } from '../../domain/advancement.types';
 import type { OwnedItemLocation } from '../../domain/owned-collection.types';
+import type { AdvancementCompendium } from './advancement-providers.port';
 
 /** A system module's `advancement_derived_actor_state` capability, as the module loader resolves it. */
 export interface AdvancementDerivedActorStateContract {
@@ -11,15 +12,17 @@ export interface AdvancementDerivedActorStateContract {
 }
 
 /**
- * The parts of a loaded system module that the advancement-derived-state service and
- * `assertAdvancementDerivedStateLookupConfigured` read. game-systems imports characters, so
- * characters owns this shape: a loaded module matches it, and characters does not depend on the
- * module loader's types.
+ * The parts of a loaded system module that the advancement-derived-state service,
+ * `assertAdvancementDerivedStateLookupConfigured` and `createAdvancementLookup` read: its
+ * advancement capability, and the compendium its provider builds a lookup from. game-systems
+ * imports characters, so characters owns this shape: a loaded module matches it, and characters
+ * does not depend on the module loader's types.
  */
 export interface AdvancementDerivedStateSystem {
   id?: string;
   version?: string;
   advancementDerivedActorState?: AdvancementDerivedActorStateContract;
+  compendium?: { records: AdvancementCompendium };
 }
 
 /**

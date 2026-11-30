@@ -18,7 +18,7 @@ export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
   return {
     id: provider.id,
     version: provider.version,
-    ...(provider.createDefaultLookup ? { createDefaultLookup: provider.createDefaultLookup } : {}),
+    ...(provider.createLookup ? { createLookup: provider.createLookup } : {}),
     compile(input) {
       const lookup = provider.lookupSchema.safeParse(input.lookup);
 
@@ -70,10 +70,11 @@ export function resolveAdvancementDerivedStateProviderFrom(
 }
 
 /**
- * The default lookup of the system's advancement provider, resolved in the given registry, or
- * `undefined` when the system has no advancement provider or its provider has no default lookup.
+ * The lookup that the system's advancement provider, resolved in the given registry, builds from
+ * the system's compendium (none when the system has no compendium), or `undefined` when the system
+ * has no advancement provider or its provider builds no lookup.
  */
-export function createDefaultAdvancementLookup(
+export function createAdvancementLookup(
   system: AdvancementDerivedStateSystem,
   providers: AdvancementDerivedStateProviderRegistry
 ): AdvancementDerivedStateLookup | undefined {
@@ -83,5 +84,7 @@ export function createDefaultAdvancementLookup(
     return undefined;
   }
 
-  return resolveAdvancementDerivedStateProviderFrom(providerId, providers).createDefaultLookup?.();
+  return resolveAdvancementDerivedStateProviderFrom(providerId, providers).createLookup?.(
+    system.compendium?.records ?? []
+  );
 }

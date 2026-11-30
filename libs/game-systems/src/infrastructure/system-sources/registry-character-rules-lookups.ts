@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   CharacterRulesLookups,
-  createDefaultAdvancementLookup,
+  createAdvancementLookup,
   type AdvancementDerivedStateLookup
 } from '@storywarden/characters';
 import type { SystemModulePin } from '@storywarden/shared/domain';
@@ -9,8 +9,8 @@ import { BuiltInAdvancementProviders } from '../built-in-advancement-providers';
 import { GameSystemRegistry } from '../game-system-registry';
 
 /**
- * The characters context's rules lookups, served from the registry of loaded modules: the default
- * lookup of the built-in provider a pinned module names.
+ * The characters context's rules lookups, served from the registry of loaded modules: the lookup
+ * that the built-in provider a pinned module names builds from that module's compendium.
  */
 @Injectable()
 export class RegistryCharacterRulesLookups extends CharacterRulesLookups {
@@ -24,6 +24,6 @@ export class RegistryCharacterRulesLookups extends CharacterRulesLookups {
   override advancementDerivedStateLookup(
     pin: SystemModulePin
   ): AdvancementDerivedStateLookup | undefined {
-    return createDefaultAdvancementLookup(this.registry.get(pin), this.providers.registry);
+    return createAdvancementLookup(this.registry.get(pin), this.providers.registry);
   }
 }

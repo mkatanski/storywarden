@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
-  createDefaultAdvancementLookup,
+  createAdvancementLookup,
   hasAdvancementDerivedStateProvider,
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
@@ -88,7 +88,7 @@ describe('advancement-derived-state provider registry', () => {
   });
 });
 
-describe('createDefaultAdvancementLookup', () => {
+describe('createAdvancementLookup', () => {
   const contract = (provider: string) => ({
     advancementDerivedActorState: {
       provider,
@@ -96,26 +96,52 @@ describe('createDefaultAdvancementLookup', () => {
       config: { canonicalAdvancementPath: '/mechanics/advancement' }
     }
   });
-  const withDefault = withLookupCheck({
+  const scale = {
+    kind: 'scale',
+    id: 'proficiency_bonus',
+    name: 'Proficiency Bonus',
+    relationships: [],
+    data: { value: 2 }
+  };
+  // Builds its lookup from the proficiency bonus record of the compendium it is given.
+  const withLookup = withLookupCheck({
     ...scaleProvider,
-    createDefaultLookup: () => ({ proficiencyBonus: 2 })
+    createLookup: (compendium) => {
+      const record = compendium.find((entry) => entry.id === 'proficiency_bonus');
+
+      return { proficiencyBonus: z.object({ value: z.number() }).parse(record?.data).value };
+    }
   });
 
-  it("gives the default lookup of the system's provider", () => {
+  it("gives the lookup the system's provider builds from the system's compendium", () => {
     expect(
-      createDefaultAdvancementLookup(contract('scale_provider'), { scale_provider: withDefault })
+      createAdvancementLookup(
+        { ...contract('scale_provider'), compendium: { records: [scale] } },
+        { scale_provider: withLookup }
+      )
     ).toEqual({ proficiencyBonus: 2 });
   });
 
-  it('gives none without an advancement capability or a provider default', () => {
+  it('builds the lookup from no records for a system without a compendium', () => {
+    const empty = withLookupCheck({
+      ...scaleProvider,
+      createLookup: (compendium) => ({ proficiencyBonus: compendium.length })
+    });
+
+    expect(createAdvancementLookup(contract('scale_provider'), { scale_provider: empty })).toEqual(
+      { proficiencyBonus: 0 }
+    );
+  });
+
+  it('gives none without an advancement capability or a provider lookup', () => {
     const registry = { scale_provider: withLookupCheck(scaleProvider) };
 
-    expect(createDefaultAdvancementLookup({}, registry)).toBeUndefined();
-    expect(createDefaultAdvancementLookup(contract('scale_provider'), registry)).toBeUndefined();
+    expect(createAdvancementLookup({}, registry)).toBeUndefined();
+    expect(createAdvancementLookup(contract('scale_provider'), registry)).toBeUndefined();
   });
 
   it('fails for a provider the registry lacks', () => {
-    expect(() => createDefaultAdvancementLookup(contract('srd5e_v1'), {})).toThrow(
+    expect(() => createAdvancementLookup(contract('srd5e_v1'), {})).toThrow(
       'Unknown advancement-derived-state provider: srd5e_v1'
     );
   });
