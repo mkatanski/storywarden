@@ -4,11 +4,7 @@
 // of the module that play registers. Only the module binds the adapters, so no `Drizzle*` or
 // file-system class is exported; specs import them from the `testing` entry point.
 export { CampaignsModule } from './campaigns.module';
-export {
-  CampaignRepository,
-  type CampaignInput,
-  type SetActivePolicyInput
-} from './application/ports/campaign.repository';
+export { CampaignRepository, type CampaignInput } from './application/ports/campaign.repository';
 export { CampaignPolicyFiles } from './application/ports/campaign-policy-files.port';
 export { CanonRepository, type PromoteCanonEntryInput } from './application/ports/canon.repository';
 export { CheckpointRepository } from './application/ports/checkpoint.repository';

@@ -1763,16 +1763,18 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
 Characters' removal of an encounter entity (`RemoveEncounterEntityCommand`) is the one change of
 combat that starts in another context. It removes the entity's combatants through the
 `CombatantRemoval` port, inside the removal's transaction: `CombatantRemover` loads the call's
-session, `CombatSession.detachSubjectCombatants` applies one `CombatantsDetachedEvent` with the
-combatants and whether the active place was emptied, and the save appends it as a
-`combatants_detached` record of the turn the handler read for the removal (5.5), the turn of its
-audit entry too. The combatants leave the roster without a trace, an active one leaves the active
-place empty and the turn number as it is, and a combatant that joins again with one of their ids
-does not get the place back. A removal outside a turn that would detach a combatant is refused
-before anything is written, as every combat change is (`libs/play/src/context-ports.module.spec.ts`
-drives it through both contexts). The removal's audit entry is characters'
-`encounter_entity_removed`, which names the combatants, so the remover appends no
-`progression_committed` entry; it publishes nothing either, because the characters transaction is
+session, `CombatSession.detachSubjectCombatants` applies one `CombatantsDetachedEvent` for each
+encounter of the session the entity has combatants in, with those combatants and whether the active
+place was emptied, and the save appends each as a `combatants_detached` record of the turn the
+handler read for the removal (5.5), the turn of its audit entry too. An entity may join encounters
+other than the one it was instantiated into, so the removal reaches every encounter of the session,
+ended ones too, since the entity leaves every roster. The combatants leave the roster without a
+trace, an active one leaves the active place empty and the turn number as it is, and a combatant
+that joins again with one of their ids does not get the place back. A removal outside a turn that
+would detach a combatant is refused before anything is written, as every combat change is
+(`libs/play/src/context-ports.module.spec.ts` drives it through both contexts). The removal's audit
+entry is characters' `encounter_entity_removed`, which names the combatants, so the remover appends
+no `progression_committed` entry; it publishes nothing either, because the characters transaction is
 still open, and characters' own events record the removal.
 
 `VersionedAggregateRoot` (`libs/shared/src/domain/versioned-aggregate-root.ts`) has `version`,
@@ -2442,7 +2444,7 @@ The campaigns commands, one transaction each:
 | end a session, update a recap, write a campaign draft | one statement each (closing the row, the recap, the canon entry), no transaction         |
 
 A repository call that opens its own transaction (the campaign insert with its seed, a policy
-version upsert or activation, `setActivePolicy`) nests in the command's as a savepoint. A policy
+version upsert or activation) nests in the command's as a savepoint. A policy
 file cannot roll back, so it is the command's last write inside the transaction: a file that
 cannot be written rolls the rows back, and no campaign or version is left without its file, which
 the invariant "missing pinned policy files for existing campaigns are an error" relies on. Only a
