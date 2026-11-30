@@ -168,7 +168,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_check',
-    description: `Resolve a module-defined check deterministically. ${PROFILE_ARGUMENTS_HINT}`,
+    description: `Resolve a module-defined check. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveCheckInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
@@ -182,7 +182,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_save',
-    description: `Resolve a module-defined save deterministically. ${PROFILE_ARGUMENTS_HINT}`,
+    description: `Resolve a module-defined save. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveSaveInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
@@ -196,7 +196,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_attack',
-    description: `Resolve a module-defined attack deterministically. ${PROFILE_ARGUMENTS_HINT}`,
+    description: `Resolve a module-defined attack. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveAttackInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
@@ -210,7 +210,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_contest',
-    description: `Resolve a module-defined contest deterministically. ${PROFILE_ARGUMENTS_HINT}`,
+    description: `Resolve a module-defined contest. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveContestInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
