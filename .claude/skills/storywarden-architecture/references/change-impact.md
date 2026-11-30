@@ -267,6 +267,12 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
   and `libs/play/src/application/live-session/runtime-state.spec.ts` and
   `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`, whose rules lookups
   (`createSpellGrantRulesLookups`) build on the `srd5e-basic` lookup
+- For a provider's owned-collection rules (`ownedCollectionRules`) or how characters applies them:
+  `libs/characters/src/domain/owned-collection.spec.ts`,
+  `libs/characters/src/application/owned-collections/*.spec.ts`, the owned item and power
+  commands' and tools' specs in `libs/characters/src/`, and
+  `libs/game-systems/src/bundled-systems/srd5e-basic/owned-collection-rules.spec.ts`; a change to
+  what `list_power_state` returns or a tool's description updates the `tools/list` snapshot
 - For a change to the derived cache's shape or its numbers: bump the provider's version, so the
   session startup compiles stored characters again (one that fails keeps its stored derived and
   runtime state, unreconciled, and is logged as `derived_state_compile_failed`), and run

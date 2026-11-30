@@ -117,19 +117,25 @@ The `srd5e_v1` provider keeps no copy of this module's data. It reads every
 number from the compendium records, and applies the SRD 5.2.1 rules to them:
 
 - `class`: `hitDie`, `savingThrowProficiencies`, `weaponProficiencies`,
-  `armorTraining`, `spellcastingAbility`, the `offers_spell` relationships, and
-  `levels`, the class table with one row per level: `proficiencyBonus`,
-  `featureUses` by feature id (`second_wind`, `action_surge`,
-  `channel_divinity`), which the provider copies to the derived cache as they
-  are, `spellSlots` by spell level, and, which the provider does not read yet,
-  `weaponMastery`, `cantrips` and `preparedSpells`.
-- `subclass`: `classId`, the class a subclass selection belongs to.
+  `armorTraining`, `spellcastingAbility`, the `offers_spell` and
+  `grants_feature` relationships, and `levels`, the class table with one row
+  per level: `proficiencyBonus`, `featureUses` by feature id (`second_wind`,
+  `action_surge`, `channel_divinity`), which the provider copies to the derived
+  cache as they are, `spellSlots` by spell level, `preparedSpells`, and, which
+  the provider does not read yet, `weaponMastery` and `cantrips`.
+- `subclass`: `classId`, the class a subclass selection belongs to, and its
+  `grants_feature` relationships.
 - `species`: its `grants_feature` relationships; a granted `feature`'s
   `hitPointBonusPerLevel` raises the Hit Point maximum (Dwarven Toughness).
+- `feature`: `level`, and `alwaysPreparedSpellIds`, the spells a class or
+  subclass feature always has prepared from that class level (Life Domain
+  Spells).
 - `background`: its `grants_feat` relationships.
-- `item`: armor's `armorClass.base`, `addsDexterity` and `dexterityCap`, a
-  shield's `armorClass.bonus`, and a weapon's `weaponCategory` (`simple` or
-  `martial`), `weaponType` (`melee` or `ranged`) and `properties` (`finesse`).
+- `item`: `itemType`, armor's `armorClass.base`, `addsDexterity` and
+  `dexterityCap`, a shield's `armorClass.bonus`, and a weapon's
+  `weaponCategory` (`simple` or `martial`), `weaponType` (`melee` or `ranged`)
+  and `properties` (`finesse`).
+- `spell`: `level`, 0 for a cantrip.
 - `skill`: `ability`, for the 18 skills.
 
 Hit points are the hit die's highest roll plus the Constitution modifier at
@@ -149,6 +155,38 @@ names the character and the record. When a session opens, a stored character
 that fails to compile keeps its stored derived state and resources as they are,
 and the owner audit names it; a call that compiles it on purpose, such as a
 sheet reload, fails.
+
+## Owned Items And Prepared Spells
+
+The `srd5e_v1` provider also sets the rules for a character's owned items and
+prepared spells, from its sheet and these records:
+
+- A character wears one suit of armor (an `armor` item) and wields one shield
+  (a `shield` item) at a time, whatever assignment key each is equipped under.
+  An item the compendium lacks is neither.
+- A character prepares only spells its class offers, or spells a feature always
+  has prepared. A Fighter prepares none.
+- A Cleric prepares a spell of level 1 or higher only of a level it has spell
+  slots for: level 1 spells at levels 1 and 2, and level 2 spells too at level 3.
+- A Cleric prepares as many spells of level 1 or higher as the class table's
+  `preparedSpells`: 4, 5 and 6 at levels 1, 2 and 3, as in the SRD 5.2.1
+  Cleric table. Cantrips do not count, and neither do the Life Domain spells
+  (Aid, Bless, Cure Wounds, Lesser Restoration), which a Life Domain Cleric
+  always has prepared from level 3.
+
+`list_power_state` states these limits for the character, `prepare_power` and
+`set_owned_item_location` refuse a change they forbid with an error that names
+the rule, and moving an item to carried is always allowed. A sheet reload
+brings the character's collection in line with the reloaded sheet: it walks
+the items that are not carried oldest first, and the prepared spells by id,
+keeps each one the rules allow next to the ones kept before it, and moves the
+other items back to carried and unprepares the other spells. The owner audit
+shows what it changed and why (`owned_collection_reconciled`).
+
+The sheet does not record the spells of the Acolyte's Magic Initiate feat, so a
+prepared one counts against the Cleric's limit, and the slice has no Divine
+Order choice. When a character may change its prepared spells (after a Long
+Rest) is left to the GM.
 
 The `skill_check` profile's values and the character schema's skill enums list
 the skills again, because neither format can read the compendium; the specs in

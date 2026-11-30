@@ -301,7 +301,10 @@ each other's invariants, so `RuntimeSubjectState` is not part of `Character`, an
 `OwnedCollection`; the reload command changes both in one transaction. Reconciliation is
 `RuntimeSubjectState.reconcile(definitions, sheet, trigger)`, which
 `CharacterStateProjectionService.project` runs inside the caller's transaction and hands back for
-the caller to commit.
+the caller to commit. A system rule for an aggregate that only a plugin knows reaches it as a
+domain interface passed to the method that needs it: `OwnedCollection.moveItem`, `preparePower`
+and `reconcile` take the module's `OwnedCollectionRules`, which judge one change next to the rest
+of the collection and answer why they refuse it, and the aggregate throws or reconciles.
 
 ## Play's flows and the GM turn
 

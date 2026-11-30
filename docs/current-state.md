@@ -186,6 +186,9 @@ The repo is therefore in this state:
 - store canonical owned item instances with quantity, location, assignment, and
   module-owned mutable state
 - store canonical prepared power state separately from granted access
+- refuse an item move or a power preparation that the pinned module's rules
+  forbid, with an error that names the rule, and bring a character's
+  collection in line with those rules when its sheet is reloaded
 - expose GM-facing inventory and power-state reads from runtime-owned
   collections joined with pack-scoped compendium refs
 - instantiate authored blueprints into light encounter entities with stable
@@ -334,7 +337,18 @@ item or skill the compendium lacks. When a stored character cannot be compiled
 again as a session opens (after a provider version bump), it keeps its stored
 derived state and resources as they are, the owner audit (`/audit`) names it and
 the error (`derived_state_compile_failed`), and the session opens; a reload of
-the fixed sheet compiles it.
+the fixed sheet compiles it. The provider also sets the slice's rules for owned
+items and prepared spells: one suit of armor and one shield equipped at a time,
+and a Cleric prepares only Cleric spells of a level it has spell slots for, and
+as many spells of level 1 or higher as its class table allows (4, 5 and 6 at
+levels 1, 2 and 3), not counting cantrips or the Life Domain spells it always
+has prepared. `list_power_state` states those limits, `prepare_power` and
+`set_owned_item_location` refuse what they forbid, and a sheet reload unprepares
+the spells and moves back to carried the items they no longer allow, which the
+audit shows as `owned_collection_reconciled`. The sheet does not record the
+spells of the Acolyte's Magic Initiate feat, so a prepared one counts against
+the Cleric's limit, and when a character may change its prepared spells (after
+a Long Rest) is left to the GM.
 
 It is not a complete 5e game. It does not include the full SRD, broad class or
 species coverage, full condition automation, full spellcasting edge cases,
@@ -374,9 +388,6 @@ What is still missing:
   session played from two processes (SW-140 tracks a guard)
 - broader 5e-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
-- system legality rules for owned items and prepared powers, such as which slot
-  an item may take or the Cleric's prepared-spell limit; only "a prepared power
-  must be granted" is checked
 - full automated condition modifier behavior
 - vector retrieval
 - hybrid/plugin module execution

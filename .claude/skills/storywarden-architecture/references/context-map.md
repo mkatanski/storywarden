@@ -251,8 +251,9 @@ tools.
   discards its runtime state).
 - Collaborators of the handlers, in `application/`: `characters/` (`NewCharacters`,
   `CampaignSheets`, `CharacterProjections`, `CharacterScope`), `owned-collections/`
-  (`OwnedCollections`, which runs a collection change inside the caller's transaction),
-  `state/` (`CharacterEffectExpiry`, `RecoveryStateService` and the other services combat calls
+  (`OwnedCollections`, which runs a collection change inside the caller's transaction, and
+  `CharacterCollectionRules`, the pinned module's `OwnedCollectionRules` for a character's sheet,
+  which its advancement provider sets), `state/` (`CharacterEffectExpiry`, `RecoveryStateService` and the other services combat calls
   inside its own transaction), `advancement/`, `encounter-entities/` (`EncounterEntityScope`,
   an entity belongs to the session that instantiated it, and `CompendiumBlueprints`),
   `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
@@ -439,10 +440,13 @@ cannot express as data. Only game-systems imports a plugin and registers it in
 The provider keeps no copy of a module's data: `createSrd5eV1Lookup(compendium)` (`lookup.ts`,
 over `compendium-reader.ts` and the record schemas in `compendium-records.ts`) reads the
 compendium of the module that names it, which `RegistryCharacterRulesLookups` hands it per pin.
-The lookup's readers (`characterClass`, `species`, `background`, `feature`, `item`, `skills`)
-throw `UnknownCompendiumRecordError` for a record the compendium lacks and
-`InvalidCompendiumRecordError` for data the provider cannot read; the SRD rules over those numbers
-are in `derived-values.ts` and `proficiency-totals.ts`.
+The lookup's readers (`characterClass`, `subclass`, `species`, `background`, `feature`, `item`,
+`spell`, `skills`) throw `UnknownCompendiumRecordError` for a record the compendium lacks
+(`findItem` answers `undefined` instead) and `InvalidCompendiumRecordError` for data the provider
+cannot read; the SRD rules over those numbers are in `derived-values.ts` and
+`proficiency-totals.ts`. The provider's `ownedCollectionRules` (`owned-collection-rules.ts`, over
+`equipment-rules.ts` and `spell-preparation.ts`) sets the rules for a character's owned items and
+prepared spells.
 
 ## Workspace tooling and `systems/`
 
