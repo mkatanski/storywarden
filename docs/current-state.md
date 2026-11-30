@@ -285,7 +285,8 @@ The repo is therefore in this state:
 - scope rules and compendium retrieval to the active module pack
 - expose deterministic compendium lookup, full-text search with facet filters, relationship traversal, and play-bundle assembly through the GM runtime
 - support optional module seams, each a folder of the module:
-  - `resolution/` (check, save, attack and contest profiles)
+  - `resolution/` (check, save, attack and contest profiles, with optional parameters that the
+    resolve tools fill)
   - `cadence/` (combat and time definitions)
   - `narrative/` (narrative kind definitions)
 - keep `templates/characters/` as starter character imports, separate from any future runtime entity blueprints
@@ -305,7 +306,9 @@ The repo is therefore in this state:
 supports Fighter and Cleric characters from levels 1-3, a bounded set of
 species/backgrounds, starter equipment, selected Cleric and origin spells,
 starter monsters, runtime mechanics definitions, starter character templates,
-and authoring-only proof examples.
+and authoring-only proof examples. Its ability checks, skill checks and saving
+throws take the ability or skill as a profile argument, and add the ability
+modifier and, where the character is proficient, the proficiency bonus.
 
 It is not a complete 5e game. It does not include the full SRD, broad class or
 species coverage, full condition automation, full spellcasting edge cases,
@@ -411,7 +414,8 @@ Play:
     `record_session_opening`, then shows the narration.
 13. Play at least three turns. For each message Claude calls `begin_turn`
     first and `complete_turn` last, with the mechanics between them. Include
-    an ability check ("I search the shrine door for traps": `resolve_check`),
+    an ability check ("I search the shrine door for traps": `resolve_check`
+    with `skill_check` and the skill in `profileArguments`),
     a rules question ("What does Bless do?": `lookup_rules` or
     `search_compendium`) and a fight ("I attack the goblin": for example
     `start_combat`, `instantiate_encounter_entity`, `add_combatant`,
