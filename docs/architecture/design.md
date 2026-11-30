@@ -1480,10 +1480,14 @@ first (see list_campaigns).` Errors name the listing tool that helps: `see list_
   which is all the wrapper serves, and they are another kind of tool: a registry of the contexts'
   tools refuses them (`tool-providers.spec.ts`), and `host-tool-registries.spec.ts` checks that
   no host tool call reaches the wrapper.
-- **A session that ended** refuses every external GM call. When a session tool fails and the
-  session's row says it is closed, the connection drops the session and the tool answers
-  `Session <id> has ended: call open_session to open the campaign's next session.` A status lookup
-  that fails itself leaves the tool's own error.
+- **A session that ended** refuses every external GM call. When a tool that plays the open
+  session fails and the session's row says it is closed, the connection drops the session and the
+  tool answers `Session <id> has ended: call open_session to open the campaign's next session.`
+  Every session tool and every host tool that works on the open session (the opening, turn and
+  wrap-up tools, the character writes in a session, the draft tools and the owner's tools) runs
+  through that one handling, `HostConnection.runInSession`. A status lookup that fails itself
+  leaves the tool's own error. A tool that succeeds on an ended session, such as a draft
+  submission, which logs in no turn, is not dropped by it.
 - **Two connections on one session are not supported.** One application context may serve several
   connections, but two that open the same session would each hold a live session of their own,
   with a turn of their own, and their turn changes would not wait for each other; neither does one
@@ -1497,9 +1501,17 @@ mechanics with the session tools and complete the turn with the narration, then 
 (`begin_session_wrap_up`, then `record_session_wrap_up`). Each step's failure has its tool. The
 protocol text (`GM_PROTOCOL`, `presenters/mcp/gm-protocol.ts`) says this, names the tools, and
 adds the rules the engine holds: a write outside a begun turn runs in an implicit turn, which the
-next begin or record ends; an influence recorded in an implicit turn is discarded then; hidden
-results are for the GM alone; a begin refused because a turn or step is in progress needs that
-one ended first; and a new chat picks up from the stored turns.
+next begin, record or fail ends; an influence recorded in an implicit turn is discarded then; the
+policy in each brief's context packet replaces the one in the standing instructions; a message
+asking to stop goes straight to the wrap-up, with no turn; hidden results are for the GM alone; a
+begin refused because a turn or step is in progress needs that one ended first, and a turn or an
+opening an earlier chat left is failed, since the model never saw it; and a new chat picks up from
+the stored turns, after `open_session`. `begin_turn` and `begin_session_opening`, which a model
+may call first in a chat, end their descriptions with `GM_INSTRUCTIONS_REMINDER`: the
+instructions come from `open_session`, called at the start of every chat and again when they are
+gone, and a hidden result is never revealed. Tool descriptions stay in the client's context when
+a new chat never called `open_session` (Claude Desktop runs one server for every chat, so the
+session is open already) or a long chat lost its result.
 
 - **Standing instructions arrive in tool results, once.** Claude Desktop drops a server's
   `instructions` (`docs/claude-desktop-extension.md`), and MCP mode relies on tools only. So
@@ -1514,8 +1526,9 @@ one ended first; and a new chat picks up from the stored turns.
   brief's context packet (rules, scene, combat, narrative, party, recap, dialogue and the live
   policy), not its instructions: the client keeps the chat, so the instructions `open_session`
   returned are still in it, and repeating some kilobytes per turn would only fill the client's
-  context. The packet carries the active policy, so a policy changed mid-session reaches the next
-  turn. The opening's and the wrap-up's briefs keep their instructions (`lifecycleBriefSchema`):
+  context. The packet carries the active policy, so a policy changed mid-session (the owner's
+  `activate_campaign_policy`) reaches the next turn, and the protocol says the packet's policy
+  replaces the one in the instructions. The opening's and the wrap-up's briefs keep their instructions (`lifecycleBriefSchema`):
   they add the module's opening or wrap-up prompt to the standing ones, and come once per session.
   The context packet is declared loosely (`contextPacketSchema`), so it adds nothing to
   `tools/list`.
@@ -1531,14 +1544,17 @@ one ended first; and a new chat picks up from the stored turns.
   whose `story`, and then the resumed opening's brief, come from the stored turns.
 - **Hidden results are hidden by convention.** A client may show the player every tool call and
   result, so the protocol tells the GM never to reveal a hidden roll, a hidden target or
-  `gm_hidden` state. The server also marks a hidden result's text for the model only (6.3).
-  Visibility stays persisted as before, for `/audit` and `/explain-turn`. Only the TUI keeps hidden
-  rolls secret.
+  `gm_hidden` state. The server also marks a hidden result's text copy for the model only (6.3),
+  but the MCP SDK requires the structured copy (`structuredContent`) of a tool with an output
+  schema, and that copy takes no annotations, so the same result also goes out unmarked: a client
+  keeps it from the player only if it shows neither copy (the owner's check, SW-135, looks at
+  both). Visibility stays persisted as before, for `/audit` and `/explain-turn`. Only the TUI keeps
+  hidden rolls secret.
 - **Campaign drafts** follow 7.8: the brief, then the submission with the theme passed back and
   the draft as any object, so the handler's check, not the SDK's, answers a wrong one; its zod
   issues reach the model (`formatParseError(error.cause)`), the owner keeps the one message. Both
   need an open session, because the submission logs `campaign_drafted` there, outside any turn, as
-  the TUI's `/draft` does.
+  the TUI's `/campaign draft` does.
 - **The server's `instructions` are a copy.** `StdioServer` sends `HOST_SERVER_INSTRUCTIONS`: how
   to start (campaign, character, `open_session`), then the protocol, for the clients that read
   them.
@@ -1840,8 +1856,9 @@ session value's `turn` reads the turn. Play's domain holds the rules, with the e
   `The session's opening is in progress: record or fail it first`);
 - recording or failing a step needs that step begun
   (`The session's wrap-up was not begun: begin it first`), and a begun turn refuses it;
-- recording a wrap-up, and an external GM's read-only call outside a turn, need the session still
-  open (`Session <id> has ended`);
+- beginning the opening, recording a wrap-up, and an external GM's read-only call outside a turn,
+  need the session still open (`Session <id> has ended`); a turn's begin needs it too, which audit
+  checks when it starts the turn;
 - a begun wrap-up always ends its session: a turn cannot begin while it is begun, and both its
   record and its failure end the session. A way back, for an external GM whose player is not done
   yet, would be a command of its own that ends the step and keeps the session, not a change to the

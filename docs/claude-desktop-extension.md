@@ -116,7 +116,7 @@ The server answers every call with the result twice: as JSON text content and as
 
 Public reports say Claude Desktop shows each tool call in the chat as a block that the player can fold and unfold, and that the unfolded block shows the arguments and the result. They describe the block ("Used … integration") and its folding ([anthropics/claude-code#22127](https://github.com/anthropics/claude-code/issues/22127), [#53256](https://github.com/anthropics/claude-code/issues/53256)). Nothing in this spike ran in Desktop; the owner's check confirms it on the current version.
 
-If the reports hold, a hidden roll in Claude Desktop is hidden by convention only, as `CLAUDE.md` says for MCP mode. MCP lets a content block carry `annotations.audience: ["assistant"]`; whether Desktop hides such content is unknown. Since SW-125 the server marks the text of a hidden check's result that way (design doc 6.3), so the owner's check (SW-135) can see what Desktop does with it.
+If the reports hold, a hidden roll in Claude Desktop is hidden by convention only, as `CLAUDE.md` says for MCP mode. MCP lets a content block carry `annotations.audience: ["assistant"]`; whether Desktop hides such content is unknown. Since SW-125 the server marks the text copy of a hidden check's result that way (design doc 6.3). The structured copy (`structuredContent`) carries the same result unmarked: the MCP SDK requires it for a tool with an output schema, and MCP gives it no annotations. So the owner's check (SW-135, step 7 below) must look at what Desktop shows of both copies.
 
 ### `instructions`, `tools/list_changed` and Long Results
 
@@ -257,7 +257,7 @@ What was verified without Claude Desktop:
 - Nothing ran inside Claude Desktop: no install, no chat, no look at how tool calls show. The owner's check below covers it.
 - Windows, and Intel Macs.
 - How Desktop handles `instructions`, `tools/list_changed` and long results comes from public reports and from the app's code, not from a run.
-- Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; since SW-125 the server marks a hidden check's result text that way, and its only tool annotation is still `readOnlyHint`.
+- Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; since SW-125 the server marks a hidden check's text copy that way, while its structured copy goes out unmarked, and its only tool annotation is still `readOnlyHint`.
 
 ## Owner's Check in Claude Desktop
 
@@ -271,12 +271,13 @@ The file: `/private/tmp/claude-502/-Users-michalkatanski-projects-mkatanski-ttrp
 4. In Terminal, `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` should show "Using UtilityProcess for extension …" and "Using built-in Node.js for MCP server: …" (or "Using system Node.js …" with the setting off), and no error. `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log; it should contain `codex-dm MCP server running on stdio` and no stack trace.
 5. In a new chat, open the "+" menu, then Connectors: the extension is there, with 56 tools (`roll_dice`, `lookup_rules`, …).
 6. Ask: "Use the Storywarden roll_dice tool with notation 1d20 and seed 7, then tell me the total." The total is 13. Note whether Desktop asks for permission first (and whether "Always allow" covers later calls), whether the call shows folded or open, and whether, unfolded, it shows the arguments and the raw result `{"notation":"1d20","rolls":[13],"modifier":0,"total":13}`. A player would see a hidden roll the same way. Take a screenshot. Then ask: "Use the Storywarden save_checkpoint tool with the label camp." It answers with a checkpoint id. `roll_dice` is read-only and carries `readOnlyHint: true`; `save_checkpoint` writes and carries no annotation. Note whether Desktop asks for permission before each, which shows whether the hint changes the prompt.
-7. Ask: "Call get_scene_state." The scene is "At Camp".
-8. Ask: "Call search_compendium with kind spell and tell me how many spells came back." The answer is 23, from a 24,761-character result. Note whether Desktop shows the result whole, cuts it, or stores it elsewhere.
-9. Quit Claude Desktop fully and open it again: the extension starts again, and `mcp.log` shows a new start.
-10. Optional: turn "Use built-in Node.js for MCP" off and repeat steps 3 to 6. Desktop should log "Using system Node.js 26.x" and the server should start the same way. Turn the setting back on afterwards.
-11. Uninstall the extension in Settings > Extensions. That deletes its folder, the seeded database with it.
-12. Report each step as passed or failed, the Node versions from step 1, the permission behaviour for both calls and the screenshot from step 6, and what step 8 showed. If the server did not start, attach the Storywarden lines of `mcp.log` and the server's own log.
+7. The hidden result (SW-135; it needs an extension built from a commit that includes SW-125, so skip it with the spike's file). Ask the model to create a `dnd5e-basic` campaign, import the fighter and open its session, then: "Call resolve_check with profileId ability_check, the fighter as actorSubject, actor { source: hidden_roll, seed: 7 } and target { kind: dc, value: 12, visibility: public }." The result goes out twice: as text content, marked `annotations.audience: ["assistant"]`, and as the same JSON in `structuredContent`, which MCP cannot mark and the SDK requires for a tool with an output schema. Unfold the call and note what Desktop shows of each copy: the roll stays hidden from the player only if it shows neither. Take a screenshot.
+8. Ask: "Call get_scene_state." The scene is "At Camp".
+9. Ask: "Call search_compendium with kind spell and tell me how many spells came back." The answer is 23, from a 24,761-character result. Note whether Desktop shows the result whole, cuts it, or stores it elsewhere.
+10. Quit Claude Desktop fully and open it again: the extension starts again, and `mcp.log` shows a new start.
+11. Optional: turn "Use built-in Node.js for MCP" off and repeat steps 3 to 6. Desktop should log "Using system Node.js 26.x" and the server should start the same way. Turn the setting back on afterwards.
+12. Uninstall the extension in Settings > Extensions. That deletes its folder, the seeded database with it.
+13. Report each step as passed or failed, the Node versions from step 1, the permission behaviour for both calls and the screenshot from step 6, and what step 9 showed, and what step 7 showed of both copies. If the server did not start, attach the Storywarden lines of `mcp.log` and the server's own log.
 
 ## Sources
 

@@ -167,7 +167,8 @@ result its output schema accepted; the contract and every registry keep it
 (`ToolContract.hidesResult`). The check tools hide a result whose roll or target is hidden, by the
 rule that stores its event as `gm_hidden` (`CheckVisibility.ofEvent`), so the rule stays in the
 domain. The MCP server marks such a result's text content `annotations: { audience: ['assistant']
-}`; `structuredContent` takes no annotations, and the in-process path ignores the flag. Whether a
+}`; `structuredContent`, which the MCP SDK requires for a tool with an output schema, takes no
+annotations, so the same result also goes out unmarked, and the in-process path ignores the flag. Whether a
 client hides the marked text from the player is up to the client (Claude Desktop: SW-135), so the
 GM protocol tells the model never to reveal a hidden result either way. Specs: the tool class's
 spec, `tool.decorator.spec.ts`, `tool-registry.spec.ts` and `apps/mcp-server/src/server.spec.ts`.
@@ -231,7 +232,9 @@ expose.
   session. A turn's result carries only the turn id and the context packet: the client keeps the
   chat. The opening's and wrap-up's briefs keep their instructions, which add the module's prompt
   for the step. The server's `instructions` (`HOST_SERVER_INSTRUCTIONS`) only copy the protocol.
-  A tool description or protocol change is a change to what the GM is told: keep them in step.
+  `begin_turn` and `begin_session_opening` end their descriptions with `GM_INSTRUCTIONS_REMINDER`,
+  because a new chat may never call `open_session` and a long one may lose its result. A tool
+  description or protocol change is a change to what the GM is told: keep them in step.
 - A tool whose step ends the session (`record_session_wrap_up`, `fail_session_wrap_up`, and
   `begin_session_wrap_up` when it finds the session ended) calls `connection.dropSession()`, so
   the session tools name `open_session` again.
@@ -241,7 +244,10 @@ expose.
   (`CharacterHandles`, which keeps the draft in progress) and its open session with that
   session's `ExternalGmToolRegistries` tools, and every campaign it played before, so choosing one
   again resumes its live session and turn. Read it with `requireCampaign()` and
-  `requireSession()`, whose errors name the host tools to call first. Run a character write
+  `requireSession()`, whose errors name the host tools to call first, and run anything that plays
+  the open session through `runInSession(call)`: a call the session refuses because it ended
+  elsewhere drops the session and names `open_session`, for session tools, protocol tools,
+  character writes and owner calls alike. Run a character write
   through `writeCharacters(tool, write)`, which runs it in a turn of an open session, and an
   owner's read or policy change through `runOwnerCall(call)`, a turn change of the open session
   that opens no turn (`TurnChanges.runWithoutImplicitTurn`): campaigns logs a policy change in no
@@ -250,7 +256,8 @@ expose.
 - `HostToolRegistries.connect()` (provided by a factory in `PlayModule`, which exports it) makes a
   connection and returns its tools: the host tools bound to it, then every session tool, which
   fails with `No session is open: call open_session first.` until the connection opened one. A
-  session tool refused because its session ended drops the session and names `open_session`.
+  session tool refused because its session ended drops the session and names `open_session`
+  (`HostConnection.runInSession`), as every host tool that plays the open session does.
 - A tool that dispatches play's turn, opening or wrap-up commands, or opens and chooses sessions,
   belongs here and never in `TOOL_PROVIDERS`: the external GM's wrapper runs every tool of
   `TOOL_PROVIDERS` as a queued turn change, and such a tool's command, queued from inside that
