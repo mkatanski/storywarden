@@ -212,7 +212,7 @@ Every event log entry carries a visibility tag:
 - `owner_audit`
 - `reveal_later`
 
-`/audit` should surface durable non-public entries for the current session.
+`/audit` should surface durable non-public entries for the current session, each entry of a turn with the turn's id. Over MCP, the owner's tool `get_owner_audit` returns the same entries, and `explain_turn` answers as `/explain-turn` does.
 
 `/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.
 

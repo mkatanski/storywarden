@@ -259,7 +259,7 @@ describe('startMcpServer', () => {
 
     expect([...mcpHarness.tools.keys()]).toEqual(names);
     expect(names.slice(0, 2)).toEqual(['list_systems', 'list_campaigns']);
-    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(68);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(76);
   });
 
   it('annotates the read-only tools with readOnlyHint, and no other tool', async () => {

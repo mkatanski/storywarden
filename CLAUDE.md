@@ -44,9 +44,10 @@ Done:
 - module validation for authors (`npm run module:check`) and the module example harness
 - the MCP server's host mode: started with no required argument, it gives an MCP client's model
   play's host tools (list systems and campaigns, create or choose a campaign, its characters and
-  templates, a character draft, open the campaign's session, the connection's status) and runs
-  the session tools on the session it opened as an external GM's calls, in implicit turns
-  (`libs/play/src/presenters/mcp/`, design doc 6.5)
+  templates, a character draft, open the campaign's session, the connection's status, and the
+  owner's audit, turn explanations, policy and character YAML) and runs the session tools on the
+  session it opened as an external GM's calls, in implicit turns (`libs/play/src/presenters/mcp/`,
+  design doc 6.5)
 - one user-level data directory that the TUI and the MCP server share, so a campaign can move
   between them, and the system modules found from each app's bundle in the install's `systems/`
   (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
@@ -61,7 +62,7 @@ Not done:
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
 - a whole session from an MCP client: no tools yet for the GM's turns, the opening, the wrap-up
-  and campaign drafts, nor standing GM instructions (SW-125), nor the owner's tools (SW-126)
+  and campaign drafts, nor standing GM instructions (SW-125)
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -263,7 +264,7 @@ ports, commands and queries.
   `references/change-impact.md` and run the specs it lists. The guards that catch the most:
   - `libs/play/src/application/tool-server/tool-providers.spec.ts`: the order of all 57 tools,
     and the 56 without a turn context
-  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 11 host
+  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 19 host
     tools, which the MCP server lists before the 57, and how session tools bind to a connection
   - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`: every tool called
     in one GM turn, and every event it appends carrying that turn

@@ -96,6 +96,13 @@ The repo is therefore in this state:
 - switch campaigns within one connection, keeping each campaign's open session
   and its turn for when it is chosen again, and drop a session that ended,
   telling the model to open the next one
+- give the owner the TUI's owner commands as tools, for the owner's explicit
+  requests: the session's audit, each entry with its turn id
+  (`get_owner_audit`), a turn's explanation (`explain_turn`), the campaign
+  policy (`get_campaign_policy`, `diff_campaign_policy`, `set_campaign_policy`,
+  `activate_campaign_policy`) and the first character's YAML
+  (`export_first_character`, `reload_first_character`); the reads and the policy
+  changes open no turn, the character writes run in one
 - ship as one self-contained bundle of about 3.5 MB that carries no AI provider
   SDK: the server runs no GM of its own, so it binds no provider adapter, and an
   end-to-end spec fails when an SDK reaches its bundle
@@ -212,8 +219,10 @@ The repo is therefore in this state:
   - `owner_audit`
   - `reveal_later`
 - support owner-facing inspection with:
-  - `/audit`
+  - `/audit`, each entry of a turn with its turn id
   - `/explain-turn <turn-id|latest>`
+- serve the same policy commands and inspection to an MCP client as the owner's
+  host tools
 
 ### Rules And Modules
 
@@ -305,8 +314,7 @@ What is still missing:
   ones the TUI has
 - a whole session from an MCP client: the server has no tools yet for the GM's turns, the
   opening, the wrap-up or campaign drafts, and gives the model no standing GM instructions
-  (SW-125), nor the owner's audit, turn explanations, policy or character export tools (SW-126);
-  until then a session's writes over MCP share one implicit turn
+  (SW-125); until then a session's writes over MCP share one implicit turn
 - one campaign played from the TUI and an MCP client at once: the engine does not support one
   session played from two processes (SW-140 tracks a guard)
 - broader D&D-specific long-tail semantics such as spellbook-style casting,

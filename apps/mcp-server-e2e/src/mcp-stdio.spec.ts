@@ -1,7 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
-import { expect } from '@storywarden/shared/testing';
+import { defined, expect } from '@storywarden/shared/testing';
 import {
   callTool,
   connectMcpClient,
@@ -183,10 +183,15 @@ describe('MCP server over stdio', () => {
     });
 
     // The check opened the implicit turn the spend ran in too, and the audit lists where it opened.
+    const turnId = defined(
+      session.listEvents().find((event) => event.kind === 'implicit_turn_opened')?.turnId,
+      'the implicit turn'
+    );
     await expect(readOwnerAudit(session)).resolves.toEqual([
-      { kind: 'resolution_resolved', payload: check, visibility: 'gm_hidden' },
+      { kind: 'resolution_resolved', turnId, payload: check, visibility: 'gm_hidden' },
       {
         kind: 'implicit_turn_opened',
+        turnId,
         payload: { tool: 'resolve_check' },
         visibility: 'owner_audit'
       }
