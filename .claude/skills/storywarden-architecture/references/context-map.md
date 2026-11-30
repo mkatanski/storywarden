@@ -389,8 +389,7 @@ validation, the capability contract, and module authoring.
   `StructuredOutputError` and `parseStructuredOutput` (`structured-output.ts`, how every adapter
   reads a structured reply), the `AiConfig` union (`STORYWARDEN_PROVIDER`, whose name is
   `PROVIDER_ENV`, has no default) with each provider's config reader (`openai-config.ts`,
-  `claude-config.ts`), the
-  helpers every adapter may use (`json-schema.ts`, `agent-tool-call.ts`),
+  `claude-config.ts`), the helpers every adapter may use (`json-schema.ts`, `agent-tool-call.ts`),
   `AgentRuntimeModule.forRuntime(runtime)` (provides a runtime the app holds) and
   `UnconfiguredAgentRuntime` (rejects every run and generation with the reason it is given, by
   default the one that names `STORYWARDEN_PROVIDER`).
