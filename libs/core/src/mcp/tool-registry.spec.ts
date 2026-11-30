@@ -23,7 +23,10 @@ const session: SessionContext = {
   sessionId: 'session-1'
 };
 
-/** A tool class with one tool per name; `echo` is read-only, `gated` needs a turn context. */
+/**
+ * A tool class with one tool per name; `echo` is read-only, `gated` needs a turn context, `broken`
+ * is destructive.
+ */
 class EchoTools {
   constructor(private readonly prefix: string) {}
 
@@ -49,7 +52,13 @@ class EchoTools {
     return Promise.resolve({ text });
   }
 
-  @Tool({ name: 'class_broken', description: 'Breaks.', input: textInput, output: textOutput })
+  @Tool({
+    name: 'class_broken',
+    description: 'Breaks.',
+    input: textInput,
+    output: textOutput,
+    destructive: true
+  })
   broken(): Promise<z.output<typeof textOutput>> {
     return Promise.reject(new Error('class tool failed'));
   }
@@ -208,12 +217,13 @@ describe('createToolRegistry', () => {
     );
   });
 
-  it('lists the six fields of each tool, with invoke bound', async () => {
+  it('lists the seven fields of each tool, with invoke bound', async () => {
     const registry = createToolRegistry([new EchoTools('class')], withTurn);
     const echo = defined(registry.tools[0]);
 
     expect(Object.keys(echo).sort()).toEqual([
       'description',
+      'destructive',
       'input',
       'invoke',
       'name',
@@ -227,18 +237,18 @@ describe('createToolRegistry', () => {
     });
   });
 
-  it('keeps whether each tool is read-only, in the registry and bound to a session', () => {
+  it('keeps whether each tool is read-only or destructive, in the registry and bound to a session', () => {
     const registry = createToolRegistry([new EchoTools('class')], withTurn);
-    const readOnly = (tools: readonly { name: string; readOnly: boolean }[]) =>
-      tools.map((tool) => [tool.name, tool.readOnly]);
+    const effects = (tools: readonly { name: string; readOnly: boolean; destructive: boolean }[]) =>
+      tools.map((tool) => [tool.name, tool.readOnly, tool.destructive]);
     const expected = [
-      ['class_echo', true],
-      ['class_gated', false],
-      ['class_broken', false]
+      ['class_echo', true, false],
+      ['class_gated', false, false],
+      ['class_broken', false, true]
     ];
 
-    expect(readOnly(registry.tools)).toEqual(expected);
-    expect(readOnly(registry.bind(session).tools)).toEqual(expected);
+    expect(effects(registry.tools)).toEqual(expected);
+    expect(effects(registry.bind(session).tools)).toEqual(expected);
   });
 
   it('hands each call the session it names', async () => {
@@ -285,7 +295,7 @@ describe('createToolRegistry', () => {
   });
 
   describe('bind', () => {
-    it('lists the same tools with the same six fields, bound to the session', async () => {
+    it('lists the same tools with the same seven fields, bound to the session', async () => {
       const registry = createToolRegistry([new EchoTools('class'), new SessionIdTools()], withTurn);
       const bound = registry.bind(session);
       const echo = defined(bound.tools[0]);
@@ -293,6 +303,7 @@ describe('createToolRegistry', () => {
       expect(bound.tools.map((tool) => tool.name)).toEqual(registry.tools.map((tool) => tool.name));
       expect(Object.keys(echo).sort()).toEqual([
         'description',
+        'destructive',
         'input',
         'invoke',
         'name',

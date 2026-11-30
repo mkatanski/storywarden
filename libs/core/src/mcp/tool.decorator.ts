@@ -8,6 +8,32 @@ export type ToolRegistryOptions = {
   readonly turnContextAvailable: boolean;
 };
 
+/**
+ * What a tool declares about its effect: read-only, or a write that may be destructive. The two
+ * exclude each other, as MCP's `destructiveHint` means something only when `readOnlyHint` is false.
+ */
+type ToolEffect =
+  | {
+      /**
+       * The tool changes nothing: it reads state, or computes its answer from its input alone. It
+       * may log that it was called, as `lookup_rules` logs `rules_lookup`, but it changes no other
+       * row and no file. Left out, the tool counts as one that writes. An external GM's read-only
+       * call opens no implicit turn, and MCP clients see `readOnlyHint`.
+       */
+      readOnly: true;
+      destructive?: never;
+    }
+  | {
+      readOnly?: false;
+      /**
+       * The tool's write is one a client should have the player approve: it can undo a choice the
+       * owner made, such as a change of the campaign policy. MCP clients see `destructiveHint`,
+       * and a client that honours it asks before each call. Defaults to false, which leaves the
+       * annotation out, at MCP's default.
+       */
+      destructive?: boolean;
+    };
+
 /** What `@Tool` declares about one tool method. */
 export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject> = {
   name: string;
@@ -19,14 +45,7 @@ export type ToolOptions<I extends z.ZodObject, O extends z.ZodObject> = {
    * built. Defaults to always available.
    */
   isAvailable?: (options: ToolRegistryOptions) => boolean;
-  /**
-   * Whether the tool changes nothing: it reads state, or computes its answer from its input alone.
-   * It may log that it was called, as `lookup_rules` logs `rules_lookup`, but it changes no other
-   * row and no file. Defaults to false, so a tool that does not say so counts as one that writes.
-   * An external GM's read-only call opens no implicit turn, and MCP clients see `readOnlyHint`.
-   */
-  readOnly?: boolean;
-};
+} & ToolEffect;
 
 /**
  * The method signature a tool decorator accepts: the parsed input of the input schema and the
@@ -156,6 +175,7 @@ export function toolDecorator<C>(kind: ToolKind<C>) {
           input: options.input,
           output: options.output,
           readOnly: options.readOnly ?? false,
+          destructive: options.destructive ?? false,
           isAvailable: (registryOptions) => options.isAvailable?.(registryOptions) ?? true,
           invoke: (rawInput, context) =>
             invokeTool(options, rawInput, (input) => method.call(instance, input, context))
