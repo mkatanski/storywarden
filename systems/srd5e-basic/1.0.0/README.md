@@ -146,8 +146,9 @@ its items and skills by id. A class, species, background, item or skill the
 compendium lacks, an item in a slot it does not fit, a record without the data
 above, and a level beyond the class table fail the compile with an error that
 names the character and the record. When a session opens, a stored character
-that fails to compile keeps its stored derived state and the owner audit names
-it; a call that compiles it on purpose, such as a sheet reload, fails.
+that fails to compile keeps its stored derived state and resources as they are,
+and the owner audit names it; a call that compiles it on purpose, such as a
+sheet reload, fails.
 
 The `skill_check` profile's values and the character schema's skill enums list
 the skills again, because neither format can read the compendium; the specs in
@@ -176,8 +177,9 @@ application. Those limitations are called out in the proof checklist.
 
 An example authors each character's derived cache, because the harness runs the
 tools without the provider. Every authored value must be what the `srd5e_v1`
-provider compiles from the character's sheet, except a creature stand-in's hit
-points and Armor Class, which are its creature record's;
+provider compiles from the character's sheet. A creature stand-in is the
+exception: its hit points and Armor Class are its creature record's, and it
+carries no class feature uses or spell slots;
 `libs/game-systems/src/bundled-systems/srd5e-basic/example-derived-caches.spec.ts`
 checks it.
 

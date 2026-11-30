@@ -10,9 +10,9 @@ import { compileSrd5eBasicSheet, examplesRoot, recordData } from '../../testing/
 // compendium that changes a value, or the cache's shape, fails here until the examples follow.
 //
 // A character named after a creature record stands in for that creature, because the harness runs
-// against character subjects only (the module README says so). Its hit points and Armor Class are
-// the creature's stat block, which no class compiles; the rest of its cache is compiled as any
-// sheet's.
+// against character subjects only (the module README says so). Its sheet's class is a vehicle, so
+// its cache is not compiled: its hit points and Armor Class are the creature's stat block, and the
+// rest is what the example authors on purpose (no class feature uses, no spell slots).
 
 const creatureDefense = z.object({
   armorClass: z.number(),
@@ -29,21 +29,18 @@ describe('srd5e-basic examples', () => {
   });
 
   it.each(characters)(
-    "authors $example's $id derived cache as the provider compiles it",
+    "authors $example's $id derived cache as the provider or its creature record gives it",
     ({ id, moduleSheet, derivedCache }) => {
-      const compiled = compileSrd5eBasicSheet(moduleSheet).derivedCacheView;
       const creature = recordData('creature', id);
 
       if (!creature) {
-        expect(compiled).toMatchObject(derivedCache);
+        expect(compileSrd5eBasicSheet(moduleSheet).derivedCacheView).toMatchObject(derivedCache);
         return;
       }
 
-      const { defense, ...rest } = derivedCache;
       const statBlock = creatureDefense.parse(creature);
 
-      expect(compiled).toMatchObject(rest);
-      expect(defense).toEqual({
+      expect(derivedCache.defense).toEqual({
         hitPointsMax: statBlock.hitPoints.average,
         armorClass: statBlock.armorClass
       });

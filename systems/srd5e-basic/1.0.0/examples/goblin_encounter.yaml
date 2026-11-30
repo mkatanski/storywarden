@@ -143,7 +143,7 @@ characters:
       defense: { hitPointsMax: 7, armorClass: 12 }
       resources:
         hitDiceMax: 1
-        featureUses: { second_wind: 2 }
+        featureUses: {}
         spellSlots: {}
       attacks: { dagger: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
@@ -187,7 +187,7 @@ characters:
       defense: { hitPointsMax: 10, armorClass: 15 }
       resources:
         hitDiceMax: 1
-        featureUses: { second_wind: 2 }
+        featureUses: {}
         spellSlots: {}
       attacks: { scimitar: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }

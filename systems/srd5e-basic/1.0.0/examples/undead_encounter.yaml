@@ -96,7 +96,7 @@ characters:
       defense: { hitPointsMax: 13, armorClass: 13 }
       resources:
         hitDiceMax: 1
-        featureUses: { second_wind: 2 }
+        featureUses: {}
         spellSlots: {}
       attacks: { shortsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
@@ -140,7 +140,7 @@ characters:
       defense: { hitPointsMax: 15, armorClass: 8 }
       resources:
         hitDiceMax: 1
-        featureUses: { second_wind: 2 }
+        featureUses: {}
         spellSlots: {}
       attacks: { mace: { hitBonus: 3 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }

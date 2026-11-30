@@ -332,9 +332,9 @@ bonus, the proficiency bonus, feature uses, spell slots, skills and saving
 throws) from the module's compendium, and refuses a class, species, background,
 item or skill the compendium lacks. When a stored character cannot be compiled
 again as a session opens (after a provider version bump), it keeps its stored
-derived state, the owner audit (`/audit`) names it and the error
-(`derived_state_compile_failed`), and the session opens; a reload of the fixed
-sheet compiles it.
+derived state and resources as they are, the owner audit (`/audit`) names it and
+the error (`derived_state_compile_failed`), and the session opens; a reload of
+the fixed sheet compiles it.
 
 It is not a complete 5e game. It does not include the full SRD, broad class or
 species coverage, full condition automation, full spellcasting edge cases,
