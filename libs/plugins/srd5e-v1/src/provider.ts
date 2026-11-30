@@ -15,7 +15,7 @@ import {
   weaponHitBonus
 } from './derived-values';
 import { dedupeRefs, originGrantedAccess } from './granted-access';
-import { createDnd5eSrdV1DefaultLookup, dnd5eSrdLookupSchema, type Dnd5eSrdLookup } from './lookup';
+import { createSrd5eV1DefaultLookup, srd5eLookupSchema, type Srd5eLookup } from './lookup';
 import {
   abilitiesFromSheet,
   classNameFromSheet,
@@ -23,11 +23,11 @@ import {
   speciesIdFromSheet
 } from './sheet-readers';
 
-export const dnd5eSrdV1Provider: AdvancementDerivedStateProvider<Dnd5eSrdLookup> = {
-  id: 'dnd5e_srd_v1',
+export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
+  id: 'srd5e_v1',
   version: '1',
-  lookupSchema: dnd5eSrdLookupSchema,
-  createDefaultLookup: createDnd5eSrdV1DefaultLookup,
+  lookupSchema: srd5eLookupSchema,
+  createDefaultLookup: createSrd5eV1DefaultLookup,
   compile(input) {
     const canonical = getPointer(input.moduleSheet, input.config.canonicalAdvancementPath);
     const advancementState = advancementStateSchema.parse(canonical);
@@ -68,7 +68,7 @@ export const dnd5eSrdV1Provider: AdvancementDerivedStateProvider<Dnd5eSrdLookup>
       advancementState,
       providerAdvancementView,
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: input.sheetVersion,
         compiledAt: '1970-01-01T00:00:00.000Z',

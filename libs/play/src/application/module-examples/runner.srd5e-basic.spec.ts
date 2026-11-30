@@ -6,8 +6,8 @@ import { runModuleExamples } from './runner';
 import { inMemoryPlayContexts } from '../../testing/example-contexts';
 import { REPO_SYSTEMS_ROOT, examplesRoot } from '@storywarden/game-systems/testing';
 
-describe('dnd5e-basic module', () => {
-  it('loads and runs the dnd5e-basic authoring-only YAML examples', async () => {
+describe('srd5e-basic module', () => {
+  it('loads and runs the srd5e-basic authoring-only YAML examples', async () => {
     const entries = loadModuleExampleEntries(examplesRoot);
 
     expect(entries.map((entry) => (entry.ok ? entry.value.id : entry.fileName)).sort()).toEqual([
@@ -49,7 +49,7 @@ describe('dnd5e-basic module', () => {
     });
 
     const results = await runModuleExamples(
-      { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' },
+      { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' },
       examples,
       inMemoryPlayContexts(REPO_SYSTEMS_ROOT)
     );

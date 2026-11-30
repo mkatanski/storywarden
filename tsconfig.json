@@ -12,7 +12,7 @@
       "path": "./tools/architecture"
     },
     {
-      "path": "./libs/plugins/dnd5e-srd-v1"
+      "path": "./libs/plugins/srd5e-v1"
     },
     {
       "path": "./libs/game-systems"

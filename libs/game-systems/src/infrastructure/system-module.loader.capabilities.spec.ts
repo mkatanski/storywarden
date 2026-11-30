@@ -20,7 +20,7 @@ describe('loadSystemModule', () => {
         '    - owned_runtime_collections',
         '    - entity_instantiation',
         '  advancementDerivedActorState:',
-        '    provider: dnd5e_srd_v1',
+        '    provider: srd5e_v1',
         '    config: capabilities/advancement-derived-state.yaml',
         'compendium:',
         '  definitions: compendium/definitions.yaml',
@@ -90,7 +90,7 @@ describe('loadSystemModule', () => {
         'entity_instantiation'
       ],
       advancementDerivedActorState: {
-        provider: 'dnd5e_srd_v1',
+        provider: 'srd5e_v1',
         config: 'capabilities/advancement-derived-state.yaml'
       }
     });
@@ -104,7 +104,7 @@ describe('loadSystemModule', () => {
         '  families:',
         '    - advancement_derived_actor_state',
         '  advancementDerivedActorState:',
-        '    provider: dnd5e_srd_v1',
+        '    provider: srd5e_v1',
         '    config: capabilities/advancement-derived-state.yaml'
       ]
     });
@@ -123,7 +123,7 @@ describe('loadSystemModule', () => {
     );
 
     expect(system.advancementDerivedActorState).toEqual({
-      provider: 'dnd5e_srd_v1',
+      provider: 'srd5e_v1',
       configPath: expect.stringContaining('capabilities/advancement-derived-state.yaml'),
       config: {
         canonicalAdvancementPath: '/mechanics/advancement'

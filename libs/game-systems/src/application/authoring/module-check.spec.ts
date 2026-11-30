@@ -260,7 +260,7 @@ describe('module diagnostics', () => {
   it('checks installed modules against the provider registry it is given', () => {
     const result = checkInstalledModules({
       systemsRoot: new URL('../../../../../systems/', import.meta.url),
-      target: parseModuleTarget('dnd5e-basic@1.0.0'),
+      target: parseModuleTarget('srd5e-basic@1.0.0'),
       inspector: builtInModuleCheck.inspector,
       advancementProviders: {}
     });
@@ -270,7 +270,7 @@ describe('module diagnostics', () => {
       expect.arrayContaining([
         expect.objectContaining({
           code: 'module_advancement_derived_actor_state_provider_invalid',
-          message: 'Unknown advancement-derived-state provider: dnd5e_srd_v1'
+          message: 'Unknown advancement-derived-state provider: srd5e_v1'
         })
       ])
     );

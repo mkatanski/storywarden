@@ -1,4 +1,4 @@
-# D&D SRD And Campaign Roadmap: Phases And Epics
+# 5e SRD And Campaign Roadmap: Phases And Epics
 
 Date: 2026-04-24
 Status: Active
@@ -6,7 +6,7 @@ Status: Active
 ## Purpose
 
 This document is the phase-and-epic companion to
-`docs/dnd-srd-and-campaign-strategy.md`.
+`docs/srd-and-campaign-strategy.md`.
 
 It intentionally omits task breakdowns.
 
@@ -19,15 +19,15 @@ In this roadmap:
 
 Goal:
 
-- ship the first real SRD-based D&D module without turning the platform core
-  into a D&D-specific runtime
+- ship the first real SRD-based 5e module without turning the platform core
+  into a 5e-specific runtime
 
 Current status:
 
 - completed on `main`: `Platform capability model`, `Rules and compendium
 foundation`, `Derived values and progression`, `Inventory, powers, and
 creatures runtime support`
-- complete: focused level 1-3 `First dnd5e-basic module slice` with module
+- complete: focused level 1-3 `First srd5e-basic module slice` with module
   validation and authoring-only examples
 - remaining in Phase 1: `Validation and live-play proof`
 
@@ -40,20 +40,20 @@ Epics:
   establish normalized rules, compendium shapes, and retrieval surfaces for live
   play
 - `Derived values and progression` `complete`
-  support D&D character math and advancement through bounded platform seams
+  support 5e character math and advancement through bounded platform seams
 - `Inventory, powers, and creatures runtime support` `complete`
   add the generic runtime support needed for item state, spell or power access,
   and creature instantiation
-- `First dnd5e-basic module slice` `complete`
-  author the first narrow but real playable D&D SRD module
+- `First srd5e-basic module slice` `complete`
+  author the first narrow but real playable 5e SRD module
 - `Validation and live-play proof`
   prove the slice works through module validation and actual GM runtime use
 
 Parallelism:
 
 - the four Phase 1 platform/runtime epics are already complete on `main`
-- `First dnd5e-basic module slice` now has a concrete authored module:
-  `systems/dnd5e-basic/1.0.0/`
+- `First srd5e-basic module slice` now has a concrete authored module:
+  `systems/srd5e-basic/1.0.0/`
 - `Validation and live-play proof` is the remaining final gate for the first
   supported slice
 
@@ -69,18 +69,18 @@ Recommended order:
 2. `Rules and compendium foundation` `complete`
 3. `Derived values and progression` `complete`
 4. `Inventory, powers, and creatures runtime support` `complete`
-5. `First dnd5e-basic module slice` `complete`
+5. `First srd5e-basic module slice` `complete`
 6. `Validation and live-play proof`
 
 Ordering note:
 
 - the four Phase 1 platform/runtime epics are already finished on `main`
-- `First dnd5e-basic module slice` is a focused level 1-3 proof, not a complete
-  D&D game
+- `First srd5e-basic module slice` is a focused level 1-3 proof, not a complete
+  5e game
 - validation should now focus on actual GM runtime use and avoid turning Phase 1
   into broad SRD expansion
 
-Current `dnd5e-basic@1.0.0` slice:
+Current `srd5e-basic@1.0.0` slice:
 
 - supports Fighter and Cleric through level 3
 - supports Champion and Life Domain
@@ -171,12 +171,13 @@ reference surfaces`.
 - `Narrative and canon integration` should start early enough to shape the
   boundaries, even if it finishes later in the phase.
 
-## Phase 2.5: D&D Module Expansion
+## Phase 2.5: 5e Module Expansion
 
 Goal:
 
-- expand `dnd5e-basic` from the first focused playable slice toward much wider
-  D&D compatibility without stalling campaign architecture or import work
+- expand `srd5e-basic` from the first focused playable slice toward a much wider
+  slice compatible with fifth edition without stalling campaign architecture or
+  import work
 
 Epics:
 
@@ -193,10 +194,10 @@ Epics:
   expand monsters, spells, items, features, and GM-ready module content beyond
   the first proof set
 - `Rules automation depth`
-  deepen deferred D&D-specific automation such as condition semantics and other
+  deepen deferred 5e-specific automation such as condition semantics and other
   mechanics that currently still rely on bounded GM rulings
 - `Compatibility validation and live-play hardening`
-  prove broader D&D slices through module validation, examples, and repeated
+  prove broader 5e slices through module validation, examples, and repeated
   live-play use
 
 Parallelism:
@@ -211,8 +212,8 @@ Parallelism:
   it should follow the concrete needs of supported slices rather than trying to
   automate the full game spec at once.
 - `Compatibility validation and live-play hardening` should run continuously
-  alongside the rest of the phase and become the gate for stronger D&D
-  compatibility claims.
+  alongside the rest of the phase and become the gate for stronger claims of
+  being compatible with fifth edition.
 
 Critical path:
 
@@ -234,9 +235,9 @@ Ordering note:
 
 - this phase should begin only after the core Phase 2 architecture work for
   `Setting/world layer` and `Campaign artifact model` is stable enough
-- this phase is intentionally placed before import so richer D&D content can
+- this phase is intentionally placed before import so richer 5e content can
   converge on the authored setting-and-campaign model before Phase 3 starts
-- this phase should expand the D&D module, not redesign the completed Phase 1
+- this phase should expand the 5e module, not redesign the completed Phase 1
   capability seams unless real usage proves a seam is insufficient
 
 ## Phase 3: Text-First Campaign Import
@@ -310,7 +311,7 @@ The phases should be treated as sequential milestones:
 
 1. `Phase 1` proves the platform can run a real SRD-based game.
 2. `Phase 2` turns campaign creation and play into a richer authored product.
-3. `Phase 2.5` expands D&D module depth after the campaign/world model is
+3. `Phase 2.5` expands 5e module depth after the campaign/world model is
    stable enough to guide richer support.
 4. `Phase 3` adds import by normalizing outside material into the same authored
    setting and campaign model.
@@ -323,7 +324,7 @@ Across phases, the safest rule is:
 - delivery claims should still be treated as sequential milestones
 - Phase 2 should not force a redesign of Phase 1 capability seams
 - Phase 2.5 should consume the Phase 2 setting-and-campaign model rather than
-  inventing a separate D&D-only prep model
+  inventing a separate 5e-only prep model
 - Phase 3 should converge on the Phase 2 setting and campaign model rather than
   inventing a separate import-only shape
 
@@ -333,6 +334,6 @@ Across all phases:
 
 - the platform core stays system-agnostic
 - the platform adds bounded capability families where reuse is credible
-- D&D remains the first strong implementation of those capabilities
+- 5e remains the first strong implementation of those capabilities
 - setting and campaign authoring converge into reusable authored content layers
 - setting and campaign import converge into those same authored content layers

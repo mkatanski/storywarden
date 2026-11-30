@@ -6,7 +6,7 @@ import {
   createFakeOnboarding,
   createFakeSession,
   createFakeStorywarden,
-  DND5E_BASIC,
+  SRD5E_BASIC,
   fakeCampaign
 } from '../testing/fake-storywarden';
 
@@ -72,12 +72,12 @@ describe('the campaign creation dialog', () => {
     ]);
   });
 
-  it('starts a dnd5e-basic campaign from a bundled starter character', async () => {
+  it('starts an srd5e-basic campaign from a bundled starter character', async () => {
     const characters = createFakeCharacters();
     const campaign = fakeCampaign({
       name: 'Briarbridge',
-      systemModuleId: DND5E_BASIC.id,
-      systemModuleVersion: DND5E_BASIC.version
+      systemModuleId: SRD5E_BASIC.id,
+      systemModuleVersion: SRD5E_BASIC.version
     });
     const onboarding = createFakeOnboarding({
       campaign,
@@ -88,7 +88,7 @@ describe('the campaign creation dialog', () => {
     const controller = createTuiController(storywarden);
 
     await controller.submit('/campaign create');
-    await controller.submit('dnd5e-basic@1.0.0');
+    await controller.submit('srd5e-basic@1.0.0');
     await controller.submit('Briarbridge');
     await expect(controller.submit('solo')).resolves.toEqual([system(CHARACTER_ONBOARDING)]);
     await expect(controller.submit('/character import ironvale-fighter')).resolves.toEqual([
@@ -96,7 +96,7 @@ describe('the campaign creation dialog', () => {
       gm('GM opening: Briarbridge waits.')
     ]);
     expect(storywarden.createCampaign).toHaveBeenCalledWith({
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Briarbridge',
       playMode: 'solo'
@@ -175,7 +175,7 @@ describe('the campaign creation dialog', () => {
 
     await expect(controller.submit('/systems')).resolves.toEqual([
       system(
-        'Example Fantasy (example-fantasy@0.2.0) | default=en | locales=en\nD&D 5e Basic (dnd5e-basic@1.0.0) | default=en | locales=en, pl'
+        'Example Fantasy (example-fantasy@0.2.0) | default=en | locales=en\n5e SRD Basic (srd5e-basic@1.0.0) | default=en | locales=en, pl'
       )
     ]);
     await expect(controller.submit('/campaign create')).resolves.toEqual([

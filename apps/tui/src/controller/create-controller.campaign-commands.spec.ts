@@ -75,7 +75,7 @@ describe('the TUI controller outside a session', () => {
 
     await expect(controller.submit('/systems')).resolves.toEqual([
       system(
-        'Example Fantasy (example-fantasy@0.2.0) | default=en | locales=en\nD&D 5e Basic (dnd5e-basic@1.0.0) | default=en | locales=en, pl'
+        'Example Fantasy (example-fantasy@0.2.0) | default=en | locales=en\n5e SRD Basic (srd5e-basic@1.0.0) | default=en | locales=en, pl'
       )
     ]);
     storywarden.listSystems.mockResolvedValueOnce([]);

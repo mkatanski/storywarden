@@ -6,10 +6,10 @@ import {
   recordData,
   recordSourceLocators,
   relationshipTargets
-} from '../../testing/dnd5e-basic';
+} from '../../testing/srd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
-describe('dnd5e-basic module', () => {
+describe('srd5e-basic module', () => {
   it('loads portable SRD source metadata and the Fighter seed record', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const srdSource = system.compendium?.sources.sources.find(
@@ -46,7 +46,7 @@ describe('dnd5e-basic module', () => {
     });
   });
 
-  it('ships required dnd5e rules sections and condition records', () => {
+  it('ships required srd5e-basic rules sections and condition records', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.rules.map((rule) => rule.id).sort()).toEqual([

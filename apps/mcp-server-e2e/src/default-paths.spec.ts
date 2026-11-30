@@ -45,7 +45,7 @@ describe('the MCP server process without path arguments', () => {
 
     // The server lists the modules of its install; its write-ahead log shows which database file
     // it holds open.
-    await expect(listedSystems(client)).resolves.toContain('"id":"dnd5e-basic"');
+    await expect(listedSystems(client)).resolves.toContain('"id":"srd5e-basic"');
     expect(fs.existsSync(`${databaseFileIn(dataDir)}-wal`)).toBe(true);
   });
 
@@ -55,7 +55,7 @@ describe('the MCP server process without path arguments', () => {
 
     const client = await connectWithoutPaths({ HOME: homeDir });
 
-    await expect(listedSystems(client)).resolves.toContain('"id":"dnd5e-basic"');
+    await expect(listedSystems(client)).resolves.toContain('"id":"srd5e-basic"');
     expect(dataDir.startsWith(path.join(homeDir, path.sep))).toBe(true);
     expect(fs.existsSync(`${databaseFileIn(dataDir)}-wal`)).toBe(true);
   });

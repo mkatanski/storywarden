@@ -57,7 +57,7 @@ libs/
       index.ts            the public API: re-exports only
   core/                   config, database, ai, filesystem, mcp (one library, several entry points)
   shared/                 domain (shared kernel and domain bases), util, testing
-  plugins/dnd5e-srd-v1/   the advancement provider of the D&D 5e SRD modules
+  plugins/srd5e-v1/       the advancement provider of the 5e SRD modules
 systems/                  versioned game system modules (content)
 tools/architecture/       specs that pin the workspace rules (tags, layer rule, local lint rule)
 tools/build/              the rolldown config of every app and the Vitest config of every project
@@ -73,33 +73,33 @@ Not every library has all four layers, and five keep a layout of their own:
 - `libs/core/src/` has one folder per entry point (`config/`, `database/`, `ai/`, `ai-providers/`,
   `filesystem/`, `mcp/`, `testing/`), and `libs/shared/src/` has `domain/`, `util/` and
   `testing/`. Neither is a bounded context, so neither has the layer folders.
-- `libs/plugins/dnd5e-srd-v1/src/` is flat: one provider and its data.
+- `libs/plugins/srd5e-v1/src/` is flat: one provider and its data.
 - `libs/game-systems/src/bundled-systems/` holds only specs (2.2).
 - `libs/play/src/ai-providers/` holds only the `index.ts` of play's `/ai-providers` entry point,
   which re-exports core's `AiModule` for the TUI (1.4).
 
 ### 1.2 Projects
 
-| Project folder              | Nx project name                    | Tags                                 | Entry points (import paths)                                                                        |
-| --------------------------- | ---------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| `apps/tui`                  | `@storywarden/tui`                 | `scope:tui`, `type:app`              | none                                                                                               |
-| `apps/mcp-server`           | `@storywarden/mcp-server`          | `scope:mcp-server`, `type:app`       | none                                                                                               |
-| `apps/mcp-server-e2e`       | `@storywarden/mcp-server-e2e`      | `scope:mcp-server`, `type:e2e`       | none                                                                                               |
-| `apps/module-check`         | `@storywarden/module-check`        | `scope:module-check`, `type:app`     | none                                                                                               |
-| `libs/audit`                | `@storywarden/audit`               | `scope:audit`, `type:feature`        | `@storywarden/audit`, `@storywarden/audit/testing`                                                 |
-| `libs/rules`                | `@storywarden/rules`               | `scope:rules`, `type:feature`        | `@storywarden/rules`, `/testing`                                                                   |
-| `libs/characters`           | `@storywarden/characters`          | `scope:characters`, `type:feature`   | `@storywarden/characters`, `/testing`                                                              |
-| `libs/combat`               | `@storywarden/combat`              | `scope:combat`, `type:feature`       | `@storywarden/combat`, `/testing`                                                                  |
-| `libs/checks`               | `@storywarden/checks`              | `scope:checks`, `type:feature`       | `@storywarden/checks`, `/testing`                                                                  |
-| `libs/campaigns`            | `@storywarden/campaigns`           | `scope:campaigns`, `type:feature`    | `@storywarden/campaigns`, `/testing`                                                               |
-| `libs/narrative`            | `@storywarden/narrative`           | `scope:narrative`, `type:feature`    | `@storywarden/narrative`, `/testing`                                                               |
-| `libs/game-systems`         | `@storywarden/game-systems`        | `scope:game-systems`, `type:feature` | `@storywarden/game-systems`, `/testing`                                                            |
-| `libs/play`                 | `@storywarden/play`                | `scope:play`, `type:feature`         | `@storywarden/play`, `/ai-providers`, `/testing`                                                   |
-| `libs/core`                 | `@storywarden/core`                | `scope:core`, `type:core`            | `@storywarden/core/config`, `/database`, `/ai`, `/ai-providers`, `/filesystem`, `/mcp`, `/testing` |
-| `libs/shared`               | `@storywarden/shared`              | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/process`, `/util`, `/testing`                                      |
-| `libs/plugins/dnd5e-srd-v1` | `@storywarden/plugin-dnd5e-srd-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-dnd5e-srd-v1`                                                                 |
-| `tools/architecture`        | `@storywarden/architecture`        | `scope:tooling`, `type:tooling`      | none                                                                                               |
-| `.` (the workspace root)    | `storywarden`                      | `scope:tooling`, `type:tooling`      | none                                                                                               |
+| Project folder           | Nx project name                | Tags                                 | Entry points (import paths)                                                                        |
+| ------------------------ | ------------------------------ | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `apps/tui`               | `@storywarden/tui`             | `scope:tui`, `type:app`              | none                                                                                               |
+| `apps/mcp-server`        | `@storywarden/mcp-server`      | `scope:mcp-server`, `type:app`       | none                                                                                               |
+| `apps/mcp-server-e2e`    | `@storywarden/mcp-server-e2e`  | `scope:mcp-server`, `type:e2e`       | none                                                                                               |
+| `apps/module-check`      | `@storywarden/module-check`    | `scope:module-check`, `type:app`     | none                                                                                               |
+| `libs/audit`             | `@storywarden/audit`           | `scope:audit`, `type:feature`        | `@storywarden/audit`, `@storywarden/audit/testing`                                                 |
+| `libs/rules`             | `@storywarden/rules`           | `scope:rules`, `type:feature`        | `@storywarden/rules`, `/testing`                                                                   |
+| `libs/characters`        | `@storywarden/characters`      | `scope:characters`, `type:feature`   | `@storywarden/characters`, `/testing`                                                              |
+| `libs/combat`            | `@storywarden/combat`          | `scope:combat`, `type:feature`       | `@storywarden/combat`, `/testing`                                                                  |
+| `libs/checks`            | `@storywarden/checks`          | `scope:checks`, `type:feature`       | `@storywarden/checks`, `/testing`                                                                  |
+| `libs/campaigns`         | `@storywarden/campaigns`       | `scope:campaigns`, `type:feature`    | `@storywarden/campaigns`, `/testing`                                                               |
+| `libs/narrative`         | `@storywarden/narrative`       | `scope:narrative`, `type:feature`    | `@storywarden/narrative`, `/testing`                                                               |
+| `libs/game-systems`      | `@storywarden/game-systems`    | `scope:game-systems`, `type:feature` | `@storywarden/game-systems`, `/testing`                                                            |
+| `libs/play`              | `@storywarden/play`            | `scope:play`, `type:feature`         | `@storywarden/play`, `/ai-providers`, `/testing`                                                   |
+| `libs/core`              | `@storywarden/core`            | `scope:core`, `type:core`            | `@storywarden/core/config`, `/database`, `/ai`, `/ai-providers`, `/filesystem`, `/mcp`, `/testing` |
+| `libs/shared`            | `@storywarden/shared`          | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/process`, `/util`, `/testing`                                      |
+| `libs/plugins/srd5e-v1`  | `@storywarden/plugin-srd5e-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-srd5e-v1`                                                                     |
+| `tools/architecture`     | `@storywarden/architecture`    | `scope:tooling`, `type:tooling`      | none                                                                                               |
+| `.` (the workspace root) | `storywarden`                  | `scope:tooling`, `type:tooling`      | none                                                                                               |
 
 Rules for names and paths:
 
@@ -114,8 +114,8 @@ Rules for names and paths:
 - `core` and `shared` are one project each with several entry points, because their parts are
   small and change together; a context library has one main entry point. Each entry point is an
   `index.ts` in its folder (`libs/core/src/database/index.ts`), which only re-exports.
-- A package name has at most one `/`, so the plugin is `@storywarden/plugin-dnd5e-srd-v1`, not
-  `@storywarden/plugins/dnd5e-srd-v1`. A second plugin is a sibling folder under `libs/plugins/`.
+- A package name has at most one `/`, so the plugin is `@storywarden/plugin-srd5e-v1`, not
+  `@storywarden/plugins/srd5e-v1`. A second plugin is a sibling folder under `libs/plugins/`.
 - Nx project names equal the import paths (Nx 24 names a project after its `package.json` name),
   so commands read `nx test @storywarden/combat`.
 - The workspace root is the project `storywarden`, the npm package's name. It lints the tooling
@@ -342,7 +342,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 - **`shared`**: the shared kernel and the domain bases (`/domain`, 1.5), errors, JSON Schema and
   JSON pointer helpers (`/util`), what an app's entry reads of the Node process it runs as
   (`/process`: `runsAsProgram`), and spec helpers (`/testing`).
-- **`plugin-dnd5e-srd-v1`**: the advancement-derived-state provider of the D&D 5e SRD modules,
+- **`plugin-srd5e-v1`**: the advancement-derived-state provider of the 5e SRD modules,
   system-specific code that a module cannot express as data.
 - **`apps/tui`**: the ink terminal app, a thin client of play's facade on the application context
   of `TuiModule`.
@@ -390,7 +390,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 - **Specs that load a real system module live where loading is allowed.** Only `game-systems` and
   `play` may import the loader. A context that `game-systems` depends on (`characters`, `combat`,
   `checks`, `narrative`, `rules`) may not, so its specs that load `example-fantasy` or
-  `dnd5e-basic`, and the content specs of the bundled `dnd5e-basic` module, live in
+  `srd5e-basic`, and the content specs of the bundled `srd5e-basic` module, live in
   `libs/game-systems/src/bundled-systems/`. They are integration specs of characters against real
   modules; unit specs of characters stay next to their subjects. Specs in `play` load modules in
   place, next to their subjects.

@@ -1,4 +1,4 @@
-# Storywarden System-Agnostic Platform Strategy With D&D SRD First, Campaign Authoring, And Text-First Import
+# Storywarden System-Agnostic Platform Strategy With 5e SRD First, Campaign Authoring, And Text-First Import
 
 Date: 2026-04-20
 Status: Draft approved in conversation, written for review
@@ -11,7 +11,7 @@ This document defines one comprehensive strategy for taking Storywarden from:
 
 to:
 
-- a first playable D&D SRD-based system module
+- a first playable 5e SRD-based system module
 - a richer campaign-authoring product that still uses one inventive AI GM
 - a future text-first campaign import workflow
 
@@ -20,7 +20,7 @@ The approved direction is:
 - keep one authoritative AI GM for narration, pacing, and invention
 - keep deterministic mechanics, durable state, and auditability in local tools
 - keep the core platform system-agnostic
-- treat D&D as the first major realization of generic platform capabilities,
+- treat 5e as the first major realization of generic platform capabilities,
   not as the shape of the core runtime
 - treat SRD mechanics, campaign content, and imported source material as three
   separate layers
@@ -36,16 +36,16 @@ This strategy is phased:
 
 - Phase 1: first playable SRD module
 - Phase 2: rich AI-assisted campaign building and story-rich runtime support
-- Phase 2.5: broader D&D module expansion on top of the Phase 2 artifact model
+- Phase 2.5: broader 5e module expansion on top of the Phase 2 artifact model
 - Phase 3: text-first campaign import and normalization
 
 ## 2. Product Intent
 
 ### Primary goals
 
-- Run a serious D&D-compatible game on top of the existing platform.
+- Run a serious game compatible with fifth edition on top of the existing platform.
 - Preserve the repo's system-agnostic core rather than turning the runtime into
-  a D&D engine.
+  a 5e engine.
 - Preserve the repo's hard mechanics-vs-storytelling boundary.
 - Keep the AI GM inventive, clever, and adaptive during play.
 - Ground that inventiveness in structured local rules and campaign data.
@@ -88,7 +88,7 @@ The current platform already covers a large part of the target architecture.
 
 This means the platform is already capable of hosting:
 
-- D&D-style d20 tests
+- 5e-style d20 tests
 - hidden and passive information handling
 - rest and time-driven attrition
 - bounded narrative context
@@ -96,9 +96,9 @@ This means the platform is already capable of hosting:
 
 ### What is still missing for the target product
 
-- a real D&D SRD module
-- authored D&D content for the supported slice
-- broader D&D-specific spellbook or known-spell authoring support beyond the
+- a real 5e SRD module
+- authored 5e content for the supported slice
+- broader 5e-specific spellbook or known-spell authoring support beyond the
   first slice
 - richer setting and campaign authoring artifacts beyond a seed premise
 - a retrieval strategy that serves both rules and campaign prep efficiently
@@ -155,8 +155,8 @@ In practice, Phase 1 has now converged on four bounded capability families:
 This keeps the runtime generic while still allowing real system-specific
 behavior.
 
-D&D should be the first serious consumer of that model, not the justification
-for hardcoding D&D concepts into the core.
+5e should be the first serious consumer of that model, not the justification
+for hardcoding 5e concepts into the core.
 
 ### 4.3 Keep the AI GM authoritative for creativity, not for source of truth
 
@@ -238,8 +238,8 @@ Recommended rule:
 
 ### 4.7 Treat worlds and settings as reusable setting-layer content by default
 
-In D&D terms, a "world" usually means a setting such as Forgotten Realms,
-Greyhawk, Eberron, Ravenloft, or another authored setting frame.
+In 5e terms, a "world" usually means a published campaign setting, a homebrew
+setting, or another authored setting frame.
 
 For this platform, worlds should usually live in a reusable `setting or world
 layer`, not in the mechanical system layer and not only inside one campaign.
@@ -274,14 +274,14 @@ The practical model is:
 This keeps worlds reusable without making them part of the mechanical system
 layer.
 
-## 5. Platform-Generic Capabilities And D&D-Specific Realization
+## 5. Platform-Generic Capabilities And 5e-Specific Realization
 
 The strategy should separate:
 
 - `platform-generic capabilities`
   reusable runtime seams the platform can support for many systems
-- `D&D-specific realization`
-  the concrete way `dnd5e-basic` uses those capabilities
+- `5e-specific realization`
+  the concrete way `srd5e-basic` uses those capabilities
 
 The following split is recommended.
 
@@ -300,22 +300,22 @@ These should remain system-agnostic:
 - import workspace and attribution
 - runtime context assembly
 
-### 5.2 D&D-specific realization of those capabilities
+### 5.2 5e-specific realization of those capabilities
 
-These belong in the D&D module layer or in a D&D-targeted capability provider:
+These belong in the 5e module layer or in a 5e-targeted capability provider:
 
 - class and subclass progression
 - species, feats, and background data
-- proficiency, expertise, and D&D-specific derived formulas
+- proficiency, expertise, and 5e-specific derived formulas
 - spell slots, prepared spells, ritual casting, and spellbooks
-- attunement, charges, ammunition, and D&D item semantics
+- attunement, charges, ammunition, and 5e item semantics
 - monster stat blocks, CR-oriented filtering, and SRD creature tags
-- D&D spell, item, and feature compendium content
-- D&D rules bundles for attacks, rests, concentration, and spellcasting
+- 5e spell, item, and feature compendium content
+- 5e rules bundles for attacks, rests, concentration, and spellcasting
 
 ### 5.3 Design rule
 
-When a D&D need appears, the platform should first ask:
+When a 5e need appears, the platform should first ask:
 
 - is this a reusable capability family that other systems could also use
 
@@ -325,10 +325,10 @@ If yes:
 
 If no:
 
-- keep it inside the D&D module data model or a D&D-targeted capability
+- keep it inside the 5e module data model or a 5e-targeted capability
   provider
 
-This prevents the platform from becoming secretly D&D-shaped while still
+This prevents the platform from becoming secretly 5e-shaped while still
 allowing strong support for the first shipped system.
 
 ## 6. Target End State
@@ -365,7 +365,7 @@ The AI GM should then run that campaign using:
 ## 7. What Is Required To Fully Implement The SRD In This Repo
 
 The SRD markdown is a usable source base, but not a runnable module format.
-The repo still needs a complete local D&D authoring layer on top of that source.
+The repo still needs a complete local 5e authoring layer on top of that source.
 
 ### 7.1 Required SRD data coverage
 
@@ -389,10 +389,10 @@ families:
 The normalized module should not treat those as one undifferentiated markdown
 blob.
 
-### 7.2 Required capability coverage for D&D
+### 7.2 Required capability coverage for 5e
 
 The platform should support these needs through generic seams wherever that is
-credible, with D&D-specific realization layered on top:
+credible, with 5e-specific realization layered on top:
 
 - derived values for character and creature math
 - progression and build advancement
@@ -403,7 +403,7 @@ credible, with D&D-specific realization layered on top:
 - travel pace and elapsed time
 - reusable creature records and instantiation
 
-For D&D, those capabilities must cover at least:
+For 5e, those capabilities must cover at least:
 
 - ability scores and modifiers
 - proficiency and expertise
@@ -420,7 +420,7 @@ For D&D, those capabilities must cover at least:
 
 ### 7.3 Derived-values capability
 
-This was one of the last missing capability seams for the first D&D module.
+This was one of the last missing capability seams for the first 5e module.
 
 The platform now ships a bounded `advancement and derived actor state` seam for
 canonical advancement facts plus typed derived outputs. It still does not claim
@@ -431,7 +431,7 @@ The generic platform requirement is:
 - let a system-specific compiler translate sheet inputs into stable derived
   runtime values
 
-The D&D realization requires derived values such as:
+The 5e realization requires derived values such as:
 
 - ability modifiers
 - saving throw totals
@@ -446,7 +446,7 @@ The D&D realization requires derived values such as:
 
 Adopted direction:
 
-- add a deterministic D&D-targeted provider behind the bounded platform seam
+- add a deterministic 5e-targeted provider behind the bounded platform seam
 - keep canonical advancement facts in module-owned sheet state
 - persist typed derived outputs through the dedicated projection path and keep
   `derivedCache` only as a compatibility mirror where needed
@@ -456,12 +456,12 @@ The strategy should not block the first playable module on a universal engine.
 
 ### 7.4 Inventory capability
 
-The current platform can represent resources and effects, but a real D&D module
+The current platform can represent resources and effects, but a real 5e module
 also needs first-class item state.
 
 The generic platform requirement is one deterministic inventory subsystem.
 
-The D&D realization needs:
+The 5e realization needs:
 
 - carried items
 - equipped items
@@ -473,20 +473,20 @@ The D&D realization needs:
 - charge-bearing items
 - item-granted actions or rules references
 
-This does not require turning the core into a hardcoded D&D inventory engine.
+This does not require turning the core into a hardcoded 5e inventory engine.
 It does require one generic deterministic inventory subsystem.
 
 ### 7.5 Powers and spellcasting capability
 
 The current platform can host spell-related resources and effects, but not yet
-the full authoring/runtime workflow needed for D&D casters.
+the full authoring/runtime workflow needed for 5e casters.
 
 The generic platform requirement is:
 
 - model access to reusable powers or abilities
 - separate ownership, preparation, and expendable-use semantics where needed
 
-The D&D realization needs:
+The 5e realization needs:
 
 - prepared-spell lists
 - known-spell lists where relevant
@@ -498,7 +498,7 @@ The D&D realization needs:
 
 ### 7.6 Creature capability
 
-The first real D&D module must treat monsters and animals as first-class local
+The first real 5e module must treat monsters and animals as first-class local
 content, not only prose references.
 
 The generic platform requirement is:
@@ -507,7 +507,7 @@ The generic platform requirement is:
 - instantiate them cleanly into encounters and combat state
 - expose them through retrieval and GM-facing summaries
 
-The D&D realization needs:
+The 5e realization needs:
 
 - normalized creature stat records
 - runtime instantiation path for non-player combatants
@@ -521,13 +521,13 @@ with instantiated creatures consistently.
 
 ### 7.7 Progression capability
 
-The first D&D module also needs an explicit progression model.
+The first 5e module also needs an explicit progression model.
 
 The generic platform requirement is:
 
 - support system-defined advancement state and derived changes over time
 
-The D&D realization needs:
+The 5e realization needs:
 
 - class levels
 - subclass breakpoints
@@ -540,7 +540,7 @@ through character creation, runtime state, and retrieval.
 ### 7.8 Validation and authoring harness
 
 The existing `module:check` flow should remain the gate for the SRD module.
-The D&D module should ship with authoring-only examples that cover:
+The 5e module should ship with authoring-only examples that cover:
 
 - representative character builds
 - spellcasting cases
@@ -587,7 +587,7 @@ The system should support at least these query surfaces:
   - "what matters for this recovery or rest"
   - "what matters for this feature"
 
-For D&D, the first realization of those surfaces includes:
+For 5e, the first realization of those surfaces includes:
 
 - spell by class list
 - feature by class and level
@@ -655,7 +655,7 @@ Recommended campaign artifact families:
 - campaign-specific regions or travel map nodes
 - quests and objectives
 - encounters
-- dungeons or site structures
+- site structures such as a dungeon
 - rumors
 - secrets and revelations
 - fronts, clocks, or pressure tracks where useful
@@ -884,11 +884,11 @@ Initial families should include:
 - `creatures`
 - `compendium retrieval`
 
-### 12.2 D&D derived-values capability provider
+### 12.2 5e derived-values capability provider
 
 Purpose:
 
-- compile D&D build inputs into stable derived runtime values
+- compile 5e build inputs into stable derived runtime values
 
 ### 12.3 Compendium storage and indexing
 
@@ -937,9 +937,9 @@ Purpose:
 
 ### Must-have scope
 
-- bounded capability model for the first D&D slice
-- normalized D&D SRD content needed for one narrow playable slice
-- D&D derived-values provider or compiler
+- bounded capability model for the first 5e slice
+- normalized 5e SRD content needed for one narrow playable slice
+- 5e derived-values provider or compiler
 - combat-capable creature support through a generic creature seam
 - enough generic inventory and powers support for that slice
 - fast pack-scoped rules and compendium retrieval
@@ -949,7 +949,7 @@ Purpose:
 
 The repo can truthfully claim:
 
-- it contains a real playable SRD-based D&D module
+- it contains a real playable SRD-based 5e module
 - the AI GM can run local sessions using deterministic mechanics and local rules
 
 ### Should not block Phase 1
@@ -979,7 +979,7 @@ The repo can truthfully claim:
 - the AI GM can run those campaigns from durable local setting and campaign
   artifacts rather than only from premise seeds and recap
 
-### 13.3 Phase 2.5: D&D Module Expansion
+### 13.3 Phase 2.5: 5e Module Expansion
 
 ### Must-have scope
 
@@ -988,22 +988,23 @@ The repo can truthfully claim:
 - richer item and inventory semantics such as attunement, charges, and
   containers where they are needed for supported play
 - broader spell, creature, item, and feature coverage
-- deeper D&D rules automation for mechanics still handled as bounded rulings in
+- deeper 5e rules automation for mechanics still handled as bounded rulings in
   the first slice
-- validation and live-play proof for stronger D&D compatibility claims
+- validation and live-play proof for stronger claims of being compatible with
+  fifth edition
 
 ### Minimum success claim
 
 The repo can truthfully claim:
 
-- `dnd5e-basic` goes materially beyond the first focused level 1-3 proof
-- broader D&D-compatible play is supported without turning the core runtime
-  into a D&D-specific engine
+- `srd5e-basic` goes materially beyond the first focused level 1-3 proof
+- broader play compatible with fifth edition is supported without turning the
+  core runtime into a 5e-specific engine
 
 ### Should not block Phase 2.5
 
 - text-first campaign import
-- complete coverage of every published D&D-compatible option
+- complete coverage of every published option compatible with fifth edition
 - redesign of the Phase 1 capability model unless real usage proves it
   insufficient
 
@@ -1031,8 +1032,8 @@ The repo can truthfully claim:
 
 This claim requires:
 
-- a shipped SRD-based D&D system module
-- D&D mechanics implemented through bounded platform capabilities rather than
+- a shipped SRD-based 5e system module
+- 5e mechanics implemented through bounded platform capabilities rather than
   arbitrary module runtime code
 - stable character creation for the supported slice
 - monsters, spells, items, and encounters in that slice
@@ -1071,14 +1072,14 @@ This claim requires:
 ## 16. Recommended Immediate Next Steps
 
 1. Define the minimum bounded capability families needed for the first
-   `dnd5e-basic` slice. `complete`
-2. Decide and document the D&D derived-values provider strategy. `complete`
+   `srd5e-basic` slice. `complete`
+2. Decide and document the 5e derived-values provider strategy. `complete`
 3. Define the normalized compendium shapes needed for that slice. `complete`
 4. Add the minimum generic inventory, powers, creature, and progression support
    needed by that slice. `complete`
-5. Lock the exact first playable `dnd5e-basic` slice. `complete`
+5. Lock the exact first playable `srd5e-basic` slice. `complete`
 6. Scaffold and author the first playable SRD module on top of the shipped
-   capability families. `complete`: `systems/dnd5e-basic/1.0.0/`
+   capability families. `complete`: `systems/srd5e-basic/1.0.0/`
 7. Validate it end to end through module checks, local sessions, and live-play
    proof scenarios. Module checks pass; live-play proof remains.
 8. After that, design the setting and campaign artifact model as the foundation

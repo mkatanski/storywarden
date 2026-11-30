@@ -127,7 +127,7 @@ If the reports hold, a hidden roll in Claude Desktop is hidden by convention onl
 
 ## The Throwaway Extension
 
-Built outside the repo, in the session's scratchpad: `sw-122-extension/bundle/` is the unpacked extension and `sw-122-extension/storywarden-spike.mcpb` the packed one. It serves the tools of one seeded `dnd5e-basic` session from a database inside the extension folder, and needs no configuration.
+Built outside the repo, in the session's scratchpad: `sw-122-extension/bundle/` is the unpacked extension and `sw-122-extension/storywarden-spike.mcpb` the packed one. It serves the tools of one seeded `srd5e-basic` session from a database inside the extension folder, and needs no configuration.
 
 ```
 storywarden-spike.mcpb
@@ -155,7 +155,7 @@ The manifest:
   "display_name": "Storywarden (SW-122 spike)",
   "version": "0.0.1",
   "description": "Throwaway proof that the Storywarden MCP server starts as a Claude Desktop extension.",
-  "long_description": "Serves the GM tools of one seeded dnd5e-basic session (campaign `spike-campaign`, session `spike-session`) from a database inside the extension folder. Not for play: SW-122 only checks that the server starts, answers tools/list and how Claude Desktop shows tool calls.",
+  "long_description": "Serves the GM tools of one seeded srd5e-basic session (campaign `spike-campaign`, session `spike-session`) from a database inside the extension folder. Not for play: SW-122 only checks that the server starts, answers tools/list and how Claude Desktop shows tool calls.",
   "author": {
     "name": "Storywarden"
   },
@@ -178,7 +178,7 @@ The manifest:
         "--systems-root",
         "${__dirname}/systems",
         "--system-id",
-        "dnd5e-basic",
+        "srd5e-basic",
         "--system-version",
         "1.0.0",
         "--session-id",
@@ -205,7 +205,7 @@ To build it again, from the repo root, into an empty folder `bundle/` that holds
 
    ```sql
    INSERT INTO campaigns (id, name, play_mode, system_module_id, system_module_version, locale, active_policy_version)
-     VALUES ('spike-campaign', 'Desktop extension spike', 'solo', 'dnd5e-basic', '1.0.0', 'en', 1);
+     VALUES ('spike-campaign', 'Desktop extension spike', 'solo', 'srd5e-basic', '1.0.0', 'en', 1);
    INSERT INTO campaign_policy_versions (campaign_id, version, status, activated_at)
      VALUES ('spike-campaign', 1, 'active', CURRENT_TIMESTAMP);
    INSERT INTO sessions (id, campaign_id, title, status)
@@ -264,7 +264,7 @@ storywarden.mcpb
 └── systems/                        # systems/, without each module's examples/
 ```
 
-**The manifest** follows item 3: `manifest_version` `0.3`, `name` `storywarden`, `display_name` `Storywarden`, the `version` of `apps/mcp-server/package.json`, `server.type` `node` with `entry_point` `server/main.js` and `args` `["${__dirname}/server/main.js", "--systems-root", "${__dirname}/systems"]`, `compatibility.platforms` `["darwin", "win32"]` and `compatibility.runtimes.node` copied from `engines` (`>=24.15.0`), no `user_config`, the `icon`, a `description` and `long_description` for players, `repository`, and `documentation`, which links the player guide, `docs/playing-in-claude-desktop.md`. The server reports the same version as its MCP `serverInfo`: the bundle inlines it from the same `package.json`. The manifest names no `license`, because the repository has none yet: [SW-31](https://linear.app/indust-software/issue/SW-31) adds the project's license and the SRD 5.2.1 attribution. Until then the attribution travels as the repository has it, in `systems/dnd5e-basic/1.0.0/README.md` inside `systems/`. It lists no `tools`: the server lists them itself, and a list in the manifest would have to follow every change to them.
+**The manifest** follows item 3: `manifest_version` `0.3`, `name` `storywarden`, `display_name` `Storywarden`, the `version` of `apps/mcp-server/package.json`, `server.type` `node` with `entry_point` `server/main.js` and `args` `["${__dirname}/server/main.js", "--systems-root", "${__dirname}/systems"]`, `compatibility.platforms` `["darwin", "win32"]` and `compatibility.runtimes.node` copied from `engines` (`>=24.15.0`), no `user_config`, the `icon`, a `description` and `long_description` for players, `repository`, and `documentation`, which links the player guide, `docs/playing-in-claude-desktop.md`. The server reports the same version as its MCP `serverInfo`: the bundle inlines it from the same `package.json`. The manifest names no `license`, because the repository has none yet: [SW-31](https://linear.app/indust-software/issue/SW-31) adds the project's license and the SRD 5.2.1 attribution. Until then the attribution travels as the repository has it, in `systems/srd5e-basic/1.0.0/README.md` inside `systems/`. It lists no `tools`: the server lists them itself, and a list in the manifest would have to follow every change to them.
 
 **The icon** is a golden twenty-sided die on a navy rounded square, drawn by a small script once and committed as a PNG.
 
@@ -272,7 +272,7 @@ storywarden.mcpb
 
 **A finding.** The server's entry checked that Node runs it as the program by comparing its `import.meta.url` with the path it was started with. Node gives the program the URL of its real path, so a path through a symbolic link failed the check and the server exited at once, without a word: Desktop would only have seen the connection close. The entry now resolves the path's links first, and a spec starts the extension from a folder reached through a link. The TUI and module-check had the same check until SW-149, which gave all three entries one helper, `runsAsProgram` from `@storywarden/shared/process`.
 
-**Not done here.** A GitHub release with the `.mcpb` (item 8) waits for SW-31. Signing with `mcpb sign` is not set up, so Desktop shows the bundle as unsigned. Nothing ran inside Claude Desktop: the owner's manual proof, a whole `dnd5e-basic` session on a fresh macOS user, is the checklist in `docs/current-state.md`.
+**Not done here.** A GitHub release with the `.mcpb` (item 8) waits for SW-31. Signing with `mcpb sign` is not set up, so Desktop shows the bundle as unsigned. Nothing ran inside Claude Desktop: the owner's manual proof, a whole `srd5e-basic` session on a fresh macOS user, is the checklist in `docs/current-state.md`.
 
 ## Risks
 
@@ -304,7 +304,7 @@ The file: `/private/tmp/claude-502/-Users-michalkatanski-projects-mkatanski-ttrp
 4. In Terminal, `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` should show "Using UtilityProcess for extension …" and "Using built-in Node.js for MCP server: …" (or "Using system Node.js …" with the setting off), and no error. `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log; it should contain the server's startup line and no stack trace.
 5. In a new chat, open the "+" menu, then Connectors: the extension is there, with the 56 tools of its one session (`roll_dice`, `lookup_rules`, …); the SW-127 extension lists 87.
 6. Ask: "Use the Storywarden roll_dice tool with notation 1d20 and seed 7, then tell me the total." The total is 13. Note whether Desktop asks for permission first (and whether "Always allow" covers later calls), whether the call shows folded or open, and whether, unfolded, it shows the arguments and the raw result `{"notation":"1d20","rolls":[13],"modifier":0,"total":13}`. A player would see a hidden roll the same way. Take a screenshot. Then ask: "Use the Storywarden save_checkpoint tool with the label camp." It answers with a checkpoint id. `roll_dice` is read-only and carries `readOnlyHint: true`; `save_checkpoint` writes and carries no annotation. Note whether Desktop asks for permission before each, which shows whether the hint changes the prompt.
-7. The hidden result (SW-135; it needs an extension built from a commit that includes SW-125: skip it with the spike's file, and run it with the extension SW-127 packs, as step 14 of the manual proof in `docs/current-state.md` does). Ask the model to create a `dnd5e-basic` campaign, import the fighter and open its session, then: "Call resolve_check with profileId ability_check, the fighter as actorSubject, actor { source: hidden_roll, seed: 7 } and target { kind: dc, value: 12, visibility: public }." The result goes out twice: as text content, marked `annotations.audience: ["assistant"]`, and as the same JSON in `structuredContent`, which MCP cannot mark and the SDK requires for a tool with an output schema. Unfold the call and note what Desktop shows of each copy: the roll stays hidden from the player only if it shows neither. Take a screenshot. The comparison of the prompt for a policy change, whose tools carry an explicit `destructiveHint: true` since SW-144, with the prompt for an unannotated write is in the manual proof too (step 17).
+7. The hidden result (SW-135; it needs an extension built from a commit that includes SW-125: skip it with the spike's file, and run it with the extension SW-127 packs, as step 14 of the manual proof in `docs/current-state.md` does). Ask the model to create an `srd5e-basic` campaign, import the fighter and open its session, then: "Call resolve_check with profileId ability_check, the fighter as actorSubject, actor { source: hidden_roll, seed: 7 } and target { kind: dc, value: 12, visibility: public }." The result goes out twice: as text content, marked `annotations.audience: ["assistant"]`, and as the same JSON in `structuredContent`, which MCP cannot mark and the SDK requires for a tool with an output schema. Unfold the call and note what Desktop shows of each copy: the roll stays hidden from the player only if it shows neither. Take a screenshot. The comparison of the prompt for a policy change, whose tools carry an explicit `destructiveHint: true` since SW-144, with the prompt for an unannotated write is in the manual proof too (step 17).
 8. Ask: "Call get_scene_state." The scene is "At Camp".
 9. Ask: "Call search_compendium with kind spell and tell me how many spells came back." The answer is 23, from a 24,761-character result. Note whether Desktop shows the result whole, cuts it, or stores it elsewhere.
 10. Quit Claude Desktop fully and open it again: the extension starts again, and `mcp.log` shows a new start.

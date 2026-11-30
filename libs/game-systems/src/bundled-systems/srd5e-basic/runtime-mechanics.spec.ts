@@ -12,13 +12,13 @@ import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { ResolveContestCommand } from '@storywarden/checks';
 import { checksSession, closeChecks, openChecks } from '@storywarden/checks/testing';
-import { compileStarterDerivedCache, moduleUrl, pointerTerms } from '../../testing/dnd5e-basic';
+import { compileStarterDerivedCache, moduleUrl, pointerTerms } from '../../testing/srd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
 afterEach(closeChecks);
 
-describe('dnd5e-basic module', () => {
-  it('declares dnd5e-basic runtime mechanics definitions', () => {
+describe('srd5e-basic module', () => {
+  it('declares srd5e-basic runtime mechanics definitions', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.resources.resources.map((resource) => resource.id).sort()).toEqual([
@@ -92,7 +92,7 @@ describe('dnd5e-basic module', () => {
     });
   });
 
-  it('backs every dnd5e-basic resource and resolution pointer with starter derived cache numbers', () => {
+  it('backs every srd5e-basic resource and resolution pointer with starter derived cache numbers', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     for (const fileName of ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml']) {
@@ -149,7 +149,7 @@ describe('dnd5e-basic module', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const systems = new StaticCharactersSystemSource(system);
     const campaign = charactersCampaign('campaign_1', {
-      system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+      system: { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
     });
 
     for (const [fileName, expected] of [
@@ -187,7 +187,7 @@ describe('dnd5e-basic module', () => {
         character: {
           id: fileName,
           campaignId: 'campaign_1',
-          systemModuleId: 'dnd5e-basic',
+          systemModuleId: 'srd5e-basic',
           systemModuleVersion: '1.0.0',
           kind: 'pc',
           sheetVersion: 1,
