@@ -372,7 +372,8 @@ Install:
 4. Double-click `storywarden.mcpb`. The preview shows Storywarden 0.1.0 by
    Storywarden, the die icon and the description. Note any warning about the
    unsigned bundle, word for word. Install; no settings form appears.
-5. Settings > Extensions lists Storywarden, enabled, with no error.
+5. Settings > Extensions lists Storywarden, enabled, with no error. In a new
+   chat, the "+" menu > Connectors lists it with 87 tools.
 6. `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` shows
    "Using built-in Node.js for MCP server" and no error.
    `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log,
