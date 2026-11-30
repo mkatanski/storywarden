@@ -68,8 +68,7 @@ const weapon = (id: string, name: string, category: string, type: string, proper
 const armor = (id: string, name: string, armorClass: Record<string, unknown>) =>
   item(id, name, { itemType: 'armor', equipSlot: 'body', armorClass });
 
-const skill = (id: string, name: string, ability: string) =>
-  record('skill', id, name, { ability });
+const skill = (id: string, name: string, ability: string) => record('skill', id, name, { ability });
 
 export const testCompendium: AdvancementCompendium = [
   fighter,

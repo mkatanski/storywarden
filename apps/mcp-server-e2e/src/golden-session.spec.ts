@@ -183,6 +183,7 @@ async function playFirstChat(client: Client) {
       });
       attack = await callTool(client, 'resolve_attack', {
         profileId: 'weapon_attack',
+        profileArguments: { weapon: 'greatsword' },
         actorSubject: rowan,
         actor: { source: 'rolled' },
         targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
@@ -235,6 +236,7 @@ async function playSecondChat(client: Client, campaignId: string, characterId: s
       await callTool(client, 'lookup_rules', { query: 'attack' });
       await callTool(client, 'resolve_attack', {
         profileId: 'weapon_attack',
+        profileArguments: { weapon: 'greatsword' },
         actorSubject: { kind: 'character', id: characterId },
         actor: { source: 'rolled' },
         targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }

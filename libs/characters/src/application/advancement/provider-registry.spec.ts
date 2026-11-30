@@ -128,9 +128,9 @@ describe('createAdvancementLookup', () => {
       createLookup: (compendium) => ({ proficiencyBonus: compendium.length })
     });
 
-    expect(createAdvancementLookup(contract('scale_provider'), { scale_provider: empty })).toEqual(
-      { proficiencyBonus: 0 }
-    );
+    expect(createAdvancementLookup(contract('scale_provider'), { scale_provider: empty })).toEqual({
+      proficiencyBonus: 0
+    });
   });
 
   it('gives none without an advancement capability or a provider lookup', () => {

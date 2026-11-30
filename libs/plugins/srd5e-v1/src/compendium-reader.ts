@@ -114,7 +114,10 @@ export function createCompendiumReader(compendium: AdvancementCompendium) {
 
       return { id: record.id, grantedFeats: targetsOf(record, 'grants_feat') };
     },
-    feature: (id: string): Srd5eFeature => ({ id, ...read(find('feature', id), featureDataSchema) }),
+    feature: (id: string): Srd5eFeature => ({
+      id,
+      ...read(find('feature', id), featureDataSchema)
+    }),
     item: (id: string): Srd5eItem => {
       const record = find('item', id);
       const item = { id, ...read(record, itemDataSchema) };

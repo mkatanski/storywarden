@@ -96,7 +96,12 @@ describe('srd5eV1Provider', () => {
 
   it('compiles canonical advancement into typed outputs, with the track of a subclass as its class', () => {
     const compiled = compile(
-      sheet({ className: 'Cleric', species: 'Dwarf', background: 'Acolyte', subclass: 'life_domain' })
+      sheet({
+        className: 'Cleric',
+        species: 'Dwarf',
+        background: 'Acolyte',
+        subclass: 'life_domain'
+      })
     );
 
     expect(compiled.providerAdvancementView.tracks[0]?.trackRef).toEqual({
@@ -116,8 +121,7 @@ describe('srd5eV1Provider', () => {
       ].map((ref) => ({ kind: 'access_ref', id: 'granted_feature', ref }))
     ]);
     expect(
-      compile(sheet({ className: 'Fighter', level: 1 })).providerAdvancementView.tracks[0]
-        ?.trackRef
+      compile(sheet({ className: 'Fighter', level: 1 })).providerAdvancementView.tracks[0]?.trackRef
     ).toEqual({ kind: 'advancement_track', id: 'class_progression' });
   });
 

@@ -167,7 +167,7 @@ export function spellcasting(input: {
  * module's resources read.
  */
 export function featureResources(classLevel: Srd5eClassLevel | undefined) {
-  const uses = classLevel?.featureUses ?? {};
+  const uses: Partial<Record<string, number>> = classLevel?.featureUses ?? {};
 
   return {
     secondWindMax: uses.second_wind ?? 0,
@@ -180,8 +180,6 @@ export function featureResources(classLevel: Srd5eClassLevel | undefined) {
 export function spellSlots(classLevel: Srd5eClassLevel | undefined): Record<number, number> {
   return {
     ...Object.fromEntries(SPELL_SLOT_LEVELS.map((spellLevel) => [spellLevel, 0])),
-    ...Object.fromEntries(
-      (classLevel?.spellSlots ?? []).map((slots, index) => [index + 1, slots])
-    )
+    ...Object.fromEntries((classLevel?.spellSlots ?? []).map((slots, index) => [index + 1, slots]))
   };
 }

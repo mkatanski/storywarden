@@ -23,12 +23,22 @@ const campaignId = 'campaign-srd5e-stale-cache';
 const characterId = 'pc_cleric_1';
 const resolution = z.looseObject({ total: z.number() });
 
+/** What an earlier version of the `srd5e_v1` provider left in a stored Cleric's derived cache. */
+const VERSION_ONE_CACHE = {
+  checks: { default: { total: 0 } },
+  saves: { default: { total: 0 } }
+};
+const VERSION_TWO_CACHE = { attacks: { default: { hitBonus: 4 } } };
+
 /**
- * A data directory with an `srd5e-basic` campaign and a Cleric stored the way the `srd5e_v1`
- * provider's version 1 left it: a sheet without skill proficiencies, a derived cache with the
- * `checks.default` and `saves.default` zeroes, and a derived state compiled by version 1.
+ * A data directory with an `srd5e-basic` campaign and a Cleric stored the way an earlier version
+ * of the `srd5e_v1` provider left it: a sheet without skill proficiencies, the derived cache that
+ * version wrote, and a derived state compiled by that version.
  */
-async function seedVersionOneCleric(dataDir: string) {
+async function seedStoredCleric(
+  dataDir: string,
+  stored: { providerVersion: string; derivedCache: Record<string, unknown> }
+) {
   const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
   runMigrations(db);
   const drizzle = drizzleDatabaseOn(db);
@@ -74,19 +84,14 @@ async function seedVersionOneCleric(dataDir: string) {
         preparedSpells: ['bless']
       }
     },
-    derivedCache: {
-      displayName: 'Elian',
-      summary: ['Cleric'],
-      checks: { default: { total: 0 } },
-      saves: { default: { total: 0 } }
-    }
+    derivedCache: { displayName: 'Elian', summary: ['Cleric'], ...stored.derivedCache }
   });
   new DrizzleCharacterDerivedStateRepository(drizzle).upsert({
     characterId,
     advancementState: { tracks: [] },
     document: {
       providerId: 'srd5e_v1',
-      providerVersion: '1',
+      providerVersion: stored.providerVersion,
       sourceSheetVersion: 1,
       compiledAt: '2026-11-29T12:00:00.000Z',
       outputs: []
@@ -99,7 +104,10 @@ async function seedVersionOneCleric(dataDir: string) {
 describe('session startup', () => {
   it("compiles again a character's derived state that an earlier provider version compiled, so its checks and saves resolve", async () => {
     const dataDir = await createTempDir();
-    const drizzle = await seedVersionOneCleric(dataDir);
+    const drizzle = await seedStoredCleric(dataDir, {
+      providerVersion: '1',
+      derivedCache: VERSION_ONE_CACHE
+    });
     const scripted = createScriptedAgentRuntime();
     const session = await createLiveSession(
       { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
@@ -139,12 +147,51 @@ describe('session startup', () => {
     expect(results.map((result) => resolution.parse(result).total)).toEqual([5, 0]);
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
-    ).toBe('2');
+    ).toBe('3');
     expect(new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache).toMatchObject({
       checks: { wisdom: { total: 3 } },
       saves: { wisdom: { total: 5 } },
       skills: { religion: { total: 0 } }
     });
+    await session.close();
+  });
+
+  it('compiles again a character that version 2 compiled, so its weapon attack reads its weapon', async () => {
+    const dataDir = await createTempDir();
+    const drizzle = await seedStoredCleric(dataDir, {
+      providerVersion: '2',
+      derivedCache: VERSION_TWO_CACHE
+    });
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
+      { ...testAppPaths, campaignId, agentRuntime: scripted.runtime }
+    );
+    const results: unknown[] = [];
+
+    scripted.queueRuns(async ({ callTool }) => {
+      results.push(
+        await callTool('resolve_attack', {
+          profileId: 'weapon_attack',
+          profileArguments: { weapon: 'mace' },
+          actorSubject: { kind: 'character', id: characterId },
+          actor: { source: 'auto', reasonCode: 'spec' },
+          targetOverride: { kind: 'armor_class', value: 12, visibility: 'public' }
+        })
+      );
+
+      return 'swung';
+    });
+
+    await expect(session.runGmTurn('I swing my mace.')).resolves.toEqual({ text: 'swung' });
+    // The Mace: Strength 14 (+2) and the Cleric's proficiency bonus with Simple weapons (+2).
+    expect(results.map((result) => resolution.parse(result).total)).toEqual([4]);
+    expect(
+      new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
+    ).toBe('3');
+    const derivedCache = new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache;
+    expect(derivedCache).toMatchObject({ attacks: { mace: { hitBonus: 4 } } });
+    expect(derivedCache).not.toHaveProperty('attacks.default');
     await session.close();
   });
 });
