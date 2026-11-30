@@ -99,7 +99,7 @@ Not every library has all four layers, and five keep a layout of their own:
 | `libs/shared`            | `@storywarden/shared`          | `scope:shared`, `type:shared`        | `@storywarden/shared/domain`, `/process`, `/util`, `/testing`                                      |
 | `libs/plugins/srd5e-v1`  | `@storywarden/plugin-srd5e-v1` | `scope:plugins`, `type:plugin`       | `@storywarden/plugin-srd5e-v1`                                                                     |
 | `tools/architecture`     | `@storywarden/architecture`    | `scope:tooling`, `type:tooling`      | none                                                                                               |
-| `.` (the workspace root) | `codex-dm`                     | `scope:tooling`, `type:tooling`      | none                                                                                               |
+| `.` (the workspace root) | `storywarden`                  | `scope:tooling`, `type:tooling`      | none                                                                                               |
 
 Rules for names and paths:
 
@@ -118,7 +118,7 @@ Rules for names and paths:
   `@storywarden/plugins/srd5e-v1`. A second plugin is a sibling folder under `libs/plugins/`.
 - Nx project names equal the import paths (Nx 24 names a project after its `package.json` name),
   so commands read `nx test @storywarden/combat`.
-- The workspace root is the project `codex-dm`, the npm package's name. It lints the tooling
+- The workspace root is the project `storywarden`, the npm package's name. It lints the tooling
   (`tools/build/`, `eslint/`, the config files) and type-checks `tools/build/` and the config files
   that `tsconfig.tools.json` includes. It imports no project, and carries the tooling tags so that
   every project has one `scope:` and one `type:` tag.
@@ -637,7 +637,7 @@ Bootstrap and shutdown:
   to `PlayModule.forRoot` as `ai`, because the provider adapters bring their SDKs into a bundle,
   over 2 MB, and only a process that runs a GM needs them. Core keeps them out of `/ai` in an
   entry point of their own, `/ai-providers`. `TuiModule` passes `AiModule`, the adapter of the
-  provider `CODEX_DM_PROVIDER` names, because every session the TUI opens runs the internal GM.
+  provider `STORYWARDEN_PROVIDER` names, because every session the TUI opens runs the internal GM.
   The variable has no default: `loadAiConfig` reads no AI config when it is unset or blank, and
   `AiModule` then fails the bootstrap, before the database opens, with a message that names the
   variable, its values (`anthropic_api`, `openai_api`) and the key each needs. The MCP server
@@ -652,13 +652,13 @@ Bootstrap and shutdown:
   neither (`createPlayApplication`).
 - **Data directory.** One data directory per user holds the database and the campaign files, so
   the TUI and the MCP server open the same database by default. `resolveDataDir(env, machine)` in
-  core's `/config` finds it: the folder `CODEX_DM_DATA_DIR` names, or else `Storywarden` in the
+  core's `/config` finds it: the folder `STORYWARDEN_DATA_DIR` names, or else `Storywarden` in the
   platform's data folder (`~/Library/Application Support` on macOS, `%APPDATA%` on Windows,
   `$XDG_DATA_HOME` or `~/.local/share` elsewhere). It is not part of `AppConfig`, because it also
   depends on the machine (`UserMachine`: `platform` and `homeDir`), which only an app's entry reads
   from the process; specs pass their own values. `PlayModule` opens
   `resolveDatabaseFile(env, machine)` unless it is given a `dataFile`; without the variable and a
-  machine there is no default, and the bootstrap fails. A `.codex-dm-data` folder in the working
+  machine there is no default, and the bootstrap fails. A `.storywarden-data` folder in the working
   directory is not picked up; development names it in `.env`.
 
 ### 4.2 Ports are abstract classes

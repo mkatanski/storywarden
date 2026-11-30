@@ -40,7 +40,7 @@ const SHRINE_SCENE = {
 };
 
 async function createTempDir() {
-  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-storywarden-'));
+  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'storywarden-service-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -48,7 +48,7 @@ async function createTempDir() {
 /** The facade on the repository's systems, with the test's injections. */
 async function open(dataDir: string, injected?: Omit<OpenStorywardenOptions, keyof AppPaths>) {
   const facade = await openStorywarden(
-    { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+    { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
   );
   openFacades.push(facade);
@@ -57,7 +57,7 @@ async function open(dataDir: string, injected?: Omit<OpenStorywardenOptions, key
 
 /** A second connection to the same database, to seed rows and check what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openPlayStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dataDir, 'storywarden.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -169,7 +169,7 @@ describe('StorywardenService', () => {
     fs.symlinkSync(path.join(outside, 'linked'), path.join(systemsRoot, 'linked'), 'dir');
 
     const facade = await openStorywarden(
-      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: await createTempDir() },
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: await createTempDir() },
       { ...testAppPaths, systemsRoot }
     );
     openFacades.push(facade);

@@ -6,18 +6,20 @@ import { loadAiConfig } from '../ai/ai-config';
 import { createAgentRuntime } from './create-agent-runtime';
 
 describe('createAgentRuntime', () => {
-  it('picks the OpenAI adapter for CODEX_DM_PROVIDER=openai_api', () => {
+  it('picks the OpenAI adapter for STORYWARDEN_PROVIDER=openai_api', () => {
     const runtime = createAgentRuntime(
-      defined(loadAiConfig({ CODEX_DM_PROVIDER: 'openai_api', OPENAI_API_KEY: 'sk-test' }))
+      defined(loadAiConfig({ STORYWARDEN_PROVIDER: 'openai_api', OPENAI_API_KEY: 'sk-test' }))
     );
 
     expect(runtime).toBeInstanceOf(OpenAiRuntime);
     expect(runtime.description).toEqual({ provider: 'openai', model: 'gpt-6.2-sol' });
   });
 
-  it('picks the Claude adapter for CODEX_DM_PROVIDER=anthropic_api', () => {
+  it('picks the Claude adapter for STORYWARDEN_PROVIDER=anthropic_api', () => {
     const runtime = createAgentRuntime(
-      defined(loadAiConfig({ CODEX_DM_PROVIDER: 'anthropic_api', ANTHROPIC_API_KEY: 'test-key' }))
+      defined(
+        loadAiConfig({ STORYWARDEN_PROVIDER: 'anthropic_api', ANTHROPIC_API_KEY: 'test-key' })
+      )
     );
 
     expect(runtime).toBeInstanceOf(ClaudeRuntime);

@@ -3,9 +3,7 @@
 ## Summary
 
 Storywarden has a completed platform layer and a focused first
-`srd5e-basic` module slice. (The npm package, the MCP server name, the
-environment variables and the database file still carry the earlier name,
-`codex-dm`.)
+`srd5e-basic` module slice.
 
 The platform-readiness epics are done. The first real 5e system module now
 exists as a narrow SRD-backed slice rather than a broad 5e implementation.
@@ -41,12 +39,12 @@ The repo is therefore in this state:
 
 ### Live GM Runtime
 
-- run a persistent live GM session on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`), with the GM's tools in the app's own process; `CODEX_DM_PROVIDER` chooses the provider and has no default, so without it the TUI stops at startup with a message that names the variable, its values and the key each needs
+- run a persistent live GM session on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`), with the GM's tools in the app's own process; `STORYWARDEN_PROVIDER` chooses the provider and has no default, so without it the TUI stops at startup with a message that names the variable, its values and the key each needs
 - in `openai_api` mode, run the GM's tools in process and keep the session's whole history client-side, sent with `store: false` and compacted by the API once it passes 200k tokens; no live API call has been made yet, only specs with a fake client
 - in `anthropic_api` mode, run the GM's tools in process and keep one append-only history per session, compacted by the API once a request reaches 150k input tokens; no live API call has been made yet, only specs with a fake client
 - keep durable campaign and session state in SQLite, in one data directory per
   user that the TUI and the MCP server share (`Storywarden` in the operating
-  system's data folder, or the folder `CODEX_DM_DATA_DIR` names)
+  system's data folder, or the folder `STORYWARDEN_DATA_DIR` names)
 - recover recap, scene state, checkpoints, event history, and audit state after restart
 - build a bounded GM context packet with:
   - rules
@@ -405,11 +403,11 @@ Install:
 6. `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` shows
    "Using built-in Node.js for MCP server" and no error.
    `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log,
-   which contains `codex-dm MCP server running on stdio` and no stack trace.
+   which contains `Storywarden MCP server running on stdio` and no stack trace.
 7. `ls -R ~/Library/Application\ Support/Claude/Claude\ Extensions/` shows
    the extension's folder with only `manifest.json`, `icon.png`, `server/`
    and `systems/`. `~/Library/Application Support/Storywarden/` exists, with
-   `codex-dm.sqlite`.
+   `storywarden.sqlite`.
 
 Campaign and character:
 
@@ -472,12 +470,12 @@ Play:
 
 Data, restart and uninstall:
 
-21. `~/Library/Application Support/Storywarden/` holds `codex-dm.sqlite` and
+21. `~/Library/Application Support/Storywarden/` holds `storywarden.sqlite` and
     `campaigns/<campaign id>/policy/`, with `policy.v1.yaml` and one more
     version for each settings change of steps 17 and 18. The extension's
     folder lists the same files as in step 7.
-22. Quit Claude Desktop (Cmd+Q). Note whether `codex-dm.sqlite-wal` and
-    `codex-dm.sqlite-shm` are gone. Copy the `Storywarden` folder to
+22. Quit Claude Desktop (Cmd+Q). Note whether `storywarden.sqlite-wal` and
+    `storywarden.sqlite-shm` are gone. Copy the `Storywarden` folder to
     `~/Desktop/Storywarden-backup`, as the player guide says.
 23. Open Claude Desktop again: `mcp.log` shows a new start. In a new chat,
     "Continue Briarwood" opens "Session 2" and the story carries on.

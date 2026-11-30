@@ -29,7 +29,7 @@ That means:
 - `anthropic_api` users provide their own `ANTHROPIC_API_KEY`
 - `openai_api` users provide their own `OPENAI_API_KEY`
 
-The app has no default provider: each user chooses one (`CODEX_DM_PROVIDER`) and brings its key.
+The app has no default provider: each user chooses one (`STORYWARDEN_PROVIDER`) and brings its key.
 
 The Claude Desktop extension needs no key at all: it runs no model of its own. The player's Claude is the game master, on the player's own Claude account and plan, and the extension only serves Storywarden's tools to it.
 

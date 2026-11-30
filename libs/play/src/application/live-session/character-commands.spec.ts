@@ -17,7 +17,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -138,7 +138,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -146,7 +146,7 @@ describe('createLiveSession', () => {
     const { characterId: mismatchedCharacterId } =
       await session.characters.importTemplate('apprentice-scout');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `UPDATE runtime_characters
@@ -225,11 +225,11 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
 
     db.exec(`
@@ -272,7 +272,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -285,7 +285,7 @@ describe('createLiveSession', () => {
         agentRuntime: createScriptedAgentRuntime().runtime
       }
     );
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
 
     await session.characters.startDraft('sharp-eyed traveler');
@@ -344,7 +344,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -352,7 +352,7 @@ describe('createLiveSession', () => {
     const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `DELETE FROM runtime_subject_resource_states
@@ -363,7 +363,7 @@ describe('createLiveSession', () => {
     const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: restartScripted.runtime }
     );
@@ -415,7 +415,7 @@ describe('createLiveSession', () => {
     const secondRestart = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -436,7 +436,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -444,7 +444,7 @@ describe('createLiveSession', () => {
     const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `UPDATE runtime_characters
@@ -459,7 +459,7 @@ describe('createLiveSession', () => {
     const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );

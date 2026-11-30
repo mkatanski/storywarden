@@ -210,7 +210,7 @@ describe('startMcpServer', () => {
     await startMcpServer(await createServerPaths());
 
     expect(mcpHarness.McpServer).toHaveBeenCalledWith(
-      { name: 'codex-dm', version: SERVER_VERSION },
+      { name: 'storywarden', version: SERVER_VERSION },
       { instructions: HOST_SERVER_INSTRUCTIONS }
     );
     // Every session tool is listed before a session is open, the influence tool among them.

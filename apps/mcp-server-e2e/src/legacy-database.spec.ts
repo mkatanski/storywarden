@@ -23,7 +23,7 @@ import {
 afterEach(releaseStdioResources);
 
 function openDataFile(dataDir: string) {
-  return createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  return createDatabase(path.join(dataDir, 'storywarden.sqlite'));
 }
 
 /** Writes an earlier, closed session of the campaign and one of its events, as play left them. */

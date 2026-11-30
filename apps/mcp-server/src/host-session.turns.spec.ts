@@ -22,13 +22,13 @@ afterEach(cleanupTempDirs);
 async function openScoutSession() {
   const dataDir = await createTempDir();
   const session = await createLiveSession(
-    { CODEX_DM_DATA_DIR: dataDir },
+    { STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
   );
   const { characterId } = await session.characters.importTemplate('apprentice-scout');
   const tools = await openSessionTools({
     campaignId: session.campaign.id,
-    dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+    dataFile: path.join(dataDir, 'storywarden.sqlite'),
     systemsRoot: REPO_SYSTEMS_ROOT
   });
 

@@ -42,7 +42,7 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   `targetDefaults` prefix with deleting the project's `out-tsc/`, so Nx's cache key, not `tsc`'s
   timestamp test, decides when a project is checked again. Run `npx nx sync` after changing
   dependencies between projects; CI runs `nx sync:check`.
-- **The root `package.json`** is the Nx project `codex-dm` (`scope:tooling`, `type:tooling`),
+- **The root `package.json`** is the Nx project `storywarden` (`scope:tooling`, `type:tooling`),
   which lints the workspace tooling and type-checks `tools/build/` and the config files
   (`tsconfig.tools.json`).
 - **Boundaries**: `eslint.config.mjs` holds the `depConstraints` and `eslint/layers.mjs`

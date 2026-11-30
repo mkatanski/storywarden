@@ -37,12 +37,12 @@ const storedCheckpoint = z.object({ snapshotJson: z.string() });
 async function openScoutCampaign() {
   const dataDir = await createTempDir();
   const session = await createLiveSession(
-    { CODEX_DM_DATA_DIR: dataDir },
+    { STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
   );
   const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
-  return { dataDir, dataFile: path.join(dataDir, 'codex-dm.sqlite'), session, characterId };
+  return { dataDir, dataFile: path.join(dataDir, 'storywarden.sqlite'), session, characterId };
 }
 
 describe('the session a connection opens, on the pinned module', () => {
@@ -73,7 +73,7 @@ describe('the session a connection opens, on the pinned module', () => {
     const systemsRoot = path.join(dataDir, 'systems');
     const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
     const tools = await connectHostTools({
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      dataFile: path.join(dataDir, 'storywarden.sqlite'),
       systemsRoot
     });
 

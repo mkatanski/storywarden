@@ -152,7 +152,7 @@ function createSrd5eBasicLookup() {
 
 describe('character commands', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -277,7 +277,7 @@ describe('character commands', () => {
   }, 15000);
 
   it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const loadedSystem = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -426,7 +426,7 @@ describe('character commands', () => {
   }, 15000);
 
   it('preserves module-owned top-level resources and effects when the character schema allows them', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const loadedSystem = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -550,7 +550,7 @@ describe('character commands', () => {
   });
 
   it('unprepares the powers no longer granted before the projection refreshes on reload', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -697,7 +697,7 @@ describe('character commands', () => {
   });
 
   it('seeds canonical owned collections from srd5e-basic starter sheets on import', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
@@ -767,7 +767,7 @@ describe('character commands', () => {
   });
 
   it('refreshes srd5e-basic derived mechanics from canonical owned collection mutations', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
@@ -826,7 +826,7 @@ describe('character commands', () => {
   });
 
   it('rolls back character and runtime resource writes when reconciliation fails', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders

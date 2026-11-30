@@ -265,7 +265,7 @@ an implicit turn of its own:
 - `shutdown.spec.ts`: the process closes its database when stdin closes and on SIGTERM, SIGHUP and
   SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does.
 - `default-paths.spec.ts`: started without `--data-file` and `--systems-root`, under a temporary
-  home folder, the process opens the database in the data directory `CODEX_DM_DATA_DIR` names, or
+  home folder, the process opens the database in the data directory `STORYWARDEN_DATA_DIR` names, or
   else in the per-user one, and lists the modules of the systems folder of its install.
 - `bundle-contents.spec.ts`: reads the built bundle without starting it, and fails when a module
   of `libs/core/src/ai-providers/` or an AI provider SDK is in its source maps, or an SDK is

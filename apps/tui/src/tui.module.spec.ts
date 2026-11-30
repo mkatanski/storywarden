@@ -13,13 +13,13 @@ const tempDirs: string[] = [];
 const openModules: TestingModule[] = [];
 
 async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tui-module-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-tui-module-'));
   tempDirs.push(dir);
   return dir;
 }
 
 /** An AI provider the TUI can start with; no request reaches the API in these specs. */
-const PROVIDER = { CODEX_DM_PROVIDER: 'openai_api', OPENAI_API_KEY: 'test-key' };
+const PROVIDER = { STORYWARDEN_PROVIDER: 'openai_api', OPENAI_API_KEY: 'test-key' };
 
 /**
  * The TUI's root module with the paths a bundle resolves, on a Linux machine whose home folder is
@@ -31,7 +31,7 @@ async function compileTuiModule(env?: Record<string, string>) {
   const moduleRef = await Test.createTestingModule({
     imports: [
       TuiModule.forRoot(
-        { ...PROVIDER, ...(env ?? { CODEX_DM_DATA_DIR: await createTempDir() }) },
+        { ...PROVIDER, ...(env ?? { STORYWARDEN_DATA_DIR: await createTempDir() }) },
         testAppPaths,
         machine
       )
@@ -59,7 +59,7 @@ describe('TuiModule', () => {
     await expect(storywarden.listCampaigns()).resolves.toEqual([]);
   });
 
-  it('refuses to start without CODEX_DM_PROVIDER, naming it, its values and their keys, before it opens the database', async () => {
+  it('refuses to start without STORYWARDEN_PROVIDER, naming it, its values and their keys, before it opens the database', async () => {
     const dataDir = await createTempDir();
     const machine = { platform: 'linux', homeDir: await createTempDir() } as const;
 
@@ -67,22 +67,24 @@ describe('TuiModule', () => {
       Test.createTestingModule({
         imports: [
           TuiModule.forRoot(
-            { CODEX_DM_DATA_DIR: dataDir, OPENAI_API_KEY: 'test-key' },
+            { STORYWARDEN_DATA_DIR: dataDir, OPENAI_API_KEY: 'test-key' },
             testAppPaths,
             machine
           )
         ]
       }).compile()
     ).rejects.toThrow(
-      'CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
+      'STORYWARDEN_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
     );
-    expect(existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
+    expect(existsSync(path.join(dataDir, 'storywarden.sqlite'))).toBe(false);
   });
 
   it("opens the database in the data directory of the user's machine when the environment names none", async () => {
     const { homeDir } = await compileTuiModule({});
 
-    expect(existsSync(path.join(homeDir, '.local/share/Storywarden/codex-dm.sqlite'))).toBe(true);
+    expect(existsSync(path.join(homeDir, '.local/share/Storywarden/storywarden.sqlite'))).toBe(
+      true
+    );
   });
 
   it('closes the connection the facade reads when its context closes, and closing twice is safe', async () => {

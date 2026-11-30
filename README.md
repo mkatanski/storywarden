@@ -2,8 +2,6 @@
 
 Storywarden is a local, terminal-first AI game master. One GM voice, run on the Claude or OpenAI API with your own key, narrates and paces the game, while deterministic local tools own the mechanics: dice, checks, resources, combat, time and narrative state. Every durable change goes through a tool, persists in SQLite and stays auditable, including the rolls the players do not see.
 
-The npm package and the MCP server name (`codex-dm`) still carry the project's earlier name, `codex-dm`, as do the environment variables (`CODEX_DM_*`) and the database file (`codex-dm.sqlite`). The per-user data folder is already called `Storywarden`.
-
 ## Status
 
 The platform is finished: the live GM runtime, the deterministic MCP tools, SQLite persistence, versioned system modules, file-backed campaign policy and prompts, character creation and YAML export, structured checks, resources, effects, recovery, combat and time, narrative state, owner audit, and module authoring support with `module:check`.
@@ -22,7 +20,7 @@ Storywarden is moving towards two ways to play on one engine. The API-key runtim
 
 - **Play from an MCP client.** The MCP server is becoming a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions, with the client's model as the GM, and the owner's audit and policy tools. All of that works today (see "The MCP server"). It installs in Claude Desktop with one click, from one `.mcpb` file, so players who never open a terminal can use it: [`docs/playing-in-claude-desktop.md`](docs/playing-in-claude-desktop.md) is the player guide; its proof in Claude Desktop is still open.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
-- **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`CODEX_DM_PROVIDER=anthropic_api` or `CODEX_DM_PROVIDER=openai_api`), with its tools in the app's own process.
+- **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`STORYWARDEN_PROVIDER=anthropic_api` or `STORYWARDEN_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
 
 `docs/roadmap.md` places this next to the work on the 5e slice.
@@ -30,7 +28,7 @@ Storywarden is moving towards two ways to play on one engine. The API-key runtim
 ## Requirements
 
 - Node.js 24.15 or newer, which `package.json` declares in `engines`, and Node 26 for development: `.nvmrc` pins 26, the version development and CI use, so `nvm use` picks it up. The floor is 24.15 because Claude Desktop runs the MCP server on the Node 24 of its Electron, and the database runs on Node's built-in `node:sqlite`, a release candidate from Node 24.15 on; CI runs the end-to-end specs on Node 24.15.0 too. Nothing is compiled on install: the apps carry no native module.
-- Your own API key: an Anthropic API key (`anthropic_api`), which runs the GM on the Claude API, or an OpenAI API key (`openai_api`), which runs it on the OpenAI API. `CODEX_DM_PROVIDER` chooses one and has no default (see Environment). The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
+- Your own API key: an Anthropic API key (`anthropic_api`), which runs the GM on the Claude API, or an OpenAI API key (`openai_api`), which runs it on the OpenAI API. `STORYWARDEN_PROVIDER` chooses one and has no default (see Environment). The app never shares or proxies anyone else's access; see `docs/billing-and-auth.md` and `docs/distribution-notes.md`.
 - A real terminal: the TUI needs a TTY.
 
 ## Getting Started
@@ -38,7 +36,7 @@ Storywarden is moving towards two ways to play on one engine. The API-key runtim
 ```sh
 nvm use
 npm ci
-cp .env.example .env   # then set CODEX_DM_PROVIDER and the API key it needs
+cp .env.example .env   # then set STORYWARDEN_PROVIDER and the API key it needs
 npm run dev
 ```
 
@@ -104,7 +102,10 @@ In Claude Desktop's `claude_desktop_config.json`, for example:
 ```json
 {
   "mcpServers": {
-    "storywarden": { "command": "node", "args": ["/path/to/ttrpg/apps/mcp-server/dist/main.js"] }
+    "storywarden": {
+      "command": "node",
+      "args": ["/path/to/storywarden/apps/mcp-server/dist/main.js"]
+    }
   }
 }
 ```
@@ -127,14 +128,14 @@ Don't play the same campaign in the TUI and an MCP client at the same time: one 
 
 ## Environment
 
-- `CODEX_DM_PROVIDER` chooses the AI provider the GM runs on, and has no default: `anthropic_api` runs it on the Claude API (the Messages API) and bills your Anthropic API key; `openai_api` runs it on the OpenAI API (the Responses API) and bills your OpenAI API key. Either way the GM's tools run in the app's own process. Without it, the TUI stops at startup with a message that names the variable, its values and the key each needs
-- `OPENAI_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=openai_api`
+- `STORYWARDEN_PROVIDER` chooses the AI provider the GM runs on, and has no default: `anthropic_api` runs it on the Claude API (the Messages API) and bills your Anthropic API key; `openai_api` runs it on the OpenAI API (the Responses API) and bills your OpenAI API key. Either way the GM's tools run in the app's own process. Without it, the TUI stops at startup with a message that names the variable, its values and the key each needs
+- `OPENAI_API_KEY` is only required, and only read, when `STORYWARDEN_PROVIDER=openai_api`
 - `OPENAI_MODEL` defaults to `gpt-6.2-sol`
 - `OPENAI_REASONING_EFFORT` defaults to `medium`; it accepts the levels the OpenAI API knows (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Each model supports only some of them: `gpt-6.2-sol` rejects `none`
-- `ANTHROPIC_API_KEY` is only required, and only read, when `CODEX_DM_PROVIDER=anthropic_api`
+- `ANTHROPIC_API_KEY` is only required, and only read, when `STORYWARDEN_PROVIDER=anthropic_api`
 - `ANTHROPIC_MODEL` defaults to `claude-opus-5-5`
 - `ANTHROPIC_EFFORT` defaults to `medium`; it accepts the levels `@anthropic-ai/sdk` knows (`low`, `medium`, `high`, `xhigh`, `max`), but each model supports only some of them
-- `CODEX_DM_DATA_DIR` names the data directory; without it, the apps use the per-user one (see Local database)
+- `STORYWARDEN_DATA_DIR` names the data directory; without it, the apps use the per-user one (see Local database)
 
 The TUI reads them from its environment, and from a `.env` file in the folder it starts in when there is one; a variable set in the environment wins over the file. The file is optional, so an installed TUI starts in any folder with its settings in the shell, and a `.env` that exists but cannot be read stops it with an error that names the file. The MCP server reads no `.env` and needs no provider, because it runs no GM: its settings come from the environment and the arguments its client launches it with. `.env.example` lists the variables; copy it to `.env` to start from it. A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
 
@@ -146,19 +147,19 @@ The TUI and the MCP server keep their data in one data directory per user, so a 
 - Linux: `$XDG_DATA_HOME/Storywarden`, by default `~/.local/share/Storywarden`
 - Windows: `%APPDATA%\Storywarden`
 
-`CODEX_DM_DATA_DIR` names another folder instead, and a relative path is resolved against the folder the app starts in. `.env.example` sets it to `.codex-dm-data`, so a development checkout keeps its data in the repository. Without that variable, a `.codex-dm-data` folder in the working directory is not picked up: point `CODEX_DM_DATA_DIR` at it, or move its contents into the per-user folder. The MCP server finds the data directory the same way, and the system modules in the `systems/` folder of its install (three folders above its bundle, `apps/mcp-server/dist/main.js`); its `--data-file` and `--systems-root` arguments override them, so a package with another layout passes `--systems-root`.
+`STORYWARDEN_DATA_DIR` names another folder instead, and a relative path is resolved against the folder the app starts in. `.env.example` sets it to `.storywarden-data`, so a development checkout keeps its data in the repository. Without that variable, a `.storywarden-data` folder in the working directory is not picked up: point `STORYWARDEN_DATA_DIR` at it, or move its contents into the per-user folder. The MCP server finds the data directory the same way, and the system modules in the `systems/` folder of its install (three folders above its bundle, `apps/mcp-server/dist/main.js`); its `--data-file` and `--systems-root` arguments override them, so a package with another layout passes `--systems-root`.
 
-Campaign state lives in `codex-dm.sqlite` inside the data directory. The TUI and the MCP server may have it open at the same time, so it uses SQLite's write-ahead log: while either runs, `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/20261128124509_baseline/migration.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
+Campaign state lives in `storywarden.sqlite` inside the data directory. The TUI and the MCP server may have it open at the same time, so it uses SQLite's write-ahead log: while either runs, `storywarden.sqlite-wal` and `storywarden.sqlite-shm` sit next to it, and they go away when the last connection closes. Before the first public release the migration history was squashed into one baseline (`libs/core/src/database/migrations/20261128124509_baseline/migration.sql`), so a database created before that change cannot be upgraded. The app refuses to open it and names the file. Delete that file, or the whole data directory to also drop the campaign files that belonged to it, and start again.
 
 The migrations are Drizzle's, in drizzle-kit's folder format, and each one applied is recorded in the database's `__drizzle_migrations` table. A database from before Drizzle took over, whose history is the baseline in `schema_migrations`, is adopted the first time a newer version opens it: the baseline is recorded as applied and no data changes. A version of the app from before that change can no longer open an adopted database; it fails with `table campaigns already exists` and changes no data. A database that a newer version migrated is refused with an error that names its unknown migrations.
 
 ### Default model
 
-With `CODEX_DM_PROVIDER=openai_api` the default is `gpt-6.2-sol` with `medium` reasoning effort. Game mechanics run in deterministic tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning. It was checked on 2026-11-29 against the OpenAI API's model list, which recommends `gpt-6.2-sol` for balanced everyday use: it serves the Responses API with function calling and structured outputs, a 1.05M-token context, and costs $2/$10 per million input/output tokens, against $8/$40 for `gpt-6.2-astra`. Above 272k input tokens a request costs more, so the adapter compacts long sessions before they get there.
+With `STORYWARDEN_PROVIDER=openai_api` the default is `gpt-6.2-sol` with `medium` reasoning effort. Game mechanics run in deterministic tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning. It was checked on 2026-11-29 against the OpenAI API's model list, which recommends `gpt-6.2-sol` for balanced everyday use: it serves the Responses API with function calling and structured outputs, a 1.05M-token context, and costs $2/$10 per million input/output tokens, against $8/$40 for `gpt-6.2-astra`. Above 272k input tokens a request costs more, so the adapter compacts long sessions before they get there.
 
 For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capable model, slower) or raise `OPENAI_REASONING_EFFORT`. Both cost more per turn.
 
-With `CODEX_DM_PROVIDER=anthropic_api` the default is `claude-opus-5-5` at `medium` effort, for the same reason: the mechanics run in deterministic tools, and the player waits for every turn. `medium` is Anthropic's recommended starting level for that model; raise `ANTHROPIC_EFFORT` for deeper narrative reasoning at a higher cost per turn. The model always thinks, so effort is the only control over how much. Any model that takes adaptive thinking and an effort level works; `docs/architecture/ai-adapters.md` (section 9) describes how the adapter keeps a long session's history inside the context window.
+With `STORYWARDEN_PROVIDER=anthropic_api` the default is `claude-opus-5-5` at `medium` effort, for the same reason: the mechanics run in deterministic tools, and the player waits for every turn. `medium` is Anthropic's recommended starting level for that model; raise `ANTHROPIC_EFFORT` for deeper narrative reasoning at a higher cost per turn. The model always thinks, so effort is the only control over how much. Any model that takes adaptive thinking and an effort level works; `docs/architecture/ai-adapters.md` (section 9) describes how the adapter keeps a long session's history inside the context window.
 
 See `docs/billing-and-auth.md` for the provider modes and what each one bills.
 See `docs/distribution-notes.md` for repository-distribution guardrails and the user-owned-auth requirement.

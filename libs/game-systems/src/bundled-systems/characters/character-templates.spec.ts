@@ -41,7 +41,7 @@ function writeLibraryTemplate(dataDir: string, fileName: string, name: string) {
 
 /** `CharactersModule` over `srd5e-basic@1.0.0`, with a campaign pinned to it. */
 async function openSrd5eCampaign() {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-character-templates-'));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-character-templates-'));
   dataDirs.push(dataDir);
   const system = loadSystemModule(
     new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),

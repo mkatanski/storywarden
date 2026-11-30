@@ -277,7 +277,7 @@ One process creates one application context, from its app's root module:
 
 - **TUI**: `TuiModule` imports `PlayModule.forRoot` with the TUI's environment and paths, and
   `ai: AiModule` (from `@storywarden/play/ai-providers`), the configured provider's adapter, so
-  the context refuses to start without `CODEX_DM_PROVIDER`; every onboarding handle, session
+  the context refuses to start without `STORYWARDEN_PROVIDER`; every onboarding handle, session
   handle and studio of the facade shares the context and its agent runtime. It closes on exit, on the forced exit, and on SIGTERM, SIGHUP or SIGINT.
 - **MCP server**: `McpServerModule.forRoot(paths)` imports `PlayModule` on the database file and
   systems root of its paths, with an empty environment: the client's model is the GM, so it passes
