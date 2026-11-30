@@ -61,10 +61,25 @@ jobs:
         if: github.event_name == 'push'
         run: npx nx run-many -t lint typecheck test e2e build check-modules --parallel=1
 
+      # The Claude Desktop extension, which the e2e target packs first
+      # (`@storywarden/mcp-server:pack-extension`) and its specs start, kept as the run's artifact:
+      # the `.mcpb` file itself, not a zip around it. A pull request whose change does not reach the
+      # MCP server runs no e2e, packs nothing and uploads nothing. It is kept for a week, not the
+      # repository's 90 days: almost every run uploads one, the storage counts against the account's
+      # Actions quota, and a file to install is wanted only while its change is reviewed or tried.
+      - name: Upload the Claude Desktop extension
+        uses: actions/upload-artifact@v7
+        with:
+          path: apps/mcp-server/extension/dist/storywarden.mcpb
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Claude Desktop runs the MCP server on the Node of its Electron, Node 24, while the job above
   # runs on the Node of `.nvmrc`. This job runs the end-to-end specs, which build the server bundle
   # and drive it over stdio, on the lowest Node that `engines` allows, so code that needs a newer
-  # Node fails here rather than in a player's Claude Desktop.
+  # Node fails here rather than in a player's Claude Desktop. They also pack the Claude Desktop
+  # extension and start its server as Desktop does (`claude-desktop-extension.spec.ts`).
   e2e-node-24:
     name: End-to-end specs on Node 24
     runs-on: ubuntu-latest

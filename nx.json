@@ -22,6 +22,15 @@
       "options": {
         "command": "node -e \"require('node:fs').rmSync('out-tsc', { recursive: true, force: true })\" && tsc --build --emitDeclarationOnly"
       }
+    },
+    "build": {
+      "inputs": [
+        "...",
+        {
+          "json": "{workspaceRoot}/package.json",
+          "fields": ["engines"]
+        }
+      ]
     }
   },
   "plugins": [

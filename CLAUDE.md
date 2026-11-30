@@ -57,6 +57,10 @@ Done:
 - one user-level data directory that the TUI and the MCP server share, so a campaign can move
   between them, and the system modules found from each app's bundle in the install's `systems/`
   (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
+- the Claude Desktop extension: `npx nx run @storywarden/mcp-server:pack-extension` packs the
+  MCP server, its migrations and the system modules into one `.mcpb` with a manifest that needs no
+  setting, which the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too)
+  and CI keeps as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `dnd5e-basic`, a focused,
   SRD-backed D&D slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
@@ -67,8 +71,11 @@ Not done:
 - a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
-- a live session played from Claude Desktop, and what Desktop shows of a hidden result's two
-  copies, the marked text and the unmarked structured content (SW-135)
+- a live session played from Claude Desktop, through the extension: the owner's checklist in
+  `docs/current-state.md` ("Manual Proof In Claude Desktop") has not been run, and what Desktop
+  shows of a hidden result's two copies, the marked text and the unmarked structured content, is
+  unknown (SW-135); the `.mcpb` is unsigned, and its GitHub release waits for the license and the
+  SRD attribution (SW-31)
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -101,7 +108,8 @@ whole session from an MCP client are built so far. New work should move towards 
   (`libs/core/src/ai-providers/adapters/openai/` and `adapters/claude/`). Only the TUI's
   bundle carries the provider SDKs; the MCP server runs no GM and binds none.
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with
-  one click.
+  one click. The `.mcpb` extension that does it is built (`apps/mcp-server/extension/`); its proof
+  in Claude Desktop is still open.
 - **MCP mode is tools only.** It does not rely on MCP prompts, resources or client-specific
   features, so other clients stay possible. The client keeps the chat history and can show tool
   results, so hidden rolls are hidden there only by convention; the TUI keeps them secret.
@@ -178,11 +186,14 @@ ports, commands and queries.
 - `apps/tui/` (`scope:tui`): the ink terminal app, a thin client of play (`npm run dev`)
 - `apps/mcp-server/` (`scope:mcp-server`): the stdio MCP server an MCP client starts with no
   required argument (`--data-file` and `--systems-root` are optional); it parses its own
-  arguments, holds its client's connection and serves play's host tools and the session tools
+  arguments, holds its client's connection and serves play's host tools and the session tools;
+  `extension/` holds the Claude Desktop extension's assembly script (`assemble-extension.ts`, run
+  by the `pack-extension` target) and icon, and its git-ignored `extension/dist/` the packed
+  `storywarden.mcpb`
 - `apps/module-check/` (`scope:module-check`): validates the system modules
   (`npm run module:check`)
-- `apps/mcp-server-e2e/` (`type:e2e`): specs that drive the built MCP server, with the
-  `tools/list` snapshot and the golden session
+- `apps/mcp-server-e2e/` (`type:e2e`): specs that drive the built MCP server and the packed
+  extension, with the `tools/list` snapshot and the golden session
 - `libs/play/` (`scope:play`): the use cases and the facade (`StorywardenService`), the live
   session, the GM turn, opening and wrap-up as operations any GM drives (`BeginGmTurnCommand`,
   `CompleteGmTurnCommand`, implicit turns; design doc 7.6) with the internal GM's compositions
@@ -281,6 +292,8 @@ ports, commands and queries.
   - `apps/mcp-server-e2e/src/golden-session.spec.ts`: a whole session from MCP clients through
     the built server, with a TUI turn between two chats; every event of a tool that writes carries
     its turn
+  - `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts`: the packed `.mcpb`, its manifest
+    and contents, and its server started as Claude Desktop starts it
   - each library's `<library>.module.spec.ts` and `libs/play/src/play.module.spec.ts`: the
     wiring resolves
   - `tools/architecture/src/*.spec.ts`: the tags, constraints and layer rule
@@ -297,21 +310,25 @@ again.
   `.env`. `nx run @storywarden/tui:serve --tui=false` does the same through Nx; without
   `--tui=false`, Nx's terminal UI takes the keystrokes
 - `npm test`: `nx run-many -t test e2e`, every project's specs and the end-to-end specs. The
-  `e2e` target builds the MCP server bundle first. One project: `npx nx test @storywarden/combat`.
+  `e2e` target builds the MCP server bundle and packs the extension first. One project:
+  `npx nx test @storywarden/combat`.
   Everything after `--` goes to Vitest, with paths relative to the project:
   `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`
 - `npm run check`: `nx run-many -t typecheck`, `tsc --build` per project on the declarations of
   the projects it imports. After adding or removing a dependency between projects, run
   `npx nx sync`; CI runs `nx sync:check`
 - `npm run lint`: ESLint for every project
+- `npx nx run @storywarden/mcp-server:pack-extension`: builds the MCP server and packs the Claude
+  Desktop extension into `apps/mcp-server/extension/dist/storywarden.mcpb`, validating its
+  manifest; the `e2e` target runs it first
 - `npm run module:check`: builds the checker and runs it over `systems/`;
   `npm run module:check -- reference-adventure@0.1.0` checks one module
 - `npm run format` and `npm run format:check`: Prettier over every file
 - `npx drizzle-kit generate --name <change>`: writes the next migration from a Drizzle schema
   change into `libs/core/src/database/migrations/`; review it
-- `npm run test:watch`: builds the MCP server bundle once, then runs Vitest in watch mode over
-  every project; rebuild the bundle (`npx nx run @storywarden/mcp-server:build`) after changing
-  code the server runs
+- `npm run test:watch`: builds the MCP server bundle and packs the extension once, then runs Vitest
+  in watch mode over every project; pack again (`npx nx run @storywarden/mcp-server:pack-extension`)
+  after changing code the server runs
 
 When an agent runs Nx, Nx prints only a summary and the path of each failed task's log; add
 `--output-style=stream` to see the output inline.
@@ -324,7 +341,8 @@ object it is given, and only the TUI's entry passes `process.env`, so no spec ma
 
 Run these before claiming completion. CI runs Prettier, `nx sync:check` and the same Nx targets
 (`lint`, `typecheck`, `test`, `e2e`, `build`, `check-modules`): on a pull request the tasks its
-change affects, on `main` all of them.
+change affects, on `main` all of them. It keeps the `.mcpb` that the `e2e` target packs as the
+run's artifact, for a week.
 
 - `npm run format:check`
 - `npm run lint`
@@ -352,9 +370,10 @@ exports stable, and move the internals into a folder named after the file, as
 - `docs/architecture/overview.md`, `invariants.md`, `ai-adapters.md`: the runtime flow, the
   invariants, adding an AI provider
 - `docs/testing.md`, `docs/billing-and-auth.md`, `docs/distribution-notes.md`
-- `docs/claude-desktop-extension.md`: the Claude Desktop extension spike (SW-122): the `.mcpb`
-  format, the Node that Claude Desktop runs a server on, the SQLite driver choice and the plan
-  for packaging
+- `docs/claude-desktop-extension.md`: the Claude Desktop extension: the spike (SW-122) on the
+  `.mcpb` format, the Node that Claude Desktop runs a server on and the SQLite driver choice, and
+  the extension `pack-extension` packs (SW-127)
+- `docs/playing-in-claude-desktop.md`: the player guide for the Claude Desktop extension
 - `docs/roadmap.md`, `docs/platform-readiness-epics.md`, `docs/reference/dm-toolkit-reference.md`,
   and the D&D planning in `docs/dnd-srd-and-campaign-strategy.md` and
   `docs/dnd-srd-and-campaign-phases-and-epics.md`

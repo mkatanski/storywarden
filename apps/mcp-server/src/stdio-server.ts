@@ -4,6 +4,7 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import type { ToolContract } from '@storywarden/core/mcp';
 import { HOST_SERVER_INSTRUCTIONS, HostToolRegistries } from '@storywarden/play';
+import { version } from '../package.json';
 
 /**
  * A tool result as an MCP reply: the JSON as text, and the value as structured content. The text of
@@ -50,8 +51,10 @@ function annotationsOf(tool: ToolContract): ToolAnnotations | undefined {
  */
 @Injectable()
 export class StdioServer implements OnModuleDestroy {
+  // The version comes from the server's `package.json`, which the bundle inlines, as the Claude
+  // Desktop extension's manifest does, so a client sees the version of the extension it installed.
   private readonly server = new McpServer(
-    { name: 'codex-dm', version: '0.1.0' },
+    { name: 'codex-dm', version },
     { instructions: HOST_SERVER_INSTRUCTIONS }
   );
 

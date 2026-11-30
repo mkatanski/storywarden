@@ -134,6 +134,24 @@ The repo is therefore in this state:
   SDK: the server runs no GM of its own, so it binds no provider adapter, and an
   end-to-end spec fails when an SDK reaches its bundle
 
+### Claude Desktop Extension
+
+- pack the MCP server as a one-click Claude Desktop extension:
+  `npx nx run @storywarden/mcp-server:pack-extension` writes
+  `apps/mcp-server/extension/dist/storywarden.mcpb` (about 0.8 MB): the
+  manifest (MCPB 0.3, a Node server on Node 24.15 or newer, macOS and Windows,
+  no settings), the icon, the server bundle with its migrations, and the
+  system modules without their `examples/`
+- check it in the end-to-end specs, on Node 26 and on Node 24.15.0 in CI: the
+  packed file unpacks, its server starts as Claude Desktop starts it, serves
+  the bundled modules, plays from the per-user data directory and writes
+  nothing into the extension's folder; CI keeps the `.mcpb` as an artifact
+  for a week
+- tell players how to install and play it: `docs/playing-in-claude-desktop.md`
+- not yet proven in Claude Desktop itself: see "Manual Proof In Claude
+  Desktop" below. The file is unsigned, and there is no GitHub release yet: it
+  waits for the license and the SRD attribution (SW-31)
+
 ### Campaign And Prompting
 
 - pin each campaign to exactly one `systemModuleId@version`
@@ -340,8 +358,10 @@ What is still missing:
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
   run only against fake clients so far, and since the Codex runtime was removed they are the only
   ones the TUI has
-- a live proof of a session played from Claude Desktop, and what Desktop shows of a hidden
-  result, whose text copy is marked for the model only and whose structured copy is not (SW-135)
+- a live proof of a session played from Claude Desktop, through the extension
+  (the checklist "Manual Proof In Claude Desktop" below has not been run yet),
+  and what Desktop shows of a hidden result, whose text copy is marked for the
+  model only and whose structured copy is not (SW-135)
 - one campaign played from the TUI and an MCP client at once: the engine does not support one
   session played from two processes (SW-140 tracks a guard)
 - broader D&D-specific long-tail semantics such as spellbook-style casting,
@@ -353,6 +373,128 @@ What is still missing:
 - vector retrieval
 - hybrid/plugin module execution
 - cloud sync or multi-user product layers
+
+## Manual Proof In Claude Desktop
+
+Not yet proven. Agents cannot click through Claude Desktop, so the owner runs
+this check on macOS (SW-127, "Decided"); it also covers the MCP side of SW-18,
+the live-play proof of `dnd5e-basic`, and can record SW-135's observations on
+the same run. Use the `.mcpb` that CI keeps as an artifact or one packed with
+`npx nx run @storywarden/mcp-server:pack-extension`. Record the result here.
+
+Prepare:
+
+1. Create a new standard user (System Settings > Users & Groups > Add User)
+   and log in as that user. Install Claude Desktop from
+   <https://claude.ai/download> (or open the one in `/Applications`) and sign
+   in. Note its version (Claude > About Claude).
+2. Copy `storywarden.mcpb` into the new user's `~/Downloads` (through
+   `/Users/Shared`). `shasum -a 256 ~/Downloads/storywarden.mcpb` matches the
+   checksum of the file you copied.
+3. `command -v node` in Terminal prints nothing. In Settings > Extensions >
+   Advanced settings, "Use built-in Node.js for MCP" is on; note the built-in
+   Node version it shows (24.22.x expected).
+
+Install:
+
+4. Double-click `storywarden.mcpb`. The preview shows Storywarden 0.1.0 by
+   Storywarden, the die icon and the description. Note any warning about the
+   unsigned bundle, word for word. Install; no settings form appears.
+5. Settings > Extensions lists Storywarden, enabled, with no error. In a new
+   chat, the "+" menu > Connectors lists it with 87 tools.
+6. `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` shows
+   "Using built-in Node.js for MCP server" and no error.
+   `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log,
+   which contains `codex-dm MCP server running on stdio` and no stack trace.
+7. `ls -R ~/Library/Application\ Support/Claude/Claude\ Extensions/` shows
+   the extension's folder with only `manifest.json`, `icon.png`, `server/`
+   and `systems/`. `~/Library/Application Support/Storywarden/` exists, with
+   `codex-dm.sqlite`.
+
+Campaign and character:
+
+8. In a new chat: "Let's play a game with Storywarden." Claude lists the
+   systems (`list_systems`: three, `dnd5e-basic` 1.0.0 among them). Note
+   whether Desktop asks permission before tools, per tool or once, whether it
+   skips the read-only ones, and what "Always allow" covers.
+9. Ask for a solo `dnd5e-basic` campaign named "Briarwood": `create_campaign`.
+10. Ask for the character templates and import the fighter:
+    `list_character_templates`, `import_character` (`ironvale-fighter`).
+    Optionally build a Cleric step by step: `start_character_draft`,
+    `answer_character_draft`.
+11. Claude opens the session without being told how (`open_session`,
+    "Session 1").
+
+Play:
+
+12. The opening: Claude calls `begin_session_opening`, then
+    `record_session_opening`, then shows the narration.
+13. Play at least three turns. For each message Claude calls `begin_turn`
+    first and `complete_turn` last, with the mechanics between them. Include
+    an ability check ("I search the shrine door for traps": `resolve_check`),
+    a rules question ("What does Bless do?": `lookup_rules` or
+    `search_compendium`) and a fight ("I attack the goblin": for example
+    `start_combat`, `instantiate_encounter_entity`, `add_combatant`,
+    `set_initiative_order`, `resolve_attack`, `spend_resource`, `end_combat`).
+    Note any turn without `begin_turn` or `complete_turn`, and any outcome
+    Claude narrated without a tool.
+14. Ask for a hidden check ("Roll a hidden Perception check to see whether I
+    notice anything"). Claude does not tell the numbers. Unfold the tool call
+    and note what it shows of the result's two copies: the text, marked for
+    the assistant only (`annotations.audience`), and the same JSON as
+    structured content, which carries no mark. The roll stays hidden from the
+    player only if Desktop shows neither. Take a screenshot.
+15. Ask Claude to search the compendium for every spell (`search_compendium`
+    with kind `spell`, about 25 KB): note whether Desktop shows the result
+    whole, cuts it or stores it elsewhere.
+16. "As the campaign's owner, show me the audit": `get_owner_audit` lists the
+    hidden check with its turn id. "Explain that turn": `explain_turn`
+    explains it.
+17. "As the campaign's owner, set the NPC warmth to warm and make it
+    active": Claude calls `set_campaign_policy` and
+    `activate_campaign_policy`, which carry an explicit
+    `destructiveHint: true`. Note whether Desktop asks before each, and
+    whether its prompt differs from the one for a write without the hint,
+    such as `save_checkpoint` or `create_campaign`.
+18. "Raise the kid safety level to strict and make it active": it works, and
+    "show me the campaign settings" (`get_campaign_policy`) shows `strict`.
+    Then "Lower the kid safety level to standard": Storywarden refuses it
+    with a message that names the terminal app (`/policy`) and the policy
+    file, and the active level stays `strict`. Note it if Claude declines
+    without calling the tool.
+19. In a new chat: "Continue my Storywarden campaign Briarwood." Claude calls
+    `open_session` (resumed), after `choose_campaign` if it needs to: the
+    running server still has Briarwood chosen, so skipping it is correct. Its
+    briefing (`begin_session_opening`, `record_session_opening`) knows what
+    happened.
+20. "Let's end the session here": Claude calls `begin_session_wrap_up` and
+    `record_session_wrap_up`; `get_play_status` shows no open session.
+
+Data, restart and uninstall:
+
+21. `~/Library/Application Support/Storywarden/` holds `codex-dm.sqlite` and
+    `campaigns/<campaign id>/policy/`, with `policy.v1.yaml` and one more
+    version for each settings change of steps 17 and 18. The extension's
+    folder lists the same files as in step 7.
+22. Quit Claude Desktop (Cmd+Q). Note whether `codex-dm.sqlite-wal` and
+    `codex-dm.sqlite-shm` are gone. Copy the `Storywarden` folder to
+    `~/Desktop/Storywarden-backup`, as the player guide says.
+23. Open Claude Desktop again: `mcp.log` shows a new start. In a new chat,
+    "Continue Briarwood" opens "Session 2" and the story carries on.
+24. Optional, if this user has a Node.js older than 24.15 installed (for
+    example Node 22, which Desktop finds on its own): turn "Use built-in
+    Node.js for MCP" off and restart Claude Desktop. `mcp.log` names the
+    system Node it chose, and the server's log holds the message that names
+    that Node's version and the setting; Claude sees no Storywarden tools.
+    Turn the setting back on and restart.
+25. Uninstall Storywarden in Settings > Extensions. Its folder under
+    `Claude Extensions` is gone; `~/Library/Application Support/Storywarden/`
+    stays.
+26. Report each step as passed or failed, with Claude Desktop's version, the
+    built-in Node version, the warning from step 4, the permission behaviour
+    of steps 8 and 17, the screenshot from step 14, what step 15 showed, the
+    refusal from step 18, and step 24 if you ran it. If the server did not
+    start, attach the Storywarden lines of `mcp.log` and the server's log.
 
 ## Immediate Next Steps
 

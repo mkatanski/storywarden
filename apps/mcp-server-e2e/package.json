@@ -19,6 +19,24 @@
               "@storywarden/mcp-server"
             ],
             "target": "build"
+          },
+          {
+            "projects": [
+              "@storywarden/mcp-server"
+            ],
+            "target": "pack-extension"
+          }
+        ],
+        "inputs": [
+          "...",
+          {
+            "dependentTasksOutputFiles": "**/*.{mcpb,json}"
+          },
+          {
+            "json": "{workspaceRoot}/package.json",
+            "fields": [
+              "engines"
+            ]
           }
         ]
       }

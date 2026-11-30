@@ -2665,16 +2665,17 @@ no top-level `tests/` folder.
 The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
 
-| Spec                          | Covers                                                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/host-mode.spec.ts`       | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                                                                                                                                             |
-| `src/golden-session.spec.ts`  | a whole session from scripted MCP clients on the built server: a chat creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check, a fight); the TUI plays a turn and explains the client's turn with its hidden check; a second chat resumes from the stored story, plays a turn and wraps up. Every event of a tool that writes carries its turn |
-| `src/mcp-stdio.spec.ts`       | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                                                                                                                                                    |
-| `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                                                                                                                                              |
-| `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                                                                                                                                                       |
-| `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                                                                                                                                                      |
-| `src/bundle-contents.spec.ts` | that the built bundle includes no module of core's `/ai-providers` and neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                                                                                                                                            |
-| `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                                                                                                                                            |
+| Spec                                   | Covers                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/host-mode.spec.ts`                | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                                                                                                                                             |
+| `src/golden-session.spec.ts`           | a whole session from scripted MCP clients on the built server: a chat creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check, a fight); the TUI plays a turn and explains the client's turn with its hidden check; a second chat resumes from the stored story, plays a turn and wraps up. Every event of a tool that writes carries its turn |
+| `src/mcp-stdio.spec.ts`                | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                                                                                                                                                    |
+| `src/shutdown.spec.ts`                 | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                                                                                                                                              |
+| `src/default-paths.spec.ts`            | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                                                                                                                                                       |
+| `src/legacy-database.spec.ts`          | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                                                                                                                                                      |
+| `src/claude-desktop-extension.spec.ts` | the packed Claude Desktop extension: its manifest and files, and its server started as Claude Desktop starts it, which writes nothing into the extension's folder (section 10)                                                                                                                                                                                                         |
+| `src/bundle-contents.spec.ts`          | that the built bundle includes no module of core's `/ai-providers` and neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                                                                                                                                            |
+| `src/support/mcp-stdio.ts`             | the helpers                                                                                                                                                                                                                                                                                                                                                                            |
 
 They launch the built MCP server process directly, most with both paths named
 (`stdioServerLaunch` in `src/support/mcp-stdio.ts`), `host-mode.spec.ts` and
@@ -2684,8 +2685,9 @@ campaign and reads the audit, without ever beginning a turn, and the client open
 through the host tools (`openStdioSession`); the server runs its calls as an external GM's, in an
 implicit turn of its own (5.6). No spec plays one session from two processes at once, which the
 engine does not support (7.6). The `e2e` target depends on `@storywarden/mcp-server:build`, because
-the specs launch the built server. `npm test` runs `nx run-many -t test e2e`, and CI runs the `e2e`
-target next to `test` (section 10), so these specs run on every pull request.
+the specs launch the built server, and on `@storywarden/mcp-server:pack-extension`, whose `.mcpb`
+`claude-desktop-extension.spec.ts` unpacks and starts. `npm test` runs `nx run-many -t test e2e`,
+and CI runs the `e2e` target next to `test` (section 10), so these specs run on every pull request.
 
 ### 9.4 Regression guards
 
@@ -2767,7 +2769,10 @@ each item names the spike's section.
 - **Build** (1): each app is bundled with rolldown to ESM (`apps/<app>/rolldown.config.ts` over
   `defineAppBundle` in `tools/build/app-bundle.ts`, the `build` target `@nx/rolldown/plugin`
   infers). Oxc emits the decorator metadata from `tsconfig.app.json`, and `keepNames: true` keeps
-  class names, which Nest reports and CQRS looks event handlers up by. Libraries are not buildable.
+  class names, which Nest reports and CQRS looks event handlers up by. Every bundle targets the
+  floor of `engines` (`transform.target`, `node24.15` today), which `app-bundle.ts` reads from the
+  root `package.json` and `targetDefaults` make an input of every `build`, so syntax newer than
+  Claude Desktop's Node 24 is lowered. Libraries are not buildable.
   `tui` and `module-check` keep third-party packages external, Nest, rxjs and `drizzle-orm`
   included; `mcp-server` bundles every package it imports, for a fast start and no `node_modules`
   next to it, except the optional packages Nest loads on demand. The database driver is Node's own
@@ -2777,7 +2782,9 @@ each item names the spike's section.
   would fail to load the server's code with a bare "No such built-in module", and Node 22.13 to
   23.x, whose `node:sqlite` lacks `setReturnArrays` and `isTransaction`, at the first query; the
   check prints which Node it found and Claude Desktop's "Use built-in Node.js for MCP" setting
-  instead.
+  instead. The entry runs only as the program, which it tells by comparing its `import.meta.url`
+  with the real path of the file Node was started with: Node gives the program the URL of its real
+  path, so a path through a symbolic link must resolve first.
   Workspace libraries are always bundled from source, never external.
 - **Decorators** (6): `experimentalDecorators` and `emitDecoratorMetadata` in every project; TC39
   and legacy decorators cannot share a TypeScript project. `@Tool` is a legacy method decorator
@@ -2798,6 +2805,14 @@ each item names the spike's section.
   - the **migrations folder** is copied next to each bundle (`dist/migrations/`), so
     `new URL('./migrations/', import.meta.url)` in the migration runner holds both in the bundle
     and in specs run from source.
+- **Claude Desktop extension**: the MCP server's `pack-extension` target depends on its `build`,
+  runs `apps/mcp-server/extension/assemble-extension.ts` (Node runs it with its types stripped;
+  `tsconfig.tools.json` type-checks it) and packs the result with `mcpb pack` from
+  `@anthropic-ai/mcpb`, pinned exactly, into the git-ignored
+  `apps/mcp-server/extension/dist/storywarden.mcpb`: the manifest (MCPB 0.3, the server's version,
+  `engines` as the Node range, `--systems-root ${__dirname}/systems`), the icon, the bundle's
+  JavaScript and migrations under `server/`, and `systems/` without each module's `examples/`.
+  `docs/claude-desktop-extension.md` records the choices.
 - **MCP launch** (5): an MCP client runs `node apps/mcp-server/dist/main.js` with no required
   argument (5.6). The TUI does not launch the server, so its build does not build it. From spawn to the first `tools/list` reply takes about 250 ms.
 - **MCP server** (5): an own thin wrapper over the MCP SDK on a Nest application context with a
@@ -2822,8 +2837,8 @@ each item names the spike's section.
   outside their project, so those files are inputs: `targetDefaults` add `systems/**` to `test`
   and `e2e`, the TUI's `test` adds the README (its command catalog spec reads it), and
   `tools/architecture`'s `test` adds `eslint/**`, `eslint.config.mjs` and the manifests. The `e2e`
-  target, whose specs spawn the MCP server, depends on `@storywarden/mcp-server:build` (9.3); no
-  `test` target does. The root `vitest.config.mts` lists the projects for
+  target, whose specs spawn the MCP server, depends on `@storywarden/mcp-server:build` and
+  `pack-extension` (9.3); no `test` target does. The root `vitest.config.mts` lists the projects for
   `npm run test:watch`; `@nx/vitest` skips it.
 - **ESLint** (8): one flat config with `nx.configs['flat/base']`, `js.configs.recommended`,
   `tseslint.configs.strictTypeChecked` with `projectService`, `no-extraneous-class` with
@@ -2836,7 +2851,8 @@ each item names the spike's section.
 - **CI** (9): `.github/workflows/ci.yml` runs `nx affected` on pull requests and `nx run-many` on
   `main`, over `lint typecheck test e2e build check-modules`, one task at a time (`--parallel=1`:
   the 2-vCPU runner's two test workers use both CPUs); checkout with `fetch-depth: 0` and
-  `nrwl/nx-set-shas`; `nx sync:check` and Prettier as plain steps. It has no cache step: Nx binds
-  its local cache to the machine and refuses a cache restored on another runner, so every CI run
-  starts without one.
+  `nrwl/nx-set-shas`; `nx sync:check` and Prettier as plain steps. The `verify` job keeps the
+  `.mcpb` the `e2e` target packed as the run's artifact (`actions/upload-artifact`, unzipped, kept 7 days). It
+  has no cache step: Nx binds its local cache to the machine and refuses a cache restored on
+  another runner, so every CI run starts without one.
 - **Transactions and Drizzle** (7): section 8.

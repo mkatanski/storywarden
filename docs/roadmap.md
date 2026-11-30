@@ -48,9 +48,12 @@ engine (README, "Direction"). In order:
    opening, turns, wrap-up and campaign drafts, with the GM's instructions in the
    tool results), and expose the owner commands (audit, turn explanations,
    policy, character YAML).
-5. The MCP server ships as a one-click Claude Desktop extension, with a player
-   guide. `docs/claude-desktop-extension.md` records what the spike found and
-   what this step builds.
+5. Built: the MCP server ships as a one-click Claude Desktop extension
+   (`npx nx run @storywarden/mcp-server:pack-extension`), with a player guide,
+   `docs/playing-in-claude-desktop.md`. `docs/claude-desktop-extension.md`
+   records what the spike found and what this step built. Still open: the
+   owner's manual proof in Claude Desktop (`docs/current-state.md`), and a
+   public release, after the license (SW-31).
 
 ## Immediate Next Steps
 

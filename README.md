@@ -20,7 +20,7 @@ The repo ships three system modules in `systems/<system-id>/<version>/`:
 
 Storywarden is moving towards two ways to play on one engine. The API-key runtimes are built, and so is a whole session from an MCP client; today the app runs as described in the rest of this README.
 
-- **Play from an MCP client.** The MCP server is becoming a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions, with the client's model as the GM, and the owner's audit and policy tools. All of that works today (see "The MCP server"). Installing it should take one click, so players who never open a terminal can use it.
+- **Play from an MCP client.** The MCP server is becoming a complete way to play on its own. You install it in an MCP client, Claude Desktop first, and play from the chat: create a campaign and characters, open and resume sessions, play turns and end sessions, with the client's model as the GM, and the owner's audit and policy tools. All of that works today (see "The MCP server"). It installs in Claude Desktop with one click, from one `.mcpb` file, so players who never open a terminal can use it: [`docs/playing-in-claude-desktop.md`](docs/playing-in-claude-desktop.md) is the player guide; its proof in Claude Desktop is still open.
 - **Play in the terminal.** The TUI stays the richer client. Storywarden runs the GM itself, with guided campaign and character creation, opening and wrap-up narration, and hidden rolls that stay hidden from the player. In an MCP client the GM is only told not to reveal them, because the client can show tool results.
 - **Your own API key.** Done: the GM runs on the Anthropic or OpenAI API with a key the player provides (`CODEX_DM_PROVIDER=anthropic_api` or `CODEX_DM_PROVIDER=openai_api`), with its tools in the app's own process.
 - **One engine.** The TUI, the MCP server and a web client with its own local server, which may come later, all use the same use cases. Nothing is implemented twice.
@@ -90,7 +90,9 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 ### The MCP server
 
-The MCP server serves the same engine to an MCP client, whose model is the GM. Build it and point your client at the bundle; it needs no argument:
+The MCP server serves the same engine to an MCP client, whose model is the GM. Players install it in Claude Desktop as an extension, with a double-click and no terminal: [`docs/playing-in-claude-desktop.md`](docs/playing-in-claude-desktop.md) is their guide. `npx nx run @storywarden/mcp-server:pack-extension` packs that extension into `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps the file as an artifact for a week; `docs/claude-desktop-extension.md` describes it.
+
+To run the server from a checkout instead, build it and point your client at the bundle; it needs no argument:
 
 ```sh
 npx nx run @storywarden/mcp-server:build
@@ -218,7 +220,8 @@ The next step is to validate the `dnd5e-basic` slice in live play, then grow its
 - `docs/roadmap.md`: what comes next
 - `docs/testing.md`: the test layout, the test helpers and the targeted runs
 - `docs/architecture/`: the architecture documents listed above
-- `docs/claude-desktop-extension.md`: how the MCP server can ship as a one-click Claude Desktop extension, from the spike that checked it
+- `docs/playing-in-claude-desktop.md`: the player guide for the Claude Desktop extension: installing, playing, what stays hidden, where the data lives and how to back it up
+- `docs/claude-desktop-extension.md`: how the MCP server ships as a one-click Claude Desktop extension: the spike that checked it, and the extension `pack-extension` packs
 - `systems/README.md`: how system modules are laid out and authored
 - `CLAUDE.md` (`AGENTS.md` links to it): instructions for coding agents working in this repo
 

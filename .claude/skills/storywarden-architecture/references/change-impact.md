@@ -24,6 +24,7 @@ find every heading that matches what you touched, run the specs it lists
 - A plugin, the advancement provider contract or the provider registry
 - Projects and import rules
 - The toolchain
+- The Claude Desktop extension
 - Where an app finds its data directory and system modules
 - How the TUI reads its settings
 - Docs that change with the code
@@ -263,9 +264,27 @@ Adding, moving or renaming a project, or changing the import rules.
 - `npm run dev` on a real terminal: the TUI renders and takes keys
 - `apps/mcp-server-e2e/src/*.spec.ts`, which start the MCP server bundle (and
   `bundle-contents.spec.ts` reads it: no provider adapter or SDK in it); CI's `e2e-node-24` job
-  runs them on Node 24.15.0, the floor, because Claude Desktop runs the server on Node 24
+  runs them on Node 24.15.0, the floor, because Claude Desktop runs the server on Node 24. Every
+  bundle targets that floor, which `tools/build/app-bundle.ts` reads from `engines`;
+  `apps/mcp-server/src/node-runtime-check.spec.ts` fails when the server's own check
+  (`MINIMUM_NODE`) names another, and `claude-desktop-extension.spec.ts` when the manifest does
 - `npm run module:check`, which runs the module-check bundle
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
+
+## The Claude Desktop extension
+
+`apps/mcp-server/extension/` (the assembly script, the manifest it writes, the icon), the
+`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), or
+the upload step in `.github/workflows/ci.yml`.
+
+- `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
+  the icon
+- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, and the
+  server started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server
+  runs, and `node-runtime.spec.ts` for the entry
+- `docs/claude-desktop-extension.md` ("The Extension"), the player guide
+  `docs/playing-in-claude-desktop.md` for anything a player sees (installing, the settings, the
+  data folder), the manual proof in `docs/current-state.md`, and `docs/distribution-notes.md`
 
 ## Where an app finds its data directory and system modules
 
@@ -278,8 +297,9 @@ Adding, moving or renaming a project, or changing the import rules.
 - `apps/mcp-server-e2e/src/default-paths.spec.ts`, which starts the built server without path
   arguments under a temporary home folder
 - `npm run module:check`, whose bundle finds `systems/` the same way
-- README "Local database", `.env.example`, `CLAUDE.md` (which names the data directory) and
-  design doc 4.1 ("Data directory") and section 10
+- README "Local database", the player guide's "Where Your Data Lives"
+  (`docs/playing-in-claude-desktop.md`), `.env.example`, `CLAUDE.md` (which names the data
+  directory) and design doc 4.1 ("Data directory") and section 10
 
 ## How the TUI reads its settings
 
@@ -302,4 +322,6 @@ When a change makes one of these wrong, fix it in the same change:
 - `docs/architecture/design.md` for a design decision, `docs/architecture/overview.md` for the
   runtime flow, `docs/architecture/invariants.md` for an invariant
 - `docs/current-state.md` and `README.md` for what the platform can do
+- `docs/playing-in-claude-desktop.md` for what a player does or sees in Claude Desktop: the host
+  tools' flow, hidden results, the data directory
 - `docs/architecture/ai-adapters.md` for the AI runtime port and its adapters
