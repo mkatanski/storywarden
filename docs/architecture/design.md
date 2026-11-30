@@ -2125,7 +2125,7 @@ the ports and the other contexts' services it reads, positionally. In order:
    another context's through that context's exported query, service or port.
 2. After the last `await`, in one synchronous segment: load what the write depends on (the
    aggregate, and any state a domain rule checks), run the domain rules (an aggregate's method, or a
-   stateless domain function such as `resolveCheck(profile, actor, request)`), and write (save the
+   stateless domain function such as `resolveCheck(profile, profileArguments, actor, request)`), and write (save the
    aggregate, append the audit entries). Writes that must succeed or fail together run in one
    `this.transactions.run(() => …)` that also holds those loads, as 7.3 shows; a command whose only
    write is one statement runs it without `TransactionRunner`, because the statement is atomic by

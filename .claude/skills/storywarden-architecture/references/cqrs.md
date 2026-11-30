@@ -131,7 +131,7 @@ its context's ports, and the ports or exported services of the contexts it reads
    write is awaited here too (`StartCharacterDraftHandler`, `WriteCampaignDraftHandler`).
 2. **After the last `await`, in one synchronous segment:** load what the write depends on (the
    aggregate, and any state a rule checks), run the domain rules (an aggregate's method, or a
-   domain function such as `resolveCheck(profile, actor, request)`), and write (save the
+   domain function such as `resolveCheck(profile, profileArguments, actor, request)`), and write (save the
    aggregate, append the audit entries).
 3. **Publish after the write committed:** `aggregate.commit()` on an aggregate merged with
    `EventPublisher.mergeObjectContext`, or `this.eventBus.publish(new CheckResolvedEvent(...))`
