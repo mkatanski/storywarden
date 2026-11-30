@@ -290,7 +290,8 @@ upload step in `.github/workflows/ci.yml`, the third-party notices
 (`tools/build/third-party-notices.ts` and the standard license texts in `tools/build/licenses/`),
 or a package the server bundles. A new package that declares no license, or ships no license file
 and declares one without a standard text in `tools/build/licenses/`, fails the build until that
-text is added.
+text is added. So does an update of rolldown that embeds another version of `@oxc-project/runtime`,
+until the root `package.json` pins that version in its `devDependencies`.
 
 - `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
   the icon

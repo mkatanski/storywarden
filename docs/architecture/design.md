@@ -2800,8 +2800,12 @@ each item names the spike's section.
   `tools/build/third-party-notices.ts`): every package whose code is in a chunk, read from the
   modules rolldown rendered, with its version, the license its `package.json` declares, and the
   license and notice files it ships, or the standard text of its license from
-  `tools/build/licenses/` when it ships none; a package with neither fails the build. Only the MCP
-  server's bundle includes packages. The database driver is Node's own
+  `tools/build/licenses/` when it ships none; a package with neither fails the build. Rolldown's
+  runtime and the decorator helpers it embeds from `@oxc-project/runtime` count as packages too:
+  the notices quote their license files as installed, with `@oxc-project/runtime` a dev dependency
+  pinned to the version rolldown embeds, which the build checks. The TUI's and module-check's
+  notices name only those two, because they keep the packages they import external. The database
+  driver is Node's own
   `node:sqlite`, so no bundle needs a native module. The MCP server's entry, `main.ts`, only checks
   that the Node it runs on is 24.15 or newer and has `node:sqlite`, then imports the server
   (`launch.ts`), which the bundle keeps in a chunk next to `main.js`. A Node without `node:sqlite`

@@ -273,8 +273,9 @@ an implicit turn of its own:
   imported by its chunks.
 - `claude-desktop-extension.spec.ts`: unpacks the packed `.mcpb` with `mcpb`'s `unpackExtension`,
   pins its manifest and files, checks that `THIRD_PARTY_NOTICES.md` names every npm package the
-  server bundle's source maps name (`support/server-bundle.ts`, which `bundle-contents.spec.ts`
-  reads too), with its version and license, and every module with a `LICENSE` of its own, and starts its server as Claude Desktop does (the manifest's
+  server bundle's source maps name, and the packages of the code rolldown marks as its own in the
+  chunks (`support/server-bundle.ts`, which `bundle-contents.spec.ts` reads too), with its version
+  and license, and every module with a `LICENSE` of its own, and starts its server as Claude Desktop does (the manifest's
   arguments with `${__dirname}` replaced, the folder `/`, a temporary home folder, and once
   through a symbolic link); the server plays from the data directory and writes nothing into the
   extension's folder.

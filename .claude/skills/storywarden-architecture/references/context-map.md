@@ -427,15 +427,17 @@ cannot express as data. Only game-systems imports a plugin and registers it in
   configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
 - `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
   each migration's SQL copied to `dist/migrations/<migration>/`, and `THIRD_PARTY_NOTICES.md` when
-  the bundle includes npm packages, which only the MCP server's does), `third-party-notices.ts`,
+  the bundle includes npm packages' code: the MCP server's packages, and in every app rolldown's
+  runtime and the Oxc helpers it embeds from `@oxc-project/runtime`), `third-party-notices.ts`,
   the rolldown plugin that writes those notices, with the standard license texts it falls back on
   in `licenses/`, and `vitest-project.ts`, the Vitest config of every project. Its own specs run
-  in the root project's `test` target (`tools/build/vitest.config.mts`). The e2e specs launch `node apps/mcp-server/dist/main.js`; the
-  TUI's build does not build the MCP server.
+  in the root project's `test` target (`tools/build/vitest.config.mts`). The e2e specs launch
+  `node apps/mcp-server/dist/main.js`; the TUI's build does not build the MCP server.
 - `eslint.config.mjs` and `eslint/`: the flat config with the dependency constraints,
   `layers.mjs` (generates the layer rule) and `no-type-import-injection.mjs`.
 - `nx.json`, `tsconfig.base.json` and each project's `package.json`, `tsconfig*.json` and
   `vitest.config.mts`: the `nx` skill and design doc section 10. The root `package.json` is the
-  Nx project `storywarden` (`scope:tooling`), which lints and type-checks the workspace tooling.
+  Nx project `storywarden` (`scope:tooling`), which lints and type-checks the workspace tooling
+  and runs the specs of `tools/build/`.
 - `systems/<system-id>/<version>/`: the versioned system modules (`dnd5e-basic`,
   `example-fantasy`, `reference-adventure`), data only; `systems/README.md` describes the format.
