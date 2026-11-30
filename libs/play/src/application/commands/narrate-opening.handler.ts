@@ -11,9 +11,11 @@ import { rethrowAfterCleanup } from './rethrow-after-cleanup';
 /**
  * The opening of the internal GM: the engine's opening operations around the GM's run. It begins
  * the opening (`BeginSessionOpeningCommand`), has the session's GM narrate it from the brief, and
- * records the narration (`RecordSessionOpeningCommand`). A narration or a record that fails fails
- * the opening (`FailSessionOpeningCommand`, which logs `session_opening_failed`) as best-effort
- * cleanup, and is rethrown. An external GM drives the same commands itself.
+ * records the narration (`RecordSessionOpeningCommand`). A tool that writes, which the GM calls
+ * while it narrates, runs in an implicit turn, which the record or the failure ends. A narration
+ * or a record that fails fails the opening (`FailSessionOpeningCommand`, which logs
+ * `session_opening_failed`) as best-effort cleanup, and is rethrown. An external GM drives the same
+ * commands itself.
  */
 @CommandHandler(NarrateOpeningCommand)
 export class NarrateOpeningHandler implements ICommandHandler<NarrateOpeningCommand> {

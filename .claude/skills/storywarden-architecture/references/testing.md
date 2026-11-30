@@ -139,12 +139,13 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
 - `openLiveSessionContext({ request, runtime, dataDir })`: a context with a scripted runtime and a
   live session opened through `OpenLiveSessionCommand`, for the specs of play's handlers, which
   dispatch on its buses with its `session`; `storage` reads what they wrote.
-  `request: { gm: 'external' }` opens a session an external GM drives, where tool calls may open
-  implicit turns. `dataDir` (an earlier context's `dataDir`) opens the session again in a new
-  context on the same database, as a process started again does: what the earlier context left in
-  progress is closed then (`close-abandoned-progress.handler.spec.ts`).
-  `session-records.ts` reads its events (`sessionEvents`) and queues a pending influence of a turn
-  (`queueInfluence`).
+  `request: { gm: 'external' }` opens a session an external GM drives. The internal GM's tool
+  calls (`scripted.queueRuns`) and an external GM's may open implicit turns outside a begun turn.
+  `dataDir` (an earlier context's `dataDir`) opens the session again in a new context on the same
+  database, as a process started again does: what the earlier context left in progress is closed
+  then (`close-abandoned-progress.handler.spec.ts`).
+  `session-records.ts` reads its events (`sessionEvents`) and turns (`sessionTurns`) and queues a
+  pending influence of a turn (`queueInfluence`).
 - `createSessionFixture()`: a campaign, a session and a started turn, for the session use cases and
   the tool registry; `fixtureSession(fixture, readTurn)` is its session value.
 - `openPlayStorage(dataFile)`: the context libraries' providers on a second connection, without an
@@ -264,7 +265,8 @@ an implicit turn of its own:
   the `tools/list` snapshot in `src/__snapshots__/tools-list.json`.
 - `golden-session.spec.ts`: a whole session from scripted MCP clients on the built server: a chat
   creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check,
-  a fight); the TUI's facade resumes the session, plays a turn and explains the client's turn with
+  a fight); the TUI's facade resumes the session, its GM advances the fight's round in the
+  briefing, in an implicit turn, plays a turn and explains the client's turn with
   its hidden check; a second chat, on a new server process, resumes from the stored story, plays a
   turn and wraps up. It reads the events back and checks that every event of a tool that writes
   carries its turn; only the models are scripted. No spec plays one session from two processes at
@@ -312,9 +314,11 @@ behaviour; do it only on purpose, and say so in the pull request.
   one GM turn and checks that each event they append carries the turn; a tool it does not call
   fails it. Its second scenario calls every read-only tool outside a turn and checks that no row
   changed but the event log, where only `rules_lookup` is logged, with no turn.
-  `external-gm-tool-registries.spec.ts` checks that an external GM's calls of tools that write
-  outside a turn share one implicit turn, that a read-only call opens none, and that a turn begun
-  while a call still writes waits for the call.
+  `gm-tool-registries.spec.ts` checks that an external GM's calls of tools that write outside a
+  turn share one implicit turn, that a read-only call opens none, and that a turn begun while a
+  call still writes waits for the call; the internal GM's compositions' specs
+  (`narrate-opening.handler.spec.ts`, `wrap-up-session.handler.spec.ts`,
+  `play-turn.handler.spec.ts`) check the same for its calls.
 - **Module check:** `npm run module:check` over every module in `systems/`.
 - **Type-level checks:** each `@ts-expect-error` in `libs/core/src/mcp/tool.decorator.spec.ts`
   fails `npm run check` if TypeScript stops rejecting a tool whose types do not match its schemas.

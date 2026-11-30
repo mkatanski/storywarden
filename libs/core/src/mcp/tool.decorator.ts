@@ -17,8 +17,9 @@ type ToolEffect =
       /**
        * The tool changes nothing: it reads state, or computes its answer from its input alone. It
        * may log that it was called, as `lookup_rules` logs `rules_lookup`, but it changes no other
-       * row and no file. Left out, the tool counts as one that writes. An external GM's read-only
-       * call opens no implicit turn, and MCP clients see `readOnlyHint`.
+       * row and no file. Left out, the tool counts as one that writes. A GM's read-only call, the
+       * internal GM's or an external GM's, opens no implicit turn, and MCP clients see
+       * `readOnlyHint`.
        */
       readOnly: true;
       destructive?: never;

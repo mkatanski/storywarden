@@ -7,13 +7,14 @@ import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
+import { latch } from '../../testing/latch';
 import type { PlayStorage } from '../../testing/play-storage';
 import { sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from '../commands/begin-gm-turn.command';
 import { CompleteGmTurnCommand } from '../commands/complete-gm-turn.command';
 import { LiveSessionRuntimes } from '../live-session/live-session-runtimes';
 import { ExplainTurnQuery } from '../queries/explain-turn.query';
-import { ExternalGmToolRegistries } from './external-gm-tool-registries';
+import { GmToolRegistries } from './gm-tool-registries';
 import { ToolRegistries } from './tool-registries';
 
 afterEach(closeLiveSessionContexts);
@@ -41,16 +42,6 @@ function seedScout(storage: PlayStorage) {
        VALUES ('pc-1', 'default-campaign', 'example-fantasy', '0.2.0', 'player', 1, '{}', ?)`
     )
     .run(JSON.stringify({ checks: { stealth: { total: 5 } } }));
-}
-
-/** A promise and the function that resolves it, for a spec that releases a step itself. */
-function latch() {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-
-  return { opened, open };
 }
 
 /** A call of `record_narrative_influence` held after its turn and before its write. */
@@ -105,7 +96,7 @@ async function openExternalGmSession(
 
   return {
     ...context,
-    tools: context.app.get(ExternalGmToolRegistries).forSession(context.session)
+    tools: context.app.get(GmToolRegistries).forSession(context.session)
   };
 }
 
@@ -122,7 +113,7 @@ function turnsOfRulesLookups(storage: PlayStorage, sessionId: string) {
     .map((event) => event.turnId);
 }
 
-describe('ExternalGmToolRegistries', () => {
+describe('GmToolRegistries', () => {
   it('runs calls of tools that write outside any turn in one implicit turn, which every event of theirs carries', async () => {
     const { tools, storage, session, queryBus } = await openExternalGmSession();
 

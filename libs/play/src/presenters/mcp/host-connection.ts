@@ -6,14 +6,14 @@ import type { CampaignCharacters } from '../../application/api/handles.types';
 import type { CharacterHandles } from '../../application/characters/campaign-characters';
 import type { TurnChanges } from '../../application/live-session/turn-changes';
 import { campaignContextOf } from '../../application/play-contexts';
-import type { ExternalGmToolRegistries } from '../../application/tool-server/external-gm-tool-registries';
+import type { GmToolRegistries } from '../../application/tool-server/gm-tool-registries';
 
 /** The live session a connection opened, which the client's model drives as an external GM. */
 export type HostSession = {
   /** The live session's value, which keys its turn in progress. */
   readonly session: SessionContext;
   readonly title: string;
-  /** The session's tools, each call a turn change of the live session (`ExternalGmToolRegistries`). */
+  /** The session's tools, each call a turn change of the live session (`GmToolRegistries`). */
   readonly tools: SessionToolRegistry;
 };
 
@@ -33,7 +33,7 @@ export type HostCampaign = {
 /** What the providers of the application context give every connection to work with. */
 export type HostConnectionServices = {
   readonly characterHandles: CharacterHandles;
-  readonly externalGmTools: ExternalGmToolRegistries;
+  readonly externalGmTools: GmToolRegistries;
   readonly turnChanges: TurnChanges;
   /** Reads a session's row, to tell whether a session that refused a call has ended. */
   readonly queryBus: QueryBus;

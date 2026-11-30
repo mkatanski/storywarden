@@ -5,28 +5,31 @@ import { TurnChanges } from '../live-session/turn-changes';
 import { ToolRegistries } from './tool-registries';
 
 /**
- * The tools of live sessions that an external GM drives, every tool in `TOOL_PROVIDERS` order with
- * the turn context available. Each call runs as one turn change of the session
- * (`TurnChanges.runToolCall`): with no turn in progress a tool that writes opens an implicit turn
- * first, and a read-only tool runs in none; no turn begins or ends while a call runs. So one
- * session's calls run one at a time, in the order they came, which a session with one GM and one
- * database connection loses little by.
+ * The tools of a live session's GM, every tool in `TOOL_PROVIDERS` order with the turn context
+ * available: the internal GM's, in process, and an external GM's, which the MCP server serves.
+ * Each call runs as one turn change of the session (`TurnChanges.runToolCall`): with no turn in
+ * progress, as in the opening and the wrap-up, a tool that writes opens an implicit turn first,
+ * and a read-only tool runs in none; no turn begins or ends while a call runs. So one session's
+ * calls run one at a time, in the order they came, which a session with one GM and one database
+ * connection loses little by.
  *
  * It serves only the tools of the contexts' tool classes, `TOOL_PROVIDERS`, through
  * `ToolRegistries`. Tools that dispatch play's turn, opening or wrap-up commands, or open and choose
  * sessions, must not run through it: their commands queue turn changes of the same session, which
  * would wait for the call forever. Play's own tools therefore have a registry of their own
  * (`HOST_TOOL_PROVIDERS`, served by `HostToolRegistries`), and take the client connection instead
- * of a session, so none of them can reach this wrapper.
+ * of a session, so none of them can reach this wrapper. The internal GM's runs are no turn changes
+ * either (`PlayTurnHandler`, `NarrateOpeningHandler`, `WrapUpSessionHandler`), so its calls never
+ * wait on the run that made them.
  */
 @Injectable()
-export class ExternalGmToolRegistries {
+export class GmToolRegistries {
   constructor(
     private readonly toolRegistries: ToolRegistries,
     private readonly turnChanges: TurnChanges
   ) {}
 
-  /** The tools of the live session `session` opened for an external GM. */
+  /** The tools of the live session `session` opened, for its GM. */
   forSession(session: SessionContext): SessionToolRegistry {
     const tools = this.toolRegistries
       .create({ turnContextAvailable: true })

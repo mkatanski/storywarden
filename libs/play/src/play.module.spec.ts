@@ -80,7 +80,7 @@ import { GetOpeningKindHandler } from './application/queries/get-opening-kind.ha
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
-import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
+import { GmToolRegistries } from './application/tool-server/gm-tool-registries';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
 import { HOST_TOOL_PROVIDERS } from './presenters/mcp/host-tool-providers';
@@ -350,7 +350,7 @@ describe('PlayModule', () => {
       BeginSessionWrapUpHandler,
       RecordSessionWrapUpHandler,
       FailSessionWrapUpHandler,
-      ExternalGmToolRegistries,
+      GmToolRegistries,
       GetCampaignDraftBriefHandler,
       OpenExternalGmSessionHandler,
       ...HOST_TOOL_PROVIDERS,
