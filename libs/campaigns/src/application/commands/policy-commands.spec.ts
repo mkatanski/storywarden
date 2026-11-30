@@ -197,6 +197,13 @@ describe('the policy commands and queries', () => {
       path: null,
       cause: expect.any(YAMLParseError)
     });
+    // `~` and a comment read as null, which the schema refuses as any other value.
+    await expect(draft('tone.npcWarmth', '~')).rejects.toThrow(
+      'Invalid policy value for tone.npcWarmth; value is one of: cold, neutral, warm'
+    );
+    await expect(draft('engine.showDcs', '# none')).rejects.toThrow(
+      'Invalid policy value for engine.showDcs; value is true or false'
+    );
     await expect(draft('engine.showDcs', 'yes: [')).rejects.toThrow(
       'Invalid policy value for engine.showDcs: not valid YAML; value is true or false'
     );

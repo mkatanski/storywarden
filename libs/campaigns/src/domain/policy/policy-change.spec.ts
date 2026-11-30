@@ -40,19 +40,22 @@ describe('withPolicyValue', () => {
     );
   });
 
-  it.each(['__proto__.toString', 'constructor.prototype.toString', 'judgment.__proto__.x'])(
-    'refuses %s, a path out of the policy into a prototype, and changes no prototype',
-    (path) => {
-      const toString = Object.getOwnPropertyDescriptor(Object.prototype, 'toString');
+  it.each([
+    '__proto__',
+    'constructor',
+    'tone.__proto__',
+    '__proto__.toString',
+    'constructor.prototype.toString',
+    'judgment.__proto__.x'
+  ])('refuses %s, a path out of the policy into a prototype, and changes no prototype', (path) => {
+    const toString = Object.getOwnPropertyDescriptor(Object.prototype, 'toString');
 
-      expect(() => withPolicyValue(policy, path, 'polluted')).toThrow(
-        `Invalid policy path: ${path}`
-      );
-      expect(Object.getOwnPropertyDescriptor(Object.prototype, 'toString')).toEqual(toString);
-      expect(Object.hasOwn(Object.prototype, 'x')).toBe(false);
-      expect(Object.getPrototypeOf(policy.judgment)).toBe(Object.prototype);
-    }
-  );
+    expect(() => withPolicyValue(policy, path, 'polluted')).toThrow(`Invalid policy path: ${path}`);
+    expect(Object.getOwnPropertyDescriptor(Object.prototype, 'toString')).toEqual(toString);
+    expect(Object.hasOwn(Object.prototype, 'x')).toBe(false);
+    expect(Object.getPrototypeOf(policy.judgment)).toBe(Object.prototype);
+    expect(Object.getPrototypeOf(policy.tone)).toBe(Object.prototype);
+  });
 
   it('names the path it refuses, for the caller to offer the settable ones', () => {
     const refused = (path: string) => {
@@ -68,7 +71,6 @@ describe('withPolicyValue', () => {
     expect(refused('engine.volume')).toBe('engine.volume');
     expect(refused('version')).toBe('version');
     expect(refused('')).toBe('');
-    expect(InvalidPolicyChangeError.emptyValue().path).toBeNull();
   });
 
   it('lists every field of every section as a settable path, and each one sets', () => {

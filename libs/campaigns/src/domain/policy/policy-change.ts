@@ -25,7 +25,7 @@ function describeValues(schema: z.ZodType): string {
     return `a text of at least ${String(schema.minLength)} characters`;
   }
 
-  return `a ${schema.type}`;
+  return `a value of type ${schema.type}`;
 }
 
 /**

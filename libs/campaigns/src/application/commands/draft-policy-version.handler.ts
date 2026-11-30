@@ -17,22 +17,15 @@ import { appendPolicyChange } from './append-policy-change';
 /**
  * The value at `path`, which the owner or the model writes as YAML. A value that is not YAML is
  * refused with the values the path takes, and the parser's error as its cause; a path no change
- * may set is refused before that, by `acceptedPolicyValues`.
+ * may set is refused before that, by `acceptedPolicyValues`. An empty value, `~` or a comment
+ * reads as null, which `withPolicyValue` refuses with the values the path takes.
  */
 function parsePolicyValue(path: string, rawValue: string): unknown {
-  let parsed: unknown;
-
   try {
-    parsed = YAML.parse(rawValue);
+    return YAML.parse(rawValue);
   } catch (error) {
     throw InvalidPolicyChangeError.notYaml(path, acceptedPolicyValues(path), error);
   }
-
-  if (parsed === undefined) {
-    throw InvalidPolicyChangeError.emptyValue();
-  }
-
-  return parsed;
 }
 
 /**
