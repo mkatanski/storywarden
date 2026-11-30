@@ -4,12 +4,13 @@ Storywarden lets you play a tabletop role-playing game in a Claude Desktop chat.
 
 You install Storywarden once, with a double-click. You do not need a terminal, Node.js or any settings file.
 
-This guide is for players. Not everything here has been tried in Claude Desktop yet; `docs/current-state.md` says what has.
+This guide is for players. Not everything here has been tried in Claude Desktop yet: [the proof in Claude Desktop](current-state.md#manual-proof-in-claude-desktop) records what has.
 
 ## What You Need
 
 - Claude Desktop on a Mac or on Windows, signed in to your Claude account. Storywarden has been built for both, and has not been tried on Windows yet.
 - The file `storywarden.mcpb`. Whoever gave you Storywarden tells you where to download it.
+- An adult's Claude account. Claude accounts are for adults, so when children play, an adult runs the game on their own account and stays with them.
 
 Playing uses your Claude plan like any other chat, and long sessions use more of it. Storywarden needs no account or API key of its own and calls no online service: everything it stores stays on your computer.
 
@@ -36,7 +37,7 @@ Claude then walks you through the setup:
    - `dnd5e-basic`: a fantasy adventure game built on the System Reference Document 5.2.1. You play a Fighter or a Cleric, from level 1 to 3. Choose this one to play.
    - `example-fantasy`: a very small example game.
    - `reference-adventure`: an example for people who write their own game systems.
-2. **The campaign.** Give it a name and say who plays: `solo` for one player, `kids` for a game with children, or `mixed` for a small group.
+2. **The campaign.** Give it a name and say who plays: `solo` for one player, `kids` for a game with children, or `mixed` for a group of adults and children.
 3. **Your character.** Pick a ready-made character, such as the fighter, or build one step by step: Claude asks you the questions and offers the choices.
 4. **The session.** Claude opens the campaign's first session and starts the story. Opening the session also hands Claude its instructions as the game master: how to run the game, the rules of the system and your campaign's settings.
 
@@ -70,20 +71,22 @@ But Claude Desktop can show you everything in its Storywarden blocks. If you ope
 
 Only Storywarden's terminal app keeps secret rolls truly secret, because there the player never sees what the game master's tools return.
 
-As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the campaign's audit, or to explain a turn. That shows everything that was hidden, so use it after a session, not during one.
+As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the session's audit, or to explain one of its turns. That shows everything that was hidden in the session that is open, and only in that one. So ask for it at the end of a session, before you end it: once the session is wrapped up, the next one starts with an empty audit.
 
 ## Campaign Settings And Kid Safety
 
 Each campaign has settings, such as its tone and how careful the game is with young players. The campaign's owner can ask Claude to show them, compare versions or change them: "As the campaign's owner, show me the campaign settings." A change takes effect from the next turn. Claude changes settings only when the owner asks for it, and Claude Desktop may ask you to confirm before each change.
 
-The kid safety level (`standard`, `cautious` or `strict`) can only go up from the chat, never down. That way nobody in the chat, a child included, can talk Claude into a less careful game. To lower it, the owner uses Storywarden's terminal app (`/policy`), or edits the campaign's settings file in the `Storywarden` folder.
+**Kid safety.** The kid safety level is `standard`, `cautious` or `strict`. Every new campaign starts at `standard`, a `kids` campaign too. Before you play with children, raise it, once the campaign's session is open: "As the campaign's owner, raise the kid safety level to strict and make it active." Claude writes the new settings and makes them active from the next turn. In Storywarden's terminal app the owner does the same with `/policy set tone.kidSafetyLevel strict`, then `/policy activate` with the version number it reports.
+
+The level can only go up from the chat, never down, and Claude cannot switch back to an older, less careful version of the settings either. That way nobody in the chat, a child included, can talk Claude into a less careful game. To lower it, the owner uses the terminal app (`/policy set tone.kidSafetyLevel standard`, then `/policy activate`), or edits the active settings file in the `Storywarden` folder: `campaigns/<campaign id>/policy/policy.v<N>.yaml`, where N is the active version that "show me the campaign settings" names.
 
 ## Where Your Data Lives
 
 Storywarden keeps your campaigns in a folder named `Storywarden`:
 
 - **Mac:** `~/Library/Application Support/Storywarden`. To open it, choose Go > Go to Folder in Finder and paste that path.
-- **Windows:** `%APPDATA%\Storywarden`. To open it, paste that path into the address bar of File Explorer.
+- **Windows:** `%APPDATA%\Storywarden`. To open it, paste that path into the address bar of File Explorer. This is where it should be; nobody has checked it on Windows yet. If you installed Claude Desktop from the Microsoft Store or with WinGet, Windows may keep the folder under `%LOCALAPPDATA%\Packages\` instead, in the folder whose name starts with `Claude_`, under `LocalCache\Roaming\Storywarden`.
 
 Inside are the campaign database, `codex-dm.sqlite` (the name comes from the project's earlier name), and a `campaigns` folder with each campaign's settings. While Claude Desktop runs Storywarden you may also see `codex-dm.sqlite-wal` and `codex-dm.sqlite-shm`: they belong to the database while it is in use.
 
@@ -112,4 +115,4 @@ In Settings > Extensions, choose Storywarden and uninstall it. That removes the 
 - **Storywarden does not start, or a message says it needs a newer Node.js.** Turn "Use built-in Node.js for MCP" back on (Settings > Extensions > Advanced settings) and restart Claude Desktop.
 - **Claude says no session is open.** Ask it to open your campaign's session.
 - **Claude forgets the rules of the game in a long chat.** Start a new chat and ask it to continue your campaign.
-- **You want to report a problem.** Claude Desktop's logs say what happened. On a Mac they are in `~/Library/Logs/Claude`: `mcp.log`, and a file whose name starts with `mcp-server-` and names Storywarden. On Windows they are in `%APPDATA%\Claude\logs`.
+- **You want to report a problem.** Claude Desktop's logs say what happened. On a Mac they are in `~/Library/Logs/Claude`: `mcp.log`, and a file whose name starts with `mcp-server-` and names Storywarden. On Windows they should be in `%APPDATA%\Claude\logs`, or under `%LOCALAPPDATA%\Packages\` for the Microsoft Store or WinGet install, as for the data folder above.

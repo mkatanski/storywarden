@@ -265,8 +265,9 @@ Adding, moving or renaming a project, or changing the import rules.
 - `apps/mcp-server-e2e/src/*.spec.ts`, which start the MCP server bundle (and
   `bundle-contents.spec.ts` reads it: no provider adapter or SDK in it); CI's `e2e-node-24` job
   runs them on Node 24.15.0, the floor, because Claude Desktop runs the server on Node 24. Every
-  bundle targets that floor (`NODE_TARGET` in `tools/build/app-bundle.ts`): change it with
-  `engines`
+  bundle targets that floor, which `tools/build/app-bundle.ts` reads from `engines`;
+  `apps/mcp-server/src/node-runtime-check.spec.ts` fails when the server's own check
+  (`MINIMUM_NODE`) names another, and `claude-desktop-extension.spec.ts` when the manifest does
 - `npm run module:check`, which runs the module-check bundle
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
 

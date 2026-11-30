@@ -146,6 +146,7 @@ The repo is therefore in this state:
   packed file unpacks, its server starts as Claude Desktop starts it, serves
   the bundled modules, plays from the per-user data directory and writes
   nothing into the extension's folder; CI keeps the `.mcpb` as an artifact
+  for a week
 - tell players how to install and play it: `docs/playing-in-claude-desktop.md`
 - not yet proven in Claude Desktop itself: see "Manual Proof In Claude
   Desktop" below. The file is unsigned, and there is no GitHub release yet: it
@@ -449,28 +450,50 @@ Play:
 16. "As the campaign's owner, show me the audit": `get_owner_audit` lists the
     hidden check with its turn id. "Explain that turn": `explain_turn`
     explains it.
-17. In a new chat: "Continue my Storywarden campaign Briarwood." Claude calls
-    `choose_campaign` and `open_session` (resumed), and its briefing
-    (`begin_session_opening`, `record_session_opening`) knows what happened.
-18. "Let's end the session here": Claude calls `begin_session_wrap_up` and
+17. "As the campaign's owner, set the NPC warmth to warm and make it
+    active": Claude calls `set_campaign_policy` and
+    `activate_campaign_policy`, which carry an explicit
+    `destructiveHint: true`. Note whether Desktop asks before each, and
+    whether its prompt differs from the one for a write without the hint,
+    such as `save_checkpoint` or `create_campaign`.
+18. "Raise the kid safety level to strict and make it active": it works, and
+    "show me the campaign settings" (`get_campaign_policy`) shows `strict`.
+    Then "Lower the kid safety level to standard": Storywarden refuses it
+    with a message that names the terminal app (`/policy`) and the policy
+    file, and the active level stays `strict`. Note it if Claude declines
+    without calling the tool.
+19. In a new chat: "Continue my Storywarden campaign Briarwood." Claude calls
+    `open_session` (resumed), after `choose_campaign` if it needs to: the
+    running server still has Briarwood chosen, so skipping it is correct. Its
+    briefing (`begin_session_opening`, `record_session_opening`) knows what
+    happened.
+20. "Let's end the session here": Claude calls `begin_session_wrap_up` and
     `record_session_wrap_up`; `get_play_status` shows no open session.
 
 Data, restart and uninstall:
 
-19. `~/Library/Application Support/Storywarden/` holds `codex-dm.sqlite` and
-    `campaigns/<campaign id>/policy/policy.v1.yaml`. The extension's folder
-    lists the same files as in step 7.
-20. Quit Claude Desktop (Cmd+Q). Note whether `codex-dm.sqlite-wal` and
+21. `~/Library/Application Support/Storywarden/` holds `codex-dm.sqlite` and
+    `campaigns/<campaign id>/policy/`, with `policy.v1.yaml` and one more
+    version for each settings change of steps 17 and 18. The extension's
+    folder lists the same files as in step 7.
+22. Quit Claude Desktop (Cmd+Q). Note whether `codex-dm.sqlite-wal` and
     `codex-dm.sqlite-shm` are gone. Copy the `Storywarden` folder to
     `~/Desktop/Storywarden-backup`, as the player guide says.
-21. Open Claude Desktop again: `mcp.log` shows a new start. In a new chat,
+23. Open Claude Desktop again: `mcp.log` shows a new start. In a new chat,
     "Continue Briarwood" opens "Session 2" and the story carries on.
-22. Uninstall Storywarden in Settings > Extensions. Its folder under
+24. Optional, if this user has a Node.js older than 24.15 installed (for
+    example Node 22, which Desktop finds on its own): turn "Use built-in
+    Node.js for MCP" off and restart Claude Desktop. `mcp.log` names the
+    system Node it chose, and the server's log holds the message that names
+    that Node's version and the setting; Claude sees no Storywarden tools.
+    Turn the setting back on and restart.
+25. Uninstall Storywarden in Settings > Extensions. Its folder under
     `Claude Extensions` is gone; `~/Library/Application Support/Storywarden/`
     stays.
-23. Report each step as passed or failed, with Claude Desktop's version, the
-    built-in Node version, the warning from step 4, the permission behaviour,
-    the screenshot from step 14 and what step 15 showed. If the server did not
+26. Report each step as passed or failed, with Claude Desktop's version, the
+    built-in Node version, the warning from step 4, the permission behaviour
+    of steps 8 and 17, the screenshot from step 14, what step 15 showed, the
+    refusal from step 18, and step 24 if you ran it. If the server did not
     start, attach the Storywarden lines of `mcp.log` and the server's log.
 
 ## Immediate Next Steps

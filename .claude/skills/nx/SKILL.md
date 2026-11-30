@@ -29,8 +29,9 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   `@nx/vitest` twice (`test`, and `e2e` in `apps/*-e2e/`) and `@nx/eslint/plugin` (`lint`).
   The e2e project's `e2e` depends on `@storywarden/mcp-server:build` and on
   `@storywarden/mcp-server:pack-extension`, which packs the Claude Desktop extension (`mcpb pack`)
-  into `apps/mcp-server/extension/dist/`; `module-check` has a `check-modules` target. Every app's
-  bundle targets Node 24.15, the floor of `engines` (`transform.target` in `app-bundle.ts`). `"analytics": false`, because without a value Nx 24
+  into `apps/mcp-server/extension/dist/`; `module-check` has a `check-modules` target. Every
+  app's bundle targets the floor of `engines`, which `app-bundle.ts` reads, so `targetDefaults`
+  make `engines` an input of every `build`. `"analytics": false`, because without a value Nx 24
   asks for analytics consent on its first run in a terminal and `npm run dev` would stop at the
   prompt.
 - **TS solution setup**: `composite` and `emitDeclarationOnly` in `tsconfig.base.json`, a

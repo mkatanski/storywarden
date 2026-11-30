@@ -342,7 +342,7 @@ object it is given, and only the TUI's entry passes `process.env`, so no spec ma
 Run these before claiming completion. CI runs Prettier, `nx sync:check` and the same Nx targets
 (`lint`, `typecheck`, `test`, `e2e`, `build`, `check-modules`): on a pull request the tasks its
 change affects, on `main` all of them. It keeps the `.mcpb` that the `e2e` target packs as the
-run's artifact.
+run's artifact, for a week.
 
 - `npm run format:check`
 - `npm run lint`

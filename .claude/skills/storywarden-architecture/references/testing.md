@@ -38,8 +38,8 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   (`@storywarden/mcp-server:build` and `:pack-extension`): its specs start
   `apps/mcp-server/dist/main.js` as an MCP client does, and one unpacks and starts
   `apps/mcp-server/extension/dist/storywarden.mcpb`; no `test` target needs either.
-  `npm run test:watch` packs it once; pack again (`npx nx run @storywarden/mcp-server:pack-extension`)
-  after changing code the server runs.
+  `npm run test:watch` packs it once; pack again
+  (`npx nx run @storywarden/mcp-server:pack-extension`) after changing code the server runs.
 
 ## Rules for every spec
 
@@ -236,10 +236,11 @@ then dispatches a command or calls a tool on the real adapters.
 
 ## End-to-end specs
 
-`apps/mcp-server-e2e` (target `e2e`, built server and packed extension first) launches the built MCP server process
-directly, most with both paths named (`stdioServerLaunch` in `support/mcp-stdio.ts`). Where a
-live session of the spec seeds the campaign, the client opens the same session through the host
-tools (`openStdioSession`), and the server writes its mechanics in an implicit turn of its own:
+`apps/mcp-server-e2e` (target `e2e`, built server and packed extension first) launches the built
+MCP server process directly, most with both paths named (`stdioServerLaunch` in
+`support/mcp-stdio.ts`). Where a live session of the spec seeds the campaign, the client opens the
+same session through the host tools (`openStdioSession`), and the server writes its mechanics in
+an implicit turn of its own:
 
 - `host-mode.spec.ts`: started with no argument under an empty temporary home folder, the client
   creates a campaign, imports a character, opens a session and runs a mechanic, whose events carry

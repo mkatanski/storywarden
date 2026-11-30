@@ -90,7 +90,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 ### The MCP server
 
-The MCP server serves the same engine to an MCP client, whose model is the GM. Players install it in Claude Desktop as an extension, with a double-click and no terminal: [`docs/playing-in-claude-desktop.md`](docs/playing-in-claude-desktop.md) is their guide. `npx nx run @storywarden/mcp-server:pack-extension` packs that extension into `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps the file as an artifact; `docs/claude-desktop-extension.md` describes it.
+The MCP server serves the same engine to an MCP client, whose model is the GM. Players install it in Claude Desktop as an extension, with a double-click and no terminal: [`docs/playing-in-claude-desktop.md`](docs/playing-in-claude-desktop.md) is their guide. `npx nx run @storywarden/mcp-server:pack-extension` packs that extension into `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps the file as an artifact for a week; `docs/claude-desktop-extension.md` describes it.
 
 To run the server from a checkout instead, build it and point your client at the bundle; it needs no argument:
 

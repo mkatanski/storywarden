@@ -72,7 +72,7 @@ Open source does not change the non-sharing rule.
 
 ## Claude Desktop Extension
 
-`npx nx run @storywarden/mcp-server:pack-extension` packs the MCP server as `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps that file as an artifact of each run that builds it. `docs/claude-desktop-extension.md` describes what it holds; `docs/playing-in-claude-desktop.md` tells players how to install and play it.
+`npx nx run @storywarden/mcp-server:pack-extension` packs the MCP server as `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps that file for a week as an artifact of each run that builds it. `docs/claude-desktop-extension.md` describes what it holds; `docs/playing-in-claude-desktop.md` tells players how to install and play it.
 
 - **Where players get it.** The plan is a GitHub release with the `.mcpb` attached. Players download it, double-click it, and install a newer file the same way, because Claude Desktop does not update such an extension itself. The Claude directory no longer takes `.mcpb` submissions.
 - **Before a public release.** The bundle carries the SRD-backed `dnd5e-basic` module, so it needs the project's license and the SRD 5.2.1 attribution first ([SW-31](https://linear.app/indust-software/issue/SW-31)); until then the manifest names no `license`, and the attribution travels as the repository has it, in the module's `README.md`. The trademark goes out of module ids and texts before then too ([SW-128](https://linear.app/indust-software/issue/SW-128)).

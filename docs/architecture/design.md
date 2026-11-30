@@ -2769,9 +2769,10 @@ each item names the spike's section.
 - **Build** (1): each app is bundled with rolldown to ESM (`apps/<app>/rolldown.config.ts` over
   `defineAppBundle` in `tools/build/app-bundle.ts`, the `build` target `@nx/rolldown/plugin`
   infers). Oxc emits the decorator metadata from `tsconfig.app.json`, and `keepNames: true` keeps
-  class names, which Nest reports and CQRS looks event handlers up by. Every bundle targets Node
-  24.15, the floor of `engines` (`transform.target`), so syntax newer than Claude Desktop's Node 24
-  is lowered. Libraries are not buildable.
+  class names, which Nest reports and CQRS looks event handlers up by. Every bundle targets the
+  floor of `engines` (`transform.target`, `node24.15` today), which `app-bundle.ts` reads from the
+  root `package.json` and `targetDefaults` make an input of every `build`, so syntax newer than
+  Claude Desktop's Node 24 is lowered. Libraries are not buildable.
   `tui` and `module-check` keep third-party packages external, Nest, rxjs and `drizzle-orm`
   included; `mcp-server` bundles every package it imports, for a fast start and no `node_modules`
   next to it, except the optional packages Nest loads on demand. The database driver is Node's own
@@ -2851,7 +2852,7 @@ each item names the spike's section.
   `main`, over `lint typecheck test e2e build check-modules`, one task at a time (`--parallel=1`:
   the 2-vCPU runner's two test workers use both CPUs); checkout with `fetch-depth: 0` and
   `nrwl/nx-set-shas`; `nx sync:check` and Prettier as plain steps. The `verify` job keeps the
-  `.mcpb` the `e2e` target packed as the run's artifact (`actions/upload-artifact`, unzipped). It
+  `.mcpb` the `e2e` target packed as the run's artifact (`actions/upload-artifact`, unzipped, kept 7 days). It
   has no cache step: Nx binds its local cache to the machine and refuses a cache restored on
   another runner, so every CI run starts without one.
 - **Transactions and Drizzle** (7): section 8.
