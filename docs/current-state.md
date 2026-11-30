@@ -3,17 +3,17 @@
 ## Summary
 
 Storywarden has a completed platform layer and a focused first
-`dnd5e-basic` module slice. (The npm package, the MCP server name, the
+`srd5e-basic` module slice. (The npm package, the MCP server name, the
 environment variables and the database file still carry the earlier name,
 `codex-dm`.)
 
-The platform-readiness epics are done. The first real D&D system module now
-exists as a narrow SRD-backed slice rather than a broad D&D implementation.
+The platform-readiness epics are done. The first real 5e system module now
+exists as a narrow SRD-backed slice rather than a broad 5e implementation.
 
 The repo is therefore in this state:
 
 - platform: ready
-- first serious game module: focused level 1-3 `dnd5e-basic@1.0.0` slice
+- first serious game module: focused level 1-3 `srd5e-basic@1.0.0` slice
 - architecture stance: still system-agnostic
 
 ## Platform Architecture
@@ -298,17 +298,17 @@ The repo is therefore in this state:
 - ship:
   - a minimal smoke pack: `systems/example-fantasy/0.2.0/`
   - a richer reference pack: `systems/reference-adventure/0.1.0/`
-  - a focused SRD-backed D&D slice: `systems/dnd5e-basic/1.0.0/`
+  - a focused SRD-backed 5e slice: `systems/srd5e-basic/1.0.0/`
 
-### D&D Basic Slice
+### 5e SRD Basic Slice
 
-`systems/dnd5e-basic/1.0.0/` is the first focused playable module slice. It
+`systems/srd5e-basic/1.0.0/` is the first focused playable module slice. It
 supports Fighter and Cleric characters from levels 1-3, a bounded set of
 species/backgrounds, starter equipment, selected Cleric and origin spells,
 starter monsters, runtime mechanics definitions, starter character templates,
 and authoring-only proof examples.
 
-It is not a complete D&D game. It does not include the full SRD, broad class or
+It is not a complete 5e game. It does not include the full SRD, broad class or
 species coverage, full condition automation, full spellcasting edge cases,
 attunement, charges, rich containers, or a runtime adventure/campaign artifact
 model.
@@ -347,12 +347,12 @@ In the live REPL, the app currently supports:
 
 ## Important Current Limits
 
-The platform is ready and the repo contains a focused first D&D rules/content
-module slice, but not a full D&D game.
+The platform is ready and the repo contains a focused first 5e rules/content
+module slice, but not a full 5e game.
 
 What is still missing:
 
-- broader D&D classes, species, backgrounds, items, spells, monsters, and
+- broader 5e classes, species, backgrounds, items, spells, monsters, and
   progression data outside the focused level 1-3 slice
 - manual live-play proof through the GM runtime
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
@@ -364,7 +364,7 @@ What is still missing:
   model only and whose structured copy is not (SW-135)
 - one campaign played from the TUI and an MCP client at once: the engine does not support one
   session played from two processes (SW-140 tracks a guard)
-- broader D&D-specific long-tail semantics such as spellbook-style casting,
+- broader 5e-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot
   an item may take or the Cleric's prepared-spell limit; only "a prepared power
@@ -378,7 +378,7 @@ What is still missing:
 
 Not yet proven. Agents cannot click through Claude Desktop, so the owner runs
 this check on macOS (SW-127, "Decided"); it also covers the MCP side of SW-18,
-the live-play proof of `dnd5e-basic`, and can record SW-135's observations on
+the live-play proof of `srd5e-basic`, and can record SW-135's observations on
 the same run. Use the `.mcpb` that CI keeps as an artifact or one packed with
 `npx nx run @storywarden/mcp-server:pack-extension`. Record the result here.
 
@@ -414,10 +414,10 @@ Install:
 Campaign and character:
 
 8. In a new chat: "Let's play a game with Storywarden." Claude lists the
-   systems (`list_systems`: three, `dnd5e-basic` 1.0.0 among them). Note
+   systems (`list_systems`: three, `srd5e-basic` 1.0.0 among them). Note
    whether Desktop asks permission before tools, per tool or once, whether it
    skips the read-only ones, and what "Always allow" covers.
-9. Ask for a solo `dnd5e-basic` campaign named "Briarwood": `create_campaign`.
+9. Ask for a solo `srd5e-basic` campaign named "Briarwood": `create_campaign`.
 10. Ask for the character templates and import the fighter:
     `list_character_templates`, `import_character` (`ironvale-fighter`).
     Optionally build a Cleric step by step: `start_character_draft`,
@@ -499,29 +499,29 @@ Data, restart and uninstall:
 ## Immediate Next Steps
 
 The next work should be validation and live-play proof for the focused
-`dnd5e-basic` slice, not another generic platform foundation epic.
+`srd5e-basic` slice, not another generic platform foundation epic.
 
 Recommended order:
 
-1. run final module validation for `dnd5e-basic@1.0.0`
+1. run final module validation for `srd5e-basic@1.0.0`
 2. run manual live-play proof scenarios through the GM runtime
 3. record any gaps as focused follow-up issues rather than expanding the slice
-   into a broad D&D implementation
+   into a broad 5e implementation
 4. keep the proof boundary clear:
-   - `npm run module:check -- dnd5e-basic@1.0.0`
+   - `npm run module:check -- srd5e-basic@1.0.0`
    - authoring-only `examples/`
    - manual GM runtime play proof
 
 ## After The Slice Is Play-Validated
 
-Once live play has proven the `dnd5e-basic` slice, the next likely work is:
+Once live play has proven the `srd5e-basic` slice, the next likely work is:
 
 1. starter play validation with sample characters, encounters, rests, and spells
 2. content expansion for more monsters, spells, items, and edge cases
-3. broader D&D semantics such as spellbooks, known-spell classes, attunement,
+3. broader 5e semantics such as spellbooks, known-spell classes, attunement,
    charges, and containers
 4. UX polish for commands, audit readability, and authoring ergonomics
-5. docs refresh to reflect the real D&D module scope and limits
+5. docs refresh to reflect the real 5e module scope and limits
 
 ## Where To Start In A Fresh Session
 

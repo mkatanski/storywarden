@@ -34,7 +34,7 @@ The first time Claude uses Storywarden, Claude Desktop may ask whether to allow 
 Claude then walks you through the setup:
 
 1. **The game system.** Storywarden comes with three:
-   - `dnd5e-basic`: a fantasy adventure game built on the System Reference Document 5.2.1. You play a Fighter or a Cleric, from level 1 to 3. Choose this one to play.
+   - `srd5e-basic`: a fantasy adventure game built on the System Reference Document 5.2.1. You play a Fighter or a Cleric, from level 1 to 3. Choose this one to play.
    - `example-fantasy`: a very small example game.
    - `reference-adventure`: an example for people who write their own game systems.
 2. **The campaign.** Give it a name and say who plays: `solo` for one player, `kids` for a game with children, or `mixed` for a group of adults and children.

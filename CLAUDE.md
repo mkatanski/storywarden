@@ -61,14 +61,14 @@ Done:
   MCP server, its migrations and the system modules into one `.mcpb` with a manifest that needs no
   setting, which the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too)
   and CI keeps as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
-- three bundled modules: `reference-adventure`, `example-fantasy`, and `dnd5e-basic`, a focused,
-  SRD-backed D&D slice (Fighter and Cleric at levels 1-3, a bounded set of species and
+- three bundled modules: `reference-adventure`, `example-fantasy`, and `srd5e-basic`, a focused,
+  SRD-backed 5e slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
 
 Not done:
 
-- D&D content beyond that slice: more classes, species, spells, monsters, items and progression
-- a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
+- 5e content beyond that slice: more classes, species, spells, monsters, items and progression
+- a manual live-play proof of the `srd5e-basic` slice through the GM runtime
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
 - a live session played from Claude Desktop, through the extension: the owner's checklist in
@@ -81,8 +81,8 @@ Not done:
   provider code that is compiled into the apps
 - everything under Direction below
 
-Do not describe the repo as having a finished D&D game. It has a finished platform and a first,
-narrow D&D slice. `docs/current-state.md` has the details.
+Do not describe the repo as having a finished 5e game. It has a finished platform and a first,
+narrow 5e slice. `docs/current-state.md` has the details.
 
 ## Direction
 
@@ -226,7 +226,7 @@ ports, commands and queries.
   `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
   `/process` (`runsAsProgram`, which every app's entry calls), `/util` and `/testing`
-- `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only
+- `libs/plugins/srd5e-v1/` (`scope:plugins`): the 5e SRD advancement provider; only
   game-systems imports it
 - `tools/architecture/` (`scope:tooling`): specs that pin the tags, the dependency constraints
   and the layer rule
@@ -378,8 +378,8 @@ exports stable, and move the internals into a folder named after the file, as
   the extension `pack-extension` packs (SW-127)
 - `docs/playing-in-claude-desktop.md`: the player guide for the Claude Desktop extension
 - `docs/roadmap.md`, `docs/platform-readiness-epics.md`, `docs/reference/dm-toolkit-reference.md`,
-  and the D&D planning in `docs/dnd-srd-and-campaign-strategy.md` and
-  `docs/dnd-srd-and-campaign-phases-and-epics.md`
+  and the 5e planning in `docs/srd-and-campaign-strategy.md` and
+  `docs/srd-and-campaign-phases-and-epics.md`
 - `systems/README.md`: the system module format
 
 Historical records, with the paths and names of their time: `docs/architecture/history/` (how

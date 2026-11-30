@@ -18,7 +18,7 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   session) and `module-check` (a CLI on a Nest application context), none of them HTTP, plus the
   e2e project `apps/mcp-server-e2e`; one library per bounded context in `libs/` (`campaigns`,
   `characters`, `combat`, `checks`, `narrative`, `rules`, `audit`, `game-systems`, `play`), plus
-  `core`, `shared` and `plugins/dnd5e-srd-v1`; `tools/architecture` holds the specs that pin the
+  `core`, `shared` and `plugins/srd5e-v1`; `tools/architecture` holds the specs that pin the
   boundaries. Each is named `@storywarden/<name>`. Some persisted and external names keep older
   words (`cadence`, `resolution`; `docs/architecture/design.md` 3.2).
 - **Each project** has a `package.json` (its name, `exports` mapping its entry points to source,
