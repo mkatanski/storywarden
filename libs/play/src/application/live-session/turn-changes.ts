@@ -18,8 +18,8 @@ import { LiveSessionRuntimes } from './live-session-runtimes';
 
 /**
  * The changes of what a live session has in progress, its turn and the begun step of its opening
- * or wrap-up, which play's turn and lifecycle commands and an external GM's tool calls make. Each
- * runs as one turn change of the session's runtime, after the changes queued before it, so no two
+ * or wrap-up, which play's turn and lifecycle commands and the GM's tool calls make. Each runs as
+ * one turn change of the session's runtime, after the changes queued before it, so no two
  * interleave across their awaits: a turn never ends while a tool call still writes into it, and two
  * calls at once open one implicit turn, never two.
  */
@@ -68,13 +68,13 @@ export class TurnChanges {
   }
 
   /**
-   * Runs `call`, a call of `tool` by an external GM on the live session's value, as one turn
-   * change. With no turn in progress, a tool that writes opens an implicit turn first, and a
-   * read-only one runs in no turn (`runWithoutImplicitTurn`), since it changes nothing a turn would
-   * hold. The call runs after the changes queued before it, in the turn in progress if there is
-   * one, which nothing can end until the call settled. Nothing the call runs may queue a turn
-   * change of the same session, or both wait forever: play's turn and lifecycle commands are never
-   * such calls.
+   * Runs `call`, a call of `tool` by the session's GM, internal or external, on the live session's
+   * value, as one turn change. With no turn in progress, as in the opening and the wrap-up, a tool
+   * that writes opens an implicit turn first, and a read-only one runs in no turn
+   * (`runWithoutImplicitTurn`), since it changes nothing a turn would hold. The call runs after the
+   * changes queued before it, in the turn in progress if there is one, which nothing can end until
+   * the call settled. Nothing the call runs may queue a turn change of the same session, or both
+   * wait forever: play's turn and lifecycle commands are never such calls.
    */
   runToolCall<T>(
     session: SessionContext,

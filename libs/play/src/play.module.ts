@@ -53,7 +53,7 @@ import { GetOpeningKindHandler } from './application/queries/get-opening-kind.ha
 import { GetRuntimeResourcesHandler } from './application/queries/get-runtime-resources.handler';
 import { GetTurnContextHandler } from './application/queries/get-turn-context.handler';
 import { StorywardenService } from './application/storywarden/storywarden.service';
-import { ExternalGmToolRegistries } from './application/tool-server/external-gm-tool-registries';
+import { GmToolRegistries } from './application/tool-server/gm-tool-registries';
 import { TOOL_PROVIDERS } from './application/tool-server/tool-providers';
 import { ToolRegistries } from './application/tool-server/tool-registries';
 import { ContextPortsModule } from './context-ports.module';
@@ -183,7 +183,7 @@ export class PlayModule {
         BeginSessionWrapUpHandler,
         RecordSessionWrapUpHandler,
         FailSessionWrapUpHandler,
-        ExternalGmToolRegistries,
+        GmToolRegistries,
         GetCampaignDraftBriefHandler,
         OpenExternalGmSessionHandler,
         SetUpCampaignHandler,
@@ -195,7 +195,7 @@ export class PlayModule {
           // registries bind them with.
           useFactory: (
             toolRegistries: ToolRegistries,
-            externalGmTools: ExternalGmToolRegistries,
+            externalGmTools: GmToolRegistries,
             characterHandles: CharacterHandles,
             turnChanges: TurnChanges,
             queryBus: QueryBus,
@@ -209,7 +209,7 @@ export class PlayModule {
             }),
           inject: [
             ToolRegistries,
-            ExternalGmToolRegistries,
+            GmToolRegistries,
             CharacterHandles,
             TurnChanges,
             QueryBus,
