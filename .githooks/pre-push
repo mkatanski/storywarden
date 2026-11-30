@@ -1,7 +1,7 @@
 #!/bin/sh
 # Blocks pushes (and deletion) of main. main only changes through squash-merged pull requests.
-# GitHub Free cannot protect branches of a private repository, so this is a local guard.
-# Enable once per clone: git config core.hooksPath .githooks
+# A GitHub ruleset on main rejects such pushes too; this hook only fails earlier, on your machine.
+# Enable once per clone (optional): git config core.hooksPath .githooks
 
 protected_ref="refs/heads/main"
 

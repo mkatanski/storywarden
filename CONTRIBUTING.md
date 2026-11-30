@@ -20,7 +20,7 @@ npm ci
 git config core.hooksPath .githooks
 ```
 
-The last line enables the `pre-push` hook in `.githooks/`, which blocks pushes to `main`.
+The last line is optional. It enables the `pre-push` hook in `.githooks/`, which refuses a push to `main` on your machine, before GitHub's rule for `main` would.
 
 To play while you work, copy `.env.example` to `.env`, set `STORYWARDEN_PROVIDER` and its API key, and run `npm run dev` ([`docs/playing-in-the-terminal.md`](docs/playing-in-the-terminal.md)). The tests need no API key: they drive the GM with scripted model clients.
 
@@ -57,7 +57,7 @@ ESLint runs typescript-eslint's strict, type-checked rules. Do not disable a rul
 
 ## Pull Requests And Merging
 
-`main` changes only through pull requests, and every pull request is squash-merged: its title becomes the subject of the one commit it lands as on `main`. Write the title as that commit subject, in the conventional form `<type>: <what changed>`, for example `fix: start the TUI and module-check through a symbolic link` (types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`). The description says why the change is needed, what it changes and how you checked it.
+`main` changes only through pull requests: a GitHub ruleset rejects direct pushes and merges a pull request only when both CI jobs pass. Every pull request is squash-merged: its title becomes the subject of the one commit it lands as on `main`. Write the title as that commit subject, in the conventional form `<type>: <what changed>`, for example `fix: start the TUI and module-check through a symbolic link` (types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`). The description says why the change is needed, what it changes and how you checked it.
 
 ## Where Things Are
 
