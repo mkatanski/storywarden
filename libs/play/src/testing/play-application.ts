@@ -11,15 +11,17 @@ import {
 import { PlayModule, type PlayModuleOptions } from '../play.module';
 
 /**
- * What a spec creates the context of `PlayModule` with: its options, with the agent runtime as a
- * value. `agentRuntime` is a scripted runtime for a spec whose GM or draft agent runs; without it,
- * the context runs on `UnconfiguredAgentRuntime`, whose every run rejects. `ai` replaces the module
- * of either, for the specs of the wiring.
+ * What a spec's context runs its GM and draft agent on, one or the other, so that a spec cannot pass
+ * a runtime that a module then silently replaces: `agentRuntime`, a scripted runtime, or by default
+ * `UnconfiguredAgentRuntime`, whose every run rejects; or `ai`, the module that provides the
+ * runtime, for the specs of the wiring (`AiModule`, or one whose factory fails).
  */
-export type PlayApplicationOptions = Omit<PlayModuleOptions, 'ai'> &
-  Partial<Pick<PlayModuleOptions, 'ai'>> & {
-    readonly agentRuntime?: AgentRuntime;
-  };
+export type PlayApplicationRuntime =
+  | { readonly agentRuntime?: AgentRuntime; readonly ai?: never }
+  | { readonly ai: PlayModuleOptions['ai']; readonly agentRuntime?: never };
+
+/** What a spec creates the context of `PlayModule` with: its options, with the runtime as above. */
+export type PlayApplicationOptions = Omit<PlayModuleOptions, 'ai'> & PlayApplicationRuntime;
 
 /**
  * Nest logs nothing, as in the apps, and a failed bootstrap rejects instead of ending the process,

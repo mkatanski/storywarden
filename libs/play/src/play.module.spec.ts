@@ -85,8 +85,8 @@ import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
 import { HOST_TOOL_PROVIDERS } from './presenters/mcp/host-tool-providers';
 import { HostToolRegistries } from './presenters/mcp/host-tool-registries';
-import { createPlayApplication, type PlayApplicationOptions } from './testing/play-application';
-import { PlayModule } from './play.module';
+import { createPlayApplication, type PlayApplicationRuntime } from './testing/play-application';
+import { PlayModule, type PlayModuleOptions } from './play.module';
 
 /**
  * A provider outside `PlayModule` that injects every provider the module exports, as the MCP
@@ -107,7 +107,9 @@ async function createTempDir() {
 }
 
 /** The context of `PlayModule` on the repository's `systems/`, closed after the test. */
-async function create(options: Omit<PlayApplicationOptions, 'systemsRoot'>) {
+async function create(
+  options: Omit<PlayModuleOptions, 'systemsRoot' | 'ai'> & PlayApplicationRuntime
+) {
   const app = await createPlayApplication({ ...options, systemsRoot: REPO_SYSTEMS_ROOT });
   openApps.push(app);
   return app;
