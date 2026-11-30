@@ -234,7 +234,7 @@ describe('CombatSession encounters', () => {
         new ActionSlotOpenedEvent(session, 'enc_1', 'npc_1', 'main')
       );
 
-      expect(combat.detachSubjectCombatants('enc_1', banditSubject)).toEqual(['npc_1', 'npc_1b']);
+      expect(combat.detachSubjectCombatants(banditSubject)).toEqual(['npc_1', 'npc_1b']);
 
       const encounter = combat.encounter('enc_1');
       expect(combat.getUncommittedEvents()).toStrictEqual([
@@ -249,25 +249,54 @@ describe('CombatSession encounters', () => {
       const active = givenHistory(...started);
       const ended = givenHistory(...started, new CombatEndedEvent(session, 'enc_1'));
 
-      expect(active.detachSubjectCombatants('enc_1', banditSubject)).toEqual(['npc_1']);
+      expect(active.detachSubjectCombatants(banditSubject)).toEqual(['npc_1']);
       expect(active.getUncommittedEvents()).toStrictEqual([
         new CombatantsDetachedEvent(session, 'enc_1', ['npc_1'], false)
       ]);
       expect(active.encounter('enc_1')?.activeCombatantId).toBe('pc_1');
 
-      expect(ended.detachSubjectCombatants('enc_1', banditSubject)).toEqual(['npc_1']);
+      expect(ended.detachSubjectCombatants(banditSubject)).toEqual(['npc_1']);
       expect(ended.encounter('enc_1')?.combatants.map((combatant) => combatant.id)).toEqual([
         'pc_1'
       ]);
     });
 
-    it('records nothing for a subject without combatants, or an encounter the session never started', () => {
+    it('detaches the subject from every encounter of the session, ended ones too, one event per encounter', () => {
+      // The bandit fled `enc_1`, which ended, and fights again in `enc_2` under the same combatant
+      // id, taking the turn there; `enc_3` has only Nim.
+      const combat = givenHistory(
+        ...started,
+        new CombatEndedEvent(session, 'enc_1'),
+        new CombatStartedEvent(session, 'enc_2'),
+        new CombatantAddedEvent(session, 'enc_2', nim),
+        new CombatantAddedEvent(session, 'enc_2', bandit),
+        new CombatTurnStartedEvent(session, 'enc_2', 'npc_1', 3),
+        new ActionSlotOpenedEvent(session, 'enc_2', 'npc_1', 'main'),
+        new CombatStartedEvent(session, 'enc_3'),
+        new CombatantAddedEvent(session, 'enc_3', nim)
+      );
+      const rosterOf = (encounterId: string) =>
+        combat.encounter(encounterId)?.combatants.map((combatant) => combatant.id);
+
+      expect(combat.detachSubjectCombatants(banditSubject)).toEqual(['npc_1', 'npc_1']);
+
+      expect(combat.getUncommittedEvents()).toStrictEqual([
+        new CombatantsDetachedEvent(session, 'enc_1', ['npc_1'], false),
+        new CombatantsDetachedEvent(session, 'enc_2', ['npc_1'], true)
+      ]);
+      expect(rosterOf('enc_1')).toEqual(['pc_1']);
+      expect(rosterOf('enc_2')).toEqual(['pc_1']);
+      expect(rosterOf('enc_3')).toEqual(['pc_1']);
+      expect(combat.encounter('enc_1')?.status).toBe('ended');
+      expect(combat.encounter('enc_2')?.activeCombatantId).toBeNull();
+      expect(combat.encounter('enc_2')?.activeTurnNumber).toBe(3);
+    });
+
+    it('records nothing for a subject without combatants in any encounter of the session', () => {
       const combat = givenHistory(...started);
 
-      expect(
-        combat.detachSubjectCombatants('enc_1', { kind: 'encounter_entity', id: 'npc_9' })
-      ).toEqual([]);
-      expect(combat.detachSubjectCombatants('enc_2', banditSubject)).toEqual([]);
+      expect(combat.detachSubjectCombatants({ kind: 'encounter_entity', id: 'npc_9' })).toEqual([]);
+      expect(givenHistory().detachSubjectCombatants(banditSubject)).toEqual([]);
       expect(combat.getUncommittedEvents()).toEqual([]);
       expect(combat.encounter('enc_1')?.combatants).toHaveLength(2);
     });

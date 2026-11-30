@@ -155,9 +155,7 @@ describe('combat commands on the encounter roster', () => {
     await execute(session, startCombat);
     // Characters removes an encounter entity's combatants in its own transaction.
     runInTransaction(db, () =>
-      moduleRef
-        .get(CombatantRemover)
-        .removeSubjectCombatants(session, session.turn, 'enc_1', bandit.subject)
+      moduleRef.get(CombatantRemover).removeSubjectCombatants(session, session.turn, bandit.subject)
     );
     expect(progression.listBySession(sessionId).at(-1)).toMatchObject({
       kind: 'combatants_detached',
@@ -196,9 +194,7 @@ describe('combat commands on the encounter roster', () => {
       turnNumber: 2
     });
     runInTransaction(db, () =>
-      moduleRef
-        .get(CombatantRemover)
-        .removeSubjectCombatants(session, session.turn, 'enc_1', bandit.subject)
+      moduleRef.get(CombatantRemover).removeSubjectCombatants(session, session.turn, bandit.subject)
     );
     await execute(session, { kind: 'add_combatant', encounterId: 'enc_1', ...bandit });
 

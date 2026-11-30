@@ -211,30 +211,16 @@ export class CombatSession extends VersionedAggregateRoot {
   }
 
   /**
-   * Takes the subject's combatants out of the encounter without a trace, for characters' removal
-   * of the encounter entity they stand for, and returns their ids. It reaches an ended encounter
-   * and removed combatants too, since the entity leaves the whole roster. An active one leaves the
-   * active place empty and the turn number as it is. A session without the encounter, or a subject
-   * without combatants in it, records nothing.
+   * Takes the subject's combatants out of every encounter of the session without a trace, for
+   * characters' removal of the encounter entity they stand for, and returns their ids, encounter
+   * by encounter in the order the session started them. An entity may join encounters other than
+   * the one it was instantiated into, and it leaves all of them: each encounter it had combatants
+   * in records one detachment. Ended encounters and removed combatants are reached too, since the
+   * entity leaves every roster. An active combatant leaves the active place empty and the turn
+   * number as it is. A subject without combatants in the session records nothing.
    */
-  detachSubjectCombatants(encounterId: string, subject: RuntimeSubjectRef): string[] {
-    const encounter = this.encounterMap.get(encounterId);
-    const combatantIds = encounter?.combatantsOf(subject).map((combatant) => combatant.id) ?? [];
-
-    if (encounter && combatantIds.length > 0) {
-      const { activeCombatantId } = encounter;
-
-      this.apply(
-        new CombatantsDetachedEvent(
-          this.id,
-          encounterId,
-          [...combatantIds],
-          activeCombatantId !== null && combatantIds.includes(activeCombatantId)
-        )
-      );
-    }
-
-    return combatantIds;
+  detachSubjectCombatants(subject: RuntimeSubjectRef): string[] {
+    return this.encounters.flatMap((encounter) => this.detachFrom(encounter, subject));
   }
 
   setInitiativeOrder({ encounterId, order }: SetInitiativeOrderRequest): void {
@@ -467,6 +453,26 @@ export class CombatSession extends VersionedAggregateRoot {
       lastChange
     });
     this.activeRest = null;
+  }
+
+  /** Detaches the subject's combatants from one encounter, in one event, and returns their ids. */
+  private detachFrom(encounter: Encounter, subject: RuntimeSubjectRef): string[] {
+    const combatantIds = encounter.combatantsOf(subject).map((combatant) => combatant.id);
+
+    if (combatantIds.length > 0) {
+      const { activeCombatantId } = encounter;
+
+      this.apply(
+        new CombatantsDetachedEvent(
+          this.id,
+          encounter.id,
+          [...combatantIds],
+          activeCombatantId !== null && combatantIds.includes(activeCombatantId)
+        )
+      );
+    }
+
+    return combatantIds;
   }
 
   private requireActiveEncounter(encounterId: string): Encounter {
