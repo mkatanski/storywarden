@@ -85,8 +85,32 @@ effects are runtime tracking markers only in this slice; they do not yet automat
 modifiers such as disadvantage, movement denial, action denial, automatic save
 failures, or critical-hit behavior.
 
-Generic ability check and saving throw profiles intentionally use neutral
-default totals until ability-specific profile selection exists.
+The resolution profiles take parameters, which the GM passes as
+`profileArguments`:
+
+- `ability_check`: `ability`, one of the six abilities; it adds the ability
+  modifier.
+- `skill_check`: `skill`, one of the 18 skills; it adds the skill's ability
+  modifier, and the proficiency bonus when the sheet records proficiency in it.
+- `saving_throw`: `ability`; it adds the ability modifier, and the proficiency
+  bonus for the saving throws of the character's class (Fighter: Strength and
+  Constitution; Cleric: Wisdom and Charisma).
+- `spell_save`: `ability`, the saving throw the spell calls for, which the
+  target rolls against the caster's spell save DC.
+- `weapon_attack` and `spell_attack` take none.
+
+The `srd5e_v1` provider computes these totals into the derived cache, under
+`/checks/<ability>`, `/skills/<skill>` and `/saves/<ability>`.
+
+## Skill Proficiencies
+
+A sheet records its skill proficiencies under `mechanics.skillProficiencies`, by
+source: `class`, two skills from the class's list, and `background`, the two
+skills of the background. Character creation gives each class a fixed starter
+pair (Fighter: Perception and Survival; Cleric: Medicine and Persuasion), which
+no background of the slice repeats, and each background its own pair. A player
+may change the class pair to any two skills of the class's list in the exported
+YAML; the character schema checks both pairs.
 
 ## Starter Proof Packaging
 
@@ -124,6 +148,8 @@ document section used for that record.
 - No Wizard, Rogue, Druid, or other deferred classes
 - No Elf, Dragonborn, Gnome, Goliath, Tiefling, or other deferred species
 - No arbitrary Human feat selection
+- No skill proficiencies from Human Skillful or the Skilled feat on the sheet,
+  and no free choice of the class's skills during character creation
 - No Druid spell support
 - No full 5e spellcasting model for spellbooks or known-spell classes
 - No attunement, charges, containers, or rich loot semantics

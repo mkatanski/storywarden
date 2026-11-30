@@ -60,6 +60,7 @@ const exampleBaseSchema = z
 const resolutionRequestBaseSchema = z
   .object({
     profileId: exampleStringSchema,
+    profileArguments: z.record(z.string(), exampleStringSchema).optional(),
     actorSubject: exampleRuntimeSubjectRefSchema,
     actor: participantRequestSchema,
     requestedClassification: z.literal('success_with_cost').optional()

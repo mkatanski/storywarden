@@ -11248,13 +11248,23 @@
   },
   {
     "name": "resolve_attack",
-    "description": "Resolve a module-defined attack deterministically.",
+    "description": "Resolve a module-defined attack. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -11437,6 +11447,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -11765,13 +11784,23 @@
   },
   {
     "name": "resolve_check",
-    "description": "Resolve a module-defined check deterministically.",
+    "description": "Resolve a module-defined check. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -11928,6 +11957,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -12256,13 +12294,23 @@
   },
   {
     "name": "resolve_contest",
-    "description": "Resolve a module-defined contest deterministically.",
+    "description": "Resolve a module-defined contest. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -12491,6 +12539,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",
@@ -13313,13 +13370,23 @@
   },
   {
     "name": "resolve_save",
-    "description": "Resolve a module-defined save deterministically.",
+    "description": "Resolve a module-defined save. Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "actorSubject": {
           "type": "object",
@@ -13476,6 +13543,15 @@
         "profileId": {
           "type": "string",
           "minLength": 1
+        },
+        "profileArguments": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "sourceOfResolution": {
           "type": "string",

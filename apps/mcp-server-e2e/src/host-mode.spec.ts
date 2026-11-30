@@ -34,6 +34,7 @@ const ownerAudit = z.object({ entries: z.array(z.object({ turnId: z.string().nul
 function hiddenCheckOf(characterId: string) {
   return {
     profileId: 'ability_check',
+    profileArguments: { ability: 'wisdom' },
     actorSubject: { kind: 'character', id: characterId },
     actor: { source: 'hidden_roll', seed: 7 },
     target: { kind: 'dc', value: 12, visibility: 'public' }

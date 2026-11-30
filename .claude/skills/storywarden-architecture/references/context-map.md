@@ -296,9 +296,12 @@ tools. No aggregate: a check is a pure rule over value objects.
 
 - The check tools dispatch `ResolveCheckCommand`, `ResolveSaveCommand`, `ResolveAttackCommand`
   and `ResolveContestCommand` (also exported for play's example harness). Each handler asks
-  `GetCheckProfileQuery` for the profile, reads the subjects through `CheckSubjects`, runs the
+  `GetCheckProfileQuery` for the profile, checks the request's `profileArguments` against the
+  profile's parameters (`ProfileArguments`), reads the subjects through `CheckSubjects`, runs the
   domain rules (`domain/check-resolution.ts` over `domain/value-objects/`), appends
   `resolution_resolved` with the session's turn and publishes `CheckResolvedEvent` or a sibling.
+  `domain/profile-parameters.ts` holds the parameter format and the load-time check that each
+  `{name}` placeholder names a declared parameter.
 - `ChecksModule` imports `AuditModule` and `CharactersModule`, provides `CheckSubjects`, the
   handlers, `DiceTools` and `ChecksTools`, exports the two tool classes, and injects
   `ChecksSystemSource`.

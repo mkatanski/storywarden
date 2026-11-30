@@ -22,6 +22,13 @@ mechanics:
     intelligence: 8
     wisdom: 12
     charisma: 10
+  skillProficiencies:
+    class:
+      - perception
+      - survival
+    background:
+      - athletics
+      - intimidation
   equipped:
     armor: chain_mail
     shield: null

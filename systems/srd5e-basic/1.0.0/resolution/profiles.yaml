@@ -1,21 +1,63 @@
 profiles:
   - id: ability_check
     kind: check
+    parameters:
+      - name: ability
+        kind: enum
+        description: the ability the check uses, for a check that no skill covers
+        values: [strength, dexterity, constitution, intelligence, wisdom, charisma]
     modifier:
       terms:
         - label: Ability check total
           source: derived_cache
           scope: actor
-          path: /checks/default/total
+          path: /checks/{ability}/total
+
+  - id: skill_check
+    kind: check
+    parameters:
+      - name: skill
+        kind: enum
+        description: the skill the check uses, with its usual ability
+        values:
+          - acrobatics
+          - animal_handling
+          - arcana
+          - athletics
+          - deception
+          - history
+          - insight
+          - intimidation
+          - investigation
+          - medicine
+          - nature
+          - perception
+          - performance
+          - persuasion
+          - religion
+          - sleight_of_hand
+          - stealth
+          - survival
+    modifier:
+      terms:
+        - label: Skill check total
+          source: derived_cache
+          scope: actor
+          path: /skills/{skill}/total
 
   - id: saving_throw
     kind: save
+    parameters:
+      - name: ability
+        kind: enum
+        description: the ability of the saving throw
+        values: [strength, dexterity, constitution, intelligence, wisdom, charisma]
     modifier:
       terms:
         - label: Saving throw total
           source: derived_cache
           scope: actor
-          path: /saves/default/total
+          path: /saves/{ability}/total
 
   - id: weapon_attack
     kind: attack
@@ -49,6 +91,11 @@ profiles:
 
   - id: spell_save
     kind: contest
+    parameters:
+      - name: ability
+        kind: enum
+        description: the ability of the target's saving throw, as the spell names it
+        values: [strength, dexterity, constitution, intelligence, wisdom, charisma]
     actorModifier:
       terms:
         - label: Caster fixed save DC marker
@@ -65,5 +112,5 @@ profiles:
         - label: Saving throw total
           source: derived_cache
           scope: opponent
-          path: /saves/default/total
+          path: /saves/{ability}/total
     ties: opponent_wins
