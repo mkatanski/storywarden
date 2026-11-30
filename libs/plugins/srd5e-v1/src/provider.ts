@@ -7,70 +7,63 @@ import {
 import {
   abilityModifier,
   armorClass,
-  featureResources,
+  classLevelOf,
+  featureUses,
+  hitPointBonusPerLevel,
   hitPointsMax,
   spellSlots,
   spellcasting,
   sumTrackRanks,
-  weaponHitBonus
+  weaponAttacks
 } from './derived-values';
 import { dedupeRefs, originGrantedAccess } from './granted-access';
-import { createSrd5eV1DefaultLookup, srd5eLookupSchema, type Srd5eLookup } from './lookup';
+import { createSrd5eV1Lookup, srd5eLookupSchema, type Srd5eLookup } from './lookup';
 import { proficiencyTotals } from './proficiency-totals';
 import {
   abilitiesFromSheet,
   classNameFromSheet,
+  equippedState,
   preparedSpellIds,
-  speciesIdFromSheet
+  speciesFromSheet
 } from './sheet-readers';
 
 /**
  * The version of what the provider compiles. Session startup compiles a character's derived state
  * again when the stored one names another version, so a change to the derived cache's shape bumps
  * it: version 2 replaced the `checks.default` and `saves.default` zeroes with totals per ability
- * and skill.
+ * and skill, and version 3 replaced `attacks.default` with an attack bonus per equipped weapon and
+ * the fixed feature resource keys with the class table's `featureUses`, and reads every number from
+ * the module's compendium.
  */
-const PROVIDER_VERSION = '2';
+const PROVIDER_VERSION = '3';
 
 export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
   id: 'srd5e_v1',
   version: PROVIDER_VERSION,
   lookupSchema: srd5eLookupSchema,
-  createDefaultLookup: createSrd5eV1DefaultLookup,
+  createLookup: createSrd5eV1Lookup,
   compile(input) {
-    const canonical = getPointer(input.moduleSheet, input.config.canonicalAdvancementPath);
+    const { lookup, moduleSheet } = input;
+    const canonical = getPointer(moduleSheet, input.config.canonicalAdvancementPath);
     const advancementState = advancementStateSchema.parse(canonical);
     const providerAdvancementView: ProviderAdvancementView = {
       tracks: advancementState.tracks.map((track) => ({
         ...track,
-        trackRef: input.lookup.resolveTrackRef(track)
+        trackRef: lookup.resolveTrackRef(track)
       }))
     };
     const totalLevel = sumTrackRanks(advancementState.tracks);
-    const proficiencyBonus = input.lookup.resolveNumericScale({
-      scaleId: 'proficiency_bonus',
-      rank: totalLevel
-    });
-    const className = classNameFromSheet(input.moduleSheet);
-    const speciesId = speciesIdFromSheet(input.moduleSheet);
-    const abilities = abilitiesFromSheet(input.moduleSheet);
-    const constitutionModifier = abilityModifier(abilities.constitution);
-    const classFeatureResources = featureResources({
-      className,
-      level: totalLevel
-    });
-    const casterValues = spellcasting({
-      className,
-      moduleSheet: input.moduleSheet,
-      proficiencyBonus
-    });
+    const className = classNameFromSheet(moduleSheet);
+    const characterClass = className ? lookup.characterClass(className) : undefined;
+    const classLevel = characterClass ? classLevelOf(characterClass, totalLevel) : undefined;
+    const proficiencyBonus = classLevel?.proficiencyBonus ?? 0;
+    const speciesName = speciesFromSheet(moduleSheet);
+    const species = speciesName ? lookup.species(speciesName) : undefined;
+    const abilities = abilitiesFromSheet(moduleSheet);
+    const equipped = equippedState({ moduleSheet, runtimeCollections: input.runtimeCollections });
     const grantedAccess = dedupeRefs([
-      ...input.lookup.resolveGrantedAccess({
-        advancementState,
-        providerAdvancementView,
-        moduleSheet: input.moduleSheet
-      }),
-      ...originGrantedAccess(input.moduleSheet)
+      ...lookup.resolveGrantedAccess({ advancementState, providerAdvancementView, moduleSheet }),
+      ...originGrantedAccess({ lookup, species, moduleSheet })
     ]);
 
     return {
@@ -92,53 +85,49 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
         ]
       },
       derivedCacheView: {
-        progression: {
-          totalLevel,
-          proficiencyBonus
-        },
+        progression: { totalLevel, proficiencyBonus },
         defense: {
           hitPointsMax: hitPointsMax({
-            className,
+            characterClass,
             level: totalLevel,
-            constitutionModifier,
-            speciesId
+            constitutionModifier: abilityModifier(abilities.constitution),
+            bonusPerLevel: hitPointBonusPerLevel(lookup, species)
           }),
           armorClass: armorClass({
-            moduleSheet: input.moduleSheet,
-            runtimeCollections: input.runtimeCollections
+            lookup,
+            armorId: equipped.armorId,
+            shieldId: equipped.shieldId,
+            dexterityModifier: abilityModifier(abilities.dexterity),
+            characterClass
           })
         },
         resources: {
           hitDiceMax: totalLevel,
-          ...classFeatureResources,
-          spellSlots: spellSlots({
-            className,
-            level: totalLevel
-          })
+          featureUses: featureUses(classLevel),
+          spellSlots: spellSlots(classLevel)
         },
-        ...proficiencyTotals({ moduleSheet: input.moduleSheet, proficiencyBonus }),
-        attacks: {
-          default: {
-            hitBonus: weaponHitBonus({
-              moduleSheet: input.moduleSheet,
-              runtimeCollections: input.runtimeCollections,
-              proficiencyBonus
-            })
-          }
-        },
+        ...proficiencyTotals({
+          moduleSheet,
+          skills: lookup.skills(),
+          characterClass,
+          proficiencyBonus
+        }),
+        attacks: weaponAttacks({
+          lookup,
+          weaponIds: equipped.weaponIds,
+          abilities,
+          characterClass,
+          proficiencyBonus
+        }),
         spellcasting: {
-          spellAttackModifier: casterValues.spellAttackModifier,
-          spellSaveDc: casterValues.spellSaveDc,
+          ...spellcasting({ characterClass, abilities, proficiencyBonus }),
           preparedSpells: preparedSpellIds({
-            moduleSheet: input.moduleSheet,
+            moduleSheet,
             runtimeCollections: input.runtimeCollections
           })
         },
         access: {
-          grantedFeatures: grantedAccess.map((ref) => ({
-            kind: ref.kind,
-            id: ref.id
-          }))
+          grantedFeatures: grantedAccess.map((ref) => ({ kind: ref.kind, id: ref.id }))
         }
       }
     };

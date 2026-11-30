@@ -17,8 +17,8 @@ function createRulesLookups() {
 }
 
 describe('RegistryCharacterRulesLookups', () => {
-  it('serves the default lookup of the provider a pinned module names', () => {
-    // srd5e-basic names srd5e_v1, whose default lookup scales the proficiency bonus.
+  it("serves the lookup the pinned module's provider builds from the module's compendium", () => {
+    // srd5e-basic names srd5e_v1, whose lookup reads the module's class and item records.
     const lookup = srd5eV1Provider.lookupSchema.parse(
       defined(
         createRulesLookups().advancementDerivedStateLookup(srd5eBasic),
@@ -26,7 +26,8 @@ describe('RegistryCharacterRulesLookups', () => {
       )
     );
 
-    expect(lookup.resolveNumericScale({ scaleId: 'proficiency_bonus', rank: 1 })).toBe(2);
+    expect(lookup.characterClass('Fighter')).toMatchObject({ id: 'fighter', hitDie: 10 });
+    expect(lookup.item('leather_armor').armor).toMatchObject({ base: 11, addsDexterity: true });
   });
 
   it('serves no advancement lookup for a module without an advancement provider', () => {

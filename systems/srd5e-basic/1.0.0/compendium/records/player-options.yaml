@@ -41,26 +41,38 @@ records:
     data:
       hitDie: d10
       primaryAbility:
-        - Strength
-        - Dexterity
+        - strength
+        - dexterity
       savingThrowProficiencies:
-        - Strength
-        - Constitution
+        - strength
+        - constitution
       skillProficiencyChoices:
         count: 2
         from:
-          - Acrobatics
-          - Animal Handling
-          - Athletics
-          - History
-          - Insight
-          - Intimidation
-          - Perception
-          - Persuasion
-          - Survival
+          - acrobatics
+          - animal_handling
+          - athletics
+          - history
+          - insight
+          - intimidation
+          - perception
+          - persuasion
+          - survival
+      weaponProficiencies:
+        - simple
+        - martial
+      armorTraining:
+        - light
+        - medium
+        - heavy
+        - shield
       supportedLevels:
         min: 1
         max: 3
+      levels:
+        - { level: 1, proficiencyBonus: 2, featureUses: { second_wind: 2 }, weaponMastery: 3 }
+        - { level: 2, proficiencyBonus: 2, featureUses: { second_wind: 2, action_surge: 1 }, weaponMastery: 3 }
+        - { level: 3, proficiencyBonus: 2, featureUses: { second_wind: 2, action_surge: 1 }, weaponMastery: 3 }
       featureIds:
         - fighting_style
         - second_wind
@@ -171,22 +183,32 @@ records:
     data:
       hitDie: d8
       primaryAbility:
-        - Wisdom
+        - wisdom
       savingThrowProficiencies:
-        - Wisdom
-        - Charisma
+        - wisdom
+        - charisma
       skillProficiencyChoices:
         count: 2
         from:
-          - History
-          - Insight
-          - Medicine
-          - Persuasion
-          - Religion
+          - history
+          - insight
+          - medicine
+          - persuasion
+          - religion
+      weaponProficiencies:
+        - simple
+      armorTraining:
+        - light
+        - medium
+        - shield
       supportedLevels:
         min: 1
         max: 3
-      spellcastingAbility: Wisdom
+      spellcastingAbility: wisdom
+      levels:
+        - { level: 1, proficiencyBonus: 2, cantrips: 3, preparedSpells: 4, spellSlots: [2] }
+        - { level: 2, proficiencyBonus: 2, featureUses: { channel_divinity: 2 }, cantrips: 3, preparedSpells: 5, spellSlots: [3] }
+        - { level: 3, proficiencyBonus: 2, featureUses: { channel_divinity: 2 }, cantrips: 3, preparedSpells: 6, spellSlots: [4, 2] }
       featureIds:
         - cleric_spellcasting
         - divine_order
@@ -286,12 +308,12 @@ records:
         locator: 04-character-origins.md
     data:
       abilityScores:
-        - Intelligence
-        - Wisdom
-        - Charisma
+        - intelligence
+        - wisdom
+        - charisma
       skillProficiencies:
-        - Insight
-        - Religion
+        - insight
+        - religion
       toolProficiencies:
         - Calligrapher's Supplies
       featId: magic_initiate_cleric
@@ -319,12 +341,12 @@ records:
         locator: 04-character-origins.md
     data:
       abilityScores:
-        - Dexterity
-        - Constitution
-        - Intelligence
+        - dexterity
+        - constitution
+        - intelligence
       skillProficiencies:
-        - Sleight of Hand
-        - Stealth
+        - sleight_of_hand
+        - stealth
       toolProficiencies:
         - Thieves' Tools
       featId: alert
@@ -352,12 +374,12 @@ records:
         locator: 04-character-origins.md
     data:
       abilityScores:
-        - Constitution
-        - Intelligence
-        - Wisdom
+        - constitution
+        - intelligence
+        - wisdom
       skillProficiencies:
-        - Arcana
-        - History
+        - arcana
+        - history
       toolProficiencies:
         - Calligrapher's Supplies
       featId: magic_initiate_wizard
@@ -385,12 +407,12 @@ records:
         locator: 04-character-origins.md
     data:
       abilityScores:
-        - Strength
-        - Dexterity
-        - Constitution
+        - strength
+        - dexterity
+        - constitution
       skillProficiencies:
-        - Athletics
-        - Intimidation
+        - athletics
+        - intimidation
       toolProficiencies:
         - Gaming Set
       featId: savage_attacker
@@ -823,7 +845,6 @@ records:
       level: 1
       sourceType: class
       sourceId: fighter
-      usesAtLevel3: 2
       recovery:
         shortRest: 1
         longRest: all
@@ -853,7 +874,6 @@ records:
       level: 1
       sourceType: class
       sourceId: fighter
-      masteryChoicesAtLevel3: 3
   - kind: feature
     id: action_surge
     name: Action Surge
@@ -1024,12 +1044,7 @@ records:
       level: 1
       sourceType: class
       sourceId: cleric
-      spellcastingAbility: Wisdom
-      cantripsKnownAtLevel3: 3
-      preparedSpellsAtLevel3: 6
-      spellSlotsAtLevel3:
-        level1: 4
-        level2: 2
+      spellcastingAbility: wisdom
   - kind: feature
     id: divine_order
     name: Divine Order
@@ -1085,7 +1100,6 @@ records:
       level: 2
       sourceType: class
       sourceId: cleric
-      usesAtLevel3: 2
       recovery:
         shortRest: 1
         longRest: all
@@ -1120,7 +1134,7 @@ records:
       damageTypes:
         - Necrotic
         - Radiant
-      saveAbility: Constitution
+      saveAbility: constitution
   - kind: feature
     id: turn_undead
     name: Turn Undead
@@ -1156,7 +1170,7 @@ records:
       sourceId: cleric
       rangeFeet: 30
       targetCreatureType: Undead
-      saveAbility: Wisdom
+      saveAbility: wisdom
       duration: 1 minute
       conditionIds:
         - frightened

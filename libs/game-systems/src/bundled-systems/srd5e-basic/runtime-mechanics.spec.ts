@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { getPointer } from '@storywarden/shared/util';
 import { CharacterStateProjectionService } from '@storywarden/characters';
 import {
@@ -11,6 +12,7 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import {
+  ResolveAttackCommand,
   ResolveCheckCommand,
   ResolveContestCommand,
   ResolveSaveCommand,
@@ -26,19 +28,32 @@ afterEach(closeChecks);
  * Every way to fill `path`'s placeholders with the values `profile`'s parameters take. An `id`
  * parameter takes values no module lists, so a profile with one needs its ids from the spec.
  */
-function filledPaths(profile: CheckProfile, path: string): string[] {
+function filledPaths(
+  profile: CheckProfile,
+  path: string,
+  ids: Partial<Record<string, string[]>> = {}
+): string[] {
   return (profile.parameters ?? []).reduce(
     (paths, parameter) => {
-      if (parameter.kind !== 'enum') {
+      const values = parameter.kind === 'enum' ? parameter.values : ids[parameter.name];
+
+      if (!values) {
         throw new Error(`List the ids parameter ${parameter.name} of ${profile.id} takes`);
       }
 
       return paths.flatMap((filled) =>
-        parameter.values.map((value) => filled.replaceAll(`{${parameter.name}}`, value))
+        values.map((value) => filled.replaceAll(`{${parameter.name}}`, value))
       );
     },
     [path]
   );
+}
+
+/** The weapons a sheet has equipped, the ids `weapon_attack`'s `weapon` parameter takes. */
+function equippedWeapons(moduleSheet: Record<string, unknown>) {
+  return z
+    .object({ mechanics: z.object({ equipped: z.object({ weapons: z.array(z.string()) }) }) })
+    .parse(moduleSheet).mechanics.equipped.weapons;
 }
 
 /** The two starter characters as check subjects, by the ids the specs give them. */
@@ -140,7 +155,41 @@ describe('srd5e-basic module', () => {
     });
   });
 
-  it('backs every srd5e-basic resource and resolution pointer with starter derived cache numbers', () => {
+  it('backs every srd5e-basic resource with a starter number, and a starter without it with its default', () => {
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
+    const starters = ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml'].map((fileName) =>
+      compileStarterDerivedCache(fileName)
+    );
+
+    // A class has only its own limited features and spell slots, so a pointer may be missing for
+    // one starter; then the resource's default applies. Some starter must back each pointer, so
+    // a mistyped one fails here.
+    for (const resource of system.resources.resources) {
+      for (const source of [resource.initialValue, resource.maxValue]) {
+        expect(source.kind, resource.id).toBe('character_pointer');
+
+        if (source.kind === 'character_pointer') {
+          const values = starters.map((starter) =>
+            getPointer(
+              source.source === 'module_sheet' ? starter.moduleSheet : starter.derivedCache,
+              source.path
+            )
+          );
+
+          expect(
+            values.some((value) => typeof value === 'number'),
+            resource.id
+          ).toBe(true);
+          expect(
+            values.every((value) => typeof value === 'number' || source.default !== undefined),
+            resource.id
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('backs every srd5e-basic resolution pointer with starter derived cache numbers', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     for (const fileName of ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml']) {
@@ -148,19 +197,6 @@ describe('srd5e-basic module', () => {
       const opponent = compileStarterDerivedCache(
         fileName === 'ironvale-fighter.yaml' ? 'briarbridge-cleric.yaml' : 'ironvale-fighter.yaml'
       );
-
-      for (const resource of system.resources.resources) {
-        for (const source of [resource.initialValue, resource.maxValue]) {
-          expect(source.kind, `${fileName} ${resource.id}`).toBe('character_pointer');
-
-          if (source.kind === 'character_pointer') {
-            const root = source.source === 'module_sheet' ? actor.moduleSheet : actor.derivedCache;
-            expect(getPointer(root, source.path), `${fileName} ${resource.id}`).toEqual(
-              expect.any(Number)
-            );
-          }
-        }
-      }
 
       for (const profile of system.resolution?.profiles ?? []) {
         for (const term of pointerTerms(profile)) {
@@ -170,8 +206,9 @@ describe('srd5e-basic module', () => {
 
           const subject = term.scope === 'actor' ? actor : opponent;
           const root = term.source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache;
+          const ids = { weapon: equippedWeapons(subject.moduleSheet) };
 
-          for (const path of filledPaths(profile, term.path)) {
+          for (const path of filledPaths(profile, term.path, ids)) {
             expect(getPointer(root, path), `${fileName} ${profile.id} ${path}`).toEqual(
               expect.any(Number)
             );
@@ -229,6 +266,31 @@ describe('srd5e-basic module', () => {
     await expect(check('ability_check', { ability: 'wisdom' })).resolves.toMatchObject({
       total: 3
     });
+  });
+
+  it('adds the attack bonus of the weapon the GM names, and reads none for a weapon not equipped', async () => {
+    const { commandBus } = await openStarterChecks();
+    const attack = (weapon: string) =>
+      commandBus.execute(
+        new ResolveAttackCommand(checksSession, {
+          profileId: 'weapon_attack',
+          profileArguments: { weapon },
+          actorSubject: fighterSubject,
+          opponentSubject: clericSubject,
+          actor: autoSuccess
+        })
+      );
+
+    // The greatsword: Strength 17 (+3) and the proficiency bonus (+2), against the Cleric's Chain
+    // Shirt and Shield (13 + Dexterity 8 (-1) + 2).
+    await expect(attack('greatsword')).resolves.toMatchObject({
+      profileArguments: { weapon: 'greatsword' },
+      modifiers: [{ label: 'Weapon attack hit bonus', value: 5, source: 'derived_cache' }],
+      target: { kind: 'armor_class', value: 14 }
+    });
+    await expect(attack('longbow')).rejects.toThrow(
+      'Resolution term "Weapon attack hit bonus" did not resolve to a number: the actor\'s derived_cache holds no number at /attacks/longbow/hitBonus (profileArguments: weapon=longbow)'
+    );
   });
 
   it('refuses a check or save without its argument, or with one the profile does not take', async () => {

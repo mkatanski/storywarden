@@ -72,8 +72,10 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   `campaign-commands.transactions.spec.ts`, which pins the transaction of every campaigns command.
 - A spec of another library's class that needs a loaded system module lives in
   `libs/game-systems/src/bundled-systems/` (`characters/`, and `srd5e-basic/` for that module's
-  content and runtime mechanics): game-systems depends on those libraries, so they cannot load a
-  module themselves. Play's specs load modules in place.
+  content, runtime mechanics and the `srd5e_v1` provider's derived state on its compendium):
+  game-systems depends on those libraries, so they cannot load a module themselves. Play's specs
+  load modules in place. The plugin's own specs compile on a small compendium of their own
+  (`libs/plugins/srd5e-v1/src/testing/compendium.ts`).
 - Specs that drive the built MCP server process live in `apps/mcp-server-e2e/src/`. A spec that
   starts the built TUI or module-check sits next to the app's entry, as `main.bundle.spec.ts`.
 - Rule specs of the workspace live in `tools/architecture/src/`, and so does the guard that keeps
@@ -155,8 +157,9 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
 - `testAppPaths`: the `AppPaths` an app passes (the repository's `systems/` and the built MCP
   server); spread it into the options of `createLiveSession` and `openStorywarden`.
 - `createCapabilityEnabledSystem(systemsRoot)` and `createSpellGrantRulesLookups(powerId)`: a
-  temporary module with the advancement capability, and rules lookups that grant one spell
-  (passed as `characterRulesLookups`).
+  temporary module with the advancement capability, and rules lookups (passed as
+  `characterRulesLookups`) whose `srd5e_v1` lookup reads `srd5e-basic`'s compendium
+  (`srd5eBasicLookup` from `@storywarden/game-systems/testing`) and grants one spell.
 - `parseGmInput(input)` and `gm-contexts.ts`: read a GM input back into its parts, and filled GM
   contexts for the GM input specs. `gm-contract.ts`: `POLICY_PRECEDENCE_RULE`, the GM contract's
   policy precedence sentence word for word. `tool-fixtures/`: an input and output for every tool.

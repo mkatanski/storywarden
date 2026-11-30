@@ -49,12 +49,10 @@ characters:
         origin: Shrine keeper investigating the disturbance below Briarbridge.
     derivedCache:
       progression: { totalLevel: 3, proficiencyBonus: 2 }
-      defense: { hitPointsMax: 24, armorClass: 14 }
+      defense: { hitPointsMax: 27, armorClass: 14 }
       resources:
         hitDiceMax: 3
-        secondWindMax: 0
-        actionSurgeMax: 0
-        channelDivinityMax: 2
+        featureUses: { channel_divinity: 2 }
         spellSlots: { 1: 4, 2: 2 }
       skills:
         acrobatics: { total: -1 }
@@ -75,9 +73,8 @@ characters:
         sleight_of_hand: { total: -1 }
         stealth: { total: -1 }
         survival: { total: 3 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { mace: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
-      access: { grantedFeatures: [] }
 request:
   method: check
   payload:

@@ -62,6 +62,7 @@ compendium:
   sources: compendium/sources.yaml
   records:
     - compendium/records/player-options.yaml
+    - compendium/records/skills.yaml
     - compendium/records/conditions.yaml
     - compendium/records/spells.yaml
     - compendium/records/equipment.yaml

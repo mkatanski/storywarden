@@ -1,0 +1,289 @@
+records:
+  - kind: skill
+    id: acrobatics
+    name: Acrobatics
+    aliases: []
+    summary: Dexterity skill for keeping your footing in a tricky spot or pulling off an acrobatic stunt.
+    tags: [skill, dexterity]
+    facets:
+      - key: ability
+        type: string
+        value: dexterity
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: dexterity }
+  - kind: skill
+    id: animal_handling
+    name: Animal Handling
+    aliases: []
+    summary: Wisdom skill for calming or training an animal, or getting it to behave.
+    tags: [skill, wisdom]
+    facets:
+      - key: ability
+        type: string
+        value: wisdom
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: wisdom }
+  - kind: skill
+    id: arcana
+    name: Arcana
+    aliases: []
+    summary: Intelligence skill for recalling lore about spells, magic items, and the planes.
+    tags: [skill, intelligence]
+    facets:
+      - key: ability
+        type: string
+        value: intelligence
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: intelligence }
+  - kind: skill
+    id: athletics
+    name: Athletics
+    aliases: []
+    summary: Strength skill for jumping far, swimming in rough water, or breaking things.
+    tags: [skill, strength]
+    facets:
+      - key: ability
+        type: string
+        value: strength
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: strength }
+  - kind: skill
+    id: deception
+    name: Deception
+    aliases: []
+    summary: Charisma skill for telling a convincing lie or wearing a disguise well.
+    tags: [skill, charisma]
+    facets:
+      - key: ability
+        type: string
+        value: charisma
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: charisma }
+  - kind: skill
+    id: history
+    name: History
+    aliases: []
+    summary: Intelligence skill for recalling lore about past events, people, nations, and cultures.
+    tags: [skill, intelligence]
+    facets:
+      - key: ability
+        type: string
+        value: intelligence
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: intelligence }
+  - kind: skill
+    id: insight
+    name: Insight
+    aliases: []
+    summary: "Wisdom skill for reading a person's mood and intentions."
+    tags: [skill, wisdom]
+    facets:
+      - key: ability
+        type: string
+        value: wisdom
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: wisdom }
+  - kind: skill
+    id: intimidation
+    name: Intimidation
+    aliases: []
+    summary: Charisma skill for awing or threatening someone into doing what you want.
+    tags: [skill, charisma]
+    facets:
+      - key: ability
+        type: string
+        value: charisma
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: charisma }
+  - kind: skill
+    id: investigation
+    name: Investigation
+    aliases: []
+    summary: Intelligence skill for finding obscure information or deducing how something works.
+    tags: [skill, intelligence]
+    facets:
+      - key: ability
+        type: string
+        value: intelligence
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: intelligence }
+  - kind: skill
+    id: medicine
+    name: Medicine
+    aliases: []
+    summary: Wisdom skill for diagnosing an illness or working out what killed someone.
+    tags: [skill, wisdom]
+    facets:
+      - key: ability
+        type: string
+        value: wisdom
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: wisdom }
+  - kind: skill
+    id: nature
+    name: Nature
+    aliases: []
+    summary: Intelligence skill for recalling lore about terrain, plants, animals, and weather.
+    tags: [skill, intelligence]
+    facets:
+      - key: ability
+        type: string
+        value: intelligence
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: intelligence }
+  - kind: skill
+    id: perception
+    name: Perception
+    aliases: []
+    summary: Wisdom skill for noticing something easy to miss with any of your senses.
+    tags: [skill, wisdom]
+    facets:
+      - key: ability
+        type: string
+        value: wisdom
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: wisdom }
+  - kind: skill
+    id: performance
+    name: Performance
+    aliases: []
+    summary: Charisma skill for acting, storytelling, music, or dance.
+    tags: [skill, charisma]
+    facets:
+      - key: ability
+        type: string
+        value: charisma
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: charisma }
+  - kind: skill
+    id: persuasion
+    name: Persuasion
+    aliases: []
+    summary: Charisma skill for convincing someone honestly and graciously.
+    tags: [skill, charisma]
+    facets:
+      - key: ability
+        type: string
+        value: charisma
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: charisma }
+  - kind: skill
+    id: religion
+    name: Religion
+    aliases: []
+    summary: Intelligence skill for recalling lore about gods, rites, and holy symbols.
+    tags: [skill, intelligence]
+    facets:
+      - key: ability
+        type: string
+        value: intelligence
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: intelligence }
+  - kind: skill
+    id: sleight_of_hand
+    name: Sleight of Hand
+    aliases: []
+    summary: Dexterity skill for picking a pocket, hiding a small object, or a trick of the hand.
+    tags: [skill, dexterity]
+    facets:
+      - key: ability
+        type: string
+        value: dexterity
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: dexterity }
+  - kind: skill
+    id: stealth
+    name: Stealth
+    aliases: []
+    summary: Dexterity skill for moving quietly and hiding to escape notice.
+    tags: [skill, dexterity]
+    facets:
+      - key: ability
+        type: string
+        value: dexterity
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: dexterity }
+  - kind: skill
+    id: survival
+    name: Survival
+    aliases: []
+    summary: Wisdom skill for tracking, foraging, finding a trail, or avoiding natural hazards.
+    tags: [skill, wisdom]
+    facets:
+      - key: ability
+        type: string
+        value: wisdom
+    linkedRules:
+      - kind: rules_section
+        id: checks_and_saves
+    relationships: []
+    source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 01-playing-the-game.md#skills }]
+    data: { ability: wisdom }

@@ -2,13 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { srd5eV1Provider } from '@storywarden/plugin-srd5e-v1';
+import {
+  createAdvancementLookup,
+  type AdvancementDerivedStateLookup,
+  type DerivedRuntimeCollectionsView
+} from '@storywarden/characters';
 import { loadSystemModule } from '../infrastructure/system-module.loader';
 import { defined } from '@storywarden/shared/testing';
 import { builtInAdvancementProviders } from './providers';
 
-// Shared fixtures for the srd5e-basic module tests: module paths, starter templates,
-// derived-cache compilation, and compendium lookups.
+// Shared fixtures for the srd5e-basic module tests: module paths, starter templates, the
+// provider's lookup over the module's compendium, derived-cache compilation, and compendium reads.
 export const moduleUrl = new URL('../../../../systems/srd5e-basic/1.0.0/', import.meta.url);
 export const promptsRoot = fileURLToPath(
   new URL('../../../../systems/srd5e-basic/1.0.0/prompts', import.meta.url)
@@ -114,29 +118,49 @@ export function relationshipTargets(kind: string, id: string, relationshipKind: 
   );
 }
 
-export function compileStarterDerivedCache(fileName: string) {
-  const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
-  const moduleSheet = readStarterTemplate(fileName);
-  const className = (moduleSheet.identity as Record<string, unknown>).className;
-  const compiled = srd5eV1Provider.compile({
-    characterId: fileName,
+let loaded: ReturnType<typeof loadSystemModule> | undefined;
+
+/** `srd5e-basic` as the registry loads it, read from disk once per spec file. */
+function srd5eBasicModule() {
+  loaded ??= loadSystemModule(moduleUrl, builtInAdvancementProviders);
+
+  return loaded;
+}
+
+/**
+ * The lookup the `srd5e_v1` provider builds from `srd5e-basic`'s compendium, as the runtime's
+ * rules lookups serve it to the derived-state service.
+ */
+export function srd5eBasicLookup(): AdvancementDerivedStateLookup {
+  return defined(
+    createAdvancementLookup(srd5eBasicModule(), builtInAdvancementProviders),
+    'srd5e-basic advancement lookup'
+  );
+}
+
+/** Compiles `moduleSheet` with the `srd5e_v1` provider and `srd5e-basic`'s compendium. */
+export function compileSrd5eBasicSheet(
+  moduleSheet: Record<string, unknown>,
+  runtimeCollections?: DerivedRuntimeCollectionsView
+) {
+  const system = srd5eBasicModule();
+
+  return defined(builtInAdvancementProviders.srd5e_v1, 'srd5e_v1 provider').compile({
+    characterId: 'pc_1',
     sheetVersion: 1,
     moduleSheet,
+    runtimeCollections,
     config: defined(system.advancementDerivedActorState, 'advancementDerivedActorState').config,
-    lookup: {
-      resolveTrackRef: () => ({
-        kind: 'class',
-        id: className === 'Cleric' ? 'cleric' : 'fighter'
-      }),
-      resolveNumericScale: ({ scaleId, rank }) =>
-        scaleId === 'proficiency_bonus' && rank >= 1 && rank <= 3 ? 2 : 0,
-      resolveGrantedAccess: () => []
-    }
+    lookup: srd5eBasicLookup()
   });
+}
+
+export function compileStarterDerivedCache(fileName: string) {
+  const moduleSheet = readStarterTemplate(fileName);
 
   return {
     moduleSheet,
-    derivedCache: compiled.derivedCacheView
+    derivedCache: compileSrd5eBasicSheet(moduleSheet).derivedCacheView
   };
 }
 

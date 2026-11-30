@@ -33,14 +33,20 @@ function termModifier(term: NumericTerm, context: EvaluationContext): Modifier {
 
   const path = context.profileArguments.fill(term.path);
   const value = resolvePointerValue(term.source, term.scope, path, context);
+  const profileArguments = context.profileArguments.toData();
 
-  return Modifier.of(term.label, value === undefined ? term.default : value, term.source);
+  return Modifier.of(term.label, value === undefined ? term.default : value, term.source, {
+    scope: term.scope,
+    source: term.source,
+    path,
+    ...(profileArguments ? { profileArguments } : {})
+  });
 }
 
 /**
  * Evaluates each term of `input` against the actor's and the opponent's sheets, in order, and sums
  * them; a term's path reads at its placeholders the request's arguments. A term that reads no
- * number fails with `UnresolvedTermError`.
+ * number fails with `UnresolvedTermError`, which names the filled path and the arguments.
  */
 export function evaluateSummedValue(
   input: SummedValue,

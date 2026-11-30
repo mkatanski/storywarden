@@ -380,7 +380,9 @@ validation, the capability contract, and module authoring.
 - `infrastructure/built-in-advancement-providers.ts`: the built-in provider registry assembled
   from `libs/plugins/`, which serves characters' `AdvancementProviders` port.
 - `infrastructure/system-sources/`: `Registry<Context>SystemSource` adapters for the system
-  ports of characters, combat, checks, narrative and rules, and `RegistryCharacterRulesLookups`.
+  ports of characters, combat, checks, narrative and rules, and `RegistryCharacterRulesLookups`,
+  which serves the lookup a pinned module's provider builds from that module's compendium
+  (characters' `createAdvancementLookup`).
 - `bundled-systems/`: specs only. They test other libraries' classes on real system modules,
   which only game-systems can load.
 
@@ -433,6 +435,14 @@ a domain may not import it. `/testing` holds `defined`, the typed `expect`, `not
 cannot express as data. Only game-systems imports a plugin and registers it in
 `built-in-advancement-providers.ts`; every other library receives the registry through the
 `AdvancementProviders` port. A system module cannot ship code that the runtime loads.
+
+The provider keeps no copy of a module's data: `createSrd5eV1Lookup(compendium)` (`lookup.ts`,
+over `compendium-reader.ts` and the record schemas in `compendium-records.ts`) reads the
+compendium of the module that names it, which `RegistryCharacterRulesLookups` hands it per pin.
+The lookup's readers (`characterClass`, `species`, `background`, `feature`, `item`, `skills`)
+throw `UnknownCompendiumRecordError` for a record the compendium lacks and
+`InvalidCompendiumRecordError` for data the provider cannot read; the SRD rules over those numbers
+are in `derived-values.ts` and `proficiency-totals.ts`.
 
 ## Workspace tooling and `systems/`
 

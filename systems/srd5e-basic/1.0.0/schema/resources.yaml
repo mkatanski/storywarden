@@ -28,36 +28,36 @@ resources:
     initialValue:
       kind: character_pointer
       source: derived_cache
-      path: /resources/secondWindMax
+      path: /resources/featureUses/second_wind
       default: 0
     maxValue:
       kind: character_pointer
       source: derived_cache
-      path: /resources/secondWindMax
+      path: /resources/featureUses/second_wind
       default: 0
   - id: action_surge
     visibility: public
     initialValue:
       kind: character_pointer
       source: derived_cache
-      path: /resources/actionSurgeMax
+      path: /resources/featureUses/action_surge
       default: 0
     maxValue:
       kind: character_pointer
       source: derived_cache
-      path: /resources/actionSurgeMax
+      path: /resources/featureUses/action_surge
       default: 0
   - id: channel_divinity
     visibility: public
     initialValue:
       kind: character_pointer
       source: derived_cache
-      path: /resources/channelDivinityMax
+      path: /resources/featureUses/channel_divinity
       default: 0
     maxValue:
       kind: character_pointer
       source: derived_cache
-      path: /resources/channelDivinityMax
+      path: /resources/featureUses/channel_divinity
       default: 0
   - id: spell_slot_1
     visibility: public

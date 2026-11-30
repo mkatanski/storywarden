@@ -1,6 +1,19 @@
 import { z } from 'zod';
-import type { AdvancementState, ProviderAdvancementView } from '@storywarden/characters';
+import type {
+  AdvancementCompendium,
+  AdvancementState,
+  ProviderAdvancementView
+} from '@storywarden/characters';
 import type { PackScopedRef } from '@storywarden/shared/domain';
+import {
+  createCompendiumReader,
+  type Srd5eBackground,
+  type Srd5eClass,
+  type Srd5eFeature,
+  type Srd5eItem,
+  type Srd5eSkill,
+  type Srd5eSpecies
+} from './compendium-reader';
 import { classNameFromSheet } from './sheet-readers';
 
 type TrackLookupInput = {
@@ -9,8 +22,6 @@ type TrackLookupInput = {
   selections: PackScopedRef[];
   breakpointIds: string[];
 };
-
-type NumericScaleLookupInput = { scaleId: string; rank: number };
 
 type GrantedAccessLookupInput = {
   advancementState: AdvancementState;
@@ -28,62 +39,48 @@ function lookupFunction<TFunction extends (...args: never[]) => unknown>(name: s
 
 export const srd5eLookupSchema = z.object({
   resolveTrackRef: lookupFunction<(track: TrackLookupInput) => PackScopedRef>('resolveTrackRef'),
-  resolveNumericScale:
-    lookupFunction<(input: NumericScaleLookupInput) => number>('resolveNumericScale'),
   resolveGrantedAccess:
-    lookupFunction<(input: GrantedAccessLookupInput) => PackScopedRef[]>('resolveGrantedAccess')
+    lookupFunction<(input: GrantedAccessLookupInput) => PackScopedRef[]>('resolveGrantedAccess'),
+  characterClass: lookupFunction<(nameOrId: string) => Srd5eClass>('characterClass'),
+  species: lookupFunction<(nameOrId: string) => Srd5eSpecies>('species'),
+  background: lookupFunction<(nameOrId: string) => Srd5eBackground>('background'),
+  feature: lookupFunction<(id: string) => Srd5eFeature>('feature'),
+  item: lookupFunction<(id: string) => Srd5eItem>('item'),
+  skills: lookupFunction<() => Srd5eSkill[]>('skills')
 });
 
-/** How the `srd5e_v1` provider reads authored class, scaling and granted-feature data. */
+/**
+ * How the `srd5e_v1` provider reads a module's classes, species, backgrounds, features, items and
+ * skills, and which refs a character's advancement grants.
+ */
 export type Srd5eLookup = z.infer<typeof srd5eLookupSchema>;
 
-const clericSpellIds = [
-  'guidance',
-  'light',
-  'resistance',
-  'sacred_flame',
-  'spare_the_dying',
-  'thaumaturgy',
-  'bane',
-  'bless',
-  'command',
-  'cure_wounds',
-  'detect_magic',
-  'guiding_bolt',
-  'healing_word',
-  'shield_of_faith',
-  'aid',
-  'hold_person',
-  'lesser_restoration',
-  'prayer_of_healing',
-  'spiritual_weapon',
-  'zone_of_truth'
-];
+/**
+ * The lookup the `srd5e_v1` provider compiles with, read from the compendium of the module that
+ * names it. A track with a subclass selection belongs to the subclass's class, and a character's
+ * class grants the spells its record offers.
+ */
+export function createSrd5eV1Lookup(compendium: AdvancementCompendium): Srd5eLookup {
+  const reader = createCompendiumReader(compendium);
 
-export function createSrd5eV1DefaultLookup(): Srd5eLookup {
   return {
     resolveTrackRef(track) {
       const subclassId = track.selections.find((selection) => selection.kind === 'subclass')?.id;
 
-      if (subclassId === 'champion') {
-        return { kind: 'class', id: 'fighter' };
-      }
-
-      if (subclassId === 'life_domain') {
-        return { kind: 'class', id: 'cleric' };
-      }
-
-      return { kind: 'advancement_track', id: track.trackId };
-    },
-    resolveNumericScale({ scaleId, rank }) {
-      return scaleId === 'proficiency_bonus' && rank >= 1 && rank <= 3 ? 2 : 0;
+      return subclassId
+        ? { kind: 'class', id: reader.subclassClassId(subclassId) }
+        : { kind: 'advancement_track', id: track.trackId };
     },
     resolveGrantedAccess(input) {
-      if (classNameFromSheet(input.moduleSheet ?? {}) !== 'Cleric') {
-        return [];
-      }
+      const className = classNameFromSheet(input.moduleSheet ?? {});
 
-      return clericSpellIds.map((id) => ({ kind: 'spell', id }));
-    }
+      return className ? reader.characterClass(className).offeredSpells : [];
+    },
+    characterClass: reader.characterClass,
+    species: reader.species,
+    background: reader.background,
+    feature: reader.feature,
+    item: reader.item,
+    skills: reader.skills
   };
 }

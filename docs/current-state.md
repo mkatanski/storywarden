@@ -325,7 +325,16 @@ species/backgrounds, starter equipment, selected Cleric and origin spells,
 starter monsters, runtime mechanics definitions, starter character templates,
 and authoring-only proof examples. Its ability checks, skill checks and saving
 throws take the ability or skill as a profile argument, and add the ability
-modifier and, where the character is proficient, the proficiency bonus.
+modifier and, where the character is proficient, the proficiency bonus. A weapon
+attack takes the equipped weapon as a profile argument. The `srd5e_v1` provider
+reads every number it derives (Armor Class, hit points, each weapon's attack
+bonus, the proficiency bonus, feature uses, spell slots, skills and saving
+throws) from the module's compendium, and refuses a class, species, background,
+item or skill the compendium lacks. When a stored character cannot be compiled
+again as a session opens (after a provider version bump), it keeps its stored
+derived state and resources as they are, the owner audit (`/audit`) names it and
+the error (`derived_state_compile_failed`), and the session opens; a reload of
+the fixed sheet compiles it.
 
 It is not a complete 5e game. It does not include the full SRD, broad class or
 species coverage, full condition automation, full spellcasting edge cases,

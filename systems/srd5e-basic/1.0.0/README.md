@@ -95,18 +95,71 @@ The resolution profiles take parameters, which the GM passes as
 - `saving_throw`: `ability`; it adds the ability modifier, and the proficiency
   bonus for the saving throws of the character's class (Fighter: Strength and
   Constitution; Cleric: Wisdom and Charisma).
-- `spell_save`: `ability`, the saving throw the spell calls for, which the
-  target rolls against the caster's spell save DC.
-- `weapon_attack` and `spell_attack` take none.
+- `spell_save`: `ability`, the saving throw the spell calls for (the spell
+  record's `saveAbility`), which the target rolls against the caster's spell
+  save DC.
+- `weapon_attack`: `weapon`, the item id of one of the actor's equipped
+  weapons; it adds that weapon's attack bonus. A weapon the character has not
+  equipped has no bonus, and the attack fails with an error that names the path
+  it read (`/attacks/<weapon>/hitBonus`).
+- `spell_attack` takes none.
 
 The `srd5e_v1` provider computes these totals into the derived cache, under
-`/checks/<ability>`, `/skills/<skill>` and `/saves/<ability>`.
+`/checks/<ability>`, `/skills/<skill>`, `/saves/<ability>` and
+`/attacks/<weapon>/hitBonus`. The resources read the class's limited features
+from `/resources/featureUses/<feature id>` and its spell slots from
+`/resources/spellSlots/<spell level>`; a class without one gets the resource's
+default of 0.
+
+## What The Provider Reads From The Compendium
+
+The `srd5e_v1` provider keeps no copy of this module's data. It reads every
+number from the compendium records, and applies the SRD 5.2.1 rules to them:
+
+- `class`: `hitDie`, `savingThrowProficiencies`, `weaponProficiencies`,
+  `armorTraining`, `spellcastingAbility`, the `offers_spell` relationships, and
+  `levels`, the class table with one row per level: `proficiencyBonus`,
+  `featureUses` by feature id (`second_wind`, `action_surge`,
+  `channel_divinity`), which the provider copies to the derived cache as they
+  are, `spellSlots` by spell level, and, which the provider does not read yet,
+  `weaponMastery`, `cantrips` and `preparedSpells`.
+- `subclass`: `classId`, the class a subclass selection belongs to.
+- `species`: its `grants_feature` relationships; a granted `feature`'s
+  `hitPointBonusPerLevel` raises the Hit Point maximum (Dwarven Toughness).
+- `background`: its `grants_feat` relationships.
+- `item`: armor's `armorClass.base`, `addsDexterity` and `dexterityCap`, a
+  shield's `armorClass.bonus`, and a weapon's `weaponCategory` (`simple` or
+  `martial`), `weaponType` (`melee` or `ranged`) and `properties` (`finesse`).
+- `skill`: `ability`, for the 18 skills.
+
+Hit points are the hit die's highest roll plus the Constitution modifier at
+level 1, and its fixed value (half the die plus one) plus the Constitution
+modifier for each later level. Armor Class is 10 plus the Dexterity modifier, or
+the armor's base plus the Dexterity modifier it allows, plus a shield's bonus
+for a class trained with shields. A weapon's attack bonus is the Strength
+modifier for a melee weapon, the Dexterity modifier for a ranged one, the better
+of the two for a finesse weapon, plus the proficiency bonus when the class is
+proficient with the weapon's category.
+
+A sheet names its class, species and background by the record's name or id, and
+its items and skills by id. A class, species, background, item or skill the
+compendium lacks, an item in a slot it does not fit, a record without the data
+above, and a level beyond the class table fail the compile with an error that
+names the character and the record. When a session opens, a stored character
+that fails to compile keeps its stored derived state and resources as they are,
+and the owner audit names it; a call that compiles it on purpose, such as a
+sheet reload, fails.
+
+The `skill_check` profile's values and the character schema's skill enums list
+the skills again, because neither format can read the compendium; the specs in
+`libs/game-systems/src/bundled-systems/srd5e-basic/skill-lists.spec.ts` keep
+them in step with the `skill` records.
 
 ## Skill Proficiencies
 
 A sheet records its skill proficiencies under `mechanics.skillProficiencies`, by
-source: `class`, two skills from the class's list, and `background`, the two
-skills of the background. Character creation gives each class a fixed starter
+source and by skill id: `class`, two skills from the class's list, and
+`background`, the two skills of the background. Character creation gives each class a fixed starter
 pair (Fighter: Perception and Survival; Cleric: Medicine and Persuasion), which
 no background of the slice repeats, and each background its own pair. A player
 may change the class pair to any two skills of the class's list in the exported
@@ -121,6 +174,14 @@ not a campaign seed, not an adventure schema, and not a scene artifact model.
 The current one-operation example harness cannot express combined transactions
 such as spell attack plus spell-slot spend or Channel Divinity spend plus effect
 application. Those limitations are called out in the proof checklist.
+
+An example authors each character's derived cache, because the harness runs the
+tools without the provider. Every authored value must be what the `srd5e_v1`
+provider compiles from the character's sheet. A creature stand-in is the
+exception: its hit points and Armor Class are its creature record's, and it
+carries no class feature uses or spell slots;
+`libs/game-systems/src/bundled-systems/srd5e-basic/example-derived-caches.spec.ts`
+checks it.
 
 ## SRD Sources And License
 
@@ -150,6 +211,9 @@ document section used for that record.
 - No arbitrary Human feat selection
 - No skill proficiencies from Human Skillful or the Skilled feat on the sheet,
   and no free choice of the class's skills during character creation
+- No Fighting Style or Divine Order choice on the sheet, so the derived state
+  leaves out the Defense feat's Armor Class bonus and the Protector's armor and
+  weapon training
 - No Druid spell support
 - No full 5e spellcasting model for spellbooks or known-spell classes
 - No attunement, charges, containers, or rich loot semantics

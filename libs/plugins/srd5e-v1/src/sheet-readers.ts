@@ -6,7 +6,7 @@ function readRecord(input: unknown): Record<string, unknown> {
     : {};
 }
 
-export function readString(input: unknown) {
+function readString(input: unknown) {
   return typeof input === 'string' ? input : '';
 }
 
@@ -14,12 +14,12 @@ export function classNameFromSheet(moduleSheet: Record<string, unknown>) {
   return readString(readRecord(moduleSheet.identity).className);
 }
 
-export function speciesIdFromSheet(moduleSheet: Record<string, unknown>) {
-  return readString(readRecord(moduleSheet.identity).species).toLowerCase().replaceAll(' ', '_');
+export function speciesFromSheet(moduleSheet: Record<string, unknown>) {
+  return readString(readRecord(moduleSheet.identity).species);
 }
 
-export function backgroundIdFromSheet(moduleSheet: Record<string, unknown>) {
-  return readString(readRecord(moduleSheet.identity).background).toLowerCase().replaceAll(' ', '_');
+export function backgroundFromSheet(moduleSheet: Record<string, unknown>) {
+  return readString(readRecord(moduleSheet.identity).background);
 }
 
 function mechanicsFromSheet(moduleSheet: Record<string, unknown>) {
@@ -71,13 +71,26 @@ function equippedFromRuntimeCollections(runtimeCollections?: DerivedRuntimeColle
   };
 }
 
+/**
+ * The ids of the equipped armor and shield (`''` for none) and of each equipped weapon, once
+ * each: from the character's owned items when any is equipped, else from the sheet.
+ */
 export function equippedState(input: {
   moduleSheet: Record<string, unknown>;
   runtimeCollections?: DerivedRuntimeCollectionsView;
 }) {
-  return (
-    equippedFromRuntimeCollections(input.runtimeCollections) ?? equippedFromSheet(input.moduleSheet)
-  );
+  const equipped =
+    equippedFromRuntimeCollections(input.runtimeCollections) ??
+    equippedFromSheet(input.moduleSheet);
+  const weapons = Array.isArray(equipped.weapons)
+    ? equipped.weapons.filter((weapon): weapon is string => typeof weapon === 'string')
+    : [];
+
+  return {
+    armorId: readString(equipped.armor),
+    shieldId: readString(equipped.shield),
+    weaponIds: [...new Set(weapons)]
+  };
 }
 
 export function preparedSpellIds(input: {

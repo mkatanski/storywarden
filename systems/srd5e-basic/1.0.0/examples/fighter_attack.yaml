@@ -46,13 +46,10 @@ characters:
       defense: { hitPointsMax: 28, armorClass: 16 }
       resources:
         hitDiceMax: 3
-        secondWindMax: 2
-        actionSurgeMax: 1
-        channelDivinityMax: 0
-        spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 5 } }
+        featureUses: { second_wind: 2, action_surge: 1 }
+        spellSlots: {}
+      attacks: { greatsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
-      access: { grantedFeatures: [] }
   - id: goblin_warrior
     role: opponent
     moduleSheet:
@@ -93,17 +90,16 @@ characters:
       defense: { hitPointsMax: 10, armorClass: 15 }
       resources:
         hitDiceMax: 1
-        secondWindMax: 0
-        actionSurgeMax: 0
-        channelDivinityMax: 0
-        spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 4 } }
+        featureUses: {}
+        spellSlots: {}
+      attacks: { scimitar: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
-      access: { grantedFeatures: [] }
 request:
   method: attack
   payload:
     profileId: weapon_attack
+    profileArguments:
+      weapon: greatsword
     actorSubject:
       kind: character
       id: rowan_ironvale
@@ -116,6 +112,8 @@ request:
 expect:
   kind: attack
   profileId: weapon_attack
+  profileArguments:
+    weapon: greatsword
   sourceOfResolution: rolled
   classification: success
   target:

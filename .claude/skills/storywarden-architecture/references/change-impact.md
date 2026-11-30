@@ -262,6 +262,18 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
 - `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts` and
   `libs/play/src/application/module-examples/runner.srd5e-basic.spec.ts`
+- For a provider's lookup or how it is built from a module's compendium:
+  `libs/game-systems/src/infrastructure/system-sources/registry-character-rules-lookups.spec.ts`,
+  and `libs/play/src/application/live-session/runtime-state.spec.ts` and
+  `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`, whose rules lookups
+  (`createSpellGrantRulesLookups`) build on the `srd5e-basic` lookup
+- For a change to the derived cache's shape or its numbers: bump the provider's version, so the
+  session startup compiles stored characters again (one that fails keeps its stored derived and
+  runtime state, unreconciled, and is logged as `derived_state_compile_failed`), and run
+  `libs/play/src/application/live-session/session-startup.derived-state.spec.ts`; update the
+  authored derived caches of the module's `examples/`, which
+  `libs/game-systems/src/bundled-systems/srd5e-basic/example-derived-caches.spec.ts` compares with
+  what the provider compiles
 
 ## Projects and import rules
 

@@ -44,11 +44,31 @@ properties:
       formula:
         type: string
         minLength: 1
+      base:
+        type: integer
+        minimum: 0
+      addsDexterity:
+        type: boolean
+      dexterityCap:
+        type: integer
+        minimum: 0
+      bonus:
+        type: integer
       strengthRequired:
         type: integer
       stealthDisadvantage:
         type: boolean
     additionalProperties: false
+  weaponCategory:
+    type: string
+    enum:
+      - simple
+      - martial
+  weaponType:
+    type: string
+    enum:
+      - melee
+      - ranged
   quantityUnit:
     type: string
     minLength: 1
@@ -73,7 +93,18 @@ properties:
     type: array
     items:
       type: string
-      minLength: 1
+      enum:
+        - ammunition
+        - finesse
+        - heavy
+        - light
+        - loading
+        - range
+        - reach
+        - thrown
+        - two_handed
+        - versatile
+    uniqueItems: true
   mastery:
     type: string
     minLength: 1
@@ -101,3 +132,62 @@ properties:
     type: string
     minLength: 1
 additionalProperties: false
+allOf:
+  - if:
+      type: object
+      properties:
+        itemType:
+          const: weapon
+      required:
+        - itemType
+    then:
+      type: object
+      properties:
+        weaponCategory:
+          type: string
+        weaponType:
+          type: string
+      required:
+        - weaponCategory
+        - weaponType
+  - if:
+      type: object
+      properties:
+        itemType:
+          const: armor
+      required:
+        - itemType
+    then:
+      type: object
+      properties:
+        armorClass:
+          type: object
+          properties:
+            base:
+              type: integer
+            addsDexterity:
+              type: boolean
+          required:
+            - base
+            - addsDexterity
+      required:
+        - armorClass
+  - if:
+      type: object
+      properties:
+        itemType:
+          const: shield
+      required:
+        - itemType
+    then:
+      type: object
+      properties:
+        armorClass:
+          type: object
+          properties:
+            bonus:
+              type: integer
+          required:
+            - bonus
+      required:
+        - armorClass

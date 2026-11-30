@@ -1,6 +1,6 @@
 import { ValueObject } from '@storywarden/shared/domain';
 import type { CheckModifier } from '../check.types';
-import { UnresolvedTermError } from '../unresolved-term.error';
+import { UnresolvedTermError, type UnresolvedTermReading } from '../unresolved-term.error';
 
 /**
  * One labelled number that a check adds to its roll or passive value: a constant of the profile,
@@ -11,10 +11,18 @@ export class Modifier extends ValueObject<CheckModifier> {
     super(value);
   }
 
-  /** The modifier a term gives, or `UnresolvedTermError` when `value` is not a number. */
-  static of(label: string, value: unknown, source: CheckModifier['source']): Modifier {
+  /**
+   * The modifier a term gives, or `UnresolvedTermError` when `value` is not a number; `reading`,
+   * where a term read its value from a sheet, goes into that error.
+   */
+  static of(
+    label: string,
+    value: unknown,
+    source: CheckModifier['source'],
+    reading?: UnresolvedTermReading
+  ): Modifier {
     if (typeof value !== 'number' || Number.isNaN(value)) {
-      throw new UnresolvedTermError(label);
+      throw new UnresolvedTermError(label, reading);
     }
 
     return new Modifier({ label, value, source });

@@ -55,6 +55,11 @@ kinds:
       - itemType
       - category
     relationshipKinds: []
+  - id: skill
+    dataSchema: schema/skill.schema.yaml
+    filterableFacetKeys:
+      - ability
+    relationshipKinds: []
   - id: creature
     dataSchema: schema/creature.schema.yaml
     filterableFacetKeys:

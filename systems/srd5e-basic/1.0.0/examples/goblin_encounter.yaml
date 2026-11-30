@@ -46,13 +46,10 @@ characters:
       defense: { hitPointsMax: 28, armorClass: 16 }
       resources:
         hitDiceMax: 3
-        secondWindMax: 2
-        actionSurgeMax: 1
-        channelDivinityMax: 0
-        spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 5 } }
+        featureUses: { second_wind: 2, action_surge: 1 }
+        spellSlots: {}
+      attacks: { greatsword: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
-      access: { grantedFeatures: [] }
   - id: elian_voss
     role: actor
     moduleSheet:
@@ -99,16 +96,13 @@ characters:
         origin: Shrine keeper investigating the disturbance below Briarbridge.
     derivedCache:
       progression: { totalLevel: 3, proficiencyBonus: 2 }
-      defense: { hitPointsMax: 24, armorClass: 14 }
+      defense: { hitPointsMax: 27, armorClass: 14 }
       resources:
         hitDiceMax: 3
-        secondWindMax: 0
-        actionSurgeMax: 0
-        channelDivinityMax: 2
+        featureUses: { channel_divinity: 2 }
         spellSlots: { 1: 4, 2: 2 }
-      attacks: { default: { hitBonus: 4 } }
+      attacks: { mace: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
-      access: { grantedFeatures: [] }
   - id: goblin_minion
     role: opponent
     moduleSheet:
@@ -149,13 +143,10 @@ characters:
       defense: { hitPointsMax: 7, armorClass: 12 }
       resources:
         hitDiceMax: 1
-        secondWindMax: 0
-        actionSurgeMax: 0
-        channelDivinityMax: 0
-        spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 4 } }
+        featureUses: {}
+        spellSlots: {}
+      attacks: { dagger: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
-      access: { grantedFeatures: [] }
   - id: goblin_warrior
     role: opponent
     moduleSheet:
@@ -196,13 +187,10 @@ characters:
       defense: { hitPointsMax: 10, armorClass: 15 }
       resources:
         hitDiceMax: 1
-        secondWindMax: 0
-        actionSurgeMax: 0
-        channelDivinityMax: 0
-        spellSlots: { 1: 0, 2: 0 }
-      attacks: { default: { hitBonus: 4 } }
+        featureUses: {}
+        spellSlots: {}
+      attacks: { scimitar: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
-      access: { grantedFeatures: [] }
 request:
   command:
     kind: start_combat

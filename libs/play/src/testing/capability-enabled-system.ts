@@ -3,7 +3,7 @@ import path from 'node:path';
 import YAML from 'yaml';
 import type { CharacterRulesLookups } from '@storywarden/characters';
 import { StaticCharacterRulesLookups } from '@storywarden/characters/testing';
-import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
+import { REPO_SYSTEMS_ROOT, srd5eBasicLookup } from '@storywarden/game-systems/testing';
 
 /**
  * Copies `example-fantasy@0.2.0` under `systemsRoot` as a new module with the advancement-derived
@@ -109,14 +109,14 @@ export async function createCapabilityEnabledSystem(systemsRoot: string) {
 }
 
 /**
- * The rules lookups of a capability-enabled system, whose advancement lookup grants the spell
- * `powerId`.
+ * The rules lookups of a capability-enabled system: the `srd5e_v1` lookup over `srd5e-basic`'s
+ * compendium, whose items and classes it reads, except that a character's advancement grants the
+ * spell `powerId`.
  */
 export function createSpellGrantRulesLookups(powerId: string): CharacterRulesLookups {
   return new StaticCharacterRulesLookups({
     advancementDerivedStateLookup: {
-      resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
-      resolveNumericScale: () => 2,
+      ...srd5eBasicLookup(),
       resolveGrantedAccess: () => [{ kind: 'spell' as const, id: powerId }]
     }
   });

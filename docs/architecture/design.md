@@ -447,10 +447,18 @@ Only `game-systems` imports a plugin, in one file:
   `CheckModulesHandler`).
 - `ContextPortsModule` binds the port for the other contexts (5.4), because `characters` may not
   import `game-systems`.
+- A provider keeps no copy of a module's data. Its `createLookup(compendium)` builds the lookup it
+  compiles with from the compendium records of the module that names it (characters'
+  `AdvancementCompendium`, a shape a loaded module's records match), and game-systems'
+  `RegistryCharacterRulesLookups` serves that lookup for a pin through characters'
+  `CharacterRulesLookups` port (5.2). The `srd5e_v1` lookup reads classes, subclasses, species,
+  backgrounds, features, items and skills, and refuses a record a sheet names that the compendium
+  lacks.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`
-from `@storywarden/characters` instead of importing game-systems.
+from `@storywarden/characters` instead of importing game-systems, and its lookup from a compendium
+of its own; the specs in `libs/game-systems/src/bundled-systems/` compile on the real modules.
 
 ---
 
@@ -837,8 +845,8 @@ What a context value holds:
   turn, as the shared kernel's `CampaignContext` and `SessionContext`. No library extends them.
 - **Data derived from the pin comes through a port** that `ContextPortsModule` binds (5.4), as the
   system definitions do (5.3) and the character rules lookups do (`CharacterRulesLookups`, whose
-  `advancementDerivedStateLookup(pin)` serves the default lookup of the pinned module's advancement
-  provider).
+  `advancementDerivedStateLookup(pin)` serves the lookup the pinned module's advancement provider
+  builds from that module's compendium).
 - **Data that one call uses is an input of that call**, as the draft agent's suggestion is for
   `StartCharacterDraftCommand`, or the active policy version is a field of audit's
   `GetTurnExplanationQuery`.
@@ -2245,6 +2253,19 @@ Some aggregates and rules worth knowing:
   character's, its collection's and its state's events (`NewCharacters`, `CampaignSheets`,
   `CharacterProjections`, `CollectionChanges`). The creation rules are the domain's
   `CharacterCreation`; a draft is not saved, the campaign's handle keeps it.
+- A character's derived state is compiled by `AdvancementDerivedStateService`, whose failure is
+  `DerivedStateCompileError`: it names the character and the provider, with the provider's error
+  as its cause. Anything the provider's `compile` throws counts, a bug in the provider included;
+  a lookup of the wrong shape (`InvalidAdvancementLookupError`, from `withLookupCheck`) is the
+  app's wiring and passes through unwrapped. A call that compiles one character on purpose (an
+  import, a creation, a sheet reload, an owned item's change) fails with it and writes nothing.
+  The session's startup step (`ReconcileCharactersCommand`) compiles again every character whose
+  stored state is stale (a provider version bump makes them all stale) and reconciles its runtime
+  state, in one transaction. A character whose compile fails keeps its stored derived state and
+  its runtime state, which the step does not reconcile against the old cache, and the step logs
+  `derived_state_compile_failed` for the owner audit, in no turn: one bad sheet neither stops the
+  session from opening nor undoes the other characters' compiles, and a reload of the fixed sheet
+  compiles and reconciles it.
 - `NarrativeState` guards the lifecycle: once a state reaches a terminal status, its status never
   changes again (promotion still can), and a retired ref is not registered again.
 - A campaign has at most one active relationship of a kind between the same endpoints, its

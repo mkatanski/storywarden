@@ -26,6 +26,8 @@ export { RuntimeSubjectResourceRepository } from './application/ports/runtime-su
 export type { UpsertRuntimeSubjectResourceInput } from './application/ports/runtime-subject-resource.repository';
 export { AdvancementProviders } from './application/ports/advancement-providers.port';
 export type {
+  AdvancementCompendium,
+  AdvancementCompendiumRecord,
   AdvancementDerivedStateCompileInput,
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider,
@@ -48,7 +50,7 @@ export { CombatantRemoval } from './application/ports/combatant-removal.port';
 export { SessionEncounters } from './application/ports/session-encounters.port';
 export type { StartedEncounter } from './application/ports/session-encounters.port';
 export {
-  createDefaultAdvancementLookup,
+  createAdvancementLookup,
   hasAdvancementDerivedStateProvider,
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck

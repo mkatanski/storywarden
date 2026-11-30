@@ -37,7 +37,7 @@ describe('srd5e-basic module', () => {
       ],
       data: {
         hitDie: 'd10',
-        primaryAbility: ['Strength', 'Dexterity'],
+        primaryAbility: ['strength', 'dexterity'],
         supportedLevels: {
           min: 1,
           max: 3

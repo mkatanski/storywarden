@@ -45,6 +45,21 @@ export interface DerivedRuntimeCollectionsView {
  */
 export type AdvancementDerivedStateLookup = Record<string, unknown>;
 
+/** One record of a system module's compendium, as an advancement provider reads it. */
+export interface AdvancementCompendiumRecord {
+  kind: string;
+  id: string;
+  name: string;
+  relationships: ReadonlyArray<{ kind: string; target: PackScopedRef }>;
+  data: unknown;
+}
+
+/**
+ * The records of the pinned module's compendium, in the module's order, that a provider builds its
+ * lookup from. A loaded module's compendium records match this shape.
+ */
+export type AdvancementCompendium = readonly AdvancementCompendiumRecord[];
+
 export interface AdvancementDerivedStateCompileInput<TLookup> {
   characterId: string;
   sheetVersion: number;
@@ -57,13 +72,14 @@ export interface AdvancementDerivedStateCompileInput<TLookup> {
 /**
  * A deterministic provider that compiles a character's advancement into derived state.
  * `TLookup` is the surface it reads authored rules data through; `lookupSchema` checks that a
- * caller-supplied lookup has that shape.
+ * caller-supplied lookup has that shape. `createLookup` builds that surface from the compendium of
+ * the module that names the provider, so the provider keeps no copy of a module's data.
  */
 export interface AdvancementDerivedStateProvider<TLookup extends AdvancementDerivedStateLookup> {
   id: string;
   version: string;
   lookupSchema: z.ZodType<TLookup>;
-  createDefaultLookup?: () => TLookup;
+  createLookup?: (compendium: AdvancementCompendium) => TLookup;
   compile: (input: AdvancementDerivedStateCompileInput<TLookup>) => CompiledCharacterDerivedState;
 }
 
@@ -74,7 +90,7 @@ export interface AdvancementDerivedStateProvider<TLookup extends AdvancementDeri
 export interface RegisteredAdvancementDerivedStateProvider {
   id: string;
   version: string;
-  createDefaultLookup?: () => AdvancementDerivedStateLookup;
+  createLookup?: (compendium: AdvancementCompendium) => AdvancementDerivedStateLookup;
   compile: (
     input: AdvancementDerivedStateCompileInput<AdvancementDerivedStateLookup>
   ) => CompiledCharacterDerivedState;

@@ -1,48 +1,8 @@
+import type { Srd5eClass, Srd5eSkill } from './compendium-reader';
+import { ABILITIES, type Ability } from './compendium-records';
 import { abilityModifier } from './derived-values';
-import {
-  abilitiesFromSheet,
-  classNameFromSheet,
-  skillProficienciesFromSheet
-} from './sheet-readers';
-
-const ABILITIES = [
-  'strength',
-  'dexterity',
-  'constitution',
-  'intelligence',
-  'wisdom',
-  'charisma'
-] as const;
-
-type Ability = (typeof ABILITIES)[number];
-
-/** Each SRD 5.2.1 skill, by the id the sheet and the `skill_check` profile use, and its ability. */
-const SKILL_ABILITIES = {
-  acrobatics: 'dexterity',
-  animal_handling: 'wisdom',
-  arcana: 'intelligence',
-  athletics: 'strength',
-  deception: 'charisma',
-  history: 'intelligence',
-  insight: 'wisdom',
-  intimidation: 'charisma',
-  investigation: 'intelligence',
-  medicine: 'wisdom',
-  nature: 'intelligence',
-  perception: 'wisdom',
-  performance: 'charisma',
-  persuasion: 'charisma',
-  religion: 'intelligence',
-  sleight_of_hand: 'dexterity',
-  stealth: 'dexterity',
-  survival: 'wisdom'
-} as const satisfies Record<string, Ability>;
-
-/** The saving throws each class of the slice is proficient in, from its SRD 5.2.1 core traits. */
-const CLASS_SAVING_THROWS: Partial<Record<string, readonly Ability[]>> = {
-  Fighter: ['strength', 'constitution'],
-  Cleric: ['wisdom', 'charisma']
-};
+import { UnknownCompendiumRecordError } from './unknown-compendium-record.error';
+import { abilitiesFromSheet, skillProficienciesFromSheet } from './sheet-readers';
 
 type Total = { total: number };
 
@@ -54,27 +14,37 @@ function totalsBy<K extends string>(
 }
 
 /**
- * The check, skill and saving throw totals of a sheet, by ability and skill: an ability check adds
- * the ability's modifier; a skill check, and a saving throw, add the proficiency bonus as well
- * when the character is proficient. Skill proficiencies come from the sheet, saving throw
- * proficiencies from its class.
+ * The check, skill and saving throw totals of a sheet, by ability and by the compendium's skills:
+ * an ability check adds the ability's modifier; a skill check adds its ability's modifier, and a
+ * saving throw its own, plus the proficiency bonus when the character is proficient. Skill
+ * proficiencies come from the sheet, which may name only the compendium's skills, and saving
+ * throw proficiencies from the class.
  */
 export function proficiencyTotals(input: {
   moduleSheet: Record<string, unknown>;
+  skills: Srd5eSkill[];
+  characterClass: Srd5eClass | undefined;
   proficiencyBonus: number;
 }) {
   const abilities = abilitiesFromSheet(input.moduleSheet);
   const modifierOf = (ability: Ability) => abilityModifier(abilities[ability]);
   const proficientSkills = skillProficienciesFromSheet(input.moduleSheet);
-  const proficientSaves = new Set(CLASS_SAVING_THROWS[classNameFromSheet(input.moduleSheet)]);
+  const proficientSaves = new Set(input.characterClass?.savingThrowProficiencies);
   const withProficiency = (proficient: boolean) => (proficient ? input.proficiencyBonus : 0);
-  const skillIds = Object.keys(SKILL_ABILITIES) as (keyof typeof SKILL_ABILITIES)[];
+  const skills = new Map(input.skills.map((skill) => [skill.id, skill.ability]));
+  const unknownSkill = [...proficientSkills].find((skill) => !skills.has(skill));
+
+  if (unknownSkill !== undefined) {
+    throw new UnknownCompendiumRecordError('skill', unknownSkill);
+  }
 
   return {
     checks: totalsBy(ABILITIES, modifierOf),
-    skills: totalsBy(
-      skillIds,
-      (skill) => modifierOf(SKILL_ABILITIES[skill]) + withProficiency(proficientSkills.has(skill))
+    skills: Object.fromEntries(
+      [...skills].map(([skill, ability]) => [
+        skill,
+        { total: modifierOf(ability) + withProficiency(proficientSkills.has(skill)) }
+      ])
     ),
     saves: totalsBy(
       ABILITIES,

@@ -100,7 +100,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#heavy-armor }]
-    data: { itemType: armor, category: Heavy Armor, armorClass: { formula: "16", strengthRequired: 13, stealthDisadvantage: true }, equipSlot: body, cost: 75 GP, weight: 55 lb. }
+    data: { itemType: armor, category: Heavy Armor, armorClass: { formula: "16", base: 16, addsDexterity: false, strengthRequired: 13, stealthDisadvantage: true }, equipSlot: body, cost: 75 GP, weight: 55 lb. }
   - kind: item
     id: chain_shirt
     name: Chain Shirt
@@ -117,7 +117,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#medium-armor }]
-    data: { itemType: armor, category: Medium Armor, armorClass: { formula: "13 + Dex modifier (max 2)" }, equipSlot: body, cost: 50 GP, weight: 20 lb. }
+    data: { itemType: armor, category: Medium Armor, armorClass: { formula: "13 + Dex modifier (max 2)", base: 13, addsDexterity: true, dexterityCap: 2 }, equipSlot: body, cost: 50 GP, weight: 20 lb. }
   - kind: item
     id: crowbar
     name: Crowbar
@@ -151,7 +151,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d4, type: Piercing }, properties: [Finesse, Light, Thrown], mastery: Nick, range: 20/60 ft., equipSlot: hand, cost: 2 GP, weight: 1 lb. }
+    data: { itemType: weapon, category: Simple Melee Weapon, weaponCategory: simple, weaponType: melee, damage: { dice: 1d4, type: Piercing }, properties: [finesse, light, thrown], mastery: Nick, range: 20/60 ft., equipSlot: hand, cost: 2 GP, weight: 1 lb. }
   - kind: item
     id: dungeoneers_pack
     name: Dungeoneer's Pack
@@ -197,7 +197,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 1d8, type: Bludgeoning }, mastery: Sap, equipSlot: hand, cost: 10 GP, weight: 2 lb. }
+    data: { itemType: weapon, category: Martial Melee Weapon, weaponCategory: martial, weaponType: melee, damage: { dice: 1d8, type: Bludgeoning }, mastery: Sap, equipSlot: hand, cost: 10 GP, weight: 2 lb. }
   - kind: item
     id: gaming_set
     name: Gaming Set
@@ -231,7 +231,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 2d6, type: Slashing }, properties: [Heavy, Two-Handed], mastery: Graze, equipSlot: two_hands, cost: 50 GP, weight: 6 lb. }
+    data: { itemType: weapon, category: Martial Melee Weapon, weaponCategory: martial, weaponType: melee, damage: { dice: 2d6, type: Slashing }, properties: [heavy, two_handed], mastery: Graze, equipSlot: two_hands, cost: 50 GP, weight: 6 lb. }
   - kind: item
     id: healers_kit
     name: Healer's Kit
@@ -299,7 +299,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Thrown], mastery: Slow, range: 30/120 ft., equipSlot: hand, cost: 5 SP, weight: 2 lb. }
+    data: { itemType: weapon, category: Simple Melee Weapon, weaponCategory: simple, weaponType: melee, damage: { dice: 1d6, type: Piercing }, properties: [thrown], mastery: Slow, range: 30/120 ft., equipSlot: hand, cost: 5 SP, weight: 2 lb. }
   - kind: item
     id: leather_armor
     name: Leather Armor
@@ -316,7 +316,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#light-armor }]
-    data: { itemType: armor, category: Light Armor, armorClass: { formula: "11 + Dex modifier" }, equipSlot: body, cost: 10 GP, weight: 10 lb. }
+    data: { itemType: armor, category: Light Armor, armorClass: { formula: "11 + Dex modifier", base: 11, addsDexterity: true }, equipSlot: body, cost: 10 GP, weight: 10 lb. }
   - kind: item
     id: light_crossbow
     name: Light Crossbow
@@ -333,7 +333,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Ranged Weapon, damage: { dice: 1d8, type: Piercing }, properties: [Ammunition, Loading, Two-Handed], mastery: Slow, range: 80/320 ft., equipSlot: two_hands, cost: 25 GP, weight: 5 lb. }
+    data: { itemType: weapon, category: Simple Ranged Weapon, weaponCategory: simple, weaponType: ranged, damage: { dice: 1d8, type: Piercing }, properties: [ammunition, loading, two_handed], mastery: Slow, range: 80/320 ft., equipSlot: two_hands, cost: 25 GP, weight: 5 lb. }
   - kind: item
     id: longbow
     name: Longbow
@@ -350,7 +350,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Martial Ranged Weapon, damage: { dice: 1d8, type: Piercing }, properties: [Ammunition, Heavy, Two-Handed], mastery: Slow, range: 150/600 ft., equipSlot: two_hands, cost: 50 GP, weight: 2 lb. }
+    data: { itemType: weapon, category: Martial Ranged Weapon, weaponCategory: martial, weaponType: ranged, damage: { dice: 1d8, type: Piercing }, properties: [ammunition, heavy, two_handed], mastery: Slow, range: 150/600 ft., equipSlot: two_hands, cost: 50 GP, weight: 2 lb. }
   - kind: item
     id: mace
     name: Mace
@@ -367,7 +367,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Bludgeoning }, mastery: Sap, equipSlot: hand, cost: 5 GP, weight: 4 lb. }
+    data: { itemType: weapon, category: Simple Melee Weapon, weaponCategory: simple, weaponType: melee, damage: { dice: 1d6, type: Bludgeoning }, mastery: Sap, equipSlot: hand, cost: 5 GP, weight: 4 lb. }
   - kind: item
     id: parchment
     name: Parchment
@@ -461,7 +461,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Bludgeoning }, properties: [Versatile], mastery: Topple, equipSlot: hand, cost: 2 SP, weight: 4 lb. }
+    data: { itemType: weapon, category: Simple Melee Weapon, weaponCategory: simple, weaponType: melee, damage: { dice: 1d6, type: Bludgeoning }, properties: [versatile], mastery: Topple, equipSlot: hand, cost: 2 SP, weight: 4 lb. }
   - kind: item
     id: quiver
     name: Quiver
@@ -546,7 +546,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 1d6, type: Slashing }, properties: [Finesse, Light], mastery: Nick, equipSlot: hand, cost: 25 GP, weight: 3 lb. }
+    data: { itemType: weapon, category: Martial Melee Weapon, weaponCategory: martial, weaponType: melee, damage: { dice: 1d6, type: Slashing }, properties: [finesse, light], mastery: Nick, equipSlot: hand, cost: 25 GP, weight: 3 lb. }
   - kind: item
     id: shield
     name: Shield
@@ -563,7 +563,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#shield }]
-    data: { itemType: shield, category: Shield, armorClass: { formula: "+2" }, equipSlot: off_hand, cost: 10 GP, weight: 6 lb. }
+    data: { itemType: shield, category: Shield, armorClass: { formula: "+2", bonus: 2 }, equipSlot: off_hand, cost: 10 GP, weight: 6 lb. }
   - kind: item
     id: shortbow
     name: Shortbow
@@ -580,7 +580,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Ranged Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Ammunition, Two-Handed], mastery: Vex, range: 80/320 ft., equipSlot: two_hands, cost: 25 GP, weight: 2 lb. }
+    data: { itemType: weapon, category: Simple Ranged Weapon, weaponCategory: simple, weaponType: ranged, damage: { dice: 1d6, type: Piercing }, properties: [ammunition, two_handed], mastery: Vex, range: 80/320 ft., equipSlot: two_hands, cost: 25 GP, weight: 2 lb. }
   - kind: item
     id: shortsword
     name: Shortsword
@@ -597,7 +597,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Martial Melee Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Finesse, Light], mastery: Vex, equipSlot: hand, cost: 10 GP, weight: 2 lb. }
+    data: { itemType: weapon, category: Martial Melee Weapon, weaponCategory: martial, weaponType: melee, damage: { dice: 1d6, type: Piercing }, properties: [finesse, light], mastery: Vex, equipSlot: hand, cost: 10 GP, weight: 2 lb. }
   - kind: item
     id: spear
     name: Spear
@@ -614,7 +614,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#weapons }]
-    data: { itemType: weapon, category: Simple Melee Weapon, damage: { dice: 1d6, type: Piercing }, properties: [Thrown, Versatile], mastery: Sap, range: 20/60 ft., equipSlot: hand, cost: 1 GP, weight: 3 lb. }
+    data: { itemType: weapon, category: Simple Melee Weapon, weaponCategory: simple, weaponType: melee, damage: { dice: 1d6, type: Piercing }, properties: [thrown, versatile], mastery: Sap, range: 20/60 ft., equipSlot: hand, cost: 1 GP, weight: 3 lb. }
   - kind: item
     id: studded_leather_armor
     name: Studded Leather Armor
@@ -631,7 +631,7 @@ records:
     linkedRules: []
     relationships: []
     source: [{ sourceId: srd_5_2_1, citation: SRD 5.2.1, locator: 06-equipment.md#light-armor }]
-    data: { itemType: armor, category: Light Armor, armorClass: { formula: "12 + Dex modifier" }, equipSlot: body, cost: 45 GP, weight: 13 lb. }
+    data: { itemType: armor, category: Light Armor, armorClass: { formula: "12 + Dex modifier", base: 12, addsDexterity: true }, equipSlot: body, cost: 45 GP, weight: 13 lb. }
   - kind: item
     id: thieves_tools
     name: Thieves' Tools

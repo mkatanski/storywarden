@@ -9,7 +9,6 @@ describe('compileStaleDerivedState', () => {
   it('rebuilds stale provider projections, replaces compatibility cache, and preserves summary fields', () => {
     const lookup = {
       resolveTrackRef: vi.fn(() => ({ kind: 'class', id: 'fighter' })),
-      resolveNumericScale: vi.fn(() => 2),
       resolveGrantedAccess: vi.fn(() => [])
     };
     const campaign = charactersCampaign('cmp_1', { system: srd5eBasic });

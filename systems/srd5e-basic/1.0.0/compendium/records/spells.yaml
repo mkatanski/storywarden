@@ -94,7 +94,7 @@ records:
       sourceLists:
         - cleric
       concentration: true
-      saveAbility: Charisma
+      saveAbility: charisma
   - kind: spell
     id: bless
     name: Bless
@@ -193,7 +193,7 @@ records:
       duration: Instantaneous
       sourceLists:
         - cleric
-      saveAbility: Wisdom
+      saveAbility: wisdom
   - kind: spell
     id: cure_wounds
     name: Cure Wounds
@@ -489,7 +489,7 @@ records:
       sourceLists:
         - cleric
       concentration: true
-      saveAbility: Wisdom
+      saveAbility: wisdom
   - kind: spell
     id: lesser_restoration
     name: Lesser Restoration
@@ -864,7 +864,7 @@ records:
       duration: Instantaneous
       sourceLists:
         - cleric
-      saveAbility: Dexterity
+      saveAbility: dexterity
   - kind: spell
     id: shield_of_faith
     name: Shield of Faith
@@ -1101,4 +1101,4 @@ records:
       duration: 10 minutes
       sourceLists:
         - cleric
-      saveAbility: Charisma
+      saveAbility: charisma

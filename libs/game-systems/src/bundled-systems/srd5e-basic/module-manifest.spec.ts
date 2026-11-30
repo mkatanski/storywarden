@@ -89,6 +89,7 @@ describe('srd5e-basic module', () => {
       'feat',
       'feature',
       'item',
+      'skill',
       'species',
       'spell',
       'subclass'
