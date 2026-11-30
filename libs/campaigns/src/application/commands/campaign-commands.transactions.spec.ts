@@ -21,7 +21,9 @@ import { WriteCampaignDraftCommand } from './write-campaign-draft.command';
 // Pins the transaction of each campaigns command: every write of a command that writes more than
 // once runs inside one `BEGIN` … `COMMIT`, so a write that fails rolls back the others, and a
 // repository that opens its own transaction nests in it as a savepoint. A command with a single
-// statement runs it without a transaction. The handler specs show what a failing write leaves.
+// statement runs it without a transaction, except the end of a session, whose transaction also
+// holds the read that decides whether it closes anything. The handler specs show what a failing
+// write leaves.
 
 afterEach(closeCampaigns);
 
@@ -213,16 +215,39 @@ describe('the transactions of the campaign commands', () => {
     ]);
   });
 
-  it('end a session, update its recap and promote a draft with one statement each, without a transaction', async () => {
+  it("end a session: the close and its caller's entry in one transaction, which reads the session too", async () => {
+    const { commandBus, sessions, campaignId, session, trace } = await openTracedCampaign();
+    const entry = {
+      kind: 'session_ended_by_spec',
+      payload: {},
+      visibility: 'owner_audit'
+    } as const;
+
+    await commandBus.execute(new EndSessionCommand(session));
+    expect(trace()).toEqual(['BEGIN', 'UPDATE sessions SET closed_at, status', 'COMMIT']);
+
+    const other = { ...session, sessionId: sessions.create({ campaignId, title: 'Session 2' }) };
+    trace();
+    await commandBus.execute(new EndSessionCommand(other, entry));
+    expect(trace()).toEqual([
+      'BEGIN',
+      'UPDATE sessions SET closed_at, status',
+      'INSERT INTO event_log',
+      'COMMIT'
+    ]);
+
+    // A session that ended already writes nothing.
+    await commandBus.execute(new EndSessionCommand(other, entry));
+    expect(trace()).toEqual(['BEGIN', 'COMMIT']);
+  });
+
+  it('update a recap and promote a draft with one statement each, without a transaction', async () => {
     const { commandBus, dataDir, campaignId, session, trace } = await openTracedCampaign();
 
     await commandBus.execute(
       new UpdateRecapCommand(session, { playerInput: 'We wait.', gmResponse: 'Dawn breaks.' })
     );
     expect(trace()).toEqual(['UPDATE sessions SET recap']);
-
-    await commandBus.execute(new EndSessionCommand(session));
-    expect(trace()).toEqual(['UPDATE sessions SET closed_at, status']);
 
     await commandBus.execute(
       new WriteCampaignDraftCommand({

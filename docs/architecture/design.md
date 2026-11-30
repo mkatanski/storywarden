@@ -1593,12 +1593,14 @@ session is open already) or a long chat lost its result.
   starts stays open when its opening fails, so the next call tries it again, and one whose own
   data breaks the opening fails every time. `end_session_without_wrap_up` ends the chosen
   campaign's open session through play's `EndSessionWithoutWrapUpCommand`, the use case the TUI's
-  `/campaign end-session` runs without a live session: it logs `session_ended_without_wrap_up`,
-  for the owner's audit and in no turn, and ends the session, with nothing narrated. A session the
+  `/campaign end-session` runs without a live session: campaigns' `EndSessionCommand` closes the
+  session and logs `session_ended_without_wrap_up`, for the owner's audit and in no turn, in one
+  transaction, so the entry exists exactly when the session ended; nothing is narrated, and a
+  session that closed since it was read answers that there is no open session. A session the
   connection plays is refused, with the error naming `begin_session_wrap_up`: its live session
   may hold a turn or a step in progress, and a wrap-up ends the session whether or not it
-  succeeds. The GM protocol does not name the tool, because `open_session` returns the protocol
-  only once a session opens.
+  succeeds. The GM protocol does not name the tool: the protocol is about driving a session, and
+  this tool is the owner's way out when no session opens, which its description says.
 - **Continuity across chats.** Storywarden keeps no chat of its own in MCP mode. A new chat (in
   Claude Desktop, one server process serves every chat) picks the session up with `open_session`,
   whose `story`, and then the resumed opening's brief, come from the stored turns.
@@ -1791,8 +1793,9 @@ bus. The rules:
 - **Audit appends are explicit, inside the command's transaction**, through audit's
   `EventLogRepository`, with `session.turn` as their turn, read at the append (5.5). Every
   context appends to it directly, and so do play's handlers (`player_input` and `gm_response` in
-  the GM turn, the `session_opening_*` and `session_wrap_up_*` entries,
-  `session_ended_without_wrap_up`, `campaign_drafted`). Play
+  the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`).
+  Campaigns' `EndSessionCommand` logs the entry its caller hands it in the transaction that closes
+  the session, such as play's `session_ended_without_wrap_up`. Play
   reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
   for whether a session's opening completed (`GetOpeningKindQuery`), and for a step an earlier
   process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
@@ -2215,7 +2218,8 @@ Some aggregates and rules worth knowing:
   relationship exists only after the old one ended, `resolve_narrative_state` cannot name it as the
   old one's replacement.
 - `Session.end()` closes an open session once; `EndSessionCommand` on a closed session writes and
-  publishes nothing. `Session` applies the recap rule (the last twelve lines) through the `Recap`
+  publishes nothing. It answers whether it ended the session, and logs the entry its caller hands
+  it, if any, in the transaction that closes the session, and only then. `Session` applies the recap rule (the last twelve lines) through the `Recap`
   value object.
 - Play has no aggregate. Its commands are the flows it orchestrates: `OpenLiveSessionCommand`
   (ensure the campaign and the session, close what earlier processes left in progress

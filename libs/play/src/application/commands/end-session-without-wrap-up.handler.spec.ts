@@ -1,4 +1,6 @@
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
+import { EventLogRepository } from '@storywarden/audit';
+import { SessionRepository } from '@storywarden/campaigns';
 import { expect } from '@storywarden/shared/testing';
 import {
   closeLiveSessionContexts,
@@ -10,6 +12,9 @@ import { EndSessionWithoutWrapUpCommand } from './end-session-without-wrap-up.co
 import { NarrateOpeningCommand } from './narrate-opening.command';
 
 afterEach(closeLiveSessionContexts);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 /** Fails the session's opening, as a GM that cannot narrate it does; the session stays open. */
 async function failOpening({ commandBus, session, scripted }: LiveSessionContext) {
@@ -87,5 +92,48 @@ describe('EndSessionWithoutWrapUpHandler', () => {
     });
     expect(storage.campaign.sessions.get(session.sessionId)?.status).toBe('open');
     expect(sessionEvents(storage, session.sessionId)).toEqual([]);
+  });
+
+  it('leaves the session open and logs nothing when the end fails, so a retry logs one end', async () => {
+    const context = await openLiveSessionContext();
+    const { app, commandBus, storage, session } = context;
+    await failOpening(context);
+    const logged = sessionEvents(storage, session.sessionId);
+    vi.spyOn(app.get(EventLogRepository), 'append').mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    const end = () => commandBus.execute(new EndSessionWithoutWrapUpCommand(session.campaignId));
+
+    await expect(end()).rejects.toThrow('disk full');
+
+    expect(storage.campaign.sessions.get(session.sessionId)?.status).toBe('open');
+    expect(sessionEvents(storage, session.sessionId)).toEqual(logged);
+
+    await expect(end()).resolves.toMatchObject({ ok: true });
+    expect(storage.eventLog.listOwnerAudit(session.sessionId).map(({ kind }) => kind)).toEqual([
+      'session_ended_without_wrap_up'
+    ]);
+  });
+
+  it('answers no open session, and logs nothing, for a session another writer closed after it was read', async () => {
+    const { app, commandBus, storage, session } = await openLiveSessionContext();
+    const sessions = app.get(SessionRepository);
+    const getLatestOpen = sessions.getLatestOpenByCampaign.bind(sessions);
+    vi.spyOn(sessions, 'getLatestOpenByCampaign').mockImplementation((campaignId) => {
+      const open = getLatestOpen(campaignId);
+
+      // Another process ends the session once it was read, here through the spec's own connection.
+      storage.campaign.sessions.close(session.sessionId);
+
+      return open;
+    });
+
+    await expect(
+      commandBus.execute(new EndSessionWithoutWrapUpCommand(session.campaignId))
+    ).resolves.toEqual({
+      ok: false,
+      error: { kind: 'no_open_session', campaignId: session.campaignId }
+    });
+    expect(storage.eventLog.listOwnerAudit(session.sessionId)).toEqual([]);
   });
 });

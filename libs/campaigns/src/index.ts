@@ -20,7 +20,10 @@ export {
   type CreateCampaignInput
 } from './application/commands/create-campaign.command';
 export { DraftPolicyVersionCommand } from './application/commands/draft-policy-version.command';
-export { EndSessionCommand } from './application/commands/end-session.command';
+export {
+  EndSessionCommand,
+  type SessionEndEntry
+} from './application/commands/end-session.command';
 export { EnsureCampaignCommand } from './application/commands/ensure-campaign.command';
 export { EnsureSessionCommand } from './application/commands/ensure-session.command';
 export { SaveCheckpointCommand } from './application/commands/save-checkpoint.command';

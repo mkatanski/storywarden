@@ -5,8 +5,8 @@ import type { SessionInfo } from '../api/views.types';
 /**
  * End the campaign's open session at once, with no GM narrating a wrap-up, and answer the session
  * that ended. It is for a session that no live session plays, such as one whose opening keeps
- * failing: a client that plays the session ends it with the wrap-up (`WrapUpSessionCommand`, or
- * an external GM's wrap-up operations), so each client refuses this for the session it plays.
+ * failing: each client ends the session it plays with the wrap-up instead (`WrapUpSessionCommand`,
+ * or an external GM's wrap-up operations), so it never dispatches this for that session.
  */
 export class EndSessionWithoutWrapUpCommand extends Command<
   UseCaseResult<SessionInfo, CampaignNotFound | NoOpenSession>
