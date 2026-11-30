@@ -94,8 +94,8 @@ takes the tools of one connection from play's `HostToolRegistries.connect()`, ho
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
 stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`). Its
 `extension/` is the Claude Desktop extension: `assemble-extension.ts`, which the `pack-extension`
-target runs before `mcpb pack` (the manifest, the icon, the bundle and `systems/` without
-`examples/`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
+target runs before `mcpb pack` (the manifest, the icon, the bundle, `systems/` without
+`examples/`, and `THIRD_PARTY_NOTICES.md`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
@@ -426,8 +426,11 @@ cannot express as data. Only game-systems imports a plugin and registers it in
 - `tools/architecture/` (`scope:tooling`): specs that pin the workspace rules through the
   configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
 - `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
-  each migration's SQL copied to `dist/migrations/<migration>/`), and `vitest-project.ts`, the
-  Vitest config of every project. The e2e specs launch `node apps/mcp-server/dist/main.js`; the
+  each migration's SQL copied to `dist/migrations/<migration>/`, and `THIRD_PARTY_NOTICES.md` when
+  the bundle includes npm packages, which only the MCP server's does), `third-party-notices.ts`,
+  the rolldown plugin that writes those notices, with the standard license texts it falls back on
+  in `licenses/`, and `vitest-project.ts`, the Vitest config of every project. Its own specs run
+  in the root project's `test` target (`tools/build/vitest.config.mts`). The e2e specs launch `node apps/mcp-server/dist/main.js`; the
   TUI's build does not build the MCP server.
 - `eslint.config.mjs` and `eslint/`: the flat config with the dependency constraints,
   `layers.mjs` (generates the layer rule) and `no-type-import-injection.mjs`.

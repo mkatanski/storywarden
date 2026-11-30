@@ -277,19 +277,28 @@ Adding, moving or renaming a project, or changing the import rules.
   `apps/mcp-server/src/node-runtime-check.spec.ts` fails when the server's own check
   (`MINIMUM_NODE`) names another, and `claude-desktop-extension.spec.ts` when the manifest does
 - `npm run module:check`, which runs the module-check bundle
+- `tools/build/*.spec.ts`, which the root project's `test` target runs (`npx nx test storywarden`):
+  `third-party-notices.spec.ts` pins how a bundle's third-party notices find its packages and
+  quote their licenses
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
 
 ## The Claude Desktop extension
 
 `apps/mcp-server/extension/` (the assembly script, the manifest it writes, the icon), the
-`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), or
-the upload step in `.github/workflows/ci.yml`.
+`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), the
+upload step in `.github/workflows/ci.yml`, the third-party notices
+(`tools/build/third-party-notices.ts` and the standard license texts in `tools/build/licenses/`),
+or a package the server bundles. A new package that declares no license, or ships no license file
+and declares one without a standard text in `tools/build/licenses/`, fails the build until that
+text is added.
 
 - `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
   the icon
-- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, and the
-  server started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server
-  runs, and `node-runtime.spec.ts` for the entry
+- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, the
+  notices of every package in the server bundle's source maps, and the server started as Claude
+  Desktop starts it), on Node 24.15.0 too for a change to what the server runs, and
+  `node-runtime.spec.ts` for the entry
+- `tools/build/third-party-notices.spec.ts` (`npx nx test storywarden`) for the notices
 - `docs/claude-desktop-extension.md` ("The Extension"), the player guide
   `docs/playing-in-claude-desktop.md` for anything a player sees (installing, the settings, the
   data folder), the manual proof in `docs/current-state.md`, and `docs/distribution-notes.md`

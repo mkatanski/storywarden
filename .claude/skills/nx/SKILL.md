@@ -43,8 +43,9 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   timestamp test, decides when a project is checked again. Run `npx nx sync` after changing
   dependencies between projects; CI runs `nx sync:check`.
 - **The root `package.json`** is the Nx project `storywarden` (`scope:tooling`, `type:tooling`),
-  which lints the workspace tooling and type-checks `tools/build/` and the config files
-  (`tsconfig.tools.json`).
+  which lints the workspace tooling, type-checks `tools/build/` and the config files
+  (`tsconfig.tools.json`), and runs the specs of `tools/build/` in its `test` target, defined in
+  its `package.json` (`tools/build/vitest.config.mts`).
 - **Boundaries**: `eslint.config.mjs` holds the `depConstraints` and `eslint/layers.mjs`
   generates the layer rule inside each library; both run through `nx run-many -t lint`.
 - **The rest**: npm workspaces with `package-lock.json`, Node 26 (`.nvmrc`) with Node 24.15 as the

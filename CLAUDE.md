@@ -56,9 +56,10 @@ Done:
   between them, and the system modules found from each app's bundle in the install's `systems/`
   (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
 - the Claude Desktop extension: `npx nx run @storywarden/mcp-server:pack-extension` packs the
-  MCP server, its migrations and the system modules into one `.mcpb` with a manifest that needs no
-  setting, which the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too)
-  and CI keeps as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
+  MCP server, its migrations, the system modules and the license notices of the third-party
+  packages in the server's bundle into one `.mcpb` with a manifest that needs no setting, which
+  the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too) and CI keeps
+  as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `dnd5e-basic`, a focused,
   SRD-backed D&D slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
@@ -228,7 +229,9 @@ ports, commands and queries.
   game-systems imports it
 - `tools/architecture/` (`scope:tooling`): specs that pin the tags, the dependency constraints
   and the layer rule
-- `tools/build/`: the rolldown config of every app and the Vitest config of every project
+- `tools/build/`: the rolldown config of every app, the plugin that writes the third-party
+  notices of a bundle (`third-party-notices.ts`, with the standard license texts in `licenses/`),
+  and the Vitest config of every project; the root project's `test` target runs its specs
 - `eslint.config.mjs`, `eslint/`: the flat config with the dependency constraints, the layer
   rule generator (`layers.mjs`) and the local rule `no-type-import-injection.mjs`
 - `nx.json`, `tsconfig.base.json`: the Nx plugins and the compiler options (legacy decorators
