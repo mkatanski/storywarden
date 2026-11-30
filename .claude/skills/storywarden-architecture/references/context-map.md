@@ -278,8 +278,8 @@ the combat tools. The one event-sourced context (design doc 7.4).
   `GetCombatStateQuery`; `combatCommandFor` turns a module example's command into a command.
 - `CombatModule` imports `AuditModule` and `CharactersModule`, binds `CombatStateRepository`,
   `ProgressionRepository` and `CombatSessionRepository`, provides the handlers, `CombatantRemover`
-  (which serves characters' `CombatantRemoval` and records the removal as a `combatants_detached`
-  progression record) and `CombatSessionEncounters` (which serves characters'
+  (which serves characters' `CombatantRemoval` and records the removal as one `combatants_detached`
+  progression record per encounter) and `CombatSessionEncounters` (which serves characters'
   `SessionEncounters`) and `CombatTools`, exports those three, and injects `CombatSystemSource`.
   `start_combat`, `add_combatant` and `start_rest` check their subjects through characters'
   `RuntimeSubjectScope`.
