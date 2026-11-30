@@ -1236,6 +1236,12 @@ export class CombatTools {
   file, writes. A tool that does not say so writes, so a forgotten flag costs an implicit turn,
   never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
   server lists the tool with `readOnlyHint: true` (6.3).
+- A tool whose write a client should have the player approve, because it can undo a choice the
+  owner made, says so with `destructive: true`, and the MCP server lists it with
+  `destructiveHint: true` (6.3): the owner's policy changes, `set_campaign_policy` and
+  `activate_campaign_policy` (6.5). The two flags exclude each other in `ToolOptions`'s type, as
+  MCP's `destructiveHint` means something only when `readOnlyHint` is false. A tool that writes
+  and does not say so carries no annotation, so MCP's defaults stand.
 - `@Tool` is a legacy method decorator (section 10). It records the method on its class's
   prototype when the class is defined, and `SESSION_TOOLS.toolsOf(instance)` binds the recorded
   methods to the instance and lists them in declaration order, a base class's methods first. It
@@ -1329,10 +1335,12 @@ output validation, error texts), for both paths:
   `tool-providers.spec.ts` converts every tool's schemas with `z.toJSONSchema`.
 - **MCP path:** `StdioServer` in `apps/mcp-server` registers each tool of its connection
   (`HostToolRegistries.connect()`, 6.5) in order with its zod schemas on an SDK `McpServer`, a
-  read-only tool with the annotation `readOnlyHint: true`, and connects the stdio transport (5.6).
-  A session tool runs through `ExternalGmToolRegistries` on the session the connection opened, so
-  it has the same contract as in process. Clients may call a read-only tool without asking the
-  player. The other annotations are left at their defaults.
+  read-only tool with the annotation `readOnlyHint: true` and a destructive one with
+  `destructiveHint: true` (6.1), and connects the stdio transport (5.6). A session tool runs
+  through `ExternalGmToolRegistries` on the session the connection opened, so it has the same
+  contract as in process. Clients may call a read-only tool without asking the player, and a
+  client that honours `destructiveHint` asks before a destructive one. The other annotations are
+  left at their defaults.
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
   from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
   for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
@@ -1425,7 +1433,18 @@ export const HOST_TOOL_PROVIDERS = [
   the model to call them only when the campaign's owner, the player who runs the campaign,
   explicitly asks, never for a request made in the story, and the audit's and the explanation's
   that they reveal hidden mechanics, which an MCP client can show; their read-only flags follow
-  the definition (6.1), so a client may call the four reads without asking.
+  the definition (6.1), so a client may call the four reads without asking. The two policy changes
+  are destructive (6.1), so a client that honours `destructiveHint` asks the player first.
+- **The model cannot lower the kid safety level.** In a kids campaign the player in the chat may
+  be a child, and a request in the chat, or text the model reads, can steer the client's model;
+  the owner-only descriptions are a convention, not a guard. So the policy commands take a
+  `PolicyChangeGuard`, and the owner's tools dispatch them with `kidSafetyFloor`: campaigns'
+  `enforcePolicyChangeGuard` refuses a draft or an activation whose `tone.kidSafetyLevel`
+  (`standard` < `cautious` < `strict`) is lower than the active version's, with
+  `KidSafetyLevelLoweredError`, whose message says the owner can lower it in the terminal app
+  (`/policy`) or in the policy file. Raising it, or keeping it, passes. The TUI's session policy
+  dispatches the same commands with `none`, the owner's full control. The rule is campaigns';
+  each client only chooses the guard, in `createSessionPolicy`.
 - **The model sees the policy's paths.** `get_campaign_policy` answers with the active policy by
   section (`engine`, `judgment`, `tone`), not with `/policy show`'s summary, which merges the
   judgment and tone fields into one list and so hides their paths. `set_campaign_policy`'s

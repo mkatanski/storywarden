@@ -249,7 +249,7 @@ What was verified without Claude Desktop:
 - The built-in Node is 24 while the repo moves on with Node 26. A Node-26-only API in code the server runs would break the extension only at run time, which is why CI runs the end-to-end specs on Node 24.15.0.
 - `node:sqlite` is a release candidate, not stable, in Node 24 and 26.
 - Hidden rolls are visible to a player who unfolds the tool call.
-- Desktop may ask the player to approve each of the 56 tools on first use, which would interrupt play. Since SW-139 the server lists its 15 read-only tools with the MCP annotation `readOnlyHint: true`: `roll_dice`, `lookup_rules`, `get_compendium_entry`, `search_compendium`, `get_related_compendium`, `build_play_rules_bundle`, `list_characters`, `get_scene_state`, `load_checkpoint`, `list_owned_items`, `list_power_state`, `get_character_runtime_state`, `evaluate_effect_expiry`, `list_narrative_state` and `get_cadence_state`. The other 41 tools write and carry no annotations, so the defaults stand (`readOnlyHint: false`); `destructiveHint` is not set on any tool. Whether Desktop skips its prompt for the read-only tools is what the owner's check records (step 6).
+- Desktop may ask the player to approve each of the 56 tools on first use, which would interrupt play. Since SW-139 the server lists its 15 read-only tools with the MCP annotation `readOnlyHint: true`: `roll_dice`, `lookup_rules`, `get_compendium_entry`, `search_compendium`, `get_related_compendium`, `build_play_rules_bundle`, `list_characters`, `get_scene_state`, `load_checkpoint`, `list_owned_items`, `list_power_state`, `get_character_runtime_state`, `evaluate_effect_expiry`, `list_narrative_state` and `get_cadence_state`. The other 41 tools write and carry no annotations, so the defaults stand (`readOnlyHint: false`). Since SW-144 the owner's policy changes among play's host tools, `set_campaign_policy` and `activate_campaign_policy`, carry `destructiveHint: true`, so a client that honours it asks before each call; no other tool sets it. Whether Desktop skips its prompt for the read-only tools is what the owner's check records (step 6).
 - A Team or Enterprise organisation can turn extensions off.
 - Desktop stops the server without letting it close the database.
 
@@ -258,7 +258,7 @@ What was verified without Claude Desktop:
 - Nothing ran inside Claude Desktop: no install, no chat, no look at how tool calls show. The owner's check below covers it.
 - Windows, and Intel Macs.
 - How Desktop handles `instructions`, `tools/list_changed` and long results comes from public reports and from the app's code, not from a run.
-- Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; today's server sets no content annotations (its only tool annotation is `readOnlyHint`).
+- Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; today's server sets no content annotations (its only tool annotations are `readOnlyHint` and, on the two policy changes, `destructiveHint`).
 
 ## Owner's Check in Claude Desktop
 

@@ -103,6 +103,11 @@ The repo is therefore in this state:
   `activate_campaign_policy`) and the first character's YAML
   (`export_first_character`, `reload_first_character`); the reads and the policy
   changes open no turn, the character writes run in one
+- refuse a policy change from an MCP client that lowers the campaign's kid
+  safety level, by a draft or an activation: the client's model may raise it,
+  and the owner lowers it in the TUI's `/policy` or the policy file; the two
+  policy changes carry `destructiveHint: true`, so a client that honours it asks
+  the player first
 - ship as one self-contained bundle of about 3.5 MB that carries no AI provider
   SDK: the server runs no GM of its own, so it binds no provider adapter, and an
   end-to-end spec fails when an SDK reaches its bundle
@@ -222,7 +227,8 @@ The repo is therefore in this state:
   - `/audit`, each entry of a turn with its turn id
   - `/explain-turn <turn-id|latest>`
 - serve the same policy commands and inspection to an MCP client as the owner's
-  host tools
+  host tools, whose policy changes may raise the kid safety level but never
+  lower it
 
 ### Rules And Modules
 
