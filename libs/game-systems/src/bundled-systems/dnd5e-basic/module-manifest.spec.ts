@@ -5,6 +5,16 @@ import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import { moduleRoot, moduleUrl, promptsRoot } from '../../testing/dnd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
+/**
+ * The attribution statement the SRD 5.2.1 asks every work that uses it to include, word for word
+ * from the "Legal Information" page of the SRD 5.2.1, typographic quotes included.
+ */
+const SRD_ATTRIBUTION =
+  'This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by ' +
+  'Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is ' +
+  'licensed under the Creative Commons Attribution 4.0 International License, available at ' +
+  'https://creativecommons.org/licenses/by/4.0/legalcode.';
+
 describe('dnd5e-basic module', () => {
   it('loads the dnd5e-basic module skeleton', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
@@ -18,6 +28,15 @@ describe('dnd5e-basic module', () => {
     expect(system.templates).toEqual({
       charactersRoot: path.join(moduleRoot, 'templates', 'characters')
     });
+  });
+
+  it('carries its CC-BY-4.0 license, and its README opens with the SRD 5.2.1 attribution', () => {
+    const readme = fs.readFileSync(path.join(moduleRoot, 'README.md'), 'utf8');
+    const license = fs.readFileSync(path.join(moduleRoot, 'LICENSE'), 'utf8');
+
+    expect(readme.split('\n\n')[0]).toBe(SRD_ATTRIBUTION);
+    expect(license.split('\n')[0]).toBe('Attribution 4.0 International');
+    expect(license).toContain('Creative Commons Attribution 4.0 International Public License');
   });
 
   it('keeps implementation status language out of GM-facing prompt fragments', () => {
