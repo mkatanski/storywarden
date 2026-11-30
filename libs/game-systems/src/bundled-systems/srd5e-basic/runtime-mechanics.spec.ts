@@ -155,7 +155,41 @@ describe('srd5e-basic module', () => {
     });
   });
 
-  it('backs every srd5e-basic resource and resolution pointer with starter derived cache numbers', () => {
+  it('backs every srd5e-basic resource with a starter number, and a starter without it with its default', () => {
+    const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
+    const starters = ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml'].map((fileName) =>
+      compileStarterDerivedCache(fileName)
+    );
+
+    // A class has only its own limited features and spell slots, so a pointer may be missing for
+    // one starter; then the resource's default applies. Some starter must back each pointer, so
+    // a mistyped one fails here.
+    for (const resource of system.resources.resources) {
+      for (const source of [resource.initialValue, resource.maxValue]) {
+        expect(source.kind, resource.id).toBe('character_pointer');
+
+        if (source.kind === 'character_pointer') {
+          const values = starters.map((starter) =>
+            getPointer(
+              source.source === 'module_sheet' ? starter.moduleSheet : starter.derivedCache,
+              source.path
+            )
+          );
+
+          expect(
+            values.some((value) => typeof value === 'number'),
+            resource.id
+          ).toBe(true);
+          expect(
+            values.every((value) => typeof value === 'number' || source.default !== undefined),
+            resource.id
+          ).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('backs every srd5e-basic resolution pointer with starter derived cache numbers', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     for (const fileName of ['ironvale-fighter.yaml', 'briarbridge-cleric.yaml']) {
@@ -163,19 +197,6 @@ describe('srd5e-basic module', () => {
       const opponent = compileStarterDerivedCache(
         fileName === 'ironvale-fighter.yaml' ? 'briarbridge-cleric.yaml' : 'ironvale-fighter.yaml'
       );
-
-      for (const resource of system.resources.resources) {
-        for (const source of [resource.initialValue, resource.maxValue]) {
-          expect(source.kind, `${fileName} ${resource.id}`).toBe('character_pointer');
-
-          if (source.kind === 'character_pointer') {
-            const root = source.source === 'module_sheet' ? actor.moduleSheet : actor.derivedCache;
-            expect(getPointer(root, source.path), `${fileName} ${resource.id}`).toEqual(
-              expect.any(Number)
-            );
-          }
-        }
-      }
 
       for (const profile of system.resolution?.profiles ?? []) {
         for (const term of pointerTerms(profile)) {
@@ -185,7 +206,6 @@ describe('srd5e-basic module', () => {
 
           const subject = term.scope === 'actor' ? actor : opponent;
           const root = term.source === 'module_sheet' ? subject.moduleSheet : subject.derivedCache;
-
           const ids = { weapon: equippedWeapons(subject.moduleSheet) };
 
           for (const path of filledPaths(profile, term.path, ids)) {
@@ -269,7 +289,7 @@ describe('srd5e-basic module', () => {
       target: { kind: 'armor_class', value: 14 }
     });
     await expect(attack('longbow')).rejects.toThrow(
-      'Resolution term "Weapon attack hit bonus" did not resolve to a number'
+      'Resolution term "Weapon attack hit bonus" did not resolve to a number: the actor\'s derived_cache holds no number at /attacks/longbow/hitBonus (profileArguments: weapon=longbow)'
     );
   });
 

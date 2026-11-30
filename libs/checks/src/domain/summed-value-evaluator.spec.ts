@@ -122,6 +122,20 @@ describe('evaluateSummedValue', () => {
           profileArguments: noArguments
         }
       )
-    ).toThrow('Resolution term "Null value" did not resolve to a number');
+    ).toThrow(
+      'Resolution term "Null value" did not resolve to a number: the actor\'s derived_cache holds no number at /checks/stealth/total'
+    );
+  });
+
+  it('names the filled path and the arguments of a term that reads no number', () => {
+    expect(() =>
+      evaluateSummedValue(skillCheck.modifier, {
+        actor,
+        opponent: null,
+        profileArguments: ProfileArguments.of(skillCheck, { skill: 'athletics' })
+      })
+    ).toThrow(
+      'Resolution term "Skill total" did not resolve to a number: the actor\'s derived_cache holds no number at /checks/athletics/total (profileArguments: skill=athletics)'
+    );
   });
 });
