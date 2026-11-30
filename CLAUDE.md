@@ -367,6 +367,7 @@ exports stable, and move the internals into a folder named after the file, as
 ## Docs
 
 - `README.md`: what Storywarden is, how to install, run and test it
+- `SECURITY.md`: how to report a vulnerability privately, and which versions get fixes
 - `docs/current-state.md`: what works and what does not, in detail
 - `docs/architecture/design.md`: the code's design (layout, contexts, names, modules, run-time
   context, tools, CQRS, persistence, tests, toolchain)
