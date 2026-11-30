@@ -67,9 +67,10 @@ describe('turn, event log and pending influence repositories', () => {
     });
 
     expect(() => {
-      campaigns.setActivePolicy({
-        id: campaignId,
-        activePolicyVersion: 2,
+      policyVersions.activate({
+        campaignId,
+        version: 2,
+        activatedAt: '2026-04-19T11:00:00.000Z',
         locale: 'pl'
       });
     }).toThrow(/policy version/i);
@@ -80,9 +81,10 @@ describe('turn, event log and pending influence repositories', () => {
       status: 'draft'
     });
 
-    campaigns.setActivePolicy({
-      id: campaignId,
-      activePolicyVersion: 2,
+    policyVersions.activate({
+      campaignId,
+      version: 2,
+      activatedAt: '2026-04-19T11:00:00.000Z',
       locale: 'pl'
     });
 
@@ -261,7 +263,8 @@ describe('turn, event log and pending influence repositories', () => {
     policyVersions.activate({
       campaignId,
       version: 2,
-      activatedAt: '2026-04-19T12:00:00.000Z'
+      activatedAt: '2026-04-19T12:00:00.000Z',
+      locale: 'en'
     });
 
     expect(() =>

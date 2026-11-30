@@ -4,8 +4,7 @@ import { Campaign } from '../../domain/campaign';
 import type { CampaignRecord } from '../../domain/campaign.types';
 import {
   CampaignRepository,
-  type CampaignInput,
-  type SetActivePolicyInput
+  type CampaignInput
 } from '../../application/ports/campaign.repository';
 import { ActivePolicyCommands } from './drizzle-campaign-repository/active-policy';
 import { CampaignCommands } from './drizzle-campaign-repository/commands';
@@ -50,12 +49,6 @@ export class DrizzleCampaignRepository extends CampaignRepository {
 
   override list(): CampaignRecord[] {
     return this.queries.list();
-  }
-
-  override setActivePolicy(input: SetActivePolicyInput): void {
-    runInTransaction(this.db, () => {
-      this.activePolicy.syncActivePolicyVersion(input);
-    });
   }
 
   /**

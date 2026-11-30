@@ -105,37 +105,6 @@ describe('campaign and policy version transactions', () => {
     ]);
   });
 
-  // `setActivePolicy` always sets the locale (`SetActivePolicyInput` requires it); the sync without
-  // a locale runs only under the seed, which the create and ensure traces pin.
-  it('runs the active policy sync as a savepoint inside the transaction of setActivePolicy', () => {
-    const { campaigns, policyVersions, trace } = openCampaigns();
-    const campaignId = campaigns.create(campaign);
-    policyVersions.upsert({ campaignId, version: 2, status: 'draft' });
-    trace();
-
-    campaigns.setActivePolicy({ id: campaignId, activePolicyVersion: 2, locale: 'pl' });
-    expect(trace()).toEqual([
-      'BEGIN',
-      'SAVEPOINT',
-      'UPDATE campaign_policy_versions SET status',
-      'UPDATE campaign_policy_versions SET activated_at, status',
-      'UPDATE campaigns SET active_policy_version, locale',
-      'RELEASE',
-      'COMMIT'
-    ]);
-  });
-
-  it('rolls back the sync savepoint and the transaction of setActivePolicy when the target is missing', () => {
-    const { campaigns, trace } = openCampaigns();
-    const campaignId = campaigns.create(campaign);
-    trace();
-
-    expect(() => {
-      campaigns.setActivePolicy({ id: campaignId, activePolicyVersion: 2, locale: 'pl' });
-    }).toThrow(`Cannot set active policy version 2 for campaign ${campaignId}`);
-    expect(trace()).toEqual(['BEGIN', 'SAVEPOINT', 'ROLLBACK TO', 'RELEASE', 'ROLLBACK']);
-  });
-
   it('upserts and activates each policy version in one transaction', () => {
     const { campaigns, policyVersions, trace } = openCampaigns();
     const campaignId = campaigns.create(campaign);
@@ -162,13 +131,35 @@ describe('campaign and policy version transactions', () => {
       'COMMIT'
     ]);
 
-    policyVersions.activate({ campaignId, version: 2, activatedAt: '2026-04-19T11:00:00.000Z' });
+    // An activation writes each row once, and the campaign row with the locale of the policy.
+    policyVersions.activate({
+      campaignId,
+      version: 2,
+      activatedAt: '2026-04-19T11:00:00.000Z',
+      locale: 'pl'
+    });
     expect(trace()).toEqual([
       'BEGIN',
       'UPDATE campaign_policy_versions SET status',
       'UPDATE campaign_policy_versions SET activated_at, status',
-      'UPDATE campaigns SET active_policy_version',
+      'UPDATE campaigns SET active_policy_version, locale',
       'COMMIT'
     ]);
+  });
+
+  it('rolls the transaction of an activation back, writing nothing, when the version is missing', () => {
+    const { campaigns, policyVersions, trace } = openCampaigns();
+    const campaignId = campaigns.create(campaign);
+    trace();
+
+    expect(() => {
+      policyVersions.activate({
+        campaignId,
+        version: 2,
+        activatedAt: '2026-04-19T11:00:00.000Z',
+        locale: 'pl'
+      });
+    }).toThrow(`Cannot activate missing policy version 2 for campaign ${campaignId}`);
+    expect(trace()).toEqual(['BEGIN', 'ROLLBACK']);
   });
 });

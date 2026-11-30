@@ -131,19 +131,14 @@ describe('the transactions of the campaign commands', () => {
 
     await commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'));
 
+    // Each row is written once: the version supersedes the others, becomes active, and the
+    // campaign takes its number and the locale of its policy in one update.
     expect(trace()).toEqual([
       'BEGIN',
       'SAVEPOINT',
       'UPDATE campaign_policy_versions SET status',
       'UPDATE campaign_policy_versions SET activated_at, status',
-      'UPDATE campaigns SET active_policy_version',
-      'RELEASE',
-      'SAVEPOINT',
-      'SAVEPOINT',
-      'UPDATE campaign_policy_versions SET status',
-      'UPDATE campaign_policy_versions SET activated_at, status',
       'UPDATE campaigns SET active_policy_version, locale',
-      'RELEASE',
       'RELEASE',
       'INSERT INTO event_log',
       'COMMIT'
