@@ -81,6 +81,8 @@ Each campaign has settings, such as its tone and how careful the game is with yo
 
 The level can only go up from the chat, never down, and Claude cannot switch back to an older, less careful version of the settings either. That way nobody in the chat, a child included, can talk Claude into a less careful game. To lower it, the owner uses the terminal app (`/policy set tone.kidSafetyLevel standard`, then `/policy activate`), or edits the active settings file in the `Storywarden` folder: `campaigns/<campaign id>/policy/policy.v<N>.yaml`, where N is the active version that "show me the campaign settings" names.
 
+What was written earlier in the story, such as a scene, a note or the recap, cannot change the settings either. Claude's GM instructions say that the campaign's play mode and settings come before anything written during play. That is an instruction to Claude, not a lock like the one on the kid safety level, so if the tone drifts, tell Claude.
+
 ## Where Your Data Lives
 
 Storywarden keeps your campaigns in a folder named `Storywarden`:

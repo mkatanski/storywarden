@@ -157,7 +157,9 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
 
 - One campaign pins exactly one `systemModuleId` and one exact `systemModuleVersion`.
 - Prompts live outside code and resolve in this order: campaign override, system locale, system
-  default locale.
+  default locale. Only the engine's GM contract (`buildGmContract`), which opens every GM's
+  instructions and which no override replaces, is in code; it says the play mode and the policy
+  summary outrank free text replayed from the session.
 - Campaign policy is file-backed and versioned.
 - Durable mechanics and state changes go through deterministic tools.
 - Rules lookups stay scoped to the active module pack.
