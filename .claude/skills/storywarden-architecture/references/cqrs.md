@@ -85,9 +85,8 @@ resolveCheck(
 }
 ```
 
-Every tool class dispatches this way, except `DiceTools`: `roll_dice` reads and writes nothing, so
-it calls the domain directly (`DiceExpression.parse(notation).roll(seed)`). A tool needs no
-`promiseTry`: the registry awaits the method, so a throw anywhere becomes the call's rejection
+Every tool class dispatches this way, `DiceTools` too: `roll_dice` draws its seed from the port
+`DiceSeeds` and logs the roll, so it dispatches `RollDiceCommand`. A tool needs no `promiseTry`: the registry awaits the method, so a throw anywhere becomes the call's rejection
 with the error's own message. Registration, order and availability are in `mcp-tools.md`.
 
 ## Commands and queries
@@ -273,7 +272,8 @@ rests are records inside the root.
 ## The model of each context
 
 - **checks**: no aggregate. Stateless rules (`check-resolution.ts`, `participant-resolution.ts`)
-  over the value objects `DiceExpression`, `Modifier`, `CheckOutcome` and `CheckVisibility`.
+  over the value objects `DiceExpression`, `Modifier`, `CheckOutcome` and `CheckVisibility`. The
+  domain rolls from a seed it is handed (`DrawSeed`); the handlers draw it from `DiceSeeds`.
 - **combat**: `CombatSession` with the entities `Encounter` and `Combatant`, event-sourced; the
   projected state is the read model in `domain/read-models/`.
 - **characters**: `RuntimeSubjectState` (entities `SubjectResource`, `AppliedEffect`), one per

@@ -198,6 +198,12 @@ The repo is therefore in this state:
   - passive
   - auto-resolution
 - attach visibility metadata to mechanical decisions
+- draw every roll's seed in the engine, from `node:crypto`: no tool input takes
+  a seed, so the GM never picks what the dice show
+- log every roll with its seed, its result and its turn: a resolution as
+  `resolution_resolved`, and a free roll (`roll_dice`) as `dice_rolled`, which
+  `/audit` lists, so a reroll shows; `roll_dice` therefore writes, and an MCP
+  client's call of it outside a turn opens an implicit turn
 - represent minimal result classification such as:
   - success
   - failure

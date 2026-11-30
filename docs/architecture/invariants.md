@@ -35,6 +35,7 @@ These are the constraints that should not be broken casually.
 - The GM may narrate and improvise.
 - The GM may not silently mutate durable mechanics or canon.
 - Durable mechanics and state changes must flow through deterministic tools.
+- The GM never picks what the dice show. No tool input takes a seed: every roll draws its seed from checks' port `DiceSeeds`, which `ChecksModule` binds to `CryptoDiceSeeds` (`randomInt` from `node:crypto`), and no option, flag or environment variable of an app replaces it; only specs override it (`FixedDiceSeeds`). Every roll is logged with its seed, its result and its turn: a resolution in `resolution_resolved`, with the visibility of its roll and target, and a free roll (`roll_dice`) in `dice_rolled`, for the owner's audit (`owner_audit`), so `/audit` and `/explain-turn` show every free roll and a reroll among them. `roll_dice` therefore writes, and an external GM's call of it outside a turn opens an implicit turn (`roll-dice.handler.spec.ts`, `tool-providers.turn-events.spec.ts`, `golden-session.spec.ts`).
 - `scene.openThreads` remain ephemeral scene framing.
 - Durable narrative state must flow through the semantic mutations of the narrative tools (relationships, consequences, threads, refs), not freeform recap text or arbitrary patches.
 - Core resolution must not consult narrative tables directly in `v1`; narrative-to-mechanical influence must stay explicit and auditable.

@@ -101,7 +101,7 @@ the published events from `EventBus`:
 
 | Helper (file)                                               | Opens                                                                                                                       |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `openChecks(profiles, findSubject)` (`checks-fixture.ts`)   | the check handlers, a `FakeEventLog`, subjects a spec hands in                                                              |
+| `openChecks(profiles, findSubject, diceSeeds?)`             | the check and dice handlers, a `FakeEventLog`, subjects a spec hands in, rolls that draw `diceSeeds` (`FixedDiceSeeds`)     |
 | `openCombat({ definitions? })` (`combat-fixture.ts`)        | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
 | `openCharacters(inputs)`, `openCharactersSpec(system)`      | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
 | `seedRuntimeState(options?)` (`seed-runtime-state.ts`)      | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
@@ -121,6 +121,12 @@ narrative, rules), `StaticAdvancementProviders`, `StaticCharacterRulesLookups`,
 `charactersCampaign`, `charactersSession`, `checksCampaign`, `checksSession`. `*PortsModule.forSpec`
 (characters, checks, combat, narrative, rules) binds those ports for a spec that compiles the real
 module.
+
+Dice: no tool input takes a seed, so a spec never fixes a roll through a tool's input. It fixes
+the seeds where the engine draws them, checks' port `DiceSeeds`: `openChecks`'s `diceSeeds` (7 by
+default, a natural 13 on a d20), or `overrideProvider(DiceSeeds).useValue(new FixedDiceSeeds([...]))`
+on a testing module, as `inMemoryPlayContexts` does. Any other context, the apps and the built MCP
+server draw random seeds, so their specs and the e2e specs assert only what holds for any roll.
 
 ## Play's application contexts
 
@@ -143,7 +149,8 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
   the tool registry; `fixtureSession(fixture, readTurn)` is its session value.
 - `openPlayStorage(dataFile)`: the context libraries' providers on a second connection, without an
   application context, to seed rows or check writes; close it with `storage.db.close()`.
-- `inMemoryPlayContexts(systemsRoot)`: the contexts the module example harness runs examples in.
+- `inMemoryPlayContexts(systemsRoot)`: the contexts the module example harness runs examples in,
+  each with `DiceSeeds` overridden by the seeds its example names.
 - `testAppPaths`: the `AppPaths` an app passes (the repository's `systems/` and the built MCP
   server); spread it into the options of `createLiveSession` and `openStorywarden`.
 - `createCapabilityEnabledSystem(systemsRoot)` and `createSpellGrantRulesLookups(powerId)`: a

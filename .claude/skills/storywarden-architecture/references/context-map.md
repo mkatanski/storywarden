@@ -294,9 +294,12 @@ tools. No aggregate: a check is a pure rule over value objects.
   `GetCheckProfileQuery` for the profile, reads the subjects through `CheckSubjects`, runs the
   domain rules (`domain/check-resolution.ts` over `domain/value-objects/`), appends
   `resolution_resolved` with the session's turn and publishes `CheckResolvedEvent` or a sibling.
-- `ChecksModule` imports `AuditModule` and `CharactersModule`, provides `CheckSubjects`, the
-  handlers, `DiceTools` and `ChecksTools`, exports the two tool classes, and injects
-  `ChecksSystemSource`.
+- `roll_dice` dispatches `RollDiceCommand`, whose handler rolls and appends `dice_rolled`
+  (`owner_audit`) with the session's turn. No tool input takes a seed: every roll draws its seed
+  from the port `DiceSeeds` (exported, so specs can override it), and the domain rolls from it.
+- `ChecksModule` imports `AuditModule` and `CharactersModule`, binds `DiceSeeds` to
+  `CryptoDiceSeeds` (`randomInt` from `node:crypto`), provides `CheckSubjects`, the handlers,
+  `DiceTools` and `ChecksTools`, exports the two tool classes, and injects `ChecksSystemSource`.
 
 ## `narrative`
 
