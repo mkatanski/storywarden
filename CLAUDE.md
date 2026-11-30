@@ -227,7 +227,7 @@ ports, commands and queries.
 - `libs/plugins/srd5e-v1/` (`scope:plugins`): the 5e SRD advancement provider; only
   game-systems imports it
 - `tools/architecture/` (`scope:tooling`): specs that pin the tags, the dependency constraints
-  and the layer rule
+  and the layer rule, and the guard that keeps forbidden terms out of the tree
 - `tools/build/`: the rolldown config of every app and the Vitest config of every project
 - `eslint.config.mjs`, `eslint/`: the flat config with the dependency constraints, the layer
   rule generator (`layers.mjs`) and the local rule `no-type-import-injection.mjs`
@@ -297,6 +297,10 @@ ports, commands and queries.
   - each library's `<library>.module.spec.ts` and `libs/play/src/play.module.spec.ts`: the
     wiring resolves
   - `tools/architecture/src/*.spec.ts`: the tags, constraints and layer rule
+  - `tools/architecture/src/forbidden-terms.spec.ts`: no file outside `docs/history/` that git
+    tracks or would track names the project's earlier working name, the trademark the 5e module
+    avoids or a link into the issue tracker, in its text or its path, and every match is listed as
+    `path:line: text`. The spec holds the terms and the excluded folder, each with its reason
 - When your change makes `CLAUDE.md`, a skill, `README.md` or a doc wrong, fix it in the same
   change.
 
@@ -350,6 +354,10 @@ run's artifact, for a week.
 - `npm run check`
 - `npm test`
 - `npm run module:check`
+
+`npm test` includes the forbidden-terms guard, `tools/architecture/src/forbidden-terms.spec.ts`.
+Every file git does not ignore is an input of that project's `test` target, so a change to any
+file, a doc included, runs it again, locally and in CI.
 
 ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or
 per-file config; fix the type or the code instead. Never use `any`; use a real type, a generic or

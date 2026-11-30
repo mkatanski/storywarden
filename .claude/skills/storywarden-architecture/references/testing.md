@@ -75,7 +75,8 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   module themselves. Play's specs load modules in place.
 - Specs that drive the built MCP server process live in `apps/mcp-server-e2e/src/`. A spec that
   starts the built TUI or module-check sits next to the app's entry, as `main.bundle.spec.ts`.
-- Rule specs of the workspace live in `tools/architecture/src/`.
+- Rule specs of the workspace live in `tools/architecture/src/`, and so does the guard that keeps
+  forbidden terms out of the tree.
 
 ## Test support: `testing/` folders and entry points
 
@@ -304,6 +305,7 @@ behaviour; do it only on purpose, and say so in the pull request.
 - **Module check:** `npm run module:check` over every module in `systems/`.
 - **Type-level checks:** each `@ts-expect-error` in `libs/core/src/mcp/tool.decorator.spec.ts`
   fails `npm run check` if TypeScript stops rejecting a tool whose types do not match its schemas.
+- **Forbidden terms:** `tools/architecture/src/forbidden-terms.spec.ts` (below).
 
 ## Architecture specs
 
@@ -318,5 +320,9 @@ what `npm run lint` applies:
   layer named like a layer.
 - `no-type-import-injection.spec.ts`: the local rule that keeps an injected class out of
   `import type`.
+- `forbidden-terms.spec.ts`: no file git tracks or would track, outside `docs/history/`, names the
+  project's earlier working name, the trademark the 5e module avoids or a link into the private
+  issue tracker, in its text or its path. It reads the files, not the ESLint configuration, and
+  the project's `test` target takes every file git does not ignore as an input.
 
 The boundary rule reads the project graph Nx caches, so the specs build it first.
