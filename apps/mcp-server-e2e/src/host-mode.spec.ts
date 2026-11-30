@@ -2,13 +2,13 @@ import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { databaseFileIn, resolveDataDir } from '@storywarden/core/config';
-import { createDatabase } from '@storywarden/core/database';
 import {
   BUILT_MCP_SERVER_ENTRY,
   callTool,
   connectMcpClient,
   createTempDir,
   FIGHTER_TEMPLATE_ID,
+  readSessionRecords,
   releaseStdioResources
 } from './support/mcp-stdio';
 
@@ -27,8 +27,6 @@ const openedSession = z.object({
   session: z.object({ id: z.string(), title: z.string(), resumed: z.boolean() })
 });
 const templateList = z.object({ templates: z.array(z.object({ id: z.string() })) });
-const eventRows = z.array(z.object({ kind: z.string(), turnId: z.string().nullable() }));
-const turnRows = z.array(z.object({ id: z.string(), status: z.string() }));
 
 /**
  * Starts the built server as Claude Desktop does: with no argument at all, in the folder `/`, and
@@ -42,26 +40,6 @@ async function startWithoutArguments() {
   );
 
   return { client, dataDir: resolveDataDir({}, { platform: process.platform, homeDir }) };
-}
-
-/** The session's events and turns, read from the database file once the server has stopped. */
-function readSession(dataDir: string, sessionId: string) {
-  const db = createDatabase(databaseFileIn(dataDir));
-
-  try {
-    return {
-      events: eventRows.parse(
-        db
-          .prepare('SELECT kind, turn_id AS turnId FROM event_log WHERE session_id = ? ORDER BY id')
-          .all(sessionId)
-      ),
-      turns: turnRows.parse(
-        db.prepare('SELECT id, status FROM turns WHERE session_id = ?').all(sessionId)
-      )
-    };
-  } finally {
-    db.close();
-  }
 }
 
 describe('the MCP server in host mode', () => {
@@ -105,12 +83,12 @@ describe('the MCP server in host mode', () => {
     });
     await client.close();
 
-    const { events, turns } = readSession(dataDir, session.id);
+    const { events, turns } = readSessionRecords(databaseFileIn(dataDir), session.id);
     const turnId = defined(turns[0], 'implicit turn').id;
     expect(turns).toEqual([{ id: turnId, status: 'in_progress' }]);
-    expect(events).toEqual([
-      { kind: 'implicit_turn_opened', turnId },
-      { kind: 'resolution_resolved', turnId }
+    expect(events.map((event) => [event.kind, event.turnId])).toEqual([
+      ['implicit_turn_opened', turnId],
+      ['resolution_resolved', turnId]
     ]);
   });
 });

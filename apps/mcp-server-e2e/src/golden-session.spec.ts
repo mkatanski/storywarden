@@ -1,10 +1,11 @@
+import path from 'node:path';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import {
   createScriptedAgentRuntime,
-  createLiveSession,
+  openStorywarden,
   testAppPaths
 } from '@storywarden/play/testing';
 import {
@@ -12,33 +13,74 @@ import {
   connectMcpClient,
   createTempDir,
   FIGHTER_TEMPLATE_ID,
-  readOwnerAudit,
+  readSessionRecords,
   releaseStdioResources,
   stdioServerLaunch
 } from './support/mcp-stdio';
 
 /**
- * A campaign begun from an MCP client and continued in the TUI, on one data directory. Only the
- * models are scripted. First an MCP client drives the built server over stdio, as the client's
- * model would: it creates a campaign, imports a character, opens the session and runs the scene,
- * a hidden check, a spend and a checkpoint, which the server writes in an implicit turn. The
- * server stops, and the TUI's live session opens the same session: it closes the turn the stopped
- * server left in progress, and its GM narrates the opening and a turn from the state the server
- * wrote. Turns, the opening and the wrap-up over MCP come with SW-125.
+ * A whole session played from MCP clients on the built server, with a turn in the TUI between two
+ * chats, on one data directory. Only the models are scripted. The first chat's model creates a
+ * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
+ * a hidden check and a fight. The player then plays one turn in the TUI, whose `/explain-turn`
+ * explains a turn the MCP client played, hidden check included. A second chat, on a new server
+ * process, resumes the session from the story its stored turns tell, plays a third turn and wraps
+ * the session up. Every event a tool that writes appended carries its turn.
  */
 
 afterEach(releaseStdioResources);
 
-const OPENING_REPLY =
+const OPENING =
   'Knee-deep water fills the collapsed temple. Ahead, a cracked door leans in its frame.';
-const LISTEN_REPLY = 'You slip on the stones, but through the crack you hear something breathing.';
+const LISTEN = 'You slip on the stones, but through the crack you hear something breathing.';
+const KICK = 'The door bursts inward. A skeleton turns, and your blade bites into its ribs.';
+const TUI_TURN = 'The skeleton rattles back, its jaw clacking at you.';
+const STRIKE = 'Your second blow scatters the skeleton across the flooded floor.';
+const WRAP_UP = 'The temple falls quiet. You rest by the door, the water stilled around you.';
 
 const createdCampaign = z.object({ campaign: z.object({ id: z.string() }) });
 const importedCharacter = z.object({ characterId: z.string() });
-const openedSession = z.object({ session: z.object({ id: z.string() }) });
+const openedSession = z.object({
+  session: z.object({ id: z.string(), resumed: z.boolean() }),
+  gm: z.object({ protocol: z.string(), instructions: z.string() }),
+  story: z.object({ recap: z.string(), recentDialogue: z.array(z.string()) })
+});
+const begunOpening = z.object({ openingKind: z.string(), brief: z.looseObject({}) });
+const begunTurn = z.object({
+  turnId: z.string(),
+  contextPacket: z.looseObject({ scene: z.looseObject({}) })
+});
+const withId = z.looseObject({ id: z.string() });
 
-/** The client's model sets up a campaign and plays its first mechanics; the ids it played. */
-async function playOverMcp(client: Client) {
+/** The event kinds that belong to no turn: the opening's and the wrap-up's entries (design 7.6). */
+const LIFECYCLE_ENTRIES = new Set([
+  'session_opening_started',
+  'session_briefing_generated',
+  'session_opening_completed',
+  'session_wrap_up_started',
+  'session_wrap_up_completed'
+]);
+
+/** One turn the client's model plays: begin it, run its mechanics, complete it. */
+async function playTurn(
+  client: Client,
+  playerInput: string,
+  mechanics: () => Promise<void>,
+  narration: string
+) {
+  const begun = begunTurn.parse(await callTool(client, 'begin_turn', { playerInput }));
+
+  await mechanics();
+  await callTool(client, 'complete_turn', { narration });
+
+  return begun;
+}
+
+/**
+ * The first chat: the model sets the campaign up, opens the session and narrates its opening, with
+ * the scene set in an implicit turn, then plays a hidden listen check and the start of a fight.
+ */
+async function playFirstChat(client: Client) {
   const { campaign } = createdCampaign.parse(
     await callTool(client, 'create_campaign', {
       systemId: 'dnd5e-basic',
@@ -50,108 +92,339 @@ async function playOverMcp(client: Client) {
   const { characterId } = importedCharacter.parse(
     await callTool(client, 'import_character', { templateId: FIGHTER_TEMPLATE_ID })
   );
-  const { session } = openedSession.parse(await callTool(client, 'open_session', {}));
+  const opened = openedSession.parse(await callTool(client, 'open_session', {}));
+  const rowan = { kind: 'character', id: characterId };
 
+  expect(opened.session.resumed).toBe(false);
+  expect(opened.gm.protocol).toContain('call begin_turn with the message');
+  expect(opened.gm.instructions).toContain('Run this D&D 5e Basic table');
+  expect(opened.story).toEqual({ recap: '', recentDialogue: [] });
+
+  await expect(callTool(client, 'begin_session_opening', {})).resolves.toMatchObject({
+    openingKind: 'new_session',
+    brief: { request: 'Open the next session of the campaign and set the immediate situation.' }
+  });
   await callTool(client, 'update_scene_state', {
     locationId: 'flooded-ruins',
     title: 'The Flooded Ruins',
     summary: 'Knee-deep water fills a collapsed temple.',
     openThreads: ['the cracked door']
   });
-  const hiddenCheck = await callTool(client, 'resolve_check', {
-    profileId: 'ability_check',
-    actorSubject: { kind: 'character', id: characterId },
-    actor: { source: 'hidden_roll', seed: 7 },
-    target: { kind: 'dc', value: 12, visibility: 'public' }
-  });
-  await callTool(client, 'spend_resource', {
-    characterId,
-    resourceId: 'hit_points',
-    amount: 2,
-    reasonCode: 'slipped_on_wet_stones'
-  });
-  await callTool(client, 'save_checkpoint', { label: 'at-the-door' });
+  await callTool(client, 'record_session_opening', { narration: OPENING });
 
-  return { campaignId: campaign.id, characterId, sessionId: session.id, hiddenCheck };
+  let hiddenCheck: unknown;
+  const listen = await playTurn(
+    client,
+    'I wade to the cracked door and listen.',
+    async () => {
+      const reply = await client.callTool({
+        name: 'resolve_check',
+        arguments: {
+          profileId: 'ability_check',
+          actorSubject: rowan,
+          actor: { source: 'hidden_roll', seed: 7 },
+          target: { kind: 'dc', value: 12, visibility: 'public' }
+        }
+      });
+      // The hidden roll's text is for the model only; the owner's Desktop check (SW-135) shows
+      // whether a client keeps it from the player.
+      expect(reply.content).toEqual([
+        expect.objectContaining({ type: 'text', annotations: { audience: ['assistant'] } })
+      ]);
+      hiddenCheck = reply.structuredContent;
+      await callTool(client, 'spend_resource', {
+        characterId,
+        resourceId: 'hit_points',
+        amount: 2,
+        reasonCode: 'slipped_on_wet_stones'
+      });
+    },
+    LISTEN
+  );
+  // The brief reads back the scene the opening set.
+  expect(listen.contextPacket.scene).toMatchObject({ title: 'The Flooded Ruins' });
+
+  const kick = await playTurn(
+    client,
+    'I kick the door open and attack whatever is inside.',
+    async () => {
+      await callTool(client, 'start_combat', {
+        encounterId: 'flooded-door',
+        counterKey: 'round',
+        combatants: [
+          { combatantId: characterId, displayName: 'Rowan', subject: rowan, sideKey: 'party' }
+        ],
+        initiativeOrder: [{ combatantId: characterId, rank: 1, score: 14 }],
+        activeCombatantId: characterId
+      });
+      const skeleton = withId.parse(
+        await callTool(client, 'instantiate_encounter_entity', {
+          encounterId: 'flooded-door',
+          blueprintRef: { kind: 'creature', id: 'skeleton' },
+          sideKey: 'undead'
+        })
+      );
+      await callTool(client, 'add_combatant', {
+        encounterId: 'flooded-door',
+        combatantId: skeleton.id,
+        displayName: 'Skeleton',
+        subject: { kind: 'encounter_entity', id: skeleton.id },
+        sideKey: 'undead'
+      });
+      await callTool(client, 'resolve_attack', {
+        profileId: 'weapon_attack',
+        actorSubject: rowan,
+        actor: { source: 'rolled', seed: 3 },
+        targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
+      });
+    },
+    KICK
+  );
+
+  return {
+    campaignId: campaign.id,
+    characterId,
+    sessionId: opened.session.id,
+    hiddenCheck,
+    listenTurnId: listen.turnId,
+    kickTurnId: kick.turnId
+  };
+}
+
+/**
+ * The second chat, on a new server process: the model resumes the open session, briefs the player,
+ * plays a third turn that ends the fight and records a narrative influence, looks a rule up
+ * outside any turn, and wraps the session up, saving a checkpoint on the way.
+ */
+async function playSecondChat(client: Client, campaignId: string, characterId: string) {
+  await callTool(client, 'choose_campaign', { campaignId });
+  const resumed = openedSession.parse(await callTool(client, 'open_session', {}));
+
+  expect(resumed.session.resumed).toBe(true);
+  // Storywarden keeps no chat: the new chat's model reads the story from the stored turns.
+  expect(resumed.story.recap).toContain(
+    `Player: I wade to the cracked door and listen.\nGM: ${LISTEN}`
+  );
+  expect(resumed.story.recentDialogue).toEqual(
+    expect.arrayContaining(['Player: I hold my ground.', `GM: ${TUI_TURN}`])
+  );
+  expect(begunOpening.parse(await callTool(client, 'begin_session_opening', {})).openingKind).toBe(
+    'resume'
+  );
+  await callTool(client, 'record_session_opening', {
+    narration: 'You stand at the door, blade up.'
+  });
+
+  const strike = await playTurn(
+    client,
+    'I strike the skeleton again.',
+    async () => {
+      await callTool(client, 'lookup_rules', { query: 'attack' });
+      await callTool(client, 'resolve_attack', {
+        profileId: 'weapon_attack',
+        actorSubject: { kind: 'character', id: characterId },
+        actor: { source: 'rolled', seed: 5 },
+        targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
+      });
+      await callTool(client, 'end_combat', { encounterId: 'flooded-door' });
+      for (const refId of ['temple-warden', 'drowned-god']) {
+        await callTool(client, 'register_narrative_ref', {
+          refKind: 'npc',
+          refId,
+          displayName: refId
+        });
+      }
+      const devotion = withId.parse(
+        await callTool(client, 'upsert_relationship_state', {
+          kind: 'trust',
+          source: { kind: 'npc', id: 'temple-warden' },
+          target: { kind: 'npc', id: 'drowned-god' },
+          summary: 'The warden served the drowned god.'
+        })
+      );
+      await callTool(client, 'record_narrative_influence', {
+        stateIds: [devotion.id],
+        summary: 'The warden rose to guard its god.'
+      });
+    },
+    STRIKE
+  );
+
+  // A read-only lookup outside a turn opens none.
+  await callTool(client, 'lookup_rules', { query: 'short rest' });
+  await expect(callTool(client, 'begin_session_wrap_up', {})).resolves.toMatchObject({
+    status: 'begun'
+  });
+  await callTool(client, 'save_checkpoint', { label: 'temple-cleared' });
+  await expect(callTool(client, 'record_session_wrap_up', { narration: WRAP_UP })).resolves.toEqual(
+    { status: 'wrapped_up' }
+  );
+  await expect(callTool(client, 'get_play_status', {})).resolves.toMatchObject({ session: null });
+
+  return { strikeTurnId: strike.turnId };
+}
+
+/** What the first chat played, which the TUI and the second chat continue. */
+type FirstChat = Awaited<ReturnType<typeof playFirstChat>>;
+
+/**
+ * The player continues the open session in the TUI, whose own GM is scripted: its briefing reads
+ * the scene the MCP client set, it plays one turn, and `/explain-turn` of the turn the MCP client
+ * rolled the hidden check in lists that check. The TUI's turn id, which `explainTurn('latest')`
+ * names.
+ */
+async function continueInTui(dataDir: string, played: FirstChat) {
+  const gm = createScriptedAgentRuntime();
+  gm.queueRuns(
+    {
+      inputIncludes: ['Reconnect to the already-open session', '"title": "The Flooded Ruins"'],
+      reply: 'You are in the flooded temple, the skeleton before you.'
+    },
+    { inputIncludes: ['I hold my ground.', 'Skeleton'], reply: TUI_TURN }
+  );
+  const facade = await openStorywarden(
+    { CODEX_DM_DATA_DIR: dataDir },
+    { ...testAppPaths, agentRuntime: gm.runtime }
+  );
+
+  try {
+    const resumed = await facade.resumeCampaign(played.campaignId);
+    const { session } = defined(
+      resumed.ok && resumed.value.kind === 'session' ? resumed.value : null,
+      'the resumed session'
+    );
+
+    expect(session.session.id).toBe(played.sessionId);
+    await session.runGmTurn('I hold my ground.');
+    await expect(session.explainTurn(played.listenTurnId)).resolves.toEqual(
+      expect.objectContaining({
+        turnId: played.listenTurnId,
+        audit: [
+          expect.objectContaining({
+            kind: 'resolution_resolved',
+            payload: played.hiddenCheck,
+            visibility: 'gm_hidden'
+          })
+        ]
+      })
+    );
+    expect(gm.remainingRuns()).toBe(0);
+
+    return defined(await session.explainTurn('latest'), "the TUI's turn").turnId;
+  } finally {
+    await facade.dispose();
+  }
 }
 
 describe('golden session', () => {
-  it('plays a campaign from an MCP client on the built server, then continues its session in the TUI', async () => {
+  it('plays a whole session from MCP clients on the built server, with a turn in the TUI between two chats', async () => {
     const dataDir = await createTempDir('codex-dm-golden-');
-    const client = await connectMcpClient(stdioServerLaunch(dataDir));
-    const played = await playOverMcp(client);
-    await client.close();
+    const launch = stdioServerLaunch(dataDir);
+    const firstChat = await connectMcpClient(launch);
+    const played = await playFirstChat(firstChat);
+    await firstChat.close();
 
-    const gm = createScriptedAgentRuntime();
-    gm.queueRuns(
-      {
-        inputIncludes: ['Open the next session of the campaign', 'Rowan Ironvale'],
-        reply: OPENING_REPLY
-      },
-      {
-        // The scene title proves the live session reads back what the MCP server process wrote.
-        inputIncludes: ['I wade to the cracked door and listen.', '"title": "The Flooded Ruins"'],
-        reply: LISTEN_REPLY
-      }
+    const tuiTurnId = await continueInTui(dataDir, played);
+
+    const secondChat = await connectMcpClient(launch);
+    const { strikeTurnId } = await playSecondChat(
+      secondChat,
+      played.campaignId,
+      played.characterId
     );
-    const session = await createLiveSession(
-      { CODEX_DM_DATA_DIR: dataDir },
-      {
-        ...testAppPaths,
-        campaignId: played.campaignId,
-        sessionId: played.sessionId,
-        dataDir,
-        agentRuntime: gm.runtime
-      }
+    await secondChat.close();
+
+    const { events, turns } = readSessionRecords(
+      path.join(dataDir, 'codex-dm.sqlite'),
+      played.sessionId
     );
-
-    await expect(session.runOpening('new_session')).resolves.toEqual({ text: OPENING_REPLY });
-    await expect(session.runGmTurn('I wade to the cracked door and listen.')).resolves.toEqual({
-      text: LISTEN_REPLY
-    });
-    await expect(session.searchRules('initiative')).resolves.toEqual({ title: 'Encounter Flow' });
-    expect(gm.remainingRuns()).toBe(0);
-
-    const events = session.listEvents(100);
-    const serverTurnId = defined(events[0]?.turnId, 'the server turn');
-    const playerInput = defined(events.find((event) => event.kind === 'player_input'));
-
-    expect(events.map((event) => [event.kind, event.turnId])).toEqual([
-      // The server ran every mechanic in the implicit turn its first write opened.
-      ['implicit_turn_opened', serverTurnId],
-      ['scene_updated', serverTurnId],
-      ['resolution_resolved', serverTurnId],
-      ['resource_state_changed', serverTurnId],
-      ['checkpoint_saved', serverTurnId],
-      // The TUI's open closed the turn the stopped server left in progress.
-      ['turn_abandoned', serverTurnId],
-      ['session_opening_started', null],
-      ['session_briefing_generated', null],
-      ['session_opening_completed', null],
-      ['player_input', playerInput.turnId],
-      ['gm_response', playerInput.turnId],
-      ['rules_lookup', null]
+    const [openingImplicit, wrapUpImplicit] = events
+      .filter((event) => event.kind === 'implicit_turn_opened')
+      .map((event) => defined(event.turnId, 'implicit turn'));
+    const labels = new Map<string | null, string>([
+      [defined(openingImplicit, "the opening's implicit turn"), 'opening implicit'],
+      [played.listenTurnId, 'listen'],
+      [played.kickTurnId, 'kick'],
+      [tuiTurnId, 'tui'],
+      [strikeTurnId, 'strike'],
+      [defined(wrapUpImplicit, "the wrap-up's implicit turn"), 'wrap-up implicit'],
+      [null, 'none']
     ]);
-    expect(playerInput.turnId).not.toBe(serverTurnId);
-    expect(events.find((event) => event.kind === 'resource_state_changed')).toMatchObject({
-      visibility: 'public',
-      payload: expect.objectContaining({
-        subject: { kind: 'character', id: played.characterId },
-        changeKind: 'spent'
-      })
-    });
 
-    // The hidden check the server wrote shows up in the audit, with where the server opened its
-    // implicit turn; public mechanics stay out of it.
-    await expect(readOwnerAudit(session)).resolves.toEqual(
+    expect(events.map((event) => [event.kind, labels.get(event.turnId)])).toEqual([
+      // The first chat: the opening, whose scene change ran in an implicit turn, then two turns.
+      ['session_opening_started', 'none'],
+      ['implicit_turn_opened', 'opening implicit'],
+      ['scene_updated', 'opening implicit'],
+      ['session_briefing_generated', 'none'],
+      ['session_opening_completed', 'none'],
+      ['player_input', 'listen'],
+      ['resolution_resolved', 'listen'],
+      ['resource_state_changed', 'listen'],
+      ['gm_response', 'listen'],
+      ['player_input', 'kick'],
+      ['progression_committed', 'kick'],
+      ['encounter_entity_instantiated', 'kick'],
+      ['progression_committed', 'kick'],
+      ['resolution_resolved', 'kick'],
+      ['gm_response', 'kick'],
+      // The TUI: its briefing and one turn.
+      ['session_opening_started', 'none'],
+      ['session_briefing_generated', 'none'],
+      ['session_opening_completed', 'none'],
+      ['player_input', 'tui'],
+      ['gm_response', 'tui'],
+      // The second chat: the briefing, a turn, a lookup outside a turn and the wrap-up.
+      ['session_opening_started', 'none'],
+      ['session_briefing_generated', 'none'],
+      ['session_opening_completed', 'none'],
+      ['player_input', 'strike'],
+      ['rules_lookup', 'strike'],
+      ['resolution_resolved', 'strike'],
+      ['progression_committed', 'strike'],
+      ['narrative_ref_registered', 'strike'],
+      ['narrative_ref_registered', 'strike'],
+      ['relationship_state_changed', 'strike'],
+      ['gm_response', 'strike'],
+      ['narrative_influence_recorded', 'strike'],
+      ['rules_lookup', 'none'],
+      ['session_wrap_up_started', 'none'],
+      ['implicit_turn_opened', 'wrap-up implicit'],
+      ['checkpoint_saved', 'wrap-up implicit'],
+      ['session_wrap_up_completed', 'none']
+    ]);
+    // Every event but the opening's and the wrap-up's entries carries its turn; the one exception
+    // is the read-only lookup outside a turn.
+    expect(
+      events.filter((event) => event.turnId === null && !LIFECYCLE_ENTRIES.has(event.kind))
+    ).toEqual([
+      expect.objectContaining({
+        kind: 'rules_lookup',
+        payload: expect.objectContaining({ query: 'short rest' })
+      })
+    ]);
+    // The listen turn holds the hidden check and the public spend the server wrote.
+    expect(events.filter((event) => event.turnId === played.listenTurnId)).toEqual(
       expect.arrayContaining([
-        { kind: 'resolution_resolved', payload: played.hiddenCheck, visibility: 'gm_hidden' },
-        {
-          kind: 'implicit_turn_opened',
-          payload: { tool: 'update_scene_state' },
-          visibility: 'owner_audit'
-        }
+        expect.objectContaining({ kind: 'resolution_resolved', visibility: 'gm_hidden' }),
+        expect.objectContaining({
+          kind: 'resource_state_changed',
+          visibility: 'public',
+          payload: expect.objectContaining({
+            subject: { kind: 'character', id: played.characterId },
+            changeKind: 'spent'
+          })
+        })
       ])
     );
-  });
+    // Every turn ended: the implicit ones with the step that followed them.
+    expect(turns.map((turn) => [labels.get(turn.id), turn.status])).toEqual([
+      ['opening implicit', 'completed'],
+      ['listen', 'completed'],
+      ['kick', 'completed'],
+      ['tui', 'completed'],
+      ['strike', 'completed'],
+      ['wrap-up implicit', 'completed']
+    ]);
+  }, 60_000);
 });

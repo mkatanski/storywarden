@@ -1863,6 +1863,192 @@
     }
   },
   {
+    "name": "begin_session_opening",
+    "description": "Begin the open session's opening: a new session's opening scene, or a resumed session's briefing before the player's next move. Narrate it from the brief, then call record_session_opening.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "openingKind": {
+          "type": "string",
+          "enum": [
+            "new_session",
+            "resume"
+          ]
+        },
+        "brief": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "minLength": 1
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1
+            },
+            "contextPacket": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            "locale": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "request",
+            "instructions",
+            "contextPacket",
+            "locale"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "openingKind",
+        "brief"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "begin_session_wrap_up",
+    "description": "Begin the wrap-up that ends the open session: narrate it from the brief, then call record_session_wrap_up. A session that ended already, or whose brief cannot be built, ends without one; call open_session for the next.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "begun",
+            "already_ended",
+            "wrap_up_failed"
+          ]
+        },
+        "brief": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "request": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "instructions": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "contextPacket": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {}
+                },
+                "locale": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "request",
+                "instructions",
+                "contextPacket",
+                "locale"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "brief",
+        "message"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "begin_turn",
+    "description": "Begin the GM turn that answers one player message: logs the message and returns the turn's id and the session's state to narrate from. Run the mechanics with the session tools, then call complete_turn.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "playerInput": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "playerInput"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "contextPacket": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "turnId",
+        "contextPacket"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "build_play_rules_bundle",
     "description": "Assemble a bounded pack-scoped play bundle from a named recipe and focus refs.",
     "annotations": {
@@ -3155,6 +3341,37 @@
         "cadence",
         "committedRecords",
         "derivedContexts"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "complete_turn",
+    "description": "Complete the begun turn with your narration, which is logged and added to the recap; then show the player that narration.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "narration": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "narration"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "completed"
+        }
+      },
+      "required": [
+        "status"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -4846,6 +5063,96 @@
     }
   },
   {
+    "name": "fail_session_opening",
+    "description": "Fail the begun opening, with the reason you cannot narrate it; it can begin again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "failed"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fail_session_wrap_up",
+    "description": "Fail the begun wrap-up, with the reason you cannot narrate it; the session ends all the same.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "reason"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "failed"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fail_turn",
+    "description": "Fail the turn in progress, begun or implicit, when it cannot be completed; its pending narrative influences are discarded. With turnId, only that turn.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "turnId": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "failed"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
     "name": "get_cadence_state",
     "description": "Return the projected cadence state for the active session.",
     "annotations": {
@@ -5128,6 +5435,48 @@
         "activeRest",
         "elapsed",
         "counters"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_campaign_draft_brief",
+    "description": "Get the brief for a campaign seed on a theme, in the campaign's play mode: the instructions and the JSON Schema of the draft. Write the draft, then call submit_campaign_draft with it and the same theme.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "theme"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "instructions": {
+          "type": "string",
+          "minLength": 1
+        },
+        "draftSchema": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "instructions",
+        "draftSchema"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -8420,7 +8769,7 @@
   },
   {
     "name": "open_session",
-    "description": "Open the chosen campaign's session: its open session, or its next one. The campaign needs a playable character. Every other session tool needs an open session.",
+    "description": "Open the chosen campaign's session, its open one or its next one, and take it up as its GM: returns the protocol to drive it by, the GM instructions and the story so far. The campaign needs a playable character. Every other session tool needs an open session.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -8487,11 +8836,61 @@
             "resumed"
           ],
           "additionalProperties": false
+        },
+        "gm": {
+          "type": "object",
+          "properties": {
+            "protocol": {
+              "type": "string",
+              "minLength": 1
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1
+            },
+            "locale": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "protocol",
+            "instructions",
+            "locale"
+          ],
+          "additionalProperties": false
+        },
+        "story": {
+          "type": "object",
+          "properties": {
+            "recap": {
+              "type": "string"
+            },
+            "recentDialogue": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "recap",
+            "recentDialogue"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "campaign",
-        "session"
+        "session",
+        "gm",
+        "story"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -9414,6 +9813,68 @@
         "summary",
         "outcomeEventId",
         "createdAt"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "record_session_opening",
+    "description": "Record your narration of the begun opening, which completes it; then show the player that narration.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "narration": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "narration"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "recorded"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "record_session_wrap_up",
+    "description": "Record your narration of the begun wrap-up, which ends the session; then show the player that narration. Call open_session to play the campaign's next session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "narration": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "narration"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "wrapped_up"
+        }
+      },
+      "required": [
+        "status"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -15629,6 +16090,62 @@
         "cadence",
         "committedRecords",
         "derivedContexts"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "submit_campaign_draft",
+    "description": "Submit a campaign draft written from get_campaign_draft_brief, with its theme: it is checked against the brief's schema, written to the campaign's folder and added to its canon. A draft that does not match fails with the reasons.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "type": "string",
+          "minLength": 1
+        },
+        "draft": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {}
+        }
+      },
+      "required": [
+        "theme",
+        "draft"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "canonPromoted": {
+          "type": "boolean"
+        },
+        "canonEntryId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "slug",
+        "files",
+        "canonPromoted"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false

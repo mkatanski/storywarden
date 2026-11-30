@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { REPO_SYSTEMS_ROOT } from '@storywarden/game-systems/testing';
 import type { createLiveSession } from '@storywarden/play/testing';
@@ -149,6 +150,49 @@ export async function callTool(client: Client, name: string, args: Record<string
 export async function openStdioSession(client: Client) {
   await callTool(client, 'choose_campaign', { campaignId: STDIO_CAMPAIGN_ID });
   return callTool(client, 'open_session', {});
+}
+
+const eventRows = z.array(
+  z.object({
+    kind: z.string(),
+    turnId: z.string().nullable(),
+    visibility: z.string(),
+    payloadJson: z.string()
+  })
+);
+const turnRows = z.array(z.object({ id: z.string(), status: z.string() }));
+
+/**
+ * The session's events, oldest first, with their payloads, and its turns in order, read from the
+ * database file once the server that wrote them has stopped.
+ */
+export function readSessionRecords(databaseFile: string, sessionId: string) {
+  const db = createDatabase(databaseFile);
+
+  try {
+    return {
+      events: eventRows
+        .parse(
+          db
+            .prepare(
+              `SELECT kind, turn_id AS turnId, visibility, payload_json AS payloadJson
+               FROM event_log WHERE session_id = ? ORDER BY id`
+            )
+            .all(sessionId)
+        )
+        .map(({ payloadJson, ...event }) => ({
+          ...event,
+          payload: z.unknown().parse(JSON.parse(payloadJson))
+        })),
+      turns: turnRows.parse(
+        db
+          .prepare('SELECT id, status FROM turns WHERE session_id = ? ORDER BY sequence')
+          .all(sessionId)
+      )
+    };
+  } finally {
+    db.close();
+  }
 }
 
 /** Imports a bundled character template through the live session's characters. */
