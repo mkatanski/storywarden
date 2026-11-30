@@ -2847,9 +2847,10 @@ each item names the spike's section.
   runs `apps/mcp-server/extension/assemble-extension.ts` (Node runs it with its types stripped;
   `tsconfig.tools.json` type-checks it) and packs the result with `mcpb pack` from
   `@anthropic-ai/mcpb`, pinned exactly, into the git-ignored
-  `apps/mcp-server/extension/dist/storywarden.mcpb`: the manifest (MCPB 0.3, the server's version,
-  `engines` as the Node range, `--systems-root ${__dirname}/systems`), the icon, the bundle's
-  JavaScript and migrations under `server/`, and `systems/` without each module's `examples/`.
+  `apps/mcp-server/extension/dist/storywarden.mcpb`: the manifest (MCPB 0.3, the server's version
+  and `license`, `engines` as the Node range, `--systems-root ${__dirname}/systems`), the icon, the
+  root `LICENSE`, the bundle's JavaScript and migrations under `server/`, and `systems/` without
+  each module's `examples/`.
   `docs/claude-desktop-extension.md` records the choices.
 - **MCP launch** (5): an MCP client runs `node apps/mcp-server/dist/main.js` with no required
   argument (5.6). The TUI does not launch the server, so its build does not build it. From spawn to the first `tools/list` reply takes about 250 ms.

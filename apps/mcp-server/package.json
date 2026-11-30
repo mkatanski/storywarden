@@ -2,6 +2,7 @@
   "name": "@storywarden/mcp-server",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "nx": {
     "tags": [
@@ -28,6 +29,7 @@
             ]
           },
           "{workspaceRoot}/systems/**/*",
+          "{workspaceRoot}/LICENSE",
           {
             "externalDependencies": [
               "@anthropic-ai/mcpb"

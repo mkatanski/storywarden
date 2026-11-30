@@ -94,8 +94,8 @@ takes the tools of one connection from play's `HostToolRegistries.connect()`, ho
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
 stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`). Its
 `extension/` is the Claude Desktop extension: `assemble-extension.ts`, which the `pack-extension`
-target runs before `mcpb pack` (the manifest, the icon, the bundle and `systems/` without
-`examples/`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
+target runs before `mcpb pack` (the manifest, the icon, the root `LICENSE`, the bundle and
+`systems/` without `examples/`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`

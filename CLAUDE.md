@@ -59,6 +59,10 @@ Done:
   MCP server, its migrations and the system modules into one `.mcpb` with a manifest that needs no
   setting, which the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too)
   and CI keeps as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
+- the license: the code is source-available under the PolyForm Shield License 1.0.0 (`LICENSE`,
+  with its Required Notice), which every `package.json` names as `SEE LICENSE IN LICENSE` and the
+  `.mcpb` carries; the 5e module's SRD 5.2.1 material stays under CC-BY-4.0, with its own
+  `LICENSE` and the SRD's attribution statement at the top of its `README.md`
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `srd5e-basic`, a focused,
   SRD-backed 5e slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
@@ -72,8 +76,8 @@ Not done:
 - a live session played from Claude Desktop, through the extension: the owner's checklist in
   `docs/current-state.md` ("Manual Proof In Claude Desktop") has not been run, and what Desktop
   shows of a hidden result's two copies, the marked text and the unmarked structured content, is
-  unknown (SW-135); the `.mcpb` is unsigned, and its GitHub release waits for the license and the
-  SRD attribution (SW-31)
+  unknown (SW-135); the `.mcpb` is unsigned, has no GitHub release yet, and does not carry the
+  license notices of the third-party packages bundled into its server
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -275,6 +279,11 @@ ports, commands and queries.
 - Keep system-specific behaviour in system modules, not in core runtime code. Code a module
   cannot express as data lives in `libs/plugins/` and is registered in
   `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`.
+- The code is source-available, never "open source": the PolyForm Shield License 1.0.0 forbids
+  competing products. The 5e module is under CC-BY-4.0 (`systems/README.md`, "Licenses"): keep its
+  `LICENSE` and the SRD 5.2.1 attribution statement at the top of its `README.md`, add no other
+  attribution for the SRD anywhere, and describe compatibility only as "compatible with fifth
+  edition" or "5E compatible".
 - Some old words are stored data or contracts and stay: `cadence` and `resolution` in event
   kinds, columns, module format keys, MCP tool names and JSON properties, and `CharacterScope`
   (design doc section 3.2). Do not rename them.
@@ -387,7 +396,7 @@ exports stable, and move the internals into a folder named after the file, as
 - `docs/roadmap.md`, `docs/reference/dm-toolkit-reference.md`,
   and the 5e planning in `docs/srd-and-campaign-strategy.md` and
   `docs/srd-and-campaign-phases-and-epics.md`
-- `systems/README.md`: the system module format
+- `systems/README.md`: the system module format and the modules' licenses
 - `docs/how-it-was-built.md`: how the project was built, for outside readers, with its numbers
 - `docs/history/`: the historical records, below
 

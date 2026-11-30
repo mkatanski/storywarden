@@ -1,3 +1,5 @@
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
 # 5e SRD Basic 1.0.0
 
 This is the first focused `srd5e-basic` module slice. It is a real SRD-backed
@@ -96,7 +98,17 @@ The current one-operation example harness cannot express combined transactions
 such as spell attack plus spell-slot spend or Channel Divinity spend plus effect
 application. Those limitations are called out in the proof checklist.
 
-## SRD Attribution
+## SRD Sources And License
+
+This folder, `examples/` included, is licensed under the Creative Commons
+Attribution 4.0 International License (CC-BY-4.0), not under the code license of
+the rest of the repository. `LICENSE` holds the license's legal code, and the
+statement at the top of this file is the attribution the SRD 5.2.1 asks for.
+
+The module's rules and compendium records are adapted from the SRD 5.2.1, not
+copied from it: their `summary` and `text` fields summarize the SRD's rules in
+new words, their data restate its names and numbers in this module's format, and
+they cover only the selection this README lists.
 
 This module is based on the local SRD 5.2.1 source documents used during
 authoring:
