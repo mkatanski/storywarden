@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./ai-providers": "./src/ai-providers/index.ts",
     "./testing": "./src/testing/index.ts"
   },
   "nx": {

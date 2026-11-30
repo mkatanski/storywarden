@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defined } from '@storywarden/shared/testing';
 import { ClaudeRuntime } from './adapters/claude/claude-runtime';
 import { OpenAiRuntime } from './adapters/openai/openai-runtime';
-import { loadAiConfig } from './ai-config';
+import { loadAiConfig } from '../ai/ai-config';
 import { createAgentRuntime } from './create-agent-runtime';
 
 describe('createAgentRuntime', () => {

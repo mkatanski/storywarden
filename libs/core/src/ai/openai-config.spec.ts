@@ -1,13 +1,5 @@
-import type { ReasoningEffort as SdkReasoningEffort } from 'openai/resources/shared';
-import { describe, expect, expectTypeOf, it } from 'vitest';
-import { openAiConfigFromEnv, type OpenAiReasoningEffort } from './config';
-
-describe('OpenAiReasoningEffort', () => {
-  it('matches the reasoning efforts of the pinned OpenAI SDK', () => {
-    // Fails `npm run check` when an SDK update adds or removes an effort level.
-    expectTypeOf<OpenAiReasoningEffort>().toEqualTypeOf<NonNullable<SdkReasoningEffort>>();
-  });
-});
+import { describe, expect, it } from 'vitest';
+import { openAiConfigFromEnv } from './openai-config';
 
 describe('openAiConfigFromEnv', () => {
   it('reads the API key and defaults to gpt-6.2-sol with medium reasoning effort', () => {

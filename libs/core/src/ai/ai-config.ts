@@ -7,14 +7,14 @@ import {
   claudeAiConfigSchema,
   claudeConfigFromEnv,
   type ClaudeAiConfig
-} from './adapters/claude/config';
+} from './claude-config';
 import {
   OPENAI_API_KEY_ENV,
   OPENAI_PROVIDER_ENV_VALUES,
   openAiConfigFromEnv,
   openAiConfigSchema,
   type OpenAiConfig
-} from './adapters/openai/config';
+} from './openai-config';
 
 /**
  * The AI provider config, one union member per provider, discriminated by `provider`. Every member
@@ -56,7 +56,9 @@ export const AI_PROVIDER_NOT_SET = `CODEX_DM_PROVIDER is not set. Set it to the 
 /**
  * Reads the AI provider config from `env`: `CODEX_DM_PROVIDER` names the provider, and the env
  * reader of the adapter that owns the value reads the rest. Without a provider there is no config;
- * an application context that runs a GM refuses to start then (`AiModule`).
+ * an application context that runs a GM refuses to start then (`AiModule`). Every app reads the
+ * config, the MCP server included, so the readers live here, in `ai/`, which imports no provider
+ * SDK; the adapters in `ai-providers/` import their config from here.
  */
 export function loadAiConfig(env: EnvInput): AiConfig | undefined {
   const providerEnvValue = readOptionalEnvChoice(env, 'CODEX_DM_PROVIDER', PROVIDER_ENV_VALUES);

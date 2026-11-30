@@ -11,7 +11,7 @@ import type {
   CreateOpenAiClient,
   OpenAiResponse,
   OpenAiResponsesClient
-} from '../ai/adapters/openai/openai-client';
+} from '../ai-providers/adapters/openai/openai-client';
 
 /** A fake Responses API client that answers each request with the next scripted response. */
 export function fakeOpenAiClient(...replies: (OpenAiResponse | Error)[]) {

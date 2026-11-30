@@ -4,12 +4,12 @@ import type {
   BetaToolResultBlockParam,
   BetaToolUseBlock
 } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import type { AgentSession, AgentSessionSpec, AgentTool } from '../../agent-runtime.port';
-import { callAgentTool } from '../../agent-tool-call';
+import type { AgentSession, AgentSessionSpec, AgentTool } from '../../../ai/agent-runtime.port';
+import { callAgentTool } from '../../../ai/agent-tool-call';
 import { sendMessage, type ClaudeClient, type ClaudeReply } from './claude-client';
 import { sessionRequest } from './claude-request';
 import { replyText, unfinishedReplyError } from './claude-reply';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 /**
  * How many requests one run may send before it gives up: every round of tool calls is one more

@@ -4,7 +4,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { createClaudeClient, sendMessage } from './claude-client';
 import { ClaudeRuntime } from './claude-runtime';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 const config: ClaudeAiConfig = {
   provider: 'claude',

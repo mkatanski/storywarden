@@ -1,7 +1,7 @@
 import type * as z from 'zod';
-import type { StructuredRequest } from '../../agent-runtime.port';
-import { parseStructuredOutput, StructuredOutputError } from '../../structured-output';
-import type { OpenAiConfig } from './config';
+import type { StructuredRequest } from '../../../ai/agent-runtime.port';
+import { parseStructuredOutput, StructuredOutputError } from '../../../ai/structured-output';
+import type { OpenAiConfig } from '../../../ai/openai-config';
 import type { OpenAiResponsesClient } from './openai-client';
 import { createResponse, outputTextOf, unusableAnswerOf } from './openai-response';
 import { toOpenAiSchema } from './openai-schema';

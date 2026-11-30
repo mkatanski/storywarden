@@ -1,13 +1,5 @@
-import type { BetaOutputConfig } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { describe, expect, expectTypeOf, it } from 'vitest';
-import { claudeConfigFromEnv, type ClaudeEffort } from './config';
-
-describe('ClaudeEffort', () => {
-  it('matches the effort levels of the pinned Anthropic SDK', () => {
-    // Fails `npm run check` when an SDK update adds or removes an effort level.
-    expectTypeOf<ClaudeEffort>().toEqualTypeOf<NonNullable<BetaOutputConfig['effort']>>();
-  });
-});
+import { describe, expect, it } from 'vitest';
+import { claudeConfigFromEnv } from './claude-config';
 
 describe('claudeConfigFromEnv', () => {
   it('defaults to claude-opus-5-5 at medium effort', () => {

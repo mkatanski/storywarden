@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./ai": "./src/ai/index.ts",
+    "./ai-providers": "./src/ai-providers/index.ts",
     "./config": "./src/config/index.ts",
     "./database": "./src/database/index.ts",
     "./filesystem": "./src/filesystem/index.ts",

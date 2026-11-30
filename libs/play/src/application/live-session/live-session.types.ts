@@ -49,7 +49,10 @@ export type LiveSessionOptions = AppPaths & {
    * the GM and the draft agent read.
    */
   playMode?: PlayMode;
-  /** The runtime the GM and the draft agent run on; defaults to the configured provider. */
+  /**
+   * The runtime the GM and the draft agent run on, in the application context the session creates;
+   * specs pass a scripted one, and without it every run rejects (`UnconfiguredAgentRuntime`).
+   */
   agentRuntime?: AgentRuntime;
   sessionId?: string;
   sessionTitle?: string;
