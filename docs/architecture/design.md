@@ -2002,7 +2002,7 @@ read-only tool (6.1) opens none:
   During the opening and the wrap-up a call of a tool that writes opens an implicit turn, so the
   GM can end a fight or advance time there, and the record or the failure of the step ends that
   turn before it writes its own entries.
-- **What still has no turn.** Combat refuses a change that reaches it with no turn in progress,
+- **Combat's refusal.** Combat refuses a change that reaches it with no turn in progress,
   because each progression record names its turn, in words that tell the GM what to do
   (`requireTurn` in combat):
   `Combat can only change during a turn, and no turn is in progress. Begin a turn, then make the change again.`
