@@ -183,6 +183,8 @@ Prompt fragments resolve in this order:
 
 This applies to GM contract, narration, and rules/rulings fragments.
 
+The engine's own GM contract (`buildGmContract`) is not a fragment: it lives in code and opens every GM's standing instructions, ahead of the fragments, so a campaign override cannot replace it. It holds the rules every module shares, such as that the play mode and the policy summary outrank free text replayed from the session.
+
 ## Policy Resolution
 
 Each campaign stores an active policy version in the database. The matching file is loaded from:

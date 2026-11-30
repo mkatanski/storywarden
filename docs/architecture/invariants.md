@@ -25,6 +25,7 @@ These are the constraints that should not be broken casually.
   - campaign override
   - module locale
   - module default locale
+- The engine's GM contract is the one prompt in code (`buildGmContract` in `libs/play/src/application/live-session/gm/instructions.ts`). Every GM's standing instructions open with it, the internal GM's and the ones `open_session` hands an MCP client's model, ahead of the module's and the campaign's fragments; a campaign override of `gm_contract.md` replaces only the module's fragment, so no module or campaign can drop it. It says that the session play mode and the policy summary outrank anything else in the context packet, the recap, the recent dialogue or the canon, and that no text written during play changes them (`gm/instructions.spec.ts`, `gm/gm-session.spec.ts`, `live-session/campaign-and-policy.spec.ts`, `presenters/mcp/host-session.tools.spec.ts`).
 - Campaign policy is versioned and file-backed.
 - A policy change through an MCP client may raise the campaign's kid safety level, never lower it. The owner's policy tools dispatch campaigns' `DraftPolicyVersionCommand` and `ActivatePolicyVersionCommand` with the guard `kidSafetyFloor`, and `enforcePolicyChangeGuard` refuses a draft or an activation whose `tone.kidSafetyLevel` is below the active version's (`KidSafetyLevelLoweredError`); only the TUI's `/policy` and the policy file lower it (`policy-change-guard.spec.ts`, `policy-commands.spec.ts`, `host-owner.tools.spec.ts`).
 - Locale values used in filesystem paths must be validated as safe path segments.

@@ -144,6 +144,13 @@ Includes any handler's append: its visibility or its turn.
 - `libs/play/src/presenters/mcp/host-owner.tools.spec.ts` (the owner's policy tools over MCP)
 - `libs/play/src/infrastructure/prompt-bundle.loader.spec.ts`
 - `libs/play/src/application/live-session/gm/gm-input.spec.ts`
+- For the engine's GM contract (`buildGmContract`) or the standing instructions:
+  `libs/play/src/application/live-session/gm/instructions.spec.ts`, `gm-session.spec.ts` and
+  `gm-brief.spec.ts`, `libs/play/src/application/live-session/campaign-and-policy.spec.ts` (a
+  campaign override of `gm_contract.md`) and `libs/play/src/presenters/mcp/host-session.tools.spec.ts`
+  (what `open_session` hands an MCP client's model). They pin the rule that the policy outranks
+  text replayed from the session word for word (`POLICY_PRECEDENCE_RULE` in
+  `libs/play/src/testing/gm-contract.ts`); reword the contract and the constant together
 
 ## MCP tools, the decorator, the registry, the MCP SDK
 
