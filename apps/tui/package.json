@@ -38,7 +38,7 @@
         ],
         "inputs": [
           "...",
-          "{workspaceRoot}/README.md"
+          "{workspaceRoot}/docs/playing-in-the-terminal.md"
         ]
       }
     }
