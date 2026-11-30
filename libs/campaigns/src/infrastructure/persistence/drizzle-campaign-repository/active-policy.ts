@@ -10,12 +10,6 @@ import {
   type DrizzleDb
 } from '@storywarden/core/database';
 
-export type SyncActivePolicyVersionInput = {
-  id: string;
-  activePolicyVersion: number;
-  locale?: string;
-};
-
 const seedCampaignRow = {
   label: 'campaign policy seed',
   row: z.object({
@@ -24,24 +18,17 @@ const seedCampaignRow = {
   })
 };
 
+/** The campaign whose active policy version the seed writes. */
+type SeededCampaign = z.infer<typeof seedCampaignRow.row>;
+
 /**
- * Keeps `campaigns.active_policy_version` and the `campaign_policy_versions` lifecycle rows in
- * step. The sync opens its own transaction, so it nests as a savepoint under the seed, which
- * `DrizzleCampaignRepository` runs in the transaction of the campaign insert, and under
- * `setActivePolicy`, which it wraps in a transaction.
+ * Seeds the lifecycle row of a new campaign's active policy version and keeps
+ * `campaigns.active_policy_version` in step with it. `DrizzleCampaignRepository` runs the seed in
+ * the transaction of the campaign insert; the sync opens its own transaction, which nests there as
+ * a savepoint. Activating another version later is `PolicyVersionRepository.activate`.
  */
 export class ActivePolicyCommands {
   constructor(private readonly db: DrizzleDb) {}
-
-  /**
-   * Makes `activePolicyVersion` the only active lifecycle row and points the campaign at it, in
-   * its own transaction.
-   */
-  syncActivePolicyVersion(input: SyncActivePolicyVersionInput): void {
-    runInTransaction(this.db, () => {
-      this.writeActivePolicyVersion(input);
-    });
-  }
 
   /**
    * Creates the lifecycle row for the campaign's current active policy version when it is
@@ -80,21 +67,20 @@ export class ActivePolicyCommands {
         )
     });
 
-    this.syncActivePolicyVersion({
-      id: campaign.id,
-      activePolicyVersion: campaign.activePolicyVersion
+    this.syncActivePolicyVersion(campaign);
+  }
+
+  /**
+   * Makes the campaign's active policy version the only active lifecycle row and points the
+   * campaign at it, in its own transaction.
+   */
+  private syncActivePolicyVersion(input: SeededCampaign): void {
+    runInTransaction(this.db, () => {
+      this.writeActivePolicyVersion(input);
     });
   }
 
-  private writeActivePolicyVersion(input: SyncActivePolicyVersionInput): void {
-    const campaignExists = selectExists(
-      this.db.select({ id: campaigns.id }).from(campaigns).where(eq(campaigns.id, input.id))
-    );
-
-    if (!campaignExists) {
-      throw new Error(`Cannot set active policy for missing campaign ${input.id}`);
-    }
-
+  private writeActivePolicyVersion(input: SeededCampaign): void {
     const policyVersionExists = selectExists(
       this.db
         .select({ found: sql`1` })
@@ -144,11 +130,7 @@ export class ActivePolicyCommands {
     runStatement(
       this.db
         .update(campaigns)
-        .set(
-          input.locale === undefined
-            ? { activePolicyVersion: input.activePolicyVersion }
-            : { activePolicyVersion: input.activePolicyVersion, locale: input.locale }
-        )
+        .set({ activePolicyVersion: input.activePolicyVersion })
         .where(eq(campaigns.id, input.id))
     );
   }

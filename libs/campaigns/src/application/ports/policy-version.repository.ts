@@ -11,11 +11,15 @@ export type UpsertPolicyVersionInput = {
   activatedAt?: string;
 };
 
-/** Input of `PolicyVersionRepository.activate`. */
+/**
+ * Input of `PolicyVersionRepository.activate`: the version, when it was activated, and the locale
+ * of its policy, which the campaign takes.
+ */
 export type ActivatePolicyVersionInput = {
   campaignId: string;
   version: number;
   activatedAt: string;
+  locale: string;
 };
 
 /**
@@ -28,7 +32,10 @@ export abstract class PolicyVersionRepository {
    * row may not demote the campaign's active version.
    */
   abstract upsert(input: UpsertPolicyVersionInput): void;
-  /** Activates an existing version and supersedes the others. */
+  /**
+   * Activates an existing version, supersedes the others, and points the campaign at it with the
+   * locale of its policy, in one transaction.
+   */
   abstract activate(input: ActivatePolicyVersionInput): void;
   /** Oldest version first. */
   abstract listByCampaign(campaignId: string): PolicyVersionRow[];

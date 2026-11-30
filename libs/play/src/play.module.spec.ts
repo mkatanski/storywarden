@@ -211,7 +211,6 @@ describe('PlayModule', () => {
       combatantRemoval.removeSubjectCombatants(
         { campaignId: 'campaign_1', system: pin, sessionId: 'session_1' },
         undefined,
-        'missing-encounter',
         { kind: 'character', id: 'pc' }
       )
     ).toEqual([]);
