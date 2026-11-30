@@ -13,7 +13,7 @@ import {
 /**
  * Records the begun opening as a turn change that ends it: logs `session_briefing_generated` and
  * `session_opening_completed` with the opening's kind and the narration, in one transaction, then
- * ends the begun step. The opening runs outside any turn, so neither entry carries one.
+ * ends the begun step. The opening is no turn, so neither entry carries one.
  */
 @CommandHandler(RecordSessionOpeningCommand)
 export class RecordSessionOpeningHandler implements ICommandHandler<RecordSessionOpeningCommand> {

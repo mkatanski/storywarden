@@ -7,6 +7,7 @@ import {
   openLiveSessionContext
 } from '../../testing/live-session-context';
 import type { PlayStorage } from '../../testing/play-storage';
+import { sessionTurns } from '../../testing/session-records';
 import { PlayTurnCommand } from './play-turn.command';
 import { PlayTurnHandler } from './play-turn.handler';
 
@@ -79,6 +80,54 @@ describe('PlayTurnHandler', () => {
     expect(storage.campaign.sessions.get(session.sessionId)?.recap).toBe(
       'Player: I read the omen.\nGM: The omen glows.'
     );
+  });
+
+  it('runs the tools the GM calls at once in the turn it began, one after another, and opens no implicit turn', async () => {
+    const { commandBus, storage, session, scripted } = await openLiveSessionContext();
+    scripted.queueRuns(async ({ callTool }) => {
+      await Promise.all([
+        callTool('update_scene_state', {
+          locationId: 'ford',
+          title: 'The Ford',
+          summary: 'The river runs high.'
+        }),
+        callTool('advance_time', { unit: 'minute', amount: 10 }),
+        callTool('get_scene_state', {}),
+        callTool('register_narrative_ref', {
+          refKind: 'npc',
+          refId: 'ferryman',
+          displayName: 'The Ferryman'
+        })
+      ]);
+      return 'You wait by the water.';
+    });
+
+    await expect(commandBus.execute(new PlayTurnCommand(session, 'I wait.'))).resolves.toEqual({
+      text: 'You wait by the water.'
+    });
+
+    const turn = defined(storage.turns.getLatestForSession(session.sessionId), 'turn');
+    expect(sessionTurns(storage, session.sessionId)).toEqual([
+      expect.objectContaining({ id: turn.id, status: 'completed' })
+    ]);
+    expect(
+      storage.eventLog
+        .listRecent(session.sessionId, 50)
+        .reverse()
+        .map(({ kind, turnId }) => [kind, turnId])
+    ).toEqual([
+      ['player_input', turn.id],
+      ['scene_updated', turn.id],
+      ['progression_committed', turn.id],
+      ['narrative_ref_registered', turn.id],
+      ['gm_response', turn.id]
+    ]);
+    expect(scripted.toolCalls.map(({ name }) => name)).toEqual([
+      'update_scene_state',
+      'advance_time',
+      'get_scene_state',
+      'register_narrative_ref'
+    ]);
   });
 
   it('fails a turn whose GM fails, links its player input and discards its pending influences', async () => {

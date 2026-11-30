@@ -6,6 +6,17 @@ export function sessionEvents(storage: PlayStorage, sessionId: string) {
   return storage.eventLog.listRecent(sessionId, 100).reverse();
 }
 
+/** The session's turns, oldest first: their status and the events that began and answered them. */
+export function sessionTurns(storage: PlayStorage, sessionId: string) {
+  return storage.db
+    .prepare(
+      `SELECT id, status, player_input_event_id AS playerInputEventId,
+         gm_response_event_id AS gmResponseEventId
+       FROM turns WHERE session_id = ? ORDER BY sequence`
+    )
+    .all(sessionId);
+}
+
 /** Queues a pending narrative influence of `turn`, as `record_narrative_influence` does. */
 export function queueInfluence(storage: PlayStorage, turn: TurnMetadata) {
   storage.narrative.pendingNarrativeInfluences.enqueue({

@@ -13,7 +13,7 @@ import { HostWrapUpTools } from './host-wrap-up.tools';
  * lists their tools before the session tools, in the order a session is played: the campaign and
  * its characters, the session, its opening, its turns and its wrap-up, campaign drafts, then the
  * owner's tools. They stay out of `TOOL_PROVIDERS`, so the external GM's wrapper
- * (`ExternalGmToolRegistries`) never runs one: a play command that queues a turn change, called
+ * (`GmToolRegistries`) never runs one: a play command that queues a turn change, called
  * from inside a queued call, would wait for that call forever.
  */
 export const HOST_TOOL_PROVIDERS = [
