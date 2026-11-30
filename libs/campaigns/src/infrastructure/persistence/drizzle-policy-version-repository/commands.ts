@@ -22,6 +22,9 @@ export type UpsertInactivePolicyVersionInput = {
   activatedAt?: string;
 };
 
+/** The columns of a campaign row that its active policy version sets. */
+type ActivePolicyColumns = { activePolicyVersion: number; locale?: string };
+
 const activePolicyVersionRow = {
   label: 'campaign active policy version',
   row: z.object({ activePolicyVersion: z.number().int() })
@@ -56,10 +59,13 @@ export class PolicyVersionCommands {
         })
     );
 
-    this.pointCampaignAt(input.campaignId, input.version);
+    this.pointCampaignAt(input.campaignId, { activePolicyVersion: input.version });
   }
 
-  /** Activates an existing row, supersedes the other active rows and points the campaign at it. */
+  /**
+   * Activates an existing row, supersedes the other active rows, and points the campaign at it
+   * with the locale of its policy.
+   */
   activate(input: ActivatePolicyVersionInput): void {
     const policyVersionExists = selectExists(
       this.db
@@ -97,7 +103,10 @@ export class PolicyVersionCommands {
       );
     }
 
-    this.pointCampaignAt(input.campaignId, input.version);
+    this.pointCampaignAt(input.campaignId, {
+      activePolicyVersion: input.version,
+      locale: input.locale
+    });
   }
 
   /** Upserts a draft or superseded row; refuses to demote the campaign's active version. */
@@ -154,17 +163,15 @@ export class PolicyVersionCommands {
     );
   }
 
-  private pointCampaignAt(campaignId: string, version: number): void {
+  /** Sets the campaign's active policy version, and its locale when an activation names one. */
+  private pointCampaignAt(campaignId: string, activePolicy: ActivePolicyColumns): void {
     const result = runStatement(
-      this.db
-        .update(campaigns)
-        .set({ activePolicyVersion: version })
-        .where(eq(campaigns.id, campaignId))
+      this.db.update(campaigns).set(activePolicy).where(eq(campaigns.id, campaignId))
     );
 
     if (Number(result.changes) !== 1) {
       throw new Error(
-        `Cannot activate policy version ${version} for missing campaign ${campaignId}`
+        `Cannot activate policy version ${activePolicy.activePolicyVersion} for missing campaign ${campaignId}`
       );
     }
   }
