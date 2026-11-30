@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
@@ -159,6 +160,13 @@ describe('mcp server schemas', () => {
   });
 });
 
+/** The version in the server's `package.json`, the one the Claude Desktop extension declares. */
+const SERVER_VERSION = (
+  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  }
+).version;
+
 // Records the application context the server creates, so a test can close it and check that it
 // closed the connection.
 const createContext = vi.spyOn(NestFactory, 'createApplicationContext');
@@ -202,7 +210,7 @@ describe('startMcpServer', () => {
     await startMcpServer(await createServerPaths());
 
     expect(mcpHarness.McpServer).toHaveBeenCalledWith(
-      { name: 'codex-dm', version: '0.1.0' },
+      { name: 'codex-dm', version: SERVER_VERSION },
       { instructions: HOST_SERVER_INSTRUCTIONS }
     );
     // Every session tool is listed before a session is open, the influence tool among them.

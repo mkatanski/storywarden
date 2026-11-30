@@ -30,6 +30,7 @@ const PACKED_EXTENSION = fileURLToPath(
 );
 
 const manifestSchema = z.object({
+  version: z.string(),
   server: z.object({
     mcp_config: z.object({ command: z.string(), args: z.array(z.string()) })
   })
@@ -83,8 +84,8 @@ async function unpackedExtension(): Promise<string> {
  * folder of its own. The command is `node`, which the current Node stands for.
  */
 async function startAsClaudeDesktop(extensionDir: string) {
-  const { args } = manifestSchema.parse(readJson(path.join(extensionDir, 'manifest.json'))).server
-    .mcp_config;
+  const manifest = manifestSchema.parse(readJson(path.join(extensionDir, 'manifest.json')));
+  const { args } = manifest.server.mcp_config;
   const homeDir = await createTempDir('codex-dm-extension-home-');
   const client = await connectMcpClient(
     {
@@ -94,7 +95,11 @@ async function startAsClaudeDesktop(extensionDir: string) {
     { cwd: '/', env: { HOME: homeDir } }
   );
 
-  return { client, dataDir: resolveDataDir({}, { platform: process.platform, homeDir }) };
+  return {
+    client,
+    manifestVersion: manifest.version,
+    dataDir: resolveDataDir({}, { platform: process.platform, homeDir })
+  };
 }
 
 describe('the Claude Desktop extension', () => {
@@ -152,8 +157,10 @@ describe('the Claude Desktop extension', () => {
   it('starts as Claude Desktop starts it and plays from the data directory, writing nothing into its folder', async () => {
     const extensionDir = await unpackedExtension();
     const before = filesUnder(extensionDir);
-    const { client, dataDir } = await startAsClaudeDesktop(extensionDir);
+    const { client, manifestVersion, dataDir } = await startAsClaudeDesktop(extensionDir);
 
+    // The server reports the version the manifest declares: both come from its package.json.
+    expect(client.getServerVersion()).toMatchObject({ name: 'codex-dm', version: manifestVersion });
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['list_systems', 'create_campaign', 'open_session', 'resolve_check'])
