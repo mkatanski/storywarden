@@ -86,7 +86,6 @@ const registrationOrder = [
  * nothing but the event log, where only `lookup_rules` logs.
  */
 const readOnlyTools = [
-  'roll_dice',
   'lookup_rules',
   'get_compendium_entry',
   'search_compendium',

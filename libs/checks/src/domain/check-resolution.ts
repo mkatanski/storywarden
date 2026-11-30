@@ -11,6 +11,7 @@ import type {
   ContestParticipantRequest,
   ContestResolutionRequest,
   ContestResolutionResult,
+  DrawSeed,
   ParticipantRequest,
   RequestedClassification,
   SaveResolutionRequest,
@@ -56,17 +57,22 @@ function outcomeOf(
     : CheckOutcome.judged(resolved.total >= targetValue, requested);
 }
 
-/** Resolves a check of `actor` against the request's difficulty, with `profile`'s modifier. */
+/**
+ * Resolves a check of `actor` against the request's difficulty, with `profile`'s modifier and a
+ * roll from `drawSeed`.
+ */
 export function resolveCheck(
   profile: CheckProfileOf<'check'>,
   actor: CheckSubject,
-  request: CheckResolutionRequest
+  request: CheckResolutionRequest,
+  drawSeed: DrawSeed
 ): CheckResolutionResult {
   const resolved = resolveParticipantTotal(
     { actor, opponent: null },
     request.actor,
     profile.modifier,
-    profile.passive
+    profile.passive,
+    drawSeed
   );
   const outcome = outcomeOf(
     request.actor,
@@ -92,17 +98,22 @@ export function resolveCheck(
   };
 }
 
-/** Resolves a save of `actor` against the request's difficulty, with `profile`'s modifier. */
+/**
+ * Resolves a save of `actor` against the request's difficulty, with `profile`'s modifier and a
+ * roll from `drawSeed`.
+ */
 export function resolveSave(
   profile: CheckProfileOf<'save'>,
   actor: CheckSubject,
-  request: SaveResolutionRequest
+  request: SaveResolutionRequest,
+  drawSeed: DrawSeed
 ): SaveResolutionResult {
   const resolved = resolveParticipantTotal(
     { actor, opponent: null },
     request.actor,
     profile.modifier,
-    profile.passive
+    profile.passive,
+    drawSeed
   );
   const outcome = outcomeOf(
     request.actor,
@@ -158,19 +169,24 @@ function attackTarget(
   };
 }
 
-/** Resolves an attack of `actor` on `opponent` (if the request names one) with `profile`. */
+/**
+ * Resolves an attack of `actor` on `opponent` (if the request names one) with `profile` and a roll
+ * from `drawSeed`.
+ */
 export function resolveAttack(
   profile: CheckProfileOf<'attack'>,
   actor: CheckSubject,
   opponent: CheckSubject | null,
-  request: AttackResolutionRequest
+  request: AttackResolutionRequest,
+  drawSeed: DrawSeed
 ): AttackResolutionResult {
   const target = attackTarget(profile, actor, opponent, request);
   const resolved = resolveParticipantTotal(
     { actor, opponent },
     request.actor,
     profile.modifier,
-    undefined
+    undefined,
+    drawSeed
   );
   const outcome = outcomeOf(request.actor, resolved, target.value, request.requestedClassification);
 
@@ -208,25 +224,29 @@ export function assertNoAutomaticParticipant(
 /**
  * Resolves a contest of `actor` against `opponent` with `profile`: the actor wins with the higher
  * total, and a tie goes to the side the profile names. The result is hidden when either roll is.
+ * A side that rolls draws its seed from `drawSeed`, the actor before the opponent.
  */
 export function resolveContest(
   profile: CheckProfileOf<'contest'>,
   actor: CheckSubject,
   opponent: CheckSubject,
-  request: ContestableRequest
+  request: ContestableRequest,
+  drawSeed: DrawSeed
 ): ContestResolutionResult {
   const subjects = { actor, opponent };
   const actorResolved = resolveParticipantTotal(
     subjects,
     request.actor,
     profile.actorModifier,
-    profile.actorPassive
+    profile.actorPassive,
+    drawSeed
   );
   const opponentResolved = resolveParticipantTotal(
     subjects,
     request.opponent,
     profile.opponentModifier,
-    profile.opponentPassive
+    profile.opponentPassive,
+    drawSeed
   );
   const rollVisibility = CheckVisibility.of(actorResolved.rollVisibility).and(
     CheckVisibility.of(opponentResolved.rollVisibility)

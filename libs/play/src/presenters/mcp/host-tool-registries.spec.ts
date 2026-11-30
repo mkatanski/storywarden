@@ -176,7 +176,7 @@ describe('HostToolRegistries', () => {
   it('fails every session tool before a session is open, naming open_session, and writes nothing', async () => {
     const { tools, storage } = await openHostConnection();
 
-    await expect(tools.execute('roll_dice', { notation: '1d6', seed: 1 })).rejects.toThrow(
+    await expect(tools.execute('roll_dice', { notation: '1d6' })).rejects.toThrow(
       'No session is open: call open_session first.'
     );
     await expect(tools.execute('advance_time', tenMinutes)).rejects.toThrow(

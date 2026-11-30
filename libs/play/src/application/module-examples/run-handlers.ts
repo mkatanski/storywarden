@@ -13,6 +13,7 @@ import {
   ResolveContestCommand,
   ResolveSaveCommand
 } from '@storywarden/checks';
+import { resolutionRequestOf } from './example-dice-seeds';
 import type { ExampleRuntime } from './runtime';
 import type {
   ModuleExample,
@@ -43,7 +44,8 @@ function runCharacterExample(runtime: ExampleRuntime, example: ExampleOfKind<'ch
 
 function runResolutionExample(runtime: ExampleRuntime, example: ExampleOfKind<'resolution'>) {
   const method = example.request.method;
-  const payload = asRecord(example.request.payload);
+  // The example's seeds went to the context's seed source; the request carries none.
+  const payload = resolutionRequestOf(example.request.payload);
 
   const { commandBus, session } = runtime;
 

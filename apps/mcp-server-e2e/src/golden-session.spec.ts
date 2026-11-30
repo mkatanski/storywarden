@@ -23,10 +23,12 @@ import {
  * A whole session played from MCP clients on the built server, with a turn in the TUI between two
  * chats, on one data directory. Only the models are scripted. The first chat's model creates a
  * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
- * a hidden check and a fight. The player then plays one turn in the TUI, whose `/audit` lists that
- * hidden check and whose `/explain-turn` explains the turn the MCP client played it in. A second
- * chat, on a new server process, resumes the session from the story its stored turns tell, plays a
- * third turn and wraps the session up. Every event a tool that writes appended carries its turn.
+ * a hidden check and a fight with a free damage roll. The player then plays one turn in the TUI,
+ * whose `/audit` lists that hidden check and the damage roll and whose `/explain-turn` explains the
+ * turn the MCP client played the check in. A second chat, on a new server process, resumes the
+ * session from the story its stored turns tell, plays a third turn and wraps the session up. Every
+ * event a tool that writes appended carries its turn. The server draws every roll's seed, so no
+ * assertion depends on what the dice show.
  */
 
 afterEach(releaseStdioResources);
@@ -52,6 +54,9 @@ const begunTurn = z.object({
   contextPacket: z.looseObject({ scene: z.looseObject({}) })
 });
 const withId = z.looseObject({ id: z.string() });
+/** A roll as the event log keeps it: with the seed the server drew. */
+const seededRoll = z.looseObject({ seed: z.number().int() });
+const resolutionRolls = z.looseObject({ rolls: z.array(seededRoll) });
 
 /** The event kinds that belong to no turn: the opening's and the wrap-up's entries (design 7.6). */
 const LIFECYCLE_ENTRIES = new Set([
@@ -114,6 +119,7 @@ async function playFirstChat(client: Client) {
   await callTool(client, 'record_session_opening', { narration: OPENING });
 
   let hiddenCheck: unknown;
+  let damageRoll: unknown;
   const listen = await playTurn(
     client,
     'I wade to the cracked door and listen.',
@@ -123,7 +129,7 @@ async function playFirstChat(client: Client) {
         arguments: {
           profileId: 'ability_check',
           actorSubject: rowan,
-          actor: { source: 'hidden_roll', seed: 7 },
+          actor: { source: 'hidden_roll' },
           target: { kind: 'dc', value: 12, visibility: 'public' }
         }
       });
@@ -175,9 +181,10 @@ async function playFirstChat(client: Client) {
       await callTool(client, 'resolve_attack', {
         profileId: 'weapon_attack',
         actorSubject: rowan,
-        actor: { source: 'rolled', seed: 3 },
+        actor: { source: 'rolled' },
         targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
       });
+      damageRoll = await callTool(client, 'roll_dice', { notation: '1d8+3' });
     },
     KICK
   );
@@ -187,6 +194,7 @@ async function playFirstChat(client: Client) {
     characterId,
     sessionId: opened.session.id,
     hiddenCheck,
+    damageRoll,
     listenTurnId: listen.turnId,
     kickTurnId: kick.turnId
   };
@@ -224,7 +232,7 @@ async function playSecondChat(client: Client, campaignId: string, characterId: s
       await callTool(client, 'resolve_attack', {
         profileId: 'weapon_attack',
         actorSubject: { kind: 'character', id: characterId },
-        actor: { source: 'rolled', seed: 5 },
+        actor: { source: 'rolled' },
         targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
       });
       await callTool(client, 'end_combat', { encounterId: 'flooded-door' });
@@ -309,9 +317,16 @@ async function continueInTui(dataDir: string, played: FirstChat) {
         ]
       })
     );
-    // `/audit` lists the hidden check with its turn, and where the server opened the implicit turn
-    // of the opening's scene change; public mechanics stay out of it.
+    // `/audit` lists, newest first, the free damage roll and the hidden check with their turns, and
+    // where the server opened the implicit turn of the opening's scene change; public mechanics
+    // stay out of it.
     await expect(readOwnerAudit(session)).resolves.toEqual([
+      {
+        kind: 'dice_rolled',
+        turnId: played.kickTurnId,
+        payload: played.damageRoll,
+        visibility: 'owner_audit'
+      },
       {
         kind: 'resolution_resolved',
         turnId: played.listenTurnId,
@@ -384,6 +399,7 @@ describe('golden session', () => {
       ['encounter_entity_instantiated', 'kick'],
       ['progression_committed', 'kick'],
       ['resolution_resolved', 'kick'],
+      ['dice_rolled', 'kick'],
       ['gm_response', 'kick'],
       // The TUI: its briefing and one turn.
       ['session_opening_started', 'none'],
@@ -433,6 +449,19 @@ describe('golden session', () => {
           })
         })
       ])
+    );
+    // Every roll is in the log with the seed the server drew: three resolutions and the damage roll,
+    // which the log keeps as the client got it.
+    const rolls = events.flatMap((event) =>
+      event.kind === 'resolution_resolved'
+        ? resolutionRolls.parse(event.payload).rolls
+        : event.kind === 'dice_rolled'
+          ? [seededRoll.parse(event.payload)]
+          : []
+    );
+    expect(rolls).toHaveLength(4);
+    expect(events.find((event) => event.kind === 'dice_rolled')?.payload).toEqual(
+      played.damageRoll
     );
     // Every turn ended: the implicit ones with the step that followed them.
     expect(turns.map((turn) => [labels.get(turn.id), turn.status])).toEqual([

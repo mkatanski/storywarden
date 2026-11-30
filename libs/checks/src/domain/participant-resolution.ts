@@ -7,6 +7,7 @@ import type {
   CheckSpecialFlag,
   CheckSubject,
   CheckVisibilityLevel,
+  DrawSeed,
   SummedValue
 } from './check.types';
 import { InvalidCheckRequestError } from './invalid-check-request.error';
@@ -50,12 +51,16 @@ function resolvePassiveTotal(
   };
 }
 
-/** Resolves one participant's total by its source: rolled, hidden roll, passive or auto. */
+/**
+ * Resolves one participant's total by its source: rolled, hidden roll, passive or auto. Only a
+ * rolled or hidden roll draws a seed, with `drawSeed`, and only once its modifier is known.
+ */
 export function resolveParticipantTotal(
   subjects: ParticipantSubjects,
   participant: ParticipantRequest,
   modifierValue: SummedValue,
-  passiveValue: SummedValue | undefined
+  passiveValue: SummedValue | undefined,
+  drawSeed: DrawSeed
 ): ResolvedParticipant {
   switch (participant.source) {
     case 'rolled':
@@ -63,7 +68,7 @@ export function resolveParticipantTotal(
       const modifier = evaluateSummedValue(modifierValue, subjects);
       const rolled = resolveRolledTotal(
         participant.source,
-        participant.seed,
+        drawSeed(),
         modifier.total,
         participant.edge
       );

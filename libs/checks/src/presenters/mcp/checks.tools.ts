@@ -21,10 +21,10 @@ const rollEdgeSchema = z.object({
   disadvantageCount: z.number().int().min(0)
 });
 
+// A rolled side takes no seed: Storywarden draws it, and the result's roll reports it.
 const participantRequestInputSchema = z.discriminatedUnion('source', [
   z.object({
     source: z.enum(['rolled', 'hidden_roll']),
-    seed: z.number().int(),
     edge: rollEdgeSchema.optional()
   }),
   z.object({

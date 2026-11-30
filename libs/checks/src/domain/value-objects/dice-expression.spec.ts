@@ -25,21 +25,24 @@ describe('DiceExpression', () => {
     expect(DiceExpression.parse('2d6+1').roll(42)).toEqual(DiceExpression.parse('2d6+1').roll(42));
   });
 
-  it('rolls the seeded dice in order and adds the modifier', () => {
+  it('rolls the seeded dice in order, adds the modifier, and keeps the seed', () => {
     expect(DiceExpression.d20.roll(7)).toEqual({
       notation: '1d20',
+      seed: 7,
       rolls: [13],
       modifier: 0,
       total: 13
     });
     expect(DiceExpression.twoD20.roll(7)).toEqual({
       notation: '2d20',
+      seed: 7,
       rolls: [13, 12],
       modifier: 0,
       total: 25
     });
     expect(DiceExpression.parse('2d20-3').roll(7)).toEqual({
       notation: '2d20-3',
+      seed: 7,
       rolls: [13, 12],
       modifier: -3,
       total: 22

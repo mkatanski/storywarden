@@ -43,7 +43,7 @@ describe('ResolveAttackHandler', () => {
         profileId: 'longsword',
         actorSubject,
         opponentSubject,
-        actor: { source: 'rolled', seed: 7 }
+        actor: { source: 'rolled' }
       })
     );
 
@@ -71,7 +71,7 @@ describe('ResolveAttackHandler', () => {
       new ResolveAttackCommand(checksSession, {
         profileId: 'longsword',
         actorSubject,
-        actor: { source: 'rolled', seed: 7 }
+        actor: { source: 'rolled' }
       })
     );
 

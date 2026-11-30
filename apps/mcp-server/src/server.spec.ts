@@ -260,9 +260,9 @@ describe('startMcpServer', () => {
   it("serves one connection: the session tools fail until that connection's model opens a session", async () => {
     await startMcpServer(await createServerPaths());
 
-    await expect(
-      getRegisteredTool('roll_dice').handler({ notation: '1d20', seed: 7 })
-    ).rejects.toThrow('No session is open: call open_session first.');
+    await expect(getRegisteredTool('roll_dice').handler({ notation: '1d20' })).rejects.toThrow(
+      'No session is open: call open_session first.'
+    );
   });
 
   it("registers exactly the tools of a connection, in their order: play's host tools, then the session tools", async () => {
@@ -315,7 +315,7 @@ describe('startMcpServer', () => {
       call('resolve_check', {
         profileId: 'ability_check',
         actorSubject: { kind: 'character', id: structuredContent.characterId },
-        actor: { source, seed: 7 },
+        actor: { source },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       });
 

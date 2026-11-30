@@ -17,6 +17,8 @@ import {
 } from '@storywarden/characters/testing';
 import { ChecksModule } from './checks.module';
 import { ResolveCheckCommand } from './application/commands/resolve-check.command';
+import { DiceSeeds } from './application/ports/dice-seeds.port';
+import { CryptoDiceSeeds, DICE_SEED_LIMIT } from './infrastructure/crypto-dice-seeds';
 import { ChecksTools } from './presenters/mcp/checks.tools';
 import { DiceTools } from './presenters/mcp/dice.tools';
 import { ChecksPortsModule } from './testing/checks-ports';
@@ -106,7 +108,7 @@ describe('ChecksModule', () => {
     const request = {
       profileId: 'stealth',
       actorSubject: { kind: 'character' as const, id: 'pc_1' },
-      actor: { source: 'rolled' as const, seed: 7 },
+      actor: { source: 'rolled' as const },
       target: { kind: 'dc' as const, value: 12, visibility: 'public' as const }
     };
 
@@ -126,6 +128,7 @@ describe('ChecksModule', () => {
     expect(result).toMatchObject({
       kind: 'check',
       profileId: 'stealth',
+      rolls: [{ notation: '1d20', seed: expect.any(Number) }],
       modifiers: [{ label: 'Stealth total', value: 5, source: 'derived_cache' }]
     });
     expect(
@@ -154,12 +157,35 @@ describe('ChecksModule', () => {
     ).rejects.toThrow('Resolution character not found: pc_1');
   });
 
-  it('exports the dice tools', async () => {
-    const { diceTools } = (await compileChecksModule()).get(ChecksConsumer);
+  it("draws every roll's seed from Node's secure random source", async () => {
+    const moduleRef = await compileChecksModule();
+    const diceSeeds = moduleRef.get<DiceSeeds>(DiceSeeds);
 
+    expect(diceSeeds).toBeInstanceOf(CryptoDiceSeeds);
+    expect(diceSeeds.next()).toBeLessThan(DICE_SEED_LIMIT);
+  });
+
+  it('exports the dice tools, which roll and log in the session of the call', async () => {
+    const moduleRef = await compileChecksModule();
+    const { diceTools } = moduleRef.get(ChecksConsumer);
+    const db = moduleRef.get<GameDatabase>(GameDatabase).connection;
+    const campaignId = seedCampaign(db);
+    const sessionId = seedSession(db, { campaignId });
+    const registry = createToolRegistry([diceTools], { turnContextAvailable: true });
+
+    expect(registry.tools.map((tool) => tool.name)).toEqual(['roll_dice']);
+
+    const roll = await registry
+      .bind({ campaignId, system: checksPin, sessionId })
+      .execute('roll_dice', { notation: '1d20' });
+
+    expect(roll).toMatchObject({ notation: '1d20', seed: expect.any(Number), modifier: 0 });
     expect(
-      createToolRegistry([diceTools], { turnContextAvailable: true }).tools.map((tool) => tool.name)
-    ).toEqual(['roll_dice']);
+      moduleRef
+        .get<EventLogRepository>(EventLogRepository)
+        .listOwnerAudit(sessionId)
+        .map((event) => [event.kind, event.payload, event.visibility])
+    ).toEqual([['dice_rolled', roll, 'owner_audit']]);
   });
 
   it('exports the check tools', async () => {

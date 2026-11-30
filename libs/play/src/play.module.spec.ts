@@ -297,7 +297,7 @@ describe('PlayModule', () => {
           {
             profileId: 'nope',
             actorSubject: { kind: 'character', id: 'pc-1' },
-            actor: { source: 'rolled', seed: 7 },
+            actor: { source: 'rolled' },
             target: { kind: 'dc', value: 12, visibility: 'public' }
           }
         )

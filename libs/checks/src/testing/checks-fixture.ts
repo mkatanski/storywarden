@@ -22,10 +22,13 @@ import { ResolveAttackHandler } from '../application/commands/resolve-attack.han
 import { ResolveCheckHandler } from '../application/commands/resolve-check.handler';
 import { ResolveContestHandler } from '../application/commands/resolve-contest.handler';
 import { ResolveSaveHandler } from '../application/commands/resolve-save.handler';
+import { RollDiceHandler } from '../application/commands/roll-dice.handler';
 import { ChecksSystemSource } from '../application/ports/checks-system-source.port';
+import { DiceSeeds } from '../application/ports/dice-seeds.port';
 import { GetCheckProfileHandler } from '../application/queries/get-check-profile.handler';
 import type { CheckProfile } from '../domain/check.types';
 import { checksSession, StaticChecksSystemSource } from './checks-systems';
+import { FixedDiceSeeds } from './fixed-dice-seeds';
 
 /** The sheet of the subject a request names, or null when the spec's session has none. */
 export type FindSubjectSheet = (subject: RuntimeSubjectRef) => RuntimeSubjectSheet | null;
@@ -74,13 +77,15 @@ function subjectSheetsOf(findSubject: FindSubjectSheet): RuntimeSubjectSheets {
 
 /**
  * The checks handlers on the buses of `CqrsModule`, for `checksSession`, whose campaign is pinned
- * to a module whose resolution profiles are `profiles`, with the subjects `findSubject` hands out
- * and a fake event
- * log. The module is initialized, so the buses know the handlers; `closeChecks` closes it.
+ * to a module whose resolution profiles are `profiles`, with the subjects `findSubject` hands out,
+ * a fake event log, and rolls that draw `diceSeeds` in order (`FixedDiceSeeds`; by default every
+ * roll draws 7, a natural 13 on a d20). The module is initialized, so the buses know the handlers;
+ * `closeChecks` closes it.
  */
 export async function openChecks(
   profiles: CheckProfile[],
-  findSubject: FindSubjectSheet
+  findSubject: FindSubjectSheet,
+  diceSeeds: readonly number[] = [7]
 ): Promise<ChecksFixture> {
   const eventLog = createFakeEventLog();
   const moduleRef = await Test.createTestingModule({
@@ -92,6 +97,8 @@ export async function openChecks(
       ResolveSaveHandler,
       ResolveAttackHandler,
       ResolveContestHandler,
+      RollDiceHandler,
+      { provide: DiceSeeds, useValue: new FixedDiceSeeds(diceSeeds) },
       { provide: RuntimeSubjectSheets, useValue: subjectSheetsOf(findSubject) },
       {
         provide: ChecksSystemSource,

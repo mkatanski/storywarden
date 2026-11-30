@@ -516,7 +516,7 @@ describe('createLiveSession', () => {
       hiddenCheck = await callTool('resolve_check', {
         profileId: 'stealth',
         actorSubject: { kind: 'character', id: 'pc-1' },
-        actor: { source: 'hidden_roll', seed: 7 },
+        actor: { source: 'hidden_roll' },
         target: { kind: 'dc', value: 12, visibility: 'hidden' }
       });
 

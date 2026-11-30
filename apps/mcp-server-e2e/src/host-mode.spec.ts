@@ -35,7 +35,7 @@ function hiddenCheckOf(characterId: string) {
   return {
     profileId: 'ability_check',
     actorSubject: { kind: 'character', id: characterId },
-    actor: { source: 'hidden_roll', seed: 7 },
+    actor: { source: 'hidden_roll' },
     target: { kind: 'dc', value: 12, visibility: 'public' }
   };
 }
