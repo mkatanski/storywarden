@@ -3,7 +3,7 @@
 Sources: docs.nestjs.com "Migration guide" (v12), "Recipes > SWC", "CLI > Workspaces";
 typescript-eslint blog "Changes to consistent-type-imports with decorators"; TypeScript 7.0
 release notes; section 10 of `docs/architecture/design.md` and the archived toolchain spike
-(`docs/architecture/history/2026-11-nestjs-nx-spike.md`). Checked 2026-11-27.
+(`docs/history/architecture/2026-11-nestjs-nx-spike.md`). Checked 2026-11-27.
 
 This file lists the facts behind each toolchain decision; the spike report has the measurements.
 

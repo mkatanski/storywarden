@@ -4,7 +4,7 @@ import {
   type AdvancementDerivedStateProviderRegistry,
   withLookupCheck
 } from '@storywarden/characters';
-import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';
+import { srd5eV1Provider } from '@storywarden/plugin-srd5e-v1';
 
 /**
  * The advancement-derived-state providers the platform ships, keyed by provider id. Provider code
@@ -17,6 +17,6 @@ import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';
 @Injectable()
 export class BuiltInAdvancementProviders extends AdvancementProviders {
   override readonly registry: AdvancementDerivedStateProviderRegistry = {
-    [dnd5eSrdV1Provider.id]: withLookupCheck(dnd5eSrdV1Provider)
+    [srd5eV1Provider.id]: withLookupCheck(srd5eV1Provider)
   };
 }

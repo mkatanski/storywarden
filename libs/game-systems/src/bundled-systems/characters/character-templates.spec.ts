@@ -23,32 +23,32 @@ afterEach(async () => {
   }
 });
 
-/** The data library's folder of `dnd5e-basic` templates. */
+/** The data library's folder of `srd5e-basic` templates. */
 function libraryRootIn(dataDir: string) {
-  return path.join(dataDir, 'characters', 'library', 'dnd5e-basic');
+  return path.join(dataDir, 'characters', 'library', 'srd5e-basic');
 }
 
-/** Writes `contents` into the data library of `dnd5e-basic`, as a player copies a file there. */
+/** Writes `contents` into the data library of `srd5e-basic`, as a player copies a file there. */
 function writeLibraryFile(dataDir: string, fileName: string, contents: string) {
   mkdirSync(libraryRootIn(dataDir), { recursive: true });
   writeFileSync(path.join(libraryRootIn(dataDir), fileName), contents, 'utf8');
 }
 
-/** Writes a template named `name` into the data library of `dnd5e-basic`. */
+/** Writes a template named `name` into the data library of `srd5e-basic`. */
 function writeLibraryTemplate(dataDir: string, fileName: string, name: string) {
   writeLibraryFile(dataDir, fileName, `identity:\n  name: ${name}\n`);
 }
 
-/** `CharactersModule` over `dnd5e-basic@1.0.0`, with a campaign pinned to it. */
-async function openDnd5eCampaign() {
+/** `CharactersModule` over `srd5e-basic@1.0.0`, with a campaign pinned to it. */
+async function openSrd5eCampaign() {
   const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-character-templates-'));
   dataDirs.push(dataDir);
   const system = loadSystemModule(
-    new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+    new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),
     builtInAdvancementProviders
   );
   const { db, commandBus, queryBus } = await openCharactersModule({ dataDir, system });
-  const pin = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+  const pin = { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' };
   const campaign = charactersCampaign(seedCampaign(db, pin), { system: pin });
 
   return { dataDir, campaign, commandBus, queryBus };
@@ -56,7 +56,7 @@ async function openDnd5eCampaign() {
 
 describe('ListCharacterTemplatesQuery', () => {
   it("lists the pinned module's bundled templates by id, named through the module's mappings", async () => {
-    const { campaign, queryBus } = await openDnd5eCampaign();
+    const { campaign, queryBus } = await openSrd5eCampaign();
 
     const { templates, unreadable } = await queryBus.execute(
       new ListCharacterTemplatesQuery(campaign)
@@ -80,7 +80,7 @@ describe('ListCharacterTemplatesQuery', () => {
   });
 
   it('adds the data library templates of the module after the bundled ones, except those a bundled id hides', async () => {
-    const { dataDir, campaign, queryBus } = await openDnd5eCampaign();
+    const { dataDir, campaign, queryBus } = await openSrd5eCampaign();
     writeLibraryTemplate(dataDir, 'ashen-ranger.yaml', 'Ashen Ranger');
     writeLibraryTemplate(dataDir, 'ironvale-fighter.yaml', 'Hidden Copy');
     writeLibraryTemplate(dataDir, 'notes.txt', 'Not a template');
@@ -95,7 +95,7 @@ describe('ListCharacterTemplatesQuery', () => {
   });
 
   it('lists a template file that does not read apart, naming the file, and the other templates still', async () => {
-    const { dataDir, campaign, queryBus } = await openDnd5eCampaign();
+    const { dataDir, campaign, queryBus } = await openSrd5eCampaign();
     writeLibraryTemplate(dataDir, 'ashen-ranger.yaml', 'Ashen Ranger');
     writeLibraryFile(dataDir, 'broken.yaml', 'identity: [unclosed\n');
     writeLibraryFile(dataDir, 'listed.yaml', '- not\n- an object\n');
@@ -126,7 +126,7 @@ describe('ListCharacterTemplatesQuery', () => {
   });
 
   it('names the file when a template the campaign imports does not read, and the id when none has it', async () => {
-    const { dataDir, campaign, commandBus } = await openDnd5eCampaign();
+    const { dataDir, campaign, commandBus } = await openSrd5eCampaign();
     writeLibraryFile(dataDir, 'broken.yaml', 'identity: [unclosed\n');
 
     await expect(

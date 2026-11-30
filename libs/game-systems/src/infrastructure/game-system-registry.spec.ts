@@ -79,16 +79,16 @@ describe('GameSystemRegistry', () => {
     const pins = registry.installed();
 
     expect(pins).toEqual([
-      { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' },
       { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
-      { systemModuleId: 'reference-adventure', systemModuleVersion: '0.1.0' }
+      { systemModuleId: 'reference-adventure', systemModuleVersion: '0.1.0' },
+      { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
     ]);
     expect(registry.list().map((module) => `${module.id}@${module.version}`)).toEqual([
-      'dnd5e-basic@1.0.0',
       'example-fantasy@0.2.0',
-      'reference-adventure@0.1.0'
+      'reference-adventure@0.1.0',
+      'srd5e-basic@1.0.0'
     ]);
-    expect(registry.list()[1]).toBe(registry.get(exampleFantasy));
+    expect(registry.list()[0]).toBe(registry.get(exampleFantasy));
   });
 
   it('refuses a pin that escapes the systems root', () => {

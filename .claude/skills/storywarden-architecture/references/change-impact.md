@@ -28,6 +28,7 @@ find every heading that matches what you touched, run the specs it lists
 - Where an app finds its data directory and system modules
 - How the TUI reads its settings
 - How an app's entry tells that it runs as the program
+- Any text or file name in the tree
 - Docs that change with the code
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
@@ -73,7 +74,7 @@ Includes `CharactersModule`.
 
 - `libs/characters/src/**/*.spec.ts`, including `characters.module.spec.ts`
 - `libs/game-systems/src/bundled-systems/characters/*.spec.ts` (characters on real system
-  modules) and `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts`
+  modules) and `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts`
 - `libs/play/src/application/characters/*.spec.ts`, `libs/play/src/application/live-session/*.spec.ts`,
   `libs/play/src/application/module-examples/runner*.spec.ts` (the example harness dispatches the
   resource, effect and recovery commands), `libs/play/src/presenters/mcp/host-character.tools.spec.ts`
@@ -93,7 +94,7 @@ Includes `CharactersModule`.
 Includes `CombatModule` and `ChecksModule`.
 
 - `libs/combat/src/**/*.spec.ts` and `libs/checks/src/**/*.spec.ts`, including their module specs
-- `libs/game-systems/src/bundled-systems/dnd5e-basic/runtime-mechanics.spec.ts` and
+- `libs/game-systems/src/bundled-systems/srd5e-basic/runtime-mechanics.spec.ts` and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - `libs/play/src/play.module.spec.ts`, `libs/play/src/application/tool-server/tool-registries.spec.ts`
   and `libs/play/src/application/live-session/*.spec.ts`
@@ -238,9 +239,16 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 ## A system module under `systems/`
 
 - `npm run module:check` (or `npm run module:check -- <system-id>@<version>`)
-- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `dnd5e-basic`, and
+- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `srd5e-basic`, and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
+- For a module's license or attribution: `systems/README.md` ("Licenses"), which says which module
+  is under which license; a module with material under another license keeps that `LICENSE` and
+  notice in its version folder. `libs/game-systems/src/bundled-systems/srd5e-basic/module-manifest.spec.ts`
+  pins the 5e module's `LICENSE` byte for byte (the SHA-256 of the CC BY 4.0 legal code) and the
+  SRD 5.2.1 attribution, word for word, as the first paragraph of its `README.md`;
+  `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` checks that every module folder with
+  a `LICENSE` reaches the extension with that `LICENSE` and its `README.md` unchanged
 
 ## A plugin, the advancement provider contract or the provider registry
 
@@ -250,8 +258,8 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - `libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts`,
   `game-system-registry.spec.ts` and `libs/game-systems/src/game-systems.module.spec.ts`
 - `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
-- `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts` and
-  `libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts`
+- `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts` and
+  `libs/play/src/application/module-examples/runner.srd5e-basic.spec.ts`
 
 ## Projects and import rules
 
@@ -282,13 +290,13 @@ Adding, moving or renaming a project, or changing the import rules.
 ## The Claude Desktop extension
 
 `apps/mcp-server/extension/` (the assembly script, the manifest it writes, the icon), the
-`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), or
-the upload step in `.github/workflows/ci.yml`.
+`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), the
+root `LICENSE` or a `license` field, or the upload step in `.github/workflows/ci.yml`.
 
 - `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
   the icon
-- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, and the
-  server started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server
+- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, the
+  licenses, and the server started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server
   runs, and `node-runtime.spec.ts` for the entry
 - `docs/claude-desktop-extension.md` ("The Extension"), the player guide
   `docs/playing-in-claude-desktop.md` for anything a player sees (installing, the settings, the
@@ -334,6 +342,19 @@ environment the TUI's entry passes on.
   reached through a link) and `node-runtime.spec.ts` (the entry's Node check)
 - design doc section 10 ("Build and run")
 
+## Any text or file name in the tree
+
+Every change: a doc, a comment, a prompt, a spec fixture, a module's text, a file name, the
+lockfile or a generated file, anything git tracks or would track outside `docs/history/`.
+
+- `tools/architecture/src/forbidden-terms.spec.ts`
+  (`npx nx test @storywarden/architecture -- src/forbidden-terms.spec.ts`): no text and no path
+  names the project's earlier working name, the trademark the 5e module avoids or a link into the
+  private issue tracker, and every match is listed as `path:line: text`. Write "Storywarden" and
+  "5e", and name an issue by its id. Every file git does not ignore is an input of the project's
+  `test` target, so `nx affected` runs it for any change. A new forbidden term goes into the
+  spec's list with its reason.
+
 ## Docs that change with the code
 
 When a change makes one of these wrong, fix it in the same change:
@@ -353,3 +374,6 @@ When a change makes one of these wrong, fix it in the same change:
 - `docs/playing-in-claude-desktop.md` for what a player does or sees in Claude Desktop: the host
   tools' flow, hidden results, the data directory
 - `docs/architecture/ai-adapters.md` for the AI runtime port and its adapters
+
+The records in `docs/history/` are the exception: they keep the paths and names of their time and
+never change with the code. A change that moves a file they link to may fix the link, nothing else.

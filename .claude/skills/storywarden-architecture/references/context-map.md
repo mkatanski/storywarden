@@ -39,7 +39,7 @@ Specs count as code of their project: a spec may import only what its project ma
 | `narrative`                      | campaigns, characters, audit, core, shared                          |
 | `game-systems`                   | characters, combat, checks, narrative, rules, plugins, core, shared |
 | `play`                           | every feature library, core, shared                                 |
-| `plugins` (`dnd5e-srd-v1`)       | characters, rules, shared                                           |
+| `plugins` (`srd5e-v1`)           | characters, rules, shared                                           |
 | `tui`                            | play, shared                                                        |
 | `mcp-server`, `mcp-server-e2e`   | every feature library, core, shared                                 |
 | `module-check`                   | game-systems, core, shared                                          |
@@ -57,7 +57,7 @@ play also has `@storywarden/play/ai-providers`, which re-exports core's `AiModul
 Core has `@storywarden/core/ai`, `/ai-providers`, `/config`, `/database`, `/filesystem`, `/mcp`
 and `/testing`;
 shared has `@storywarden/shared/domain`, `/process`, `/util` and `/testing`; the plugin has
-`@storywarden/plugin-dnd5e-srd-v1`. Apps have no entry points.
+`@storywarden/plugin-srd5e-v1`. Apps have no entry points.
 
 ## Apps
 
@@ -94,8 +94,8 @@ takes the tools of one connection from play's `HostToolRegistries.connect()`, ho
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
 stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`). Its
 `extension/` is the Claude Desktop extension: `assemble-extension.ts`, which the `pack-extension`
-target runs before `mcpb pack` (the manifest, the icon, the bundle and `systems/` without
-`examples/`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
+target runs before `mcpb pack` (the manifest, the icon, the root `LICENSE`, the bundle and
+`systems/` without `examples/`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
@@ -415,8 +415,8 @@ a domain may not import it. `/testing` holds `defined`, the typed `expect`, `not
 
 ## Plugins
 
-`libs/plugins/dnd5e-srd-v1/` (`@storywarden/plugin-dnd5e-srd-v1`, `scope:plugins`, a flat
-`src/`): the advancement-derived-state provider of the D&D 5e SRD modules, code a system module
+`libs/plugins/srd5e-v1/` (`@storywarden/plugin-srd5e-v1`, `scope:plugins`, a flat
+`src/`): the advancement-derived-state provider of the 5e SRD modules, code a system module
 cannot express as data. Only game-systems imports a plugin and registers it in
 `built-in-advancement-providers.ts`; every other library receives the registry through the
 `AdvancementProviders` port. A system module cannot ship code that the runtime loads.
@@ -424,7 +424,9 @@ cannot express as data. Only game-systems imports a plugin and registers it in
 ## Workspace tooling and `systems/`
 
 - `tools/architecture/` (`scope:tooling`): specs that pin the workspace rules through the
-  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
+  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule; and
+  `forbidden-terms.spec.ts`, which keeps forbidden terms out of every file and path outside
+  `docs/history/`.
 - `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
   each migration's SQL copied to `dist/migrations/<migration>/`), and `vitest-project.ts`, the
   Vitest config of every project. The e2e specs launch `node apps/mcp-server/dist/main.js`; the
@@ -434,5 +436,5 @@ cannot express as data. Only game-systems imports a plugin and registers it in
 - `nx.json`, `tsconfig.base.json` and each project's `package.json`, `tsconfig*.json` and
   `vitest.config.mts`: the `nx` skill and design doc section 10. The root `package.json` is the
   Nx project `storywarden` (`scope:tooling`), which lints and type-checks the workspace tooling.
-- `systems/<system-id>/<version>/`: the versioned system modules (`dnd5e-basic`,
+- `systems/<system-id>/<version>/`: the versioned system modules (`srd5e-basic`,
   `example-fantasy`, `reference-adventure`), data only; `systems/README.md` describes the format.

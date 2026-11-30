@@ -302,7 +302,7 @@ describe('startMcpServer', () => {
     const call = (name: string, input: Record<string, unknown>) =>
       getRegisteredTool(name).handler(input);
     await call('create_campaign', {
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Flooded ruins',
       playMode: 'solo'

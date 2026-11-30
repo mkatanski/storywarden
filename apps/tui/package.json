@@ -2,6 +2,7 @@
   "name": "@storywarden/tui",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "~1.14.0",

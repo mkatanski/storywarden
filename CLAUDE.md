@@ -59,28 +59,32 @@ Done:
   MCP server, its migrations and the system modules into one `.mcpb` with a manifest that needs no
   setting, which the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too)
   and CI keeps as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
-- three bundled modules: `reference-adventure`, `example-fantasy`, and `dnd5e-basic`, a focused,
-  SRD-backed D&D slice (Fighter and Cleric at levels 1-3, a bounded set of species and
+- the license: the code is source-available under the PolyForm Shield License 1.0.0 (`LICENSE`,
+  with its Required Notice), which every `package.json` names as `SEE LICENSE IN LICENSE` and the
+  `.mcpb` carries; the 5e module's SRD 5.2.1 material stays under CC-BY-4.0, with its own
+  `LICENSE` and the SRD's attribution statement at the top of its `README.md`
+- three bundled modules: `reference-adventure`, `example-fantasy`, and `srd5e-basic`, a focused,
+  SRD-backed 5e slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters)
 
 Not done:
 
-- D&D content beyond that slice: more classes, species, spells, monsters, items and progression
-- a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
+- 5e content beyond that slice: more classes, species, spells, monsters, items and progression
+- a manual live-play proof of the `srd5e-basic` slice through the GM runtime
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
 - a live session played from Claude Desktop, through the extension: the owner's checklist in
   `docs/current-state.md` ("Manual Proof In Claude Desktop") has not been run, and what Desktop
   shows of a hidden result's two copies, the marked text and the unmarked structured content, is
-  unknown (SW-135); the `.mcpb` is unsigned, and its GitHub release waits for the license and the
-  SRD attribution (SW-31)
+  unknown (SW-135); the `.mcpb` is unsigned, has no GitHub release yet, and does not carry the
+  license notices of the third-party packages bundled into its server
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
 - everything under Direction below
 
-Do not describe the repo as having a finished D&D game. It has a finished platform and a first,
-narrow D&D slice. `docs/current-state.md` has the details.
+Do not describe the repo as having a finished 5e game. It has a finished platform and a first,
+narrow 5e slice. `docs/current-state.md` has the details.
 
 ## Direction
 
@@ -224,10 +228,10 @@ ports, commands and queries.
   `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
   `/process` (`runsAsProgram`, which every app's entry calls), `/util` and `/testing`
-- `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only
+- `libs/plugins/srd5e-v1/` (`scope:plugins`): the 5e SRD advancement provider; only
   game-systems imports it
 - `tools/architecture/` (`scope:tooling`): specs that pin the tags, the dependency constraints
-  and the layer rule
+  and the layer rule, and the guard that keeps forbidden terms out of the tree
 - `tools/build/`: the rolldown config of every app and the Vitest config of every project
 - `eslint.config.mjs`, `eslint/`: the flat config with the dependency constraints, the layer
   rule generator (`layers.mjs`) and the local rule `no-type-import-injection.mjs`
@@ -275,6 +279,11 @@ ports, commands and queries.
 - Keep system-specific behaviour in system modules, not in core runtime code. Code a module
   cannot express as data lives in `libs/plugins/` and is registered in
   `libs/game-systems/src/infrastructure/built-in-advancement-providers.ts`.
+- The code is source-available, never "open source": the PolyForm Shield License 1.0.0 forbids
+  competing products. The 5e module is under CC-BY-4.0 (`systems/README.md`, "Licenses"): keep its
+  `LICENSE` and the SRD 5.2.1 attribution statement at the top of its `README.md`, add no other
+  attribution for the SRD anywhere, and describe compatibility only as "compatible with fifth
+  edition" or "5E compatible".
 - Some old words are stored data or contracts and stay: `cadence` and `resolution` in event
   kinds, columns, module format keys, MCP tool names and JSON properties, and `CharacterScope`
   (design doc section 3.2). Do not rename them.
@@ -297,6 +306,10 @@ ports, commands and queries.
   - each library's `<library>.module.spec.ts` and `libs/play/src/play.module.spec.ts`: the
     wiring resolves
   - `tools/architecture/src/*.spec.ts`: the tags, constraints and layer rule
+  - `tools/architecture/src/forbidden-terms.spec.ts`: no file outside `docs/history/` that git
+    tracks or would track names the project's earlier working name, the trademark the 5e module
+    avoids or a link into the issue tracker, in its text or its path, and every match is listed as
+    `path:line: text`. The spec holds the terms and the excluded folder, each with its reason
 - When your change makes `CLAUDE.md`, a skill, `README.md` or a doc wrong, fix it in the same
   change.
 
@@ -351,6 +364,10 @@ run's artifact, for a week.
 - `npm test`
 - `npm run module:check`
 
+`npm test` includes the forbidden-terms guard, `tools/architecture/src/forbidden-terms.spec.ts`.
+Every file git does not ignore is an input of that project's `test` target, so a change to any
+file, a doc included, runs it again, locally and in CI.
+
 ESLint uses typescript-eslint `strictTypeChecked`. Do not disable rules with comments or
 per-file config; fix the type or the code instead. Never use `any`; use a real type, a generic or
 `unknown`.
@@ -385,12 +402,15 @@ exports stable, and move the internals into a folder named after the file, as
   `.mcpb` format, the Node that Claude Desktop runs a server on and the SQLite driver choice, and
   the extension `pack-extension` packs (SW-127)
 - `docs/playing-in-claude-desktop.md`: the player guide for the Claude Desktop extension
-- `docs/roadmap.md`, `docs/platform-readiness-epics.md`, `docs/reference/dm-toolkit-reference.md`,
-  and the D&D planning in `docs/dnd-srd-and-campaign-strategy.md` and
-  `docs/dnd-srd-and-campaign-phases-and-epics.md`
-- `systems/README.md`: the system module format
+- `docs/roadmap.md`, `docs/reference/dm-toolkit-reference.md`,
+  and the 5e planning in `docs/srd-and-campaign-strategy.md` and
+  `docs/srd-and-campaign-phases-and-epics.md`
+- `systems/README.md`: the system module format and the modules' licenses
+- `docs/how-it-was-built.md`: how the project was built, for outside readers, with its numbers
+- `docs/history/`: the historical records, below
 
-Historical records, with the paths and names of their time: `docs/architecture/history/` (how
-the code moved to Nx, NestJS, Drizzle and CQRS, the toolchain spike, and the notes on the removed
-Codex runtime) and
-`docs/superpowers/` (the original design specs and implementation plans).
+Historical records, with the paths and names of their time, are in `docs/history/` (its
+`README.md` describes them): `specs/` and `plans/` (the original design specs and implementation
+plans), `architecture/` (how the code moved to Nx, NestJS, Drizzle and CQRS, the toolchain spike,
+and the notes on the removed Codex runtime) and `platform-readiness-epics.md` (the platform epics
+done before the first 5e module). They are not kept up to date; never edit them to match the code.

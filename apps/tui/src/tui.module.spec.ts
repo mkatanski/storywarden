@@ -55,7 +55,7 @@ describe('TuiModule', () => {
 
     expect(
       (await storywarden.listSystems()).map((system) => `${system.id}@${system.version}`)
-    ).toEqual(['dnd5e-basic@1.0.0', 'example-fantasy@0.2.0', 'reference-adventure@0.1.0']);
+    ).toEqual(['example-fantasy@0.2.0', 'reference-adventure@0.1.0', 'srd5e-basic@1.0.0']);
     await expect(storywarden.listCampaigns()).resolves.toEqual([]);
   });
 

@@ -24,7 +24,7 @@ too when you write framework code or configuration.
   `audit ← rules ← characters ← {combat, checks, campaigns} ← narrative ← game-systems ← play`
   (narrative imports campaigns; game-systems imports characters, combat, checks, narrative and
   rules; play imports all). `core` (database, config, AI runtime, MCP tool plumbing, contained paths) and `shared`
-  (the shared kernel) sit under all of them; `libs/plugins/dnd5e-srd-v1` holds system-specific
+  (the shared kernel) sit under all of them; `libs/plugins/srd5e-v1` holds system-specific
   code that only game-systems imports.
 - **Inside a library's `src/`**: `domain/`, `application/`, `infrastructure/`,
   `presenters/mcp/`, `testing/`, the Nest module `<library>.module.ts`, and `index.ts`, the

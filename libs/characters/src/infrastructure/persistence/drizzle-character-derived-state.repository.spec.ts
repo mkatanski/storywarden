@@ -50,7 +50,7 @@ function derivedStateOf(characterId: string, rank: number) {
       tracks: [{ trackId: 'class_progression', rank, selections: [], breakpointIds: [] }]
     },
     document: {
-      providerId: 'dnd5e_srd_v1',
+      providerId: 'srd5e_v1',
       providerVersion: '1',
       sourceSheetVersion: rank,
       compiledAt: '2026-04-20T12:00:00.000Z',
@@ -76,7 +76,7 @@ describe('character derived state repository', () => {
         ]
       },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 1,
         compiledAt: '2026-04-20T12:00:00.000Z',
@@ -97,7 +97,7 @@ describe('character derived state repository', () => {
         ]
       },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T13:00:00.000Z',
@@ -118,7 +118,7 @@ describe('character derived state repository', () => {
         ]
       },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T13:00:00.000Z',
