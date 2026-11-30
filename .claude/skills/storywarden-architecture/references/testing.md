@@ -34,9 +34,11 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   match `src/**/*.spec.{ts,tsx}`, files run in parallel on two forked workers, a test times out
   after 20 seconds, and `FORCE_COLOR` is `0`, because Nx forces colours and the TUI specs compare
   plain text.
-- The `e2e` target builds the MCP server first (`@storywarden/mcp-server:build`): its specs start
-  `apps/mcp-server/dist/main.js` as an MCP client does; no `test` target needs it.
-  `npm run test:watch` builds it once; rebuild it (`npx nx run @storywarden/mcp-server:build`)
+- The `e2e` target builds the MCP server and packs its Claude Desktop extension first
+  (`@storywarden/mcp-server:build` and `:pack-extension`): its specs start
+  `apps/mcp-server/dist/main.js` as an MCP client does, and one unpacks and starts
+  `apps/mcp-server/extension/dist/storywarden.mcpb`; no `test` target needs either.
+  `npm run test:watch` packs it once; pack again (`npx nx run @storywarden/mcp-server:pack-extension`)
   after changing code the server runs.
 
 ## Rules for every spec
@@ -231,7 +233,7 @@ then dispatches a command or calls a tool on the real adapters.
 
 ## End-to-end specs
 
-`apps/mcp-server-e2e` (target `e2e`, built server first) launches the built MCP server process
+`apps/mcp-server-e2e` (target `e2e`, built server and packed extension first) launches the built MCP server process
 directly, most with both paths named (`stdioServerLaunch` in `support/mcp-stdio.ts`). Where a
 live session of the spec seeds the campaign, the client opens the same session through the host
 tools (`openStdioSession`), and the server writes its mechanics in an implicit turn of its own:
@@ -255,6 +257,11 @@ tools (`openStdioSession`), and the server writes its mechanics in an implicit t
 - `bundle-contents.spec.ts`: reads the built bundle without starting it, and fails when a module
   of `libs/core/src/ai-providers/` or an AI provider SDK is in its source maps, or an SDK is
   imported by its chunks.
+- `claude-desktop-extension.spec.ts`: unpacks the packed `.mcpb` with `mcpb`'s `unpackExtension`,
+  pins its manifest and files, and starts its server as Claude Desktop does (the manifest's
+  arguments with `${__dirname}` replaced, the folder `/`, a temporary home folder, and once
+  through a symbolic link); the server plays from the data directory and writes nothing into the
+  extension's folder.
 
 Call `releaseStdioResources` (`support/mcp-stdio.ts`) in `afterEach`.
 

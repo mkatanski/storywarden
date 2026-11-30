@@ -1,6 +1,6 @@
 # Claude Desktop Extension
 
-This is the result of the spike [SW-122](https://linear.app/indust-software/issue/SW-122/spike-run-the-mcp-server-as-a-one-click-claude-desktop-extension), checked on 2026-11-29. It covers how the Storywarden MCP server can ship as a one-click Claude Desktop extension and what Claude Desktop gives it. It ends with what the packaging issue, [SW-127](https://linear.app/indust-software/issue/SW-127/ship-storywarden-as-a-one-click-claude-desktop-extension-with-a-player), should build. The throwaway extension was built outside the repo, from the MCP server bundle of that day. Since then, [SW-134](https://linear.app/indust-software/issue/SW-134) moved the database to `node:sqlite` as this record recommends; the sections below say where that changed what they describe.
+This is the result of the spike [SW-122](https://linear.app/indust-software/issue/SW-122/spike-run-the-mcp-server-as-a-one-click-claude-desktop-extension), checked on 2026-11-29. It covers how the Storywarden MCP server can ship as a one-click Claude Desktop extension and what Claude Desktop gives it. It ends with what the packaging issue, [SW-127](https://linear.app/indust-software/issue/SW-127/ship-storywarden-as-a-one-click-claude-desktop-extension-with-a-player), should build. The throwaway extension was built outside the repo, from the MCP server bundle of that day. Since then, [SW-134](https://linear.app/indust-software/issue/SW-134) moved the database to `node:sqlite` as this record recommends; the sections below say where that changed what they describe. [SW-127](https://linear.app/indust-software/issue/SW-127/ship-storywarden-as-a-one-click-claude-desktop-extension-with-a-player) then built the extension as recommended: `npx nx run @storywarden/mcp-server:pack-extension` packs it, and "The Extension" below describes what it holds.
 
 The facts about Claude Desktop come from three sources: its public docs, a read-only look at the installed app (Claude Desktop 7.37095.0 for macOS, built 2026-11-24), and public bug reports. Each claim says which. Its internals are not documented and change with its updates. The owner's check in the app (the last section) confirms what matters, and "Not Verified" lists what is still open.
 
@@ -226,6 +226,8 @@ What was verified without Claude Desktop:
 
 ## Recommendation for SW-127
 
+Implemented in SW-127, except a GitHub release (item 8), which waits for the licensing of [SW-31](https://linear.app/indust-software/issue/SW-31), and the manual proof in Claude Desktop, which is the owner's. "The Extension" below says where each item landed.
+
 1. **Prerequisites.** SW-121 (the per-user data directory, and the systems root found from the bundle), SW-124 (host mode: the server needs no campaign or session in its arguments, done; the spike's manifest below passes the one-session arguments it had then, which the server now refuses), [SW-134](https://linear.app/indust-software/issue/SW-134) (the move to `node:sqlite`, done), the Codex removal ([SW-123](https://linear.app/indust-software/issue/SW-123), done), which took `@openai/codex-sdk` out of the bundle, and [SW-136](https://linear.app/indust-software/issue/SW-136) (done), which keeps the AI provider SDKs out of it.
 2. **An Nx target on the MCP server** that builds the bundle, assembles the extension folder (the manifest with the version from `package.json`, `server/main.js` with the chunk it imports, `server/migrations/`, `systems/` without `examples/`, an icon), and runs `mcpb validate` and `mcpb pack` with `@anthropic-ai/mcpb` pinned as a dev dependency. CI keeps the `.mcpb` as an artifact.
 3. **The manifest.**
@@ -235,12 +237,40 @@ What was verified without Claude Desktop:
    - `compatibility.runtimes.node` `">=24.15.0"`. Node 24.15.0 is the first Node 24 in which `node:sqlite` is a release candidate, and Desktop's built-in Node, 24.22.3, satisfies it. The range keeps the built-in Node in use. With the setting off, Desktop prefers a system Node that satisfies it, but it does not keep out an older one (see Risks). CI's `e2e-node-24` job runs on the floor, 24.15.0.
    - No `user_config` in the first release, so installing takes one click.
    - `display_name`, `long_description`, a 512×512 PNG `icon`, and `license` once SW-31 settles it.
-4. **Node 24 in CI.** [SW-134](https://linear.app/indust-software/issue/SW-134) runs the end-to-end specs on Node 24.15.0 in CI. Still open: set the MCP server bundle's syntax target to Node 24 (rolldown's `target`). Recheck Desktop's Electron version at each release.
+4. **Node 24 in CI.** [SW-134](https://linear.app/indust-software/issue/SW-134) runs the end-to-end specs on Node 24.15.0 in CI. Since SW-127 every app's bundle targets Node 24.15 (`transform.target` in `tools/build/app-bundle.ts`). Recheck Desktop's Electron version at each release.
 5. **The player guide** tells players to leave "Use built-in Node.js for MCP" on.
 6. **Shutdown.** Close the database connection in a synchronous `process.on('exit')` handler, so a `SIGTERM` from Desktop's host leaves no open connection behind. Done in SW-124: `apps/mcp-server/src/launch.ts`, which `apps/mcp-server-e2e/src/shutdown.spec.ts` checks with a host that ends the process at once on `SIGTERM`.
 7. **Never spawn Node.** The server must not start `process.execPath` or `child_process.fork`; Desktop's built-in host refuses both.
 8. **Distribution.** Attach the `.mcpb` to a GitHub release; the player guide says to download it, double-click it and install newer files the same way. Signing with `mcpb sign` is optional; the owner's check records what Desktop shows for an unsigned bundle.
 9. **Windows.** The same bundle should run there (same Electron, and no native code since [SW-134](https://linear.app/indust-software/issue/SW-134)). Nobody has checked it yet.
+
+## The Extension
+
+What SW-127 built, from the recommendation above.
+
+**The target.** `npx nx run @storywarden/mcp-server:pack-extension` builds the server bundle (`build`), then runs `apps/mcp-server/extension/assemble-extension.ts`, which Node runs as it is, with its types stripped, and `mcpb pack` from `@anthropic-ai/mcpb` 2.1.2, a dev dependency pinned exactly. `mcpb pack` validates the manifest, the icon included, before it packs. The target is cached; its inputs are the server bundle, `apps/mcp-server/extension/`, the server's `package.json`, `engines` in the root `package.json`, `systems/` and the `mcpb` version. Its output is `apps/mcp-server/extension/dist/`: the assembled folder `storywarden/` and the packed `storywarden.mcpb`, about 0.8 MB packed and 3.6 MB unpacked, in 85 files.
+
+```
+storywarden.mcpb
+├── manifest.json
+├── icon.png                        # apps/mcp-server/extension/icon.png, 512×512
+├── server/
+│   ├── main.js                     # apps/mcp-server/dist/*.js, without source maps
+│   ├── launch-<hash>.js
+│   ├── rolldown-runtime-<hash>.js
+│   └── migrations/                 # apps/mcp-server/dist/migrations/
+└── systems/                        # systems/, without each module's examples/
+```
+
+**The manifest** follows item 3: `manifest_version` `0.3`, `name` `storywarden`, `display_name` `Storywarden`, the `version` of `apps/mcp-server/package.json`, `server.type` `node` with `entry_point` `server/main.js` and `args` `["${__dirname}/server/main.js", "--systems-root", "${__dirname}/systems"]`, `compatibility.platforms` `["darwin", "win32"]` and `compatibility.runtimes.node` copied from `engines` (`>=24.15.0`), no `user_config`, the `icon`, a `description` and `long_description` for players, `repository`, and `documentation`, which links the player guide, `docs/playing-in-claude-desktop.md`. It names no `license`, because the repository has none yet: [SW-31](https://linear.app/indust-software/issue/SW-31) adds the project's license and the SRD 5.2.1 attribution. Until then the attribution travels as the repository has it, in `systems/dnd5e-basic/1.0.0/README.md` inside `systems/`. It lists no `tools`: the server lists them itself, and a list in the manifest would have to follow every change to them.
+
+**The icon** is a golden twenty-sided die on a navy rounded square, drawn by a small script once and committed as a PNG.
+
+**Checks.** The `e2e` target of `apps/mcp-server-e2e` packs the extension first, and `src/claude-desktop-extension.spec.ts` unpacks it with `mcpb`'s own `unpackExtension`. It pins the manifest's server, Node range, platforms and version and the absence of `user_config`; checks that `server/` is the built bundle without source maps, that no module's `examples/` came along, and that the icon is a 512×512 PNG; then starts the server as Desktop does, with the manifest's arguments, `${__dirname}` replaced, in the folder `/` and with a home folder of its own. The server lists the tools and the three bundled modules, creates a campaign, imports a character and opens a session; the database lands in the data directory, and the extension's folder holds the same files as before. CI runs these specs on Node 26 and, in the `e2e-node-24` job, on Node 24.15.0, the floor the manifest names, and keeps the packed `storywarden.mcpb` as the run's artifact.
+
+**A finding.** The server's entry checked that Node runs it as the program by comparing its `import.meta.url` with the path it was started with. Node gives the program the URL of its real path, so a path through a symbolic link failed the check and the server exited at once, without a word: Desktop would only have seen the connection close. The entry now resolves the path's links first, and a spec starts the extension from a folder reached through a link. The TUI and module-check have the same check.
+
+**Not done here.** A GitHub release with the `.mcpb` (item 8) waits for SW-31. Signing with `mcpb sign` is not set up, so Desktop shows the bundle as unsigned. Nothing ran inside Claude Desktop: the owner's manual proof, a whole `dnd5e-basic` session on a fresh macOS user, is the checklist in `docs/current-state.md`.
 
 ## Risks
 
@@ -255,7 +285,7 @@ What was verified without Claude Desktop:
 
 ## Not Verified
 
-- Nothing ran inside Claude Desktop: no install, no chat, no look at how tool calls show. The owner's check below covers it.
+- Nothing ran inside Claude Desktop: no install, no chat, no look at how tool calls show. The owner's check below covers the spike's extension, and the manual proof in `docs/current-state.md` the extension SW-127 packs.
 - Windows, and Intel Macs.
 - How Desktop handles `instructions`, `tools/list_changed` and long results comes from public reports and from the app's code, not from a run.
 - Whether Desktop hides tool result content marked `annotations.audience: ["assistant"]` is untested; today's server sets no content annotations (its only tool annotation is `readOnlyHint`).

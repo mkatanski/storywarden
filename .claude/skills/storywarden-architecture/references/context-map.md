@@ -92,7 +92,10 @@ that) with `StderrLogger`, because
 stdout carries the protocol. Its one provider, `StdioServer`, the thin wrapper over the MCP SDK,
 takes the tools of one connection from play's `HostToolRegistries.connect()`, holds them, and
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
-stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`).
+stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`). Its
+`extension/` is the Claude Desktop extension: `assemble-extension.ts`, which the `pack-extension`
+target runs before `mcpb pack` (the manifest, the icon, the bundle and `systems/` without
+`examples/`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
@@ -106,7 +109,8 @@ one optional argument, `<system-id>[@<version>]`, creates the context of `Module
 stops), `default-paths.spec.ts` (the database and the modules it finds without path arguments),
 `legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated) and
 `bundle-contents.spec.ts` (no module of core's `/ai-providers` and no AI provider SDK in the
-bundle, read from its source maps and chunks).
+bundle, read from its source maps and chunks) and `claude-desktop-extension.spec.ts` (the packed
+extension, started as Claude Desktop starts it).
 
 ## `play`
 

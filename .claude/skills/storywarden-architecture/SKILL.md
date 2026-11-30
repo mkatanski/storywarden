@@ -16,7 +16,7 @@ too when you write framework code or configuration.
 
 - **Apps** (`apps/`): `tui`, the ink terminal app and a thin client of play; `mcp-server`, the
   stdio MCP server an MCP client starts with no required argument, with play's host tools and the
-  session tools; `module-check`, which validates the system modules in `systems/`;
+  session tools, which its `pack-extension` target packs as a Claude Desktop extension; `module-check`, which validates the system modules in `systems/`;
   `mcp-server-e2e`, the specs that drive the built server.
 - **Context libraries** (`libs/`), one per bounded context, each an Nx project
   `@storywarden/<name>`. Each may import only the ones before it in this chain:
