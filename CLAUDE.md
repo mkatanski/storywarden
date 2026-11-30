@@ -223,7 +223,7 @@ ports, commands and queries.
   `/ai-providers`), `/mcp` (the `@Tool` decorator and the tool registry), `/filesystem` and
   `/testing`
 - `libs/shared/` (`scope:shared`): `/domain` (the shared kernel and the domain base classes),
-  `/util` and `/testing`
+  `/process` (`runsAsProgram`, which every app's entry calls), `/util` and `/testing`
 - `libs/plugins/dnd5e-srd-v1/` (`scope:plugins`): the D&D 5e SRD advancement provider; only
   game-systems imports it
 - `tools/architecture/` (`scope:tooling`): specs that pin the tags, the dependency constraints
@@ -310,7 +310,8 @@ again.
   `.env`. `nx run @storywarden/tui:serve --tui=false` does the same through Nx; without
   `--tui=false`, Nx's terminal UI takes the keystrokes
 - `npm test`: `nx run-many -t test e2e`, every project's specs and the end-to-end specs. The
-  `e2e` target builds the MCP server bundle and packs the extension first. One project:
+  `e2e` target builds the MCP server bundle and packs the extension first, and the TUI's and
+  module-check's `test` targets build their own bundles. One project:
   `npx nx test @storywarden/combat`.
   Everything after `--` goes to Vitest, with paths relative to the project:
   `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`
@@ -326,9 +327,9 @@ again.
 - `npm run format` and `npm run format:check`: Prettier over every file
 - `npx drizzle-kit generate --name <change>`: writes the next migration from a Drizzle schema
   change into `libs/core/src/database/migrations/`; review it
-- `npm run test:watch`: builds the MCP server bundle and packs the extension once, then runs Vitest
-  in watch mode over every project; pack again (`npx nx run @storywarden/mcp-server:pack-extension`)
-  after changing code the server runs
+- `npm run test:watch`: builds the TUI, module-check and MCP server bundles and packs the extension
+  once, then runs Vitest in watch mode over every project; pack again
+  (`npx nx run @storywarden/mcp-server:pack-extension`) after changing code the server runs
 
 When an agent runs Nx, Nx prints only a summary and the path of each failed task's log; add
 `--output-style=stream` to see the output inline.

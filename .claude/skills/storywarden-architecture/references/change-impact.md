@@ -27,6 +27,7 @@ find every heading that matches what you touched, run the specs it lists
 - The Claude Desktop extension
 - Where an app finds its data directory and system modules
 - How the TUI reads its settings
+- How an app's entry tells that it runs as the program
 - Docs that change with the code
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
@@ -312,6 +313,19 @@ environment the TUI's entry passes on.
 - `apps/tui/src/tui.module.spec.ts`: without `CODEX_DM_PROVIDER` the context refuses to start,
   naming the variable, its values and their keys, and opens no database
 - README "Environment" and design doc 4.1 ("Configuration" and "The AI provider")
+
+## How an app's entry tells that it runs as the program
+
+`runsAsProgram` in `libs/shared/src/process/`, or the check at the end of an app's `main.ts`
+(`main.tsx` for the TUI).
+
+- `libs/shared/src/process/runs-as-program.spec.ts` (the module's own path, a path through a link
+  to it or through a linked folder, another file, no file)
+- `apps/tui/src/main.bundle.spec.ts` and `apps/module-check/src/main.bundle.spec.ts`, which start
+  the built app through a symbolic link (their `test` targets build it first)
+- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the extension started from a folder
+  reached through a link) and `node-runtime.spec.ts` (the entry's Node check)
+- design doc section 10 ("Build and run")
 
 ## Docs that change with the code
 
