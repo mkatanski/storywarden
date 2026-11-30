@@ -241,6 +241,12 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `dnd5e-basic`, and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
+- For a module's license or attribution: `systems/README.md` ("Licenses"), which says which module
+  is under which license; a module with material under another license keeps that `LICENSE` and
+  notice in its version folder. The 5e module's `LICENSE` and the SRD 5.2.1 attribution at the top
+  of its `README.md` are pinned word for word by
+  `libs/game-systems/src/bundled-systems/dnd5e-basic/module-manifest.spec.ts`, and their place in
+  the extension by `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts`
 
 ## A plugin, the advancement provider contract or the provider registry
 
@@ -282,13 +288,13 @@ Adding, moving or renaming a project, or changing the import rules.
 ## The Claude Desktop extension
 
 `apps/mcp-server/extension/` (the assembly script, the manifest it writes, the icon), the
-`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), or
-the upload step in `.github/workflows/ci.yml`.
+`pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), the
+root `LICENSE` or a `license` field, or the upload step in `.github/workflows/ci.yml`.
 
 - `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
   the icon
-- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, and the
-  server started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server
+- `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, the
+  licenses, and the server started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server
   runs, and `node-runtime.spec.ts` for the entry
 - `docs/claude-desktop-extension.md` ("The Extension"), the player guide
   `docs/playing-in-claude-desktop.md` for anything a player sees (installing, the settings, the
