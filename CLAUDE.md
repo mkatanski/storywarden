@@ -377,12 +377,15 @@ exports stable, and move the internals into a folder named after the file, as
   `.mcpb` format, the Node that Claude Desktop runs a server on and the SQLite driver choice, and
   the extension `pack-extension` packs (SW-127)
 - `docs/playing-in-claude-desktop.md`: the player guide for the Claude Desktop extension
-- `docs/roadmap.md`, `docs/platform-readiness-epics.md`, `docs/reference/dm-toolkit-reference.md`,
+- `docs/roadmap.md`, `docs/reference/dm-toolkit-reference.md`,
   and the D&D planning in `docs/dnd-srd-and-campaign-strategy.md` and
   `docs/dnd-srd-and-campaign-phases-and-epics.md`
 - `systems/README.md`: the system module format
+- `docs/how-it-was-built.md`: how the project was built, for outside readers, with its numbers
+- `docs/history/`: the historical records, below
 
-Historical records, with the paths and names of their time: `docs/architecture/history/` (how
-the code moved to Nx, NestJS, Drizzle and CQRS, the toolchain spike, and the notes on the removed
-Codex runtime) and
-`docs/superpowers/` (the original design specs and implementation plans).
+Historical records, with the paths and names of their time, are in `docs/history/` (its
+`README.md` describes them): `specs/` and `plans/` (the original design specs and implementation
+plans), `architecture/` (how the code moved to Nx, NestJS, Drizzle and CQRS, the toolchain spike,
+and the notes on the removed Codex runtime) and `platform-readiness-epics.md` (the platform epics
+done before the first 5e module). They are not kept up to date; never edit them to match the code.
