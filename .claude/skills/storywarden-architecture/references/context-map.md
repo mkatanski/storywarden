@@ -131,7 +131,9 @@ slash syntax, and the root module of the runtime.
   of a tool that writes), `BeginSessionOpeningCommand`, `RecordSessionOpeningCommand`,
   `FailSessionOpeningCommand`, `BeginSessionWrapUpCommand`, `RecordSessionWrapUpCommand`,
   `FailSessionWrapUpCommand`; the internal GM's compositions `PlayTurnCommand`,
-  `NarrateOpeningCommand`, `WrapUpSessionCommand`; `DraftCampaignCommand`; `ExplainTurnQuery`,
+  `NarrateOpeningCommand`, `WrapUpSessionCommand`; `EndSessionWithoutWrapUpCommand`, which ends
+  a campaign's open session that no live session plays, such as one that keeps failing to open,
+  with no wrap-up and an owner entry in its log; `DraftCampaignCommand`; `ExplainTurnQuery`,
   `GetRuntimeResourcesQuery`, `GetTurnContextQuery` and `GetLifecycleContextQuery`, the GM's
   context, `GetGmSessionBriefQuery`, the standing instructions and the story an external GM takes
   a session up with, and `GetOpeningKindQuery`, whether a session opens as new or resumes;
@@ -211,7 +213,7 @@ sessions, scene and recap, campaign drafts; the scene tools.
 - Commands: create and ensure a campaign, draft and activate a policy version, start, ensure
   and end a session, update the scene and the recap, save a checkpoint, write a campaign draft
   into canon. Queries: a campaign, the campaign listing, the active policy, a policy diff, a
-  session, the scene, a checkpoint. A checkpoint is saved with its campaign and session;
+  session, a campaign's open session, the scene, a checkpoint. A checkpoint is saved with its campaign and session;
   `GetCheckpointQuery(campaign, id)` finds only the campaign's.
 - `CampaignsModule` imports `AuditModule` and `CharactersModule` (a checkpoint holds the party).
   It binds and exports the five repository ports (`CampaignRepository`, `CanonRepository`,

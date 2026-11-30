@@ -94,6 +94,11 @@ The repo is therefore in this state:
 - switch campaigns within one connection, keeping each campaign's open session
   and its turn for when it is chosen again, and drop a session that ended,
   telling the model to open the next one
+- end the chosen campaign's open session that `open_session` keeps failing to
+  open, at once and without a wrap-up (`end_session_without_wrap_up`, with an
+  explicit `destructiveHint: true`), which the session's owner audit records; a
+  session the connection plays is refused and ends with the wrap-up instead. The
+  TUI's `/campaign end-session` does the same without a live session
 - play a whole session with the client's model as the GM: `open_session`
   returns the GM protocol (how to drive the session with the tools), the
   standing GM instructions (the GM contract, the module's prompts, the engine
@@ -380,7 +385,7 @@ Install:
    Storywarden, the die icon and the description. Note any warning about the
    unsigned bundle, word for word. Install; no settings form appears.
 5. Settings > Extensions lists Storywarden, enabled, with no error. In a new
-   chat, the "+" menu > Connectors lists it with 87 tools.
+   chat, the "+" menu > Connectors lists it with 88 tools.
 6. `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` shows
    "Using built-in Node.js for MCP server" and no error.
    `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log,

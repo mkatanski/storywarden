@@ -175,7 +175,7 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   `apps/mcp-server/src/server.spec.ts` (a hidden result's text marked for the model only)
 - `libs/<lib>/src/presenters/mcp/<area>.tools.spec.ts` for each tool class you change
 - For play's host tools, `HostConnection` or `HostToolRegistries`: `libs/play/src/presenters/mcp/*.spec.ts`
-  (`host-tool-registries.spec.ts` pins the 30 host tools' order, read-only flags and destructive ones, and checks no
+  (`host-tool-registries.spec.ts` pins the 31 host tools' order, read-only flags and destructive ones, and checks no
   host tool runs through the external GM's wrapper),
   `libs/play/src/application/commands/open-external-gm-session.handler.spec.ts`,
   `apps/mcp-server/src/*.spec.ts`, `apps/mcp-server-e2e/src/host-mode.spec.ts` and

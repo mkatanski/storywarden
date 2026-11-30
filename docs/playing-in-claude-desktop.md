@@ -63,6 +63,8 @@ When you want to stop, say so: "Let's end the session here." Claude wraps the se
 
 If you close the chat without ending the session, nothing is lost: the session stays open, and you can continue it in a new chat.
 
+If Claude cannot open your campaign's session, for example because something in its saved data is broken, the session stays open and every new try fails the same way. Then ask Claude to end that session without a wrap-up. Claude Desktop may ask you to confirm first. The session ends at once, with no look back, and the next session of the campaign can start.
+
 ## What Stays Hidden, And What Does Not
 
 Some rolls are secret, as at a real table: whether you notice an ambush, or how hard a lock is to pick. Claude is told never to tell you those numbers, and only to describe what your character notices.
