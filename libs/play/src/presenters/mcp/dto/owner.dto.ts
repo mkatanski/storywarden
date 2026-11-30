@@ -1,5 +1,4 @@
 import * as z from 'zod';
-import { campaignPolicySchema } from '@storywarden/campaigns';
 import { visibilitySchema } from '@storywarden/shared/domain';
 
 /** A structured explanation the GM recorded for a turn, as the owner audit lists it. */
@@ -45,18 +44,6 @@ export const turnExplanationSchema = z.object({
   playerInputEventId: z.number().int().nullable(),
   gmResponseEventId: z.number().int().nullable(),
   audit: z.array(ownerAuditItemSchema)
-});
-
-const { engine, judgment, tone } = campaignPolicySchema.shape;
-
-/**
- * The campaign's active policy as the owner reads it: its version, the engine policy and the
- * summary of its judgment and tone, which the GM is given.
- */
-export const activePolicySchema = z.object({
-  version: z.number().int(),
-  enginePolicy: z.object(engine.shape),
-  policySummary: z.object({ version: z.number().int(), ...judgment.shape, ...tone.shape })
 });
 
 /** One field that differs between two policy versions, by its dotted path. */

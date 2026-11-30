@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { withPolicyValue } from './policy-change';
+import { InvalidPolicyChangeError } from '../invalid-policy-change.error';
+import { SETTABLE_POLICY_PATHS, withPolicyValue } from './policy-change';
 import type { CampaignPolicy } from './policy.types';
 
 const policy: CampaignPolicy = {
@@ -50,6 +51,55 @@ describe('withPolicyValue', () => {
       expect(Object.getPrototypeOf(policy.judgment)).toBe(Object.prototype);
     }
   );
+
+  it('names the path it refuses, for the caller to offer the settable ones', () => {
+    const refused = (path: string) => {
+      try {
+        withPolicyValue(policy, path, 'x');
+      } catch (error) {
+        return error instanceof InvalidPolicyChangeError ? error.path : 'not a policy change error';
+      }
+
+      return 'not refused';
+    };
+
+    expect(refused('engine.volume')).toBe('engine.volume');
+    expect(refused('version')).toBe('version');
+    expect(refused('')).toBe('');
+    expect(InvalidPolicyChangeError.emptyValue().path).toBeNull();
+  });
+
+  it('lists every field of every section as a settable path, and each one sets', () => {
+    expect(SETTABLE_POLICY_PATHS).toEqual([
+      'engine.locale',
+      'engine.showDcs',
+      'engine.allowHiddenRolls',
+      'judgment.rollDisposition',
+      'judgment.failForward',
+      'judgment.informationGenerosity',
+      'judgment.retreatSafetyValve',
+      'judgment.rewardCadence',
+      'tone.narrationDensity',
+      'tone.npcWarmth',
+      'tone.kidSafetyLevel'
+    ]);
+
+    // Setting each field to the value it has is a valid change, so each path names a real field.
+    const sections = new Map<string, Record<string, unknown>>([
+      ['engine', policy.engine],
+      ['judgment', policy.judgment],
+      ['tone', policy.tone]
+    ]);
+
+    for (const path of SETTABLE_POLICY_PATHS) {
+      const [section = '', field = ''] = path.split('.');
+
+      expect(
+        () => withPolicyValue(policy, path, sections.get(section)?.[field]),
+        path
+      ).not.toThrow();
+    }
+  });
 
   it('refuses a value the policy schema does not allow', () => {
     expect(() => withPolicyValue(policy, 'engine.showDcs', 'sometimes')).toThrow(/showDcs/);

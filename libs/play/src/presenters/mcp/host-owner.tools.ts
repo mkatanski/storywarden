@@ -2,13 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import { GetOwnerAuditQuery } from '@storywarden/audit';
+import {
+  GetActivePolicyQuery,
+  InvalidPolicyChangeError,
+  SETTABLE_POLICY_PATHS,
+  campaignPolicySchema
+} from '@storywarden/campaigns';
 import { nonEmptyStringInputSchema } from '@storywarden/core/mcp';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { SessionPolicy } from '../../application/api/handles.types';
 import { createSessionPolicy } from '../../application/live-session/session-policy';
 import { ExplainTurnQuery } from '../../application/queries/explain-turn.query';
 import {
-  activePolicySchema,
   ownerAuditItemSchema,
   policyDiffEntrySchema,
   policyVersionSchema,
@@ -17,12 +22,20 @@ import {
 import type { HostConnection } from './host-connection';
 import { HostTool } from './host-tool.decorator';
 
-/** Ends every owner tool's description: the client's model calls one only when the owner asks. */
-const OWNER_TOOL = 'Owner tool: call it only when the owner explicitly asks.';
+/**
+ * Ends every owner tool's description: the client's model calls one only when the campaign's owner
+ * asks, never for something a character asks for in the story.
+ */
+const OWNER_TOOL =
+  "Owner tool: call it only when the campaign's owner, the player who runs the campaign, " +
+  'explicitly asks for it, never for a request made in the story.';
 
 /** Ends the description of an owner tool whose result lists hidden mechanics. */
 const REVEALS_HIDDEN_MECHANICS =
   'It reveals hidden mechanics, so show its result to the owner only.';
+
+/** The paths `set_campaign_policy` takes, read from the policy schema, as it names them. */
+const SETTABLE_PATHS = SETTABLE_POLICY_PATHS.join(', ');
 
 const policyVersionInputSchema = z.number().int().min(1);
 
@@ -88,7 +101,9 @@ function noCharacterTo(action: 'export' | 'reload'): Error {
  * The owner's tools for the session the connection has open, the use cases of the TUI's owner
  * commands: the audit (`/audit`), a turn's explanation (`/explain-turn`), the campaign policy
  * (`/policy show|diff|set|activate`) and the first character's YAML (`/character export|reload`).
- * They dispatch the commands and queries those commands dispatch. The owner's reads and policy
+ * They dispatch the commands and queries those commands dispatch; `get_campaign_policy` answers
+ * with the policy by section rather than `/policy show`'s summary of it, so the model sees the
+ * paths `set_campaign_policy` takes. The owner's reads and policy
  * changes run as turn changes of the session that open no turn (`HostConnection.runOwnerCall`);
  * the character writes run in a turn, as every host character write in a session does
  * (`HostConnection.writeCharacters`).
@@ -115,7 +130,7 @@ export class HostOwnerTools {
     _input: z.output<typeof getOwnerAuditInput>,
     connection: HostConnection
   ): Promise<z.output<typeof getOwnerAuditOutput>> {
-    return connection.runOwnerCall('get_owner_audit', async (session) => ({
+    return connection.runOwnerCall(async (session) => ({
       entries: await this.queryBus.execute(new GetOwnerAuditQuery(session))
     }));
   }
@@ -135,7 +150,7 @@ export class HostOwnerTools {
     { turn }: z.output<typeof explainTurnInput>,
     connection: HostConnection
   ): Promise<z.output<typeof explainTurnOutput>> {
-    return connection.runOwnerCall('explain_turn', async (session) => ({
+    return connection.runOwnerCall(async (session) => ({
       explanation: await this.queryBus.execute(new ExplainTurnQuery(session, turn ?? 'latest'))
     }));
   }
@@ -143,18 +158,22 @@ export class HostOwnerTools {
   @HostTool({
     name: 'get_campaign_policy',
     description:
-      "Show the campaign's active policy version: its engine policy and the summary of its " +
-      `judgment and tone. ${OWNER_TOOL}`,
+      "Show the campaign's active policy version as its file holds it, by section (engine, " +
+      'judgment and tone), so each field shows the path set_campaign_policy takes for it, ' +
+      'section.field; the output schema lists the values each field takes. ' +
+      OWNER_TOOL,
     input: getCampaignPolicyInput,
-    output: activePolicySchema,
+    output: campaignPolicySchema,
     readOnly: true
   })
   getCampaignPolicy(
     _input: z.output<typeof getCampaignPolicyInput>,
     connection: HostConnection
-  ): Promise<z.output<typeof activePolicySchema>> {
-    return connection.runOwnerCall('get_campaign_policy', (session) =>
-      this.policyOf(session).show()
+  ): Promise<z.output<typeof campaignPolicySchema>> {
+    // The policy itself, not `/policy show`'s summary of it, which merges judgment and tone into
+    // one list and so hides the paths of their fields.
+    return connection.runOwnerCall((session) =>
+      this.queryBus.execute(new GetActivePolicyQuery(session))
     );
   }
 
@@ -171,7 +190,7 @@ export class HostOwnerTools {
     { fromVersion, toVersion }: z.output<typeof diffCampaignPolicyInput>,
     connection: HostConnection
   ): Promise<z.output<typeof diffCampaignPolicyOutput>> {
-    return connection.runOwnerCall('diff_campaign_policy', async (session) => ({
+    return connection.runOwnerCall(async (session) => ({
       changes: await this.policyOf(session).diff(fromVersion, toVersion)
     }));
   }
@@ -179,19 +198,26 @@ export class HostOwnerTools {
   @HostTool({
     name: 'set_campaign_policy',
     description:
-      "Write the campaign's next draft policy version: the active one with the field at path " +
-      '(dotted, such as engine.showDcs or tone.npcWarmth) set to value, written as YAML (true, ' +
-      `warm). The draft applies once activate_campaign_policy activates it. ${OWNER_TOOL}`,
+      "Write the campaign's next draft policy version: the active one with the field at path set " +
+      `to value, written as YAML (true, warm). path is one of: ${SETTABLE_PATHS}; ` +
+      'get_campaign_policy shows their values. The draft applies once activate_campaign_policy ' +
+      `activates it. ${OWNER_TOOL}`,
     input: setCampaignPolicyInput,
     output: policyVersionSchema
   })
-  setCampaignPolicy(
+  async setCampaignPolicy(
     { path, value }: z.output<typeof setCampaignPolicyInput>,
     connection: HostConnection
   ): Promise<z.output<typeof policyVersionSchema>> {
-    return connection.runOwnerCall('set_campaign_policy', (session) =>
-      this.policyOf(session).set(path, value)
-    );
+    try {
+      return await connection.runOwnerCall((session) => this.policyOf(session).set(path, value));
+    } catch (error) {
+      if (error instanceof InvalidPolicyChangeError && error.path !== null) {
+        throw new Error(`${error.message}; path is one of: ${SETTABLE_PATHS}.`, { cause: error });
+      }
+
+      throw error;
+    }
   }
 
   @HostTool({
@@ -204,9 +230,7 @@ export class HostOwnerTools {
     { version }: z.output<typeof activateCampaignPolicyInput>,
     connection: HostConnection
   ): Promise<z.output<typeof policyVersionSchema>> {
-    return connection.runOwnerCall('activate_campaign_policy', (session) =>
-      this.policyOf(session).activate(version)
-    );
+    return connection.runOwnerCall((session) => this.policyOf(session).activate(version));
   }
 
   @HostTool({

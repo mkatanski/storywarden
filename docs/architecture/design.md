@@ -1375,9 +1375,9 @@ export const HOST_TOOL_PROVIDERS = [
 | `get_play_status`          | `HostSessionTools`   | yes       | nothing: what the connection plays                                                                            |
 | `get_owner_audit`          | `HostOwnerTools`     | yes       | audit's `GetOwnerAuditQuery`, as `/audit`: every entry with its turn id                                       |
 | `explain_turn`             | `HostOwnerTools`     | yes       | play's `ExplainTurnQuery`, as `/explain-turn`: a turn id or `latest`, the default                             |
-| `get_campaign_policy`      | `HostOwnerTools`     | yes       | the session's policy (`createSessionPolicy`), as `/policy show`: `GetActivePolicyQuery`                       |
+| `get_campaign_policy`      | `HostOwnerTools`     | yes       | campaigns' `GetActivePolicyQuery`, as `/policy show`; the policy by section, so its fields show their paths   |
 | `diff_campaign_policy`     | `HostOwnerTools`     | yes       | the session's policy, as `/policy diff`: campaigns' `DiffPolicyVersionsQuery`                                 |
-| `set_campaign_policy`      | `HostOwnerTools`     | no        | the session's policy, as `/policy set`: campaigns' `DraftPolicyVersionCommand`                                |
+| `set_campaign_policy`      | `HostOwnerTools`     | no        | the session's policy, as `/policy set`: campaigns' `DraftPolicyVersionCommand`; names `SETTABLE_POLICY_PATHS` |
 | `activate_campaign_policy` | `HostOwnerTools`     | no        | the session's policy, as `/policy activate`: campaigns' `ActivatePolicyVersionCommand`                        |
 | `export_first_character`   | `HostOwnerTools`     | no        | the character handle, as `/character export`: `ExportCharacterCommand` of the first character, as the player  |
 | `reload_first_character`   | `HostOwnerTools`     | no        | the character handle, as `/character reload`: `ReloadCharacterCommand` of the first character, as the player  |
@@ -1405,11 +1405,21 @@ export const HOST_TOOL_PROVIDERS = [
 - **The owner's tools** expose the TUI's owner commands (`/audit`, `/explain-turn`,
   `/policy show|diff|set|activate`, `/character export|reload`) through the queries and commands
   those commands dispatch, and need an open session, as those commands do. Their descriptions tell
-  the model to call them only when the owner explicitly asks, and the audit's and the
-  explanation's that they reveal hidden mechanics, which an MCP client can show; their read-only
-  flags follow the definition (6.1), so a client may call the four reads without asking. The
-  reads and the two policy changes run through `HostConnection.runOwnerCall`: one turn change of
-  the session, after the calls queued before it and in the turn in progress if there is one, but
+  the model to call them only when the campaign's owner, the player who runs the campaign,
+  explicitly asks, never for a request made in the story, and the audit's and the explanation's
+  that they reveal hidden mechanics, which an MCP client can show; their read-only flags follow
+  the definition (6.1), so a client may call the four reads without asking.
+- **The model sees the policy's paths.** `get_campaign_policy` answers with the active policy by
+  section (`engine`, `judgment`, `tone`), not with `/policy show`'s summary, which merges the
+  judgment and tone fields into one list and so hides their paths. `set_campaign_policy`'s
+  description lists the paths it takes, and so does its error for a path the policy refuses
+  (`InvalidPolicyChangeError.path`): campaigns' `SETTABLE_POLICY_PATHS`, read from the policy
+  schema's sections, so the list follows the schema and the `tools/list` snapshot pins it. A path
+  walks only the policy's own fields, so `__proto__` or `constructor.prototype` never reaches a
+  prototype.
+- **The owner's reads and policy changes open no turn.** They run through
+  `HostConnection.runOwnerCall`, on `TurnChanges.runWithoutImplicitTurn`: one turn change of the
+  session, after the calls queued before it and in the turn in progress if there is one, but
   outside a turn in none, as a read-only session tool's call, and refused once the session ended.
   A policy change holds nothing a turn would hold: campaigns logs its `policy_change` in no turn,
   because the owner changes the policy between turns and an activated version applies from the
@@ -1763,7 +1773,9 @@ or end a turn while a tool call still writes into it. So every such change runs 
 `TurnChanges` (`libs/play/src/application/live-session/turn-changes.ts`) queues it on the
 session's runtime (`LiveSessionRuntimes.changeTurn`), after the changes queued before it, and
 hands it what is in progress then. `beginning` adds the rules of a begin, `endingStep` those of a
-record or failure, and `runToolCall` runs a tool call of an external GM (below). A change that
+record or failure, `runToolCall` runs a tool call of an external GM (below), and
+`runWithoutImplicitTurn` a change that holds nothing a turn holds: a read-only call, or an owner's
+policy change, which campaigns logs in no turn (6.5). A change that
 fails does not hold up the next, and a session value no live session opened rejects. A queue
 rather than one synchronous segment, because the turn row is written through audit's commands,
 which the bus awaits.

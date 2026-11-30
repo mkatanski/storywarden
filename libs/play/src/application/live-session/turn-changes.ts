@@ -70,19 +70,24 @@ export class TurnChanges {
   /**
    * Runs `call`, a call of `tool` by an external GM on the live session's value, as one turn
    * change. With no turn in progress, a tool that writes opens an implicit turn first, and a
-   * read-only one runs in no turn, since it changes nothing a turn would hold. The call runs after
-   * the changes queued before it, in the turn in progress if there is one, which nothing can end
-   * until the call settled. Nothing the call runs may queue a turn change of the same session, or
-   * both wait forever: play's turn and lifecycle commands are never such calls.
+   * read-only one runs in no turn (`runWithoutImplicitTurn`), since it changes nothing a turn would
+   * hold. The call runs after the changes queued before it, in the turn in progress if there is
+   * one, which nothing can end until the call settled. Nothing the call runs may queue a turn
+   * change of the same session, or both wait forever: play's turn and lifecycle commands are never
+   * such calls.
    */
   runToolCall<T>(
     session: SessionContext,
     tool: Pick<RegisteredTool, 'name' | 'readOnly'>,
     call: () => Promise<T>
   ): Promise<T> {
+    if (tool.readOnly) {
+      return this.runWithoutImplicitTurn(session, call);
+    }
+
     return this.run(session, async ({ turn }) => {
       if (!turn) {
-        await this.prepareCallOutsideTurn(session, tool);
+        await this.commandBus.execute(new OpenImplicitTurnCommand(session, tool.name));
       }
 
       return await call();
@@ -90,23 +95,26 @@ export class TurnChanges {
   }
 
   /**
-   * Readies a call made outside any turn: a tool that writes opens an implicit turn, which audit
-   * refuses to start in a session that ended. A read-only tool opens none, so it checks itself that
-   * the session is still open: nothing plays in a session after it ends.
+   * Runs `call` on the live session's value as one turn change that never opens an implicit turn:
+   * after the changes queued before it, in the turn in progress if there is one, and outside a turn
+   * in none. With no turn to refuse it, it checks itself that the session is still open: nothing
+   * plays in a session after it ends. It is for a call that holds nothing a turn would hold: a
+   * read-only tool's, or a change the engine logs in no turn by design, such as the owner's policy
+   * change, which campaigns records between turns. A change whose entries take the turn in progress
+   * runs through `runToolCall` as a tool that writes instead. Nothing `call` runs may queue a turn
+   * change of the same session.
    */
-  private async prepareCallOutsideTurn(
-    session: SessionContext,
-    tool: Pick<RegisteredTool, 'name' | 'readOnly'>
-  ): Promise<void> {
-    if (!tool.readOnly) {
-      await this.commandBus.execute(new OpenImplicitTurnCommand(session, tool.name));
-      return;
-    }
+  runWithoutImplicitTurn<T>(session: SessionContext, call: () => Promise<T>): Promise<T> {
+    return this.run(session, async ({ turn }) => {
+      if (!turn) {
+        const { sessionId } = session;
+        const { status } = await this.queryBus.execute(new GetSessionQuery(sessionId));
 
-    const { sessionId } = session;
-    const { status } = await this.queryBus.execute(new GetSessionQuery(sessionId));
+        assertSessionOpen(status, sessionId);
+      }
 
-    assertSessionOpen(status, sessionId);
+      return await call();
+    });
   }
 
   /**

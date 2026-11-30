@@ -1,5 +1,19 @@
+import { z } from 'zod';
 import { InvalidPolicyChangeError } from '../invalid-policy-change.error';
 import { campaignPolicySchema, type CampaignPolicy } from './policy.types';
+
+/**
+ * The fields a policy change may set, each by its dotted path (`section.field`, such as
+ * `judgment.failForward`), read from the policy schema's sections so the list follows the schema.
+ * The schema version and the version are no section, and no change may set them.
+ */
+export const SETTABLE_POLICY_PATHS: readonly string[] = Object.entries(
+  campaignPolicySchema.shape
+).flatMap(([section, schema]) =>
+  schema instanceof z.ZodObject
+    ? Object.keys(schema.shape).map((field) => `${section}.${field}`)
+    : []
+);
 
 /** Names that lead from an object to its prototype instead of to a field of the policy. */
 const PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

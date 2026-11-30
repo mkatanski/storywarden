@@ -213,9 +213,10 @@ with the use cases they expose.
   again resumes its live session and turn. Read it with `requireCampaign()` and
   `requireSession()`, whose errors name the host tools to call first. Run a character write
   through `writeCharacters(tool, write)`, which runs it in a turn of an open session, and an
-  owner's read or policy change through `runOwnerCall(tool, call)`, a turn change of the open
-  session that opens no turn: campaigns logs a policy change in no turn. It is a value, never a
-  provider.
+  owner's read or policy change through `runOwnerCall(call)`, a turn change of the open session
+  that opens no turn (`TurnChanges.runWithoutImplicitTurn`): campaigns logs a policy change in no
+  turn. Never pass `readOnly: true` to `runToolCall` to avoid a turn for a write. It is a value,
+  never a provider.
 - `HostToolRegistries.connect()` (provided by a factory in `PlayModule`, which exports it) makes a
   connection and returns its tools: the host tools bound to it, then every session tool, which
   fails with `No session is open: call open_session first.` until the connection opened one. A

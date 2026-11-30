@@ -136,10 +136,19 @@ describe('HostOwnerTools', () => {
     const context = await startPlaying();
     const { tools, storage, sessionId } = context;
 
+    // The policy by section, so each field shows the path set_campaign_policy takes for it.
     await expect(tools.execute('get_campaign_policy', {})).resolves.toEqual({
+      schemaVersion: 1,
       version: 1,
-      enginePolicy: { locale: 'en', showDcs: false, allowHiddenRolls: true },
-      policySummary: expect.objectContaining({ version: 1, failForward: 'off' })
+      engine: { locale: 'en', showDcs: false, allowHiddenRolls: true },
+      judgment: {
+        rollDisposition: 'standard',
+        failForward: 'off',
+        informationGenerosity: 'medium',
+        retreatSafetyValve: 'off',
+        rewardCadence: 'standard'
+      },
+      tone: { narrationDensity: 'balanced', npcWarmth: 'neutral', kidSafetyLevel: 'standard' }
     });
     await expect(
       tools.execute('set_campaign_policy', { path: 'engine.showDcs', value: 'true' })
@@ -154,11 +163,20 @@ describe('HostOwnerTools', () => {
     });
     await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({
       version: 2,
-      enginePolicy: { showDcs: true }
+      engine: { showDcs: true }
     });
+    // A path the policy lacks names the paths the tool takes, read from the policy schema.
     await expect(
-      tools.execute('set_campaign_policy', { path: 'engine.nope', value: 'true' })
-    ).rejects.toThrow('Invalid policy path: engine.nope');
+      tools.execute('set_campaign_policy', { path: 'failForward', value: 'soft' })
+    ).rejects.toThrow(
+      'Invalid policy path: failForward; path is one of: engine.locale, engine.showDcs, ' +
+        'engine.allowHiddenRolls, judgment.rollDisposition, judgment.failForward, ' +
+        'judgment.informationGenerosity, judgment.retreatSafetyValve, judgment.rewardCadence, ' +
+        'tone.narrationDensity, tone.npcWarmth, tone.kidSafetyLevel.'
+    );
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'version', value: '3' })
+    ).rejects.toThrow('Policy path is read-only: version; path is one of: engine.locale,');
     // A path from the model never leaves the policy's own fields for a prototype.
     await expect(
       tools.execute('set_campaign_policy', { path: '__proto__.toString', value: 'polluted' })

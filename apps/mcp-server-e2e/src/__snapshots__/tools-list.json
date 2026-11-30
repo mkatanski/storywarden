@@ -1,7 +1,7 @@
 [
   {
     "name": "activate_campaign_policy",
-    "description": "Make a policy version of the campaign the active one, from the next turn on. Owner tool: call it only when the owner explicitly asks.",
+    "description": "Make a policy version of the campaign the active one, from the next turn on. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -3669,7 +3669,7 @@
   },
   {
     "name": "diff_campaign_policy",
-    "description": "Show the fields that differ between two policy versions of the campaign, each by its dotted path. Owner tool: call it only when the owner explicitly asks.",
+    "description": "Show the fields that differ between two policy versions of the campaign, each by its dotted path. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -4906,7 +4906,7 @@
   },
   {
     "name": "explain_turn",
-    "description": "Explain one turn of the open session: the policy version it ran under next to the active one, and the turn's owner audit. turn is a turnId from get_owner_audit, or latest, the default; explanation is null when the session has no such turn. Owner tool: call it only when the owner explicitly asks. It reveals hidden mechanics, so show its result to the owner only.",
+    "description": "Explain one turn of the open session: the policy version it ran under next to the active one, and the turn's owner audit. turn is a turnId from get_owner_audit, or latest, the default; explanation is null when the session has no such turn. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story. It reveals hidden mechanics, so show its result to the owner only.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -5174,7 +5174,7 @@
   },
   {
     "name": "export_first_character",
-    "description": "Write the sheet of the campaign's first character to its campaign YAML file, for the owner to edit; reload_first_character reads it back. Owner tool: call it only when the owner explicitly asks.",
+    "description": "Write the sheet of the campaign's first character to its campaign YAML file, for the owner to edit; reload_first_character reads it back. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -5490,7 +5490,7 @@
   },
   {
     "name": "get_campaign_policy",
-    "description": "Show the campaign's active policy version: its engine policy and the summary of its judgment and tone. Owner tool: call it only when the owner explicitly asks.",
+    "description": "Show the campaign's active policy version as its file holds it, by section (engine, judgment and tone), so each field shows the path set_campaign_policy takes for it, section.field; the output schema lists the values each field takes. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -5502,12 +5502,16 @@
     "outputSchema": {
       "type": "object",
       "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
         "version": {
           "type": "integer",
-          "minimum": -9007199254740991,
+          "minimum": 1,
           "maximum": 9007199254740991
         },
-        "enginePolicy": {
+        "engine": {
           "type": "object",
           "properties": {
             "locale": {
@@ -5528,14 +5532,9 @@
           ],
           "additionalProperties": false
         },
-        "policySummary": {
+        "judgment": {
           "type": "object",
           "properties": {
-            "version": {
-              "type": "integer",
-              "minimum": -9007199254740991,
-              "maximum": 9007199254740991
-            },
             "rollDisposition": {
               "type": "string",
               "enum": [
@@ -5575,7 +5574,20 @@
                 "standard",
                 "generous"
               ]
-            },
+            }
+          },
+          "required": [
+            "rollDisposition",
+            "failForward",
+            "informationGenerosity",
+            "retreatSafetyValve",
+            "rewardCadence"
+          ],
+          "additionalProperties": false
+        },
+        "tone": {
+          "type": "object",
+          "properties": {
             "narrationDensity": {
               "type": "string",
               "enum": [
@@ -5602,12 +5614,6 @@
             }
           },
           "required": [
-            "version",
-            "rollDisposition",
-            "failForward",
-            "informationGenerosity",
-            "retreatSafetyValve",
-            "rewardCadence",
             "narrationDensity",
             "npcWarmth",
             "kidSafetyLevel"
@@ -5616,9 +5622,11 @@
         }
       },
       "required": [
+        "schemaVersion",
         "version",
-        "enginePolicy",
-        "policySummary"
+        "engine",
+        "judgment",
+        "tone"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -6196,7 +6204,7 @@
   },
   {
     "name": "get_owner_audit",
-    "description": "The open session's owner audit, newest first: the GM's recorded explanations and the hidden events no explanation covers, such as hidden rolls and DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn takes. Owner tool: call it only when the owner explicitly asks. It reveals hidden mechanics, so show its result to the owner only.",
+    "description": "The open session's owner audit, newest first: the GM's recorded explanations and the hidden events no explanation covers, such as hidden rolls and DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn takes. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story. It reveals hidden mechanics, so show its result to the owner only.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -10207,7 +10215,7 @@
   },
   {
     "name": "reload_first_character",
-    "description": "Read the campaign YAML file of the campaign's first character back as its sheet, after the owner edited what export_first_character wrote. Owner tool: call it only when the owner explicitly asks.",
+    "description": "Read the campaign YAML file of the campaign's first character back as its sheet, after the owner edited what export_first_character wrote. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -13918,7 +13926,7 @@
   },
   {
     "name": "set_campaign_policy",
-    "description": "Write the campaign's next draft policy version: the active one with the field at path (dotted, such as engine.showDcs or tone.npcWarmth) set to value, written as YAML (true, warm). The draft applies once activate_campaign_policy activates it. Owner tool: call it only when the owner explicitly asks.",
+    "description": "Write the campaign's next draft policy version: the active one with the field at path set to value, written as YAML (true, warm). path is one of: engine.locale, engine.showDcs, engine.allowHiddenRolls, judgment.rollDisposition, judgment.failForward, judgment.informationGenerosity, judgment.retreatSafetyValve, judgment.rewardCadence, tone.narrationDensity, tone.npcWarmth, tone.kidSafetyLevel; get_campaign_policy shows their values. The draft applies once activate_campaign_policy activates it. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "inputSchema": {
       "type": "object",
       "properties": {
