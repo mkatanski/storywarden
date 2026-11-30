@@ -1,9 +1,9 @@
 # SW-52: Domain-Oriented Layout for `src/`
 
-- Issue: [SW-52](https://linear.app/indust-software/issue/SW-52/reorganize-src-into-a-domain-oriented-layout)
+- Issue: SW-52
 - Date: 2026-11-27
 - Status: approach A chosen by the user (layers on top, domains under `domains/`, `#` import aliases, ESLint boundary rules); reviewed by a builder check; waiting for the user's approval
-- Related: [SW-53](https://linear.app/indust-software/issue/SW-53/make-app-independent-of-the-terminal-and-move-presentation-into-tui) (headless `app/` API, presenters in `tui/`) and [SW-54](https://linear.app/indust-software/issue/SW-54/provider-neutral-gm-port-with-a-codex-adapter) (provider-neutral GM port with adapters). Both start after this one lands and build on this layout.
+- Related: SW-53 (headless `app/` API, presenters in `tui/`) and SW-54 (provider-neutral GM port with adapters). Both start after this one lands and build on this layout.
 
 ## Intent
 
