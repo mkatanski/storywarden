@@ -46,6 +46,7 @@ export { DiffPolicyVersionsQuery } from './application/queries/diff-policy-versi
 export { GetActivePolicyQuery } from './application/queries/get-active-policy.query';
 export { GetCampaignQuery } from './application/queries/get-campaign.query';
 export { GetSceneStateQuery } from './application/queries/get-scene-state.query';
+export { GetOpenSessionQuery } from './application/queries/get-open-session.query';
 export { GetSessionQuery } from './application/queries/get-session.query';
 export { ListCampaignsQuery } from './application/queries/list-campaigns.query';
 export type { NewCampaign } from './domain/campaign';
