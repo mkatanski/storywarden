@@ -7,7 +7,7 @@ const PLACEHOLDER = /\{([a-z][a-z0-9_]*)\}/g;
 const ARGUMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** What an argument must look like, as the errors the GM reads describe it. */
-export const ARGUMENT_FORMAT = 'letters, digits, _ and -';
+const ARGUMENT_FORMAT = 'letters, digits, _ and -';
 
 /**
  * Whether `value` can fill a placeholder: one JSON Pointer segment of letters, digits, _ and -
@@ -64,7 +64,7 @@ export function allowedArguments(parameter: ProfileParameter): string {
 }
 
 /** The parameter names that `path`'s `{name}` placeholders name, in order. */
-export function placeholdersOf(path: string): string[] {
+function placeholdersOf(path: string): string[] {
   return Array.from(path.matchAll(PLACEHOLDER), (match) => match[1]);
 }
 
