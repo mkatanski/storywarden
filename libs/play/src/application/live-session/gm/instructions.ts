@@ -29,6 +29,7 @@ Use tools for every compendium lookup or play-bundle lookup.
 Use update_scene_state before narrating a changed location, scene title,
 immediate situation, active NPC set, open thread list, or round.
 Do not invent persisted facts without a tool call.
+When your instructions list resolution profiles, resolve every check, save, attack and contest with one of them: pass its id as profileId to the resolve tool of its kind, and a value for each parameter it lists in profileArguments.
 Call record_narrative_influence only while you answer a player's input: an influence recorded outside a player's turn, such as in the session's opening or wrap-up, is discarded.
 When rules are ambiguous, either ask for clarification or make a clearly provisional ruling.
 Keep kid-safe tone when the current play mode requires it.
@@ -57,18 +58,16 @@ function describeProfile({ id, kind, parameters = [] }: GmResolutionProfile) {
 }
 
 /**
- * The module's resolution profiles, which the resolve tools name, with the arguments each takes;
- * nothing for a module without profiles.
+ * The module's resolution profiles, which the resolve tools name, with the arguments each takes:
+ * data under a heading, like the policy sections, since the GM contract says how to use them.
+ * Nothing for a module without profiles.
  */
 function resolutionProfilesSection(profiles: readonly GmResolutionProfile[]) {
   if (profiles.length === 0) {
     return undefined;
   }
 
-  return [
-    'Resolution profiles of this module: pass the id as profileId to resolve_check, resolve_save, resolve_attack or resolve_contest, by its kind, and each parameter it lists in profileArguments.',
-    ...profiles.map(describeProfile)
-  ].join('\n');
+  return ['Resolution profiles:', ...profiles.map(describeProfile)].join('\n');
 }
 
 /**

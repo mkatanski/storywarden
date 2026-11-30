@@ -99,8 +99,9 @@ describe('HostSessionTools', () => {
     expect(gm.instructions).toContain('Session play mode: solo');
     expect(gm.instructions).toContain('Policy summary:');
     // The resolution profiles of the campaign's module, which the resolve tools name.
-    expect(gm.instructions).toContain('Resolution profiles of this module:');
-    expect(gm.instructions).toContain('- stealth (check): no profileArguments');
+    expect(gm.instructions).toContain(
+      'Resolution profiles:\n- stealth (check): no profileArguments'
+    );
   });
 
   it('keeps the live session it opened when called again, with its turn in progress', async () => {

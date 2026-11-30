@@ -46,6 +46,12 @@ describe('the standing instructions', () => {
 });
 
 describe("the standing instructions' resolution profiles", () => {
+  it('are explained by the GM contract, the one prompt in code', () => {
+    expect(buildGmContract()).toContain(
+      'When your instructions list resolution profiles, resolve every check, save, attack and contest with one of them: pass its id as profileId to the resolve tool of its kind, and a value for each parameter it lists in profileArguments.'
+    );
+  });
+
   it('name each profile of the module with its kind and the arguments each parameter takes', () => {
     for (const instructions of [
       buildGmTurnInstructions(baseGmRunContext),
@@ -53,7 +59,7 @@ describe("the standing instructions' resolution profiles", () => {
     ]) {
       expect(instructions).toContain(
         [
-          'Resolution profiles of this module: pass the id as profileId to resolve_check, resolve_save, resolve_attack or resolve_contest, by its kind, and each parameter it lists in profileArguments.',
+          'Resolution profiles:',
           '- saving_throw (save): ability: one of strength, wisdom (the ability of the saving throw)',
           '- weapon_attack (attack): no profileArguments'
         ].join('\n')
