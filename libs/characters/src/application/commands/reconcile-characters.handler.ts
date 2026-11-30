@@ -1,11 +1,14 @@
 import { CommandHandler, EventPublisher, type ICommandHandler } from '@nestjs/cqrs';
 import { TransactionRunner } from '@storywarden/core/database';
+import type { SessionContext } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
 import { Character } from '../../domain/character';
+import type { StoredRuntimeCharacter } from '../../domain/character.types';
+import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import type { RuntimeSubjectState } from '../../domain/runtime-subject-state';
 import type { CharacterStateReconciliation } from '../../domain/runtime-subject-state.types';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
-import { compileStaleDerivedState } from '../advancement/runtime-repair';
+import { compileStaleDerivedState, type DerivedStateRebuild } from '../advancement/runtime-repair';
 import { CharacterScope } from '../characters/character-scope';
 import { DerivedStateCompiler } from '../characters/derived-state-compiler';
 import { CharacterRepository } from '../ports/character.repository';
@@ -29,7 +32,9 @@ function reconciliationChanged(reconciliation: CharacterStateReconciliation): bo
  * For each character in the session's campaign, in order: rebuilds its derived state when it is
  * stale (the character's derived cache, then the compiled state), reconciles its runtime state,
  * and logs the reconciliation when it changed something, all in one transaction; then publishes
- * the events of each character and its state.
+ * the events of each character and its state. A character whose rebuild fails keeps its stored
+ * derived state, and the failure is logged (`derived_state_compile_failed`), so one bad sheet
+ * neither stops the session from opening nor undoes the others' rebuilds.
  */
 @CommandHandler(ReconcileCharactersCommand)
 export class ReconcileCharactersHandler implements ICommandHandler<ReconcileCharactersCommand> {
@@ -61,17 +66,7 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
         .list(session)
         .map((stored): { character: Character; state: RuntimeSubjectState } => {
           const character = Character.restore(stored);
-          const rebuild = compileStaleDerivedState({
-            campaign: session,
-            character: stored,
-            advancementDerivedStateService: this.advancementDerivedStateService,
-            rulesLookups: this.rulesLookups,
-            runtimeCollections: this.derivedState.buildRuntimeCollectionsView(
-              session,
-              character.id
-            ),
-            mappings
-          });
+          const rebuild = this.rebuildOrKeep(session, stored, mappings);
 
           if (rebuild) {
             character.refreshDerivedCache(rebuild.derivedCache);
@@ -97,6 +92,36 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
 
     for (const { character, state } of reconciled) {
       commitCharacterEvents(this.publisher, character, state);
+    }
+  }
+
+  /**
+   * The character's stale derived state compiled again, or `null` to keep the stored one: when
+   * nothing is stale, or when the compile fails. A failure is logged for the owner and does not stop
+   * the session from opening or the other characters from being compiled; a call that compiles the
+   * character on purpose, such as a sheet reload, still fails with it.
+   */
+  private rebuildOrKeep(
+    session: SessionContext,
+    stored: StoredRuntimeCharacter,
+    mappings: { displayName: string; summary: string[] }
+  ): DerivedStateRebuild | null {
+    try {
+      return compileStaleDerivedState({
+        campaign: session,
+        character: stored,
+        advancementDerivedStateService: this.advancementDerivedStateService,
+        rulesLookups: this.rulesLookups,
+        runtimeCollections: this.derivedState.buildRuntimeCollectionsView(session, stored.id),
+        mappings
+      });
+    } catch (error) {
+      if (!(error instanceof DerivedStateCompileError)) {
+        throw error;
+      }
+
+      this.recorder.recordCompileFailure(session, error);
+      return null;
     }
   }
 }

@@ -13,11 +13,22 @@ export type ModuleSheetSummaryMappings = {
   summary: string[];
 };
 
+/** The character's name at the sheet's display name pointer, or its id when the sheet has none. */
+export function displayNameOf(
+  character: { id: string; moduleSheet: Record<string, unknown> },
+  displayNamePointer: string
+): string {
+  const displayNameValue = getPointer(character.moduleSheet, displayNamePointer);
+
+  return typeof displayNameValue === 'string' && displayNameValue.trim().length > 0
+    ? displayNameValue
+    : character.id;
+}
+
 export function summarizeModuleSheet(
   character: ModuleSheetSummaryInput,
   mappings: ModuleSheetSummaryMappings
 ): CharacterSummary {
-  const displayNameValue = getPointer(character.moduleSheet, mappings.displayName);
   const summary = mappings.summary
     .map((pointer) => getPointer(character.moduleSheet, pointer))
     .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
@@ -25,10 +36,7 @@ export function summarizeModuleSheet(
   return {
     id: character.id,
     kind: character.kind,
-    displayName:
-      typeof displayNameValue === 'string' && displayNameValue.trim().length > 0
-        ? displayNameValue
-        : character.id,
+    displayName: displayNameOf(character, mappings.displayName),
     summary,
     ...(character.sourceLibraryId ? { sourceLibraryId: character.sourceLibraryId } : {})
   };

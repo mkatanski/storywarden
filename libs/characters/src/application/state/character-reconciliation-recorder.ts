@@ -5,6 +5,7 @@ import {
   type Visibility
 } from '@storywarden/shared/domain';
 import { EventLogRepository } from '@storywarden/audit';
+import type { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import type { CharacterStateReconciliation } from './character-state-projection.service';
 import { RuntimeSubjectResourceRepository } from '../ports/runtime-subject-resource.repository';
 
@@ -40,10 +41,11 @@ function reconciliationVisibilities(
 }
 
 /**
- * Records a character's state reconciliation in the session's event log as
+ * Records what reconciling a character did in the session's event log. A state reconciliation is
  * `character_state_reconciled`, with the session's turn. The event takes the most restrictive
  * visibility of the resources the reconciliation touched, including the visibility a resource
- * changed from, so it never reveals more than the state it describes.
+ * changed from, so it never reveals more than the state it describes. A derived state the session
+ * startup could not compile again is `derived_state_compile_failed`.
  */
 @Injectable()
 export class CharacterReconciliationRecorder {
@@ -71,6 +73,20 @@ export class CharacterReconciliationRecorder {
         ...reconciliation
       },
       { visibility, turn: session.turn }
+    );
+  }
+
+  /**
+   * Records that the session startup could not compile a character's stale derived state again
+   * and kept the stored one: the character, the provider and its error, for the owner audit and
+   * in no turn, since the startup runs before any.
+   */
+  recordCompileFailure(session: SessionContext, error: DerivedStateCompileError): void {
+    this.eventLog.append(
+      session.sessionId,
+      'derived_state_compile_failed',
+      { ...error.failure, error: error.reason, kept: 'stored_derived_state' },
+      { visibility: 'owner_audit', turn: undefined }
     );
   }
 }

@@ -2,7 +2,10 @@ import { Injectable } from '@nestjs/common';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import type { RuntimeCharacter } from '../../domain/character.types';
 import type { CharacterDerivedStateRecord } from '../../domain/advancement.types';
+import { displayNameOf } from '../../domain/character-summary';
+import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import type {
+  AdvancementDerivedStateCompileInput,
   AdvancementDerivedStateLookup,
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionsView,
@@ -97,6 +100,10 @@ export class AdvancementDerivedStateService {
     );
   }
 
+  /**
+   * The character's derived state compiled by the module's provider; `null` when the module has
+   * none. A provider that fails fails with `DerivedStateCompileError`, which names the character.
+   */
   compile(
     campaign: CampaignContext,
     input: CompileCharacterDerivedStateInput
@@ -108,7 +115,7 @@ export class AdvancementDerivedStateService {
     }
 
     const { contract, provider } = active;
-    const compiled = provider.compile({
+    const compiled = this.compileWith(campaign, provider, {
       characterId: input.characterId,
       sheetVersion: input.sheetVersion,
       moduleSheet: input.moduleSheet,
@@ -135,6 +142,32 @@ export class AdvancementDerivedStateService {
       advancementState: input.compiled.advancementState,
       document: input.compiled.document
     });
+  }
+
+  /** The provider's compile, whose failure names the character it could not compile. */
+  private compileWith(
+    campaign: CampaignContext,
+    provider: RegisteredAdvancementDerivedStateProvider,
+    input: AdvancementDerivedStateCompileInput<AdvancementDerivedStateLookup>
+  ): CompiledCharacterDerivedState {
+    try {
+      return provider.compile(input);
+    } catch (error) {
+      const { mappings } = this.systems.get(campaign.system).character;
+
+      throw new DerivedStateCompileError(
+        {
+          characterId: input.characterId,
+          characterName: displayNameOf(
+            { id: input.characterId, moduleSheet: input.moduleSheet },
+            mappings.displayName
+          ),
+          providerId: provider.id,
+          providerVersion: provider.version
+        },
+        error
+      );
+    }
   }
 
   /** `null` when the campaign's pinned module has no advancement capability. */

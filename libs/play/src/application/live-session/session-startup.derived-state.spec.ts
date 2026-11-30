@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
+import YAML from 'yaml';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
@@ -30,15 +31,8 @@ const VERSION_ONE_CACHE = {
 };
 const VERSION_TWO_CACHE = { attacks: { default: { hitBonus: 4 } } };
 
-/**
- * A data directory with an `srd5e-basic` campaign and a Cleric stored the way an earlier version
- * of the `srd5e_v1` provider left it: a sheet without skill proficiencies, the derived cache that
- * version wrote, and a derived state compiled by that version.
- */
-async function seedStoredCleric(
-  dataDir: string,
-  stored: { providerVersion: string; derivedCache: Record<string, unknown> }
-) {
+/** A data directory with an `srd5e-basic` campaign and its policy, and its database. */
+async function seedCampaign(dataDir: string) {
   const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
   runMigrations(db);
   const drizzle = drizzleDatabaseOn(db);
@@ -58,36 +52,101 @@ async function seedStoredCleric(
     buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 }),
     'utf8'
   );
+
+  return drizzle;
+}
+
+/** A level 1 character's sheet: its identity, abilities and equipment, with the rest it needs. */
+function levelOneSheet(input: {
+  identity: Record<string, string>;
+  abilities: Record<string, number>;
+  weapons: string[];
+  armor: string;
+  shield: string | null;
+  skillProficiencies?: Record<string, string[]>;
+  preparedSpells: string[];
+}) {
+  return {
+    identity: input.identity,
+    mechanics: {
+      level: 1,
+      advancement: {
+        tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
+      },
+      abilities: input.abilities,
+      ...(input.skillProficiencies ? { skillProficiencies: input.skillProficiencies } : {}),
+      equipped: { armor: input.armor, shield: input.shield, weapons: input.weapons },
+      preparedSpells: input.preparedSpells
+    }
+  };
+}
+
+/** Elian, a level 1 Dwarf Cleric, with the weapons and skill proficiencies given. */
+function clericSheet(weapons: string[], skillProficiencies?: Record<string, string[]>) {
+  return levelOneSheet({
+    identity: { name: 'Elian', className: 'Cleric', species: 'Dwarf', background: 'Acolyte' },
+    abilities: {
+      strength: 14,
+      dexterity: 8,
+      constitution: 14,
+      intelligence: 10,
+      wisdom: 17,
+      charisma: 12
+    },
+    weapons,
+    armor: 'chain_shirt',
+    shield: 'shield',
+    ...(skillProficiencies ? { skillProficiencies } : {}),
+    preparedSpells: ['bless']
+  });
+}
+
+/** Rowan, a level 1 Human Fighter with a greatsword. */
+const fighterSheet = levelOneSheet({
+  identity: { name: 'Rowan', className: 'Fighter', species: 'Human', background: 'Soldier' },
+  abilities: {
+    strength: 17,
+    dexterity: 13,
+    constitution: 15,
+    intelligence: 8,
+    wisdom: 12,
+    charisma: 10
+  },
+  weapons: ['greatsword'],
+  armor: 'chain_mail',
+  shield: null,
+  skillProficiencies: {
+    class: ['perception', 'survival'],
+    background: ['athletics', 'intimidation']
+  },
+  preparedSpells: []
+});
+
+/**
+ * Stores a character the way an earlier version of the `srd5e_v1` provider left it: its sheet, the
+ * derived cache that version wrote, and a derived state compiled by that version.
+ */
+function storeCharacter(
+  drizzle: ReturnType<typeof drizzleDatabaseOn>,
+  stored: {
+    id: string;
+    moduleSheet: Record<string, unknown>;
+    providerVersion: string;
+    derivedCache: Record<string, unknown>;
+  }
+) {
   new DrizzleCharacterRepository(drizzle).upsert({
-    id: characterId,
+    id: stored.id,
     campaignId,
     systemModuleId: 'srd5e-basic',
     systemModuleVersion: '1.0.0',
     kind: 'player',
     sheetVersion: 1,
-    moduleSheet: {
-      identity: { name: 'Elian', className: 'Cleric', species: 'Dwarf', background: 'Acolyte' },
-      mechanics: {
-        level: 1,
-        advancement: {
-          tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
-        },
-        abilities: {
-          strength: 14,
-          dexterity: 8,
-          constitution: 14,
-          intelligence: 10,
-          wisdom: 17,
-          charisma: 12
-        },
-        equipped: { armor: 'chain_shirt', shield: 'shield', weapons: ['mace'] },
-        preparedSpells: ['bless']
-      }
-    },
-    derivedCache: { displayName: 'Elian', summary: ['Cleric'], ...stored.derivedCache }
+    moduleSheet: stored.moduleSheet,
+    derivedCache: stored.derivedCache
   });
   new DrizzleCharacterDerivedStateRepository(drizzle).upsert({
-    characterId,
+    characterId: stored.id,
     advancementState: { tracks: [] },
     document: {
       providerId: 'srd5e_v1',
@@ -96,6 +155,24 @@ async function seedStoredCleric(
       compiledAt: '2026-11-29T12:00:00.000Z',
       outputs: []
     }
+  });
+}
+
+/**
+ * A data directory with an `srd5e-basic` campaign and a Cleric stored the way an earlier version
+ * of the `srd5e_v1` provider left it, with a sheet without skill proficiencies.
+ */
+async function seedStoredCleric(
+  dataDir: string,
+  stored: { providerVersion: string; derivedCache: Record<string, unknown> }
+) {
+  const drizzle = await seedCampaign(dataDir);
+
+  storeCharacter(drizzle, {
+    id: characterId,
+    moduleSheet: clericSheet(['mace']),
+    providerVersion: stored.providerVersion,
+    derivedCache: { displayName: 'Elian', summary: ['Cleric'], ...stored.derivedCache }
   });
 
   return drizzle;
@@ -192,6 +269,88 @@ describe('session startup', () => {
     const derivedCache = new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache;
     expect(derivedCache).toMatchObject({ attacks: { mace: { hitBonus: 4 } } });
     expect(derivedCache).not.toHaveProperty('attacks.default');
+    await session.close();
+  });
+  it('opens the session when a character cannot be compiled again, keeping its stored state and logging why', async () => {
+    const dataDir = await createTempDir();
+    const drizzle = await seedCampaign(dataDir);
+    const fighterId = 'pc_fighter_2';
+    // `srd5e-basic` has no longsword, but a stored sheet may name one.
+    storeCharacter(drizzle, {
+      id: characterId,
+      moduleSheet: clericSheet(['mace', 'longsword'], {
+        class: ['medicine', 'persuasion'],
+        background: ['insight', 'religion']
+      }),
+      providerVersion: '2',
+      derivedCache: { displayName: 'Elian', ...VERSION_TWO_CACHE }
+    });
+    storeCharacter(drizzle, {
+      id: fighterId,
+      moduleSheet: fighterSheet,
+      providerVersion: '2',
+      derivedCache: { displayName: 'Rowan', attacks: { default: { hitBonus: 5 } } }
+    });
+    const characters = new DrizzleCharacterRepository(drizzle);
+    const derivedStates = new DrizzleCharacterDerivedStateRepository(drizzle);
+    const session = await createLiveSession(
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
+      { ...testAppPaths, campaignId, agentRuntime: createScriptedAgentRuntime().runtime }
+    );
+
+    // The Fighter is compiled again; the Cleric keeps what version 2 stored.
+    expect(derivedStates.get(fighterId)?.document.providerVersion).toBe('3');
+    expect(characters.get(fighterId)?.derivedCache).toMatchObject({
+      attacks: { greatsword: { hitBonus: 5 } }
+    });
+    expect(derivedStates.get(characterId)?.document.providerVersion).toBe('2');
+    expect(characters.get(characterId)?.derivedCache).toEqual({
+      displayName: 'Elian',
+      ...VERSION_TWO_CACHE
+    });
+    // The owner audit names the character, the provider and why.
+    expect(await session.getAudit()).toContainEqual(
+      expect.objectContaining({
+        kind: 'derived_state_compile_failed',
+        visibility: 'owner_audit',
+        turnId: null,
+        payload: {
+          characterId,
+          characterName: 'Elian',
+          providerId: 'srd5e_v1',
+          providerVersion: '3',
+          error: `The module's compendium has no item "longsword"`,
+          kept: 'stored_derived_state'
+        }
+      })
+    );
+
+    // A reload compiles the sheet on purpose, so it fails, naming the character, until the sheet
+    // is fixed.
+    const exported = await session.characters.exportFirst();
+    if (!exported.ok) {
+      throw new Error('Expected the Cleric to export');
+    }
+    await expect(session.characters.reloadFirst()).rejects.toThrow(
+      `Character "Elian" (${characterId}) cannot be compiled by advancement provider srd5e_v1: The module's compendium has no item "longsword"`
+    );
+    const sheet = z
+      .looseObject({
+        mechanics: z.looseObject({ equipped: z.looseObject({ weapons: z.array(z.string()) }) })
+      })
+      .parse(YAML.parse(await fs.readFile(exported.value.filePath, 'utf8')));
+    sheet.mechanics.equipped.weapons = ['mace'];
+    await fs.writeFile(exported.value.filePath, YAML.stringify(sheet), 'utf8');
+
+    await expect(session.characters.reloadFirst()).resolves.toEqual({
+      ok: true,
+      value: { characterId, displayName: 'Elian' }
+    });
+    expect(derivedStates.get(characterId)?.document.providerVersion).toBe('3');
+    expect(characters.get(characterId)?.derivedCache).toMatchObject({
+      attacks: { mace: { hitBonus: 4 } }
+    });
+    expect(characters.get(characterId)?.derivedCache).not.toHaveProperty('attacks.default');
     await session.close();
   });
 });

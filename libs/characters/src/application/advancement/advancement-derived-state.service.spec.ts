@@ -9,6 +9,7 @@ import {
   StaticCharactersSystemSource
 } from '../../testing/characters-systems';
 import { charactersCampaign } from '../../testing/characters-contexts';
+import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 
 /** A derived-state store that holds one stored record and keeps what is upserted. */
 class OneRecordRepository extends CharacterDerivedStateRepository {
@@ -116,11 +117,8 @@ describe('AdvancementDerivedStateService', () => {
       characterId: character.id,
       sheetVersion: character.sheetVersion,
       moduleSheet: character.moduleSheet,
-      lookup: {
-        resolveTrackRef: () => ({ kind: 'class', id: 'fighter' }),
-        resolveNumericScale: () => 2,
-        resolveGrantedAccess: () => []
-      }
+      // The fake provider reads no lookup.
+      lookup: {}
     });
 
     service.upsert({
@@ -140,5 +138,60 @@ describe('AdvancementDerivedStateService', () => {
         outputs: [{ kind: 'numeric_value', id: 'proficiency_bonus', value: 2 }]
       }
     });
+  });
+  it('names the character and the provider when the provider fails to compile it', () => {
+    const failure = new Error(`The module's compendium has no item "longsword"`);
+    const failingProvider = {
+      id: 'srd5e_v1',
+      version: '3',
+      compile: () => {
+        throw failure;
+      }
+    };
+    const service = new AdvancementDerivedStateService(
+      new OneRecordRepository({
+        characterId: 'none',
+        advancementState: { tracks: [] },
+        document: {
+          providerId: 'srd5e_v1',
+          providerVersion: '3',
+          sourceSheetVersion: 1,
+          compiledAt: '2026-04-20T11:00:00.000Z',
+          outputs: []
+        }
+      }),
+      new StaticAdvancementProviders({ srd5e_v1: failingProvider }),
+      new StaticCharactersSystemSource(
+        charactersSystem({
+          advancementDerivedActorState: {
+            provider: 'srd5e_v1',
+            configPath: '/tmp/advancement-derived-state.yaml',
+            config: { canonicalAdvancementPath: '/mechanics/advancement' }
+          }
+        })
+      )
+    );
+    const compile = () =>
+      service.compile(charactersCampaign('cmp_1'), {
+        characterId: 'pc_cleric_1',
+        sheetVersion: 1,
+        moduleSheet: { identity: { name: 'Elian' } },
+        lookup: {}
+      });
+
+    expect(compile).toThrow(
+      new DerivedStateCompileError(
+        {
+          characterId: 'pc_cleric_1',
+          characterName: 'Elian',
+          providerId: 'srd5e_v1',
+          providerVersion: '3'
+        },
+        failure
+      )
+    );
+    expect(compile).toThrow(
+      `Character "Elian" (pc_cleric_1) cannot be compiled by advancement provider srd5e_v1: The module's compendium has no item "longsword"`
+    );
   });
 });
