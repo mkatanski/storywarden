@@ -164,6 +164,9 @@ Keep a skill's `SKILL.md` short and its detail in `references/`.
   summary outrank free text replayed from the session.
 - Campaign policy is file-backed and versioned.
 - Durable mechanics and state changes go through deterministic tools.
+- The engine draws every roll's seed (checks' `DiceSeeds`); no tool input takes one, and every
+  roll, `roll_dice` included, is logged with its seed, its result and its turn, and listed in
+  `/audit` and `/explain-turn` whatever its visibility.
 - Rules lookups stay scoped to the active module pack.
 - Every id a tool takes stays in the active campaign, and in the active session where the object
   belongs to one (design doc section 5.8).

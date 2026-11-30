@@ -47,8 +47,8 @@ Play's host tools for an MCP client (31, `HOST_TOOL_PROVIDERS`) are a list of th
 ## Writing a tool
 
 A tool maps its input and session to one command or query and returns the bus's promise. The
-handler does the work, the checks and the audit entry (`cqrs.md`). Every class except
-`DiceTools` (pure dice rolling, no state) injects only `CommandBus` and `QueryBus`.
+handler does the work, the checks and the audit entry (`cqrs.md`). Every class injects only
+`CommandBus` and `QueryBus`.
 
 ```ts
 // libs/characters/src/presenters/mcp/effect.tools.ts
@@ -132,7 +132,7 @@ A gated tool passes `isAvailable`, a predicate over the registry's options
 ## Read-only tools
 
 A tool that changes nothing says `readOnly: true`. It reads state, or computes its answer from its
-input alone (`roll_dice`). It may log that it was called, as `lookup_rules` logs `rules_lookup`,
+input alone. It may log that it was called, as `lookup_rules` logs `rules_lookup`,
 but it changes no other row and no file: `export_character_yaml`, a command that only writes the
 sheet's YAML file, writes, and so does every tool that dispatches a command with any other write.
 Read the handler before you mark a tool. The default is "writes", so a tool that forgets the flag
@@ -155,7 +155,8 @@ costs at most an empty implicit turn and a permission prompt, never a change wit
   the one tool event allowed to lack one, and only because the tool is read-only.
 - The MCP server lists a read-only tool with `annotations: { readOnlyHint: true }`, so a client
   may call it without asking the player. The other annotations stay at their defaults.
-- `tool-providers.spec.ts` pins the read-only tools (`readOnlyTools`, 15 of them).
+- `tool-providers.spec.ts` pins the read-only tools (`readOnlyTools`, 14 of them). `roll_dice`
+  is not one: it logs every roll with its seed (`dice_rolled`), so it writes.
   `tool-providers.turn-events.spec.ts` calls each of them outside a turn and checks that no row
   changed but the event log, where only `rules_lookup` is logged, with no turn; a read-only tool
   it does not call fails it.

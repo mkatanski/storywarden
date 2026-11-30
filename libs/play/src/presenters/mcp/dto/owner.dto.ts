@@ -16,8 +16,8 @@ const ownerAuditExplanationSchema = z.object({
 });
 
 /**
- * A hidden event that no explanation covers, such as a hidden roll, a policy change or an implicit
- * turn opened; `turnId` is null for an event of no turn.
+ * An event that no explanation covers: a roll, public or hidden, or another hidden event, such as a
+ * policy change or an implicit turn opened; `turnId` is null for an event of no turn.
  */
 const ownerAuditEventSchema = z.object({
   eventId: z.number().int(),
@@ -29,7 +29,7 @@ const ownerAuditEventSchema = z.object({
   createdAt: z.string().nullable().optional()
 });
 
-/** One entry of the owner audit: a structured explanation, or a hidden event without one. */
+/** One entry of the owner audit: a structured explanation, or an event without one. */
 export const ownerAuditItemSchema = z.union([ownerAuditExplanationSchema, ownerAuditEventSchema]);
 
 /**

@@ -47,7 +47,7 @@ You can have several campaigns. To go back to one, ask Claude to continue it by 
 
 Claude starts each session with an opening: where you are and what is going on. Then tell it what your character does, in plain words: "I sneak up to the door and listen", "I ask the innkeeper about the missing caravan", "I attack the goblin with my longsword".
 
-You do not have to ask for dice rolls or rules. For each of your messages Claude starts a turn in Storywarden, lets Storywarden roll the dice and apply the rules, and saves what happened before it answers you. All of that happens on its own. You see it as small Storywarden blocks in the chat, one for each thing Claude asked Storywarden to do.
+You do not have to ask for dice rolls or rules. For each of your messages Claude starts a turn in Storywarden, lets Storywarden roll the dice and apply the rules, and saves what happened before it answers you. All of that happens on its own. You see it as small Storywarden blocks in the chat, one for each thing Claude asked Storywarden to do. Claude never picks what the dice show: Storywarden draws every roll itself.
 
 Some things you can ask for at any time:
 
@@ -73,7 +73,7 @@ But Claude Desktop can show you everything in its Storywarden blocks. If you ope
 
 Only Storywarden's terminal app keeps secret rolls truly secret, because there the player never sees what the game master's tools return.
 
-As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the session's audit, or to explain one of its turns. That shows everything that was hidden in the session that is open, and only in that one. So ask for it at the end of a session, before you end it: once the session is wrapped up, the next one starts with an empty audit.
+As the campaign's owner you can also look at the secret rolls on purpose: ask Claude for the session's audit, or to explain one of its turns. That shows everything that was hidden in the session that is open, and every dice roll, secret or not, and only in that one session. So ask for it at the end of a session, before you end it: once the session is wrapped up, the next one starts with an empty audit.
 
 ## Campaign Settings And Kid Safety
 

@@ -1,6 +1,7 @@
 // Public API of the audit library. Code outside libs/audit/ imports only from here.
 // It exports the module, its ports (the injection tokens of its repositories), the commands and
-// queries other projects dispatch, and the data types. The module binds the ports to the
+// queries other projects dispatch, the event kinds of the rolls checks appends, which the owner
+// audit lists whatever their visibility, and the data types. The module binds the ports to the
 // `Drizzle*` classes, so they are not exported here; specs import them from the `testing` entry
 // point.
 export { AuditModule } from './audit.module';
@@ -27,6 +28,7 @@ export { StartTurnCommand } from './application/commands/start-turn.command';
 export { GetOwnerAuditQuery } from './application/queries/get-owner-audit.query';
 export { GetTurnExplanationQuery } from './application/queries/get-turn-explanation.query';
 export type { AbandonedTurn, StartedTurn, TurnRecord } from './domain/turn.types';
+export { DICE_ROLLED, RESOLUTION_RESOLVED } from './domain/roll-events';
 export type {
   AppendEventOptions,
   AuditEventEntry,

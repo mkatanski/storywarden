@@ -5,21 +5,23 @@ import type { ContestResolutionResult } from '../../domain/check.types';
 import { ContestResolvedEvent } from '../../domain/events/contest-resolved.event';
 import { ProfileArguments } from '../../domain/value-objects/profile-arguments';
 import { CheckSubjects } from '../check-subjects';
+import { DiceSeeds } from '../ports/dice-seeds.port';
 import { GetCheckProfileQuery } from '../queries/get-check-profile.query';
 import { appendResolution } from './append-resolution';
 import { ResolveContestCommand } from './resolve-contest.command';
 
 /**
  * Resolves the contest against its profile, with the request's arguments for the profile's
- * parameters, and both sides' sheets, logs the result, then publishes `ContestResolvedEvent`.
- * Arguments the profile does not take, and an automatic participant, are refused before the sheets
- * are read.
+ * parameters, and both sides' sheets, with each roll's seed drawn from `DiceSeeds`, logs the
+ * result, then publishes `ContestResolvedEvent`. Arguments the profile does not take, and an
+ * automatic participant, are refused before the sheets are read.
  */
 @CommandHandler(ResolveContestCommand)
 export class ResolveContestHandler implements ICommandHandler<ResolveContestCommand> {
   constructor(
     private readonly queryBus: QueryBus,
     private readonly subjects: CheckSubjects,
+    private readonly diceSeeds: DiceSeeds,
     private readonly eventLog: EventLogRepository,
     private readonly eventBus: EventBus
   ) {}
@@ -34,7 +36,9 @@ export class ResolveContestHandler implements ICommandHandler<ResolveContestComm
 
     const actor = this.subjects.find(session, request.actorSubject);
     const opponent = this.subjects.find(session, request.opponentSubject);
-    const result = resolveContest(profile, profileArguments, actor, opponent, request);
+    const result = resolveContest(profile, profileArguments, actor, opponent, request, () =>
+      this.diceSeeds.next()
+    );
 
     appendResolution(this.eventLog, session, result);
     this.eventBus.publish(new ContestResolvedEvent(session.sessionId, result));

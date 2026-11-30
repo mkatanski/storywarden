@@ -34,13 +34,18 @@ function saveRequest(targetVisibility: 'public' | 'hidden'): SaveResolutionReque
   return {
     profileId: 'dex_save',
     actorSubject: { kind: 'character', id: 'pc-1' },
-    actor: { source: 'rolled', seed: 11 },
+    actor: { source: 'rolled' },
     target: { kind: 'dc', value: 10, visibility: targetVisibility }
   };
 }
 
+/** The save of `hero`, whose rolls draw 11, a natural 9 on a d20. */
 function openSaves() {
-  return openChecks([dexSave, abilitySave], (subject) => (subject.id === 'pc-1' ? hero : null));
+  return openChecks(
+    [dexSave, abilitySave],
+    (subject) => (subject.id === 'pc-1' ? hero : null),
+    [11]
+  );
 }
 
 describe('ResolveSaveHandler', () => {
@@ -51,7 +56,12 @@ describe('ResolveSaveHandler', () => {
       .get(ResolveSaveHandler)
       .execute(new ResolveSaveCommand(checksSession, saveRequest('public')));
 
-    expect(result).toMatchObject({ kind: 'save', profileId: 'dex_save', total: 12 });
+    expect(result).toMatchObject({
+      kind: 'save',
+      profileId: 'dex_save',
+      rolls: [{ seed: 11, naturalD20: 9 }],
+      total: 12
+    });
     expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',

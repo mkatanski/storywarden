@@ -78,6 +78,54 @@ describe('GetTurnExplanationHandler', () => {
     ]);
   });
 
+  it('lists every roll of the turn, public or hidden, with its seed, but no other public event', async () => {
+    const { queryBus, eventLog, turns, session } = await openAudit();
+    const turn = turns.start({ sessionId: session.sessionId, policyVersionId: 1 });
+    const other = turns.start({ sessionId: session.sessionId, policyVersionId: 1 });
+    const append = (kind: string, payload: unknown, visibility: Visibility, turnId: string) =>
+      eventLog.append(session.sessionId, kind, payload, {
+        visibility,
+        turn: { turnId, policyVersionId: 1 }
+      });
+
+    const publicCheck = append('resolution_resolved', { rolls: [{ seed: 11 }] }, 'public', turn.id);
+    const hiddenCheck = append(
+      'resolution_resolved',
+      { rolls: [{ seed: 7 }] },
+      'gm_hidden',
+      turn.id
+    );
+    const freeRoll = append('dice_rolled', { seed: 42, total: 8 }, 'owner_audit', turn.id);
+    append('resource_state_changed', { amount: 8 }, 'public', turn.id);
+    append('resolution_resolved', { rolls: [{ seed: 3 }] }, 'public', other.id);
+
+    const dossier = await queryBus.execute(new GetTurnExplanationQuery(session, turn.id, 1));
+
+    expect(dossier?.audit).toEqual([
+      expect.objectContaining({
+        eventId: freeRoll,
+        kind: 'dice_rolled',
+        payload: { seed: 42, total: 8 },
+        visibility: 'owner_audit',
+        turnId: turn.id
+      }),
+      expect.objectContaining({
+        eventId: hiddenCheck,
+        kind: 'resolution_resolved',
+        payload: { rolls: [{ seed: 7 }] },
+        visibility: 'gm_hidden',
+        turnId: turn.id
+      }),
+      expect.objectContaining({
+        eventId: publicCheck,
+        kind: 'resolution_resolved',
+        payload: { rolls: [{ seed: 11 }] },
+        visibility: 'public',
+        turnId: turn.id
+      })
+    ]);
+  });
+
   it('finds no turn of another session, no unknown turn and no latest turn of a fresh session', async () => {
     const { queryBus, turns, session, otherSession } = await openAudit();
     const otherTurn = turns.start({ sessionId: otherSession.sessionId, policyVersionId: 1 });

@@ -34,7 +34,10 @@ export type OwnerAuditEntry = {
   createdAt: string;
 };
 
-/** One entry of a session's owner audit: a structured explanation, or a hidden event without one. */
+/**
+ * One entry of a session's owner audit: a structured explanation, or an event without one, a roll
+ * or an event the players do not see.
+ */
 export type OwnerAuditItem = OwnerAuditEntry | AuditEventEntry;
 
 export type TurnExplanationDossier = {
@@ -45,8 +48,8 @@ export type TurnExplanationDossier = {
   playerInputEventId: number | null;
   gmResponseEventId: number | null;
   /**
-   * The turn's owner audit, as `/audit` lists a session's: its structured explanations and the
-   * hidden events that no explanation covers, newest first.
+   * The turn's owner audit, as `/audit` lists a session's: its structured explanations, and the
+   * rolls and hidden events that no explanation covers, newest first.
    */
   audit: OwnerAuditItem[];
 };

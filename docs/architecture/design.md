@@ -305,8 +305,8 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   the GM's response, completes and fails through its commands, and the turns a stopped process
   left in progress are abandoned through one too (7.6); its queries answer `/audit` and
   `/explain-turn`, which list the same owner audit, of a session and of one turn: the structured
-  explanations and the hidden events no explanation covers. Its event log and explanation ports are
-  shared: other contexts write them inside their own transactions (2.2, 7.5).
+  explanations, and the rolls and hidden events no explanation covers. Its event log and
+  explanation ports are shared: other contexts write them inside their own transactions (2.2, 7.5).
 - **`rules`**: rules packs, the compendium and rules search, and the rules tools. Every lookup reads
   one pack, the campaign's pinned module's, whose id the repository port requires.
 - **`characters`**: runtime subjects. Characters (schema, creation, import and export, sheet
@@ -317,10 +317,11 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
   the combat tools. The one event-sourced context (7.4).
 - **`checks`**: checks, saves, attacks and contests, their resolution contracts and evaluators, and
   the dice; the dice and check tools. It holds no state: a resolution reads profiles and sheets and
-  writes one audit entry. A profile may declare parameters, which a request fills with
-  `profileArguments` and the `{name}` placeholders of its term paths read; checks validates them
-  when a module loads and when a request resolves, and holds no rule of any one game
-  (`systems/README.md`, "Resolution Profiles").
+  writes one audit entry, and a free roll writes one too. Every roll draws its seed from the
+  engine (`DiceSeeds`), never from a tool's input (7.5). A profile may declare parameters, which a
+  request fills with `profileArguments` and the `{name}` placeholders of its term paths read;
+  checks validates them when a module loads and when a request resolves, and holds no rule of any
+  one game (`systems/README.md`, "Resolution Profiles").
 - **`campaigns`**: campaigns and their pin, policy versions and policy files, sessions with their
   scene and recap, checkpoints, canon and campaign drafts; the scene tools.
 - **`narrative`**: typed narrative refs, relationships, consequences, threads, their projection
@@ -1237,8 +1238,8 @@ export class CombatTools {
 - The input and output schemas are module-level constants, because the method's types name them:
   its parameter is `z.output<typeof xInput>` and its result `Promise<z.output<typeof xOutput>>`,
   written out.
-- A tool that reads no input names the parameter `_input`; a tool that needs no session
-  (`roll_dice`) leaves the second parameter out. A method without `@Tool` is not a tool.
+- A tool that reads no input names the parameter `_input`; a tool that needs no session leaves the
+  second parameter out. A method without `@Tool` is not a tool.
 - A tool that changes nothing says so with `readOnly: true`: it reads state, or computes its
   answer from its input alone. It may log that it was called (`lookup_rules` logs `rules_lookup`),
   but it changes no other row and no file; `export_character_yaml`, which writes the sheet's
@@ -1309,7 +1310,7 @@ export const TOOL_PROVIDERS = [
 Within a class, tools register in method declaration order. `PlayModule` provides `ToolRegistries`
 with a factory whose `inject` is that list, so a tool class that no module provides fails the
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
-context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
+context, 56 without. It also pins which 14 are read-only; `tool-providers.turn-events.spec.ts`
 calls each of those outside a turn and checks that no row changed but the event log, where only
 the rules lookup logs. The MCP server lists play's 31 host tools before these 57, in the order of
 their own list (6.5). The `tools/list` snapshot
@@ -1675,9 +1676,8 @@ libs/combat/src/
 A tool injects `CommandBus` or `QueryBus` and holds no logic: its schema parses the input, the
 method maps the input and the call's session to a command or query, dispatches it and returns the
 bus's promise, whose result the registry validates against the output schema (6.1). Every tool
-class dispatches, except `DiceTools`: a tool whose answer is a pure function of its input, which
-reads and writes nothing (`roll_dice`), calls the domain directly
-(`DiceExpression.parse(notation).roll(seed)`); there is nothing to dispatch.
+class dispatches, `DiceTools` too: `roll_dice` draws its seed and logs the roll, so it dispatches
+`RollDiceCommand`.
 
 The same holds for play's facade and handles: `StorywardenService`, the session handle and the
 campaign characters handle dispatch the commands and queries of play and the other contexts, so
@@ -1819,10 +1819,27 @@ bus. The rules:
   event they append carries that turn; a tool it does not call fails it. Its second scenario calls
   every read-only tool outside a turn: only `rules_lookup` is logged, with no turn, and no other
   row changes.
+- **The engine draws every roll, and logs it with its seed.** No tool input takes a seed. The
+  resolution handlers and `RollDiceHandler` draw each roll's seed from checks' port `DiceSeeds`,
+  which `ChecksModule` binds to `CryptoDiceSeeds` (`randomInt` from `node:crypto`), and the domain
+  rolls from it (`DiceExpression.roll(seed)`), so a stored seed replays the same dice.
+  `resolution_resolved` carries each roll with its seed, with the visibility of its roll and
+  target. A free roll (`roll_dice`) appends `dice_rolled` (the notation, the seed, the dice and the
+  total) as `owner_audit`: it has no visibility of its own, as the GM decides what of it the story
+  shows. Both carry the turn, so `roll_dice` writes, and an external GM's call of it outside a turn
+  opens an implicit turn. Audit names the two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
+  `domain/roll-events.ts`), which checks appends, because the owner audit lists every roll (next
+  rule). Specs fix the seeds by overriding the port (`FixedDiceSeeds`); no option, flag or
+  environment variable of an app does.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
-  explanations with the non-public events that no explanation covers, newest first; the owner
-  audit applies it to a session, a turn's dossier to the turn's explanations and the turn's hidden
-  events (`EventLogRepository.listOwnerAuditOfTurn`), so a hidden roll shows in both.
+  explanations with the events that no explanation covers and the owner audit lists
+  (`isInOwnerAudit`): every roll (`ROLL_EVENT_KINDS`), whatever its visibility, with its seed, so a
+  check the GM rolled again until it passed shows, and every other non-public event. Newest first;
+  other public events stay out. The owner audit applies it to a session, a turn's dossier to the
+  turn's explanations and the turn's events (`EventLogRepository.listOwnerAuditOfTurn`, which
+  selects by the same rule), so a roll shows in both. The TUI's commands and the MCP owner tools ask
+  the same two queries. A roll keeps its visibility: listing a public one to the owner changes
+  nothing the players see.
 - **Turn explanations are a shared port too.** Narrative's influence service stores each
   explanation through `ExplanationRepository` in the transaction that appends its event and deletes
   the pending influence. Audit's own commands manage turns only.
@@ -2099,8 +2116,9 @@ libs/checks/src/
   application/
     commands/   resolve-check.command.ts, resolve-check.handler.ts (and save, attack, contest)
                 append-resolution.ts       the audit append the four handlers share
+                roll-dice.command.ts, roll-dice.handler.ts   a free roll, logged as dice_rolled
     queries/    get-check-profile.query.ts, get-check-profile.handler.ts
-    ports/      checks-system-source.port.ts
+    ports/      checks-system-source.port.ts, dice-seeds.port.ts
     check-subjects.ts                      reads the subjects through characters' sheets
   domain/
     events/         check-resolved.event.ts (and save, attack, contest)
@@ -2110,8 +2128,9 @@ libs/checks/src/
     profile-parameters.ts                 a profile's parameters and the placeholders of its paths
     check-profile-not-found.error.ts, invalid-check-request.error.ts, ...
     check.types.ts                         the request and result data
-  presenters/mcp/   checks.tools.ts (dispatches), dice.tools.ts (pure, calls the domain)
-  testing/          checks-fixture.ts      openChecks: the handlers on real buses
+  infrastructure/   crypto-dice-seeds.ts   the seeds, from node:crypto's randomInt
+  presenters/mcp/   checks.tools.ts, dice.tools.ts (both dispatch)
+  testing/          checks-fixture.ts      openChecks: the handlers on real buses, fixed seeds
 ```
 
 A context with state adds its aggregates and entities to `domain/` and its repository ports to
@@ -2320,9 +2339,10 @@ module exports only what other modules inject: the tool classes and the ports.
 - Value objects, aggregates and domain functions: plain specs with the factories, no Nest. An
   aggregate spec is given a history or a restored state, runs a command method, and checks the
   events (combat's `givenHistory` in `testing/combat-session-history.ts`).
-- A library's `testing/` builds its handlers on real buses: `openChecks(profiles, find)` calls
-  `Test.createTestingModule` with `CqrsModule.forRoot()`, the command and query handlers, and fakes
-  or static adapters for the ports (`createFakeEventLog()`, `StaticChecksSystemSource`), then
+- A library's `testing/` builds its handlers on real buses: `openChecks(profiles, find, seeds)`
+  calls `Test.createTestingModule` with `CqrsModule.forRoot()`, the command and query handlers, and
+  fakes or static adapters for the ports (`createFakeEventLog()`, `StaticChecksSystemSource`,
+  `FixedDiceSeeds`, whose rolls draw the seeds a spec names), then
   `await moduleRef.init()`, because `CqrsModule` registers the handlers at bootstrap. It subscribes
   to `EventBus` to collect the published events, and `closeChecks` closes the module after each
   test. The other contexts have the same: `openAudit`, `openRules`, `openCharacters`,
@@ -2732,7 +2752,8 @@ no top-level `tests/` folder.
   `openLiveSessionContext` (a live session opened through its command, for the specs of play's
   handlers), `openPlayStorage` (the context libraries' providers on a connection of their own, to
   seed rows and read what the code under test wrote) and `inMemoryPlayContexts` (each module
-  example's context, which its spec hands to the example harness).
+  example's context, which its spec hands to the example harness, with `DiceSeeds` overridden by
+  the seeds the example names).
 - **Fixtures** (YAML, Markdown, JSON) sit in `src/testing/fixtures/` of the library that owns the
   concept: the campaign policy fixtures in `libs/campaigns/src/testing/fixtures/`.
 - **Apps:** an app has no entry points, so its helpers sit in `apps/<app>/src/testing/` and only

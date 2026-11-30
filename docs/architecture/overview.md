@@ -218,8 +218,8 @@ Every event log entry carries a visibility tag:
 - `owner_audit`
 - `reveal_later`
 
-`/audit` should surface durable non-public entries for the current session, each entry of a turn with the turn's id. Over MCP, the owner's tool `get_owner_audit` returns the same entries, and `explain_turn` answers as `/explain-turn` does.
+`/audit` should surface durable non-public entries and every roll, public ones too, for the current session, each entry of a turn with the turn's id. Over MCP, the owner's tool `get_owner_audit` returns the same entries, and `explain_turn` answers as `/explain-turn` does.
 
-`/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its hidden events that no explanation covers, such as a hidden roll.
+`/explain-turn` should surface the same entries for a specific recorded turn: its durable explanation entries, including linked state ids when available, and its rolls and hidden events that no explanation covers.
 
 A tool that writes, called by the session's GM outside any turn, opens an implicit turn, so its events still carry a turn: an external GM's call at any time, and the internal GM's during the opening and the wrap-up. A read-only tool opens none: it changes nothing, and only the rules lookup logs, with no turn. The implicit turn has no player input and no GM response; its `implicit_turn_opened` entry, for the owner's audit, names the tool that opened it, so `/audit` and `/explain-turn` show it. It ends when the GM next begins a turn, opens or wraps up the session (`docs/architecture/design.md`, 7.6).

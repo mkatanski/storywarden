@@ -302,9 +302,12 @@ tools. No aggregate: a check is a pure rule over value objects.
   `resolution_resolved` with the session's turn and publishes `CheckResolvedEvent` or a sibling.
   `domain/profile-parameters.ts` holds the parameter format and the load-time check that each
   `{name}` placeholder names a declared parameter.
-- `ChecksModule` imports `AuditModule` and `CharactersModule`, provides `CheckSubjects`, the
-  handlers, `DiceTools` and `ChecksTools`, exports the two tool classes, and injects
-  `ChecksSystemSource`.
+- `roll_dice` dispatches `RollDiceCommand`, whose handler rolls and appends `dice_rolled`
+  (`owner_audit`) with the session's turn. No tool input takes a seed: every roll draws its seed
+  from the port `DiceSeeds` (exported, so specs can override it), and the domain rolls from it.
+- `ChecksModule` imports `AuditModule` and `CharactersModule`, binds `DiceSeeds` to
+  `CryptoDiceSeeds` (`randomInt` from `node:crypto`), provides `CheckSubjects`, the handlers,
+  `DiceTools` and `ChecksTools`, exports the two tool classes, and injects `ChecksSystemSource`.
 
 ## `narrative`
 
@@ -349,7 +352,8 @@ the packet projection for the GM, and narrative influences; the narrative tools.
   (play's GM turn); `AbandonTurnsInProgressCommand` (play's open of a session: each turn a stopped
   process left in progress fails and logs `turn_abandoned` in itself); `GetOwnerAuditQuery` and `GetTurnExplanationQuery` (`/audit`,
   `/explain-turn`), which list one owner audit (`ownerAuditOf`), of the session and of one turn:
-  the structured explanations and the hidden events no explanation covers.
+  the structured explanations, and the rolls (`RESOLUTION_RESOLVED`, `DICE_ROLLED`, which checks
+  appends) and hidden events no explanation covers.
 - `AuditModule` binds `EventLogRepository`, `TurnRepository` and `ExplanationRepository`,
   provides the handlers, and exports the event log and explanation ports. Every other context
   appends to the event log inside its own transaction, so an audit entry commits or rolls back

@@ -119,10 +119,10 @@ export class HostOwnerTools {
   @HostTool({
     name: 'get_owner_audit',
     description:
-      "The open session's owner audit, newest first: the GM's recorded explanations and the " +
-      'hidden events no explanation covers, such as hidden rolls and DCs, policy changes, and ' +
-      'implicit and abandoned turns. Each entry of a turn names its turnId, which explain_turn ' +
-      `takes. ${OWNER_TOOL} ${REVEALS_HIDDEN_MECHANICS}`,
+      "The open session's owner audit, newest first: the GM's recorded explanations, every roll " +
+      'with its seed, public or hidden, and the other hidden events no explanation covers, such ' +
+      'as hidden DCs, policy changes, and implicit and abandoned turns. Each entry of a turn names ' +
+      `its turnId, which explain_turn takes. ${OWNER_TOOL} ${REVEALS_HIDDEN_MECHANICS}`,
     input: getOwnerAuditInput,
     output: getOwnerAuditOutput,
     readOnly: true

@@ -99,18 +99,18 @@ Each context's fixture builds a testing module with `CqrsModule.forRoot()`, the 
 and adapters for its ports, calls `init()` (the buses register handlers at bootstrap), and collects
 the published events from `EventBus`:
 
-| Helper (file)                                               | Opens                                                                                                                       |
-| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `openChecks(profiles, findSubject)` (`checks-fixture.ts`)   | the check handlers, a `FakeEventLog`, subjects a spec hands in                                                              |
-| `openCombat({ definitions? })` (`combat-fixture.ts`)        | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
-| `openCharacters(inputs)`, `openCharactersSpec(system)`      | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
-| `seedRuntimeState(options?)` (`seed-runtime-state.ts`)      | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
-| `openCampaigns(options?)` (`campaigns-fixture.ts`)          | the campaigns handlers and the scene tools on a database in a data directory of its own, or on a connection a spec hands in |
-| `openNarrative(definitions?)` (`narrative-fixture.ts`)      | the narrative handlers and tools over an in-memory database with one session and a started turn                             |
-| `openRules(...systems)` (`rules-fixture.ts`)                | the rules handlers, a real repository, a `FakeEventLog`                                                                     |
-| `openAudit()` (`audit-fixture.ts`)                          | the audit handlers on a database with two campaigns and a session each                                                      |
-| `openGameSystems(systemsRoot?)` (`game-systems-fixture.ts`) | `GameSystemsModule` on the repository's `systems/` or another root                                                          |
-| `openCharactersModule(input)` (game-systems' `testing/`)    | `CharactersModule` over one loaded system module, for `bundled-systems/characters/`                                         |
+| Helper (file)                                                         | Opens                                                                                                                       |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `openChecks(profiles, findSubject, diceSeeds?)` (`checks-fixture.ts`) | the check and dice handlers, a `FakeEventLog`, subjects a spec hands in, rolls that draw `diceSeeds` (`FixedDiceSeeds`)     |
+| `openCombat({ definitions? })` (`combat-fixture.ts`)                  | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
+| `openCharacters(inputs)`, `openCharactersSpec(system)`                | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
+| `seedRuntimeState(options?)` (`seed-runtime-state.ts`)                | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
+| `openCampaigns(options?)` (`campaigns-fixture.ts`)                    | the campaigns handlers and the scene tools on a database in a data directory of its own, or on a connection a spec hands in |
+| `openNarrative(definitions?)` (`narrative-fixture.ts`)                | the narrative handlers and tools over an in-memory database with one session and a started turn                             |
+| `openRules(...systems)` (`rules-fixture.ts`)                          | the rules handlers, a real repository, a `FakeEventLog`                                                                     |
+| `openAudit()` (`audit-fixture.ts`)                                    | the audit handlers on a database with two campaigns and a session each                                                      |
+| `openGameSystems(systemsRoot?)` (`game-systems-fixture.ts`)           | `GameSystemsModule` on the repository's `systems/` or another root                                                          |
+| `openCharactersModule(input)` (game-systems' `testing/`)              | `CharactersModule` over one loaded system module, for `bundled-systems/characters/`                                         |
 
 Each returns `moduleRef` and the buses, the ones whose handlers publish also `published`, and has
 a matching `close*` function (`closeCharactersModules` for the last).
@@ -121,6 +121,12 @@ narrative, rules), `StaticAdvancementProviders`, `StaticCharacterRulesLookups`,
 `charactersCampaign`, `charactersSession`, `checksCampaign`, `checksSession`. `*PortsModule.forSpec`
 (characters, checks, combat, narrative, rules) binds those ports for a spec that compiles the real
 module.
+
+Dice: no tool input takes a seed, so a spec never fixes a roll through a tool's input. It fixes
+the seeds where the engine draws them, checks' port `DiceSeeds`: `openChecks`'s `diceSeeds` (7 by
+default, a natural 13 on a d20), or `overrideProvider(DiceSeeds).useValue(new FixedDiceSeeds([...]))`
+on a testing module, as `inMemoryPlayContexts` does. Any other context, the apps and the built MCP
+server draw random seeds, so their specs and the e2e specs assert only what holds for any roll.
 
 ## Play's application contexts
 
@@ -144,7 +150,8 @@ From `libs/play/src/testing/` (the exported ones through `@storywarden/play/test
   the tool registry; `fixtureSession(fixture, readTurn)` is its session value.
 - `openPlayStorage(dataFile)`: the context libraries' providers on a second connection, without an
   application context, to seed rows or check writes; close it with `storage.db.close()`.
-- `inMemoryPlayContexts(systemsRoot)`: the contexts the module example harness runs examples in.
+- `inMemoryPlayContexts(systemsRoot)`: the contexts the module example harness runs examples in,
+  each with `DiceSeeds` overridden by the seeds its example names.
 - `testAppPaths`: the `AppPaths` an app passes (the repository's `systems/` and the built MCP
   server); spread it into the options of `createLiveSession` and `openStorywarden`.
 - `createCapabilityEnabledSystem(systemsRoot)` and `createSpellGrantRulesLookups(powerId)`: a

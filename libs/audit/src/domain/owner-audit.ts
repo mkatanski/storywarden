@@ -1,5 +1,6 @@
 import type { Visibility } from '@storywarden/shared/domain';
 import type { AuditEventEntry, OwnerAuditEntry, OwnerAuditItem } from './audit.types';
+import { ROLL_EVENT_KINDS } from './roll-events';
 
 function getCreatedAt(entry: { createdAt?: string | null }) {
   return typeof entry.createdAt === 'string' ? entry.createdAt : null;
@@ -48,23 +49,37 @@ function compareOwnerAuditEntries(
   return rightEventId - leftEventId;
 }
 
+/**
+ * Whether the owner audit lists an entry: anything the players do not see, and every roll (an
+ * event of `ROLL_EVENT_KINDS`), public ones too. An explanation has no `kind`, so only its
+ * visibility counts.
+ */
+export function isInOwnerAudit(entry: { visibility: Visibility; kind?: string }): boolean {
+  return (
+    entry.visibility !== 'public' ||
+    (entry.kind !== undefined && ROLL_EVENT_KINDS.includes(entry.kind))
+  );
+}
+
+/** The entries the owner audit lists (`isInOwnerAudit`), newest first. */
 export function collectOwnerAuditEntries<
-  T extends { visibility: Visibility; createdAt?: string | null; eventId?: number }
+  T extends { visibility: Visibility; kind?: string; createdAt?: string | null; eventId?: number }
 >(entries: T[]) {
-  return entries.filter((entry) => entry.visibility !== 'public').sort(compareOwnerAuditEntries);
+  return entries.filter(isInOwnerAudit).sort(compareOwnerAuditEntries);
 }
 
 /**
  * The owner audit of a session or of one of its turns: its structured explanations, plus the
- * hidden events that no explanation covers (policy changes and hidden rolls, for example), newest
- * first and without public entries.
+ * events no explanation covers that the owner audit lists: every roll with its seed, whatever its
+ * visibility, and every other event the players do not see (policy changes and implicit turns,
+ * for example). Newest first, without any other public entry.
  */
 export function ownerAuditOf(
   explanations: OwnerAuditEntry[],
-  hiddenEvents: AuditEventEntry[]
+  events: AuditEventEntry[]
 ): OwnerAuditItem[] {
   const explainedEventIds = new Set(explanations.map((entry) => entry.eventId));
-  const unexplainedEvents = hiddenEvents.filter((entry) => !explainedEventIds.has(entry.eventId));
+  const unexplainedEvents = events.filter((entry) => !explainedEventIds.has(entry.eventId));
 
   return collectOwnerAuditEntries<OwnerAuditItem>([...explanations, ...unexplainedEvents]);
 }

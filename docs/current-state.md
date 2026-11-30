@@ -204,6 +204,13 @@ The repo is therefore in this state:
   - passive
   - auto-resolution
 - attach visibility metadata to mechanical decisions
+- draw every roll's seed in the engine, from `node:crypto`: no tool input takes
+  a seed, so the GM never picks what the dice show
+- log every roll with its seed, its result and its turn: a resolution as
+  `resolution_resolved`, and a free roll (`roll_dice`) as `dice_rolled`;
+  `/audit` and `/explain-turn` list every roll, public ones too, so a reroll
+  shows; `roll_dice` therefore writes, and an MCP client's call of it outside a
+  turn opens an implicit turn
 - represent minimal result classification such as:
   - success
   - failure
@@ -271,7 +278,8 @@ The repo is therefore in this state:
   - `gm_hidden`
   - `owner_audit`
   - `reveal_later`
-- support owner-facing inspection with:
+- support owner-facing inspection, of the hidden mechanics and every roll,
+  public or hidden, with its seed, with:
   - `/audit`, each entry of a turn with its turn id
   - `/explain-turn <turn-id|latest>`
 - serve the same policy commands and inspection to an MCP client as the owner's
@@ -441,8 +449,8 @@ Play:
     with kind `spell`, about 25 KB): note whether Desktop shows the result
     whole, cuts it or stores it elsewhere.
 16. "As the campaign's owner, show me the audit": `get_owner_audit` lists the
-    hidden check with its turn id. "Explain that turn": `explain_turn`
-    explains it.
+    hidden check and every other roll so far, public ones too, each with its
+    seed and turn id. "Explain that turn": `explain_turn` explains it.
 17. "As the campaign's owner, set the NPC warmth to warm and make it
     active": Claude calls `set_campaign_policy` and
     `activate_campaign_policy`, which carry an explicit

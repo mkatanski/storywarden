@@ -1,43 +1,70 @@
-import { describe, it } from 'vitest';
-import type { SessionContext } from '@storywarden/shared/domain';
+import { afterEach, describe, it, vi } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { DiceTools } from './dice.tools';
 import { createToolRegistry } from '@storywarden/core/mcp';
+import { RollDiceCommand } from '../../application/commands/roll-dice.command';
+import { RollDiceHandler } from '../../application/commands/roll-dice.handler';
+import { closeChecks, openChecks } from '../../testing/checks-fixture';
+import { checksSession as session } from '../../testing/checks-systems';
+import { DiceTools } from './dice.tools';
 
-/** Any session: the dice read nothing from it. */
-const session: SessionContext = {
-  campaignId: 'campaign-1',
-  system: { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' },
-  sessionId: 'session-1'
-};
+afterEach(closeChecks);
 
-function setup() {
+/** The dice tools on the real command bus, whose rolls draw 42. */
+async function setup() {
+  const { moduleRef, commandBus, eventLog } = await openChecks([], () => null, [42]);
+
   return {
-    registry: createToolRegistry([new DiceTools()], { turnContextAvailable: true }).bind(session)
+    moduleRef,
+    eventLog,
+    registry: createToolRegistry([new DiceTools(commandBus)], { turnContextAvailable: true }).bind(
+      session
+    )
   };
 }
 
 describe('dice tools', () => {
-  it('registers its tools in declaration order', () => {
-    expect(setup().registry.tools.map((tool) => tool.name)).toEqual(['roll_dice']);
+  it('registers its tools in declaration order, as tools that write', async () => {
+    const { registry } = await setup();
+
+    expect(registry.tools.map((tool) => [tool.name, tool.readOnly])).toEqual([
+      ['roll_dice', false]
+    ]);
   });
 
-  it('rolls deterministically', async () => {
-    const { registry } = setup();
+  it("dispatches the roll with the notation and the call's session, and returns it with its seed", async () => {
+    const { registry, moduleRef, eventLog } = await setup();
+    const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
 
-    await expect(registry.execute('roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({
+    await expect(registry.execute('roll_dice', { notation: '2d6+1' })).resolves.toEqual({
       notation: '2d6+1',
+      seed: 42,
       rolls: [3, 5],
       modifier: 1,
       total: 9
     });
+    expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '2d6+1'));
+    expect(eventLog.events.map((event) => event.kind)).toEqual(['dice_rolled']);
   });
 
-  it('rejects a fractional seed', async () => {
-    const { registry } = setup();
+  it('takes no seed: one in the input is dropped, and the roll draws its own', async () => {
+    const { registry, moduleRef } = await setup();
+    const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
 
-    await expect(registry.execute('roll_dice', { notation: '1d20', seed: 1.5 })).rejects.toThrow(
-      /^Input validation error: Invalid arguments for tool roll_dice: /
+    await expect(registry.execute('roll_dice', { notation: '1d20', seed: 7 })).resolves.toEqual({
+      notation: '1d20',
+      seed: 42,
+      rolls: [8],
+      modifier: 0,
+      total: 8
+    });
+    expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '1d20'));
+  });
+
+  it('returns the refusal of notation it cannot roll unchanged', async () => {
+    const { registry } = await setup();
+
+    await expect(registry.execute('roll_dice', { notation: '2x6' })).rejects.toThrow(
+      /^Unsupported dice notation: 2x6$/
     );
   });
 });

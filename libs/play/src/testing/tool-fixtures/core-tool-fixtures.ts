@@ -55,8 +55,8 @@ export const coreToolFixtures: Array<[string, ToolFixture]> = [
   [
     'roll_dice',
     {
-      input: { notation: '2d6+1', seed: 42 },
-      output: { notation: '2d6+1', rolls: [3, 5], modifier: 1, total: 9 }
+      input: { notation: '2d6+1' },
+      output: { notation: '2d6+1', seed: 42, rolls: [3, 5], modifier: 1, total: 9 }
     }
   ],
   [
@@ -95,7 +95,7 @@ export const coreToolFixtures: Array<[string, ToolFixture]> = [
       input: {
         profileId: 'ability_check',
         actorSubject: characterSubject,
-        actor: { source: 'rolled', seed: 7 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 12, visibility: 'public' }
       },
       output: resolutionResult('check', 'ability_check', {
@@ -111,7 +111,7 @@ export const coreToolFixtures: Array<[string, ToolFixture]> = [
       input: {
         profileId: 'saving_throw',
         actorSubject: characterSubject,
-        actor: { source: 'rolled', seed: 7 },
+        actor: { source: 'rolled' },
         target: { kind: 'dc', value: 13, visibility: 'public' }
       },
       output: resolutionResult('save', 'saving_throw', {
@@ -128,7 +128,7 @@ export const coreToolFixtures: Array<[string, ToolFixture]> = [
         profileId: 'melee_attack',
         actorSubject: characterSubject,
         opponentSubject: goblinSubject,
-        actor: { source: 'rolled', seed: 7 }
+        actor: { source: 'rolled' }
       },
       output: resolutionResult('attack', 'melee_attack', {
         kind: 'armor_class',
@@ -144,8 +144,8 @@ export const coreToolFixtures: Array<[string, ToolFixture]> = [
         profileId: 'grapple_contest',
         actorSubject: characterSubject,
         opponentSubject: goblinSubject,
-        actor: { source: 'rolled', seed: 7 },
-        opponent: { source: 'rolled', seed: 8 }
+        actor: { source: 'rolled' },
+        opponent: { source: 'rolled' }
       },
       output: resolutionResult('contest', 'grapple_contest', {
         kind: 'opposed_total',
