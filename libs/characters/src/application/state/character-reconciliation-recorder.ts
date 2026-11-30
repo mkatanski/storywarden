@@ -78,14 +78,15 @@ export class CharacterReconciliationRecorder {
 
   /**
    * Records that the session startup could not compile a character's stale derived state again
-   * and kept the stored one: the character, the provider and its error, for the owner audit and
-   * in no turn, since the startup runs before any.
+   * and kept its stored derived state and runtime state, without reconciling them: the character,
+   * the provider and its error, for the owner audit and in no turn, since the startup runs before
+   * any.
    */
   recordCompileFailure(session: SessionContext, error: DerivedStateCompileError): void {
     this.eventLog.append(
       session.sessionId,
       'derived_state_compile_failed',
-      { ...error.failure, error: error.reason, kept: 'stored_derived_state' },
+      { ...error.failure, error: error.reason, kept: ['derived_state', 'runtime_state'] },
       { visibility: 'owner_audit', turn: undefined }
     );
   }

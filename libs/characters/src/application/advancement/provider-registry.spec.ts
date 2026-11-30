@@ -6,6 +6,7 @@ import {
   resolveAdvancementDerivedStateProviderFrom,
   withLookupCheck
 } from './provider-registry';
+import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
 import type {
   AdvancementDerivedStateProvider,
   CompiledCharacterDerivedState
@@ -61,6 +62,9 @@ describe('advancement-derived-state provider contract', () => {
     ).toEqual([{ kind: 'numeric_value', id: 'proficiency_bonus', value: 2 }]);
     expect(() => registered.compile({ ...compileInput, lookup: {} })).toThrow(
       /Invalid lookup for advancement-derived-state provider scale_provider:[\s\S]*proficiencyBonus/
+    );
+    expect(() => registered.compile({ ...compileInput, lookup: {} })).toThrow(
+      InvalidAdvancementLookupError
     );
   });
 });

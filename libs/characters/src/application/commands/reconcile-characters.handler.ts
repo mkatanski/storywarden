@@ -19,6 +19,13 @@ import { CharacterStateProjectionService } from '../state/character-state-projec
 import { commitCharacterEvents } from './commit-character-events';
 import { ReconcileCharactersCommand } from './reconcile-characters.command';
 
+/**
+ * A character's derived state at startup: current, compiled again because it was stale, or kept
+ * as stored, with its runtime state, because its provider could not compile it.
+ */
+type StartupDerivedState =
+  { kind: 'current' } | { kind: 'rebuilt'; rebuild: DerivedStateRebuild } | { kind: 'kept' };
+
 function reconciliationChanged(reconciliation: CharacterStateReconciliation): boolean {
   return (
     reconciliation.initializedResources.length > 0 ||
@@ -33,8 +40,9 @@ function reconciliationChanged(reconciliation: CharacterStateReconciliation): bo
  * stale (the character's derived cache, then the compiled state), reconciles its runtime state,
  * and logs the reconciliation when it changed something, all in one transaction; then publishes
  * the events of each character and its state. A character whose rebuild fails keeps its stored
- * derived state, and the failure is logged (`derived_state_compile_failed`), so one bad sheet
- * neither stops the session from opening nor undoes the others' rebuilds.
+ * derived state and runtime state, unreconciled, and the failure is logged
+ * (`derived_state_compile_failed`), so one bad sheet neither stops the session from opening nor
+ * undoes the others' rebuilds.
  */
 @CommandHandler(ReconcileCharactersCommand)
 export class ReconcileCharactersHandler implements ICommandHandler<ReconcileCharactersCommand> {
@@ -64,16 +72,23 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
     const reconciled = this.transactions.run(() =>
       this.scope
         .list(session)
-        .map((stored): { character: Character; state: RuntimeSubjectState } => {
-          const character = Character.restore(stored);
-          const rebuild = this.rebuildOrKeep(session, stored, mappings);
+        .flatMap((stored): Array<{ character: Character; state: RuntimeSubjectState }> => {
+          const derived = this.rebuildOrKeep(session, stored, mappings);
 
-          if (rebuild) {
-            character.refreshDerivedCache(rebuild.derivedCache);
+          // A character the provider cannot compile keeps its stored derived and runtime state:
+          // its old cache may not match what the module's resources read now.
+          if (derived.kind === 'kept') {
+            return [];
+          }
+
+          const character = Character.restore(stored);
+
+          if (derived.kind === 'rebuilt') {
+            character.refreshDerivedCache(derived.rebuild.derivedCache);
             this.characters.upsert(character.toRecord());
             this.advancementDerivedStateService.upsert({
               characterId: character.id,
-              compiled: rebuild.compiled
+              compiled: derived.rebuild.compiled
             });
           }
 
@@ -86,7 +101,7 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
             this.recorder.record(session, { characterId: character.id, reconciliation });
           }
 
-          return { character, state };
+          return [{ character, state }];
         })
     );
 
@@ -96,8 +111,8 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
   }
 
   /**
-   * The character's stale derived state compiled again, or `null` to keep the stored one: when
-   * nothing is stale, or when the compile fails. A failure is logged for the owner and does not stop
+   * The character's derived state at startup: current, compiled again because it was stale, or
+   * kept as stored because the compile failed. A failure is logged for the owner and does not stop
    * the session from opening or the other characters from being compiled; a call that compiles the
    * character on purpose, such as a sheet reload, still fails with it.
    */
@@ -105,9 +120,9 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
     session: SessionContext,
     stored: StoredRuntimeCharacter,
     mappings: { displayName: string; summary: string[] }
-  ): DerivedStateRebuild | null {
+  ): StartupDerivedState {
     try {
-      return compileStaleDerivedState({
+      const rebuild = compileStaleDerivedState({
         campaign: session,
         character: stored,
         advancementDerivedStateService: this.advancementDerivedStateService,
@@ -115,13 +130,15 @@ export class ReconcileCharactersHandler implements ICommandHandler<ReconcileChar
         runtimeCollections: this.derivedState.buildRuntimeCollectionsView(session, stored.id),
         mappings
       });
+
+      return rebuild ? { kind: 'rebuilt', rebuild } : { kind: 'current' };
     } catch (error) {
       if (!(error instanceof DerivedStateCompileError)) {
         throw error;
       }
 
       this.recorder.recordCompileFailure(session, error);
-      return null;
+      return { kind: 'kept' };
     }
   }
 }

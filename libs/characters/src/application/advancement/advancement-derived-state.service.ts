@@ -4,6 +4,7 @@ import type { RuntimeCharacter } from '../../domain/character.types';
 import type { CharacterDerivedStateRecord } from '../../domain/advancement.types';
 import { displayNameOf } from '../../domain/character-summary';
 import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
+import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
 import type {
   AdvancementDerivedStateCompileInput,
   AdvancementDerivedStateLookup,
@@ -102,7 +103,8 @@ export class AdvancementDerivedStateService {
 
   /**
    * The character's derived state compiled by the module's provider; `null` when the module has
-   * none. A provider that fails fails with `DerivedStateCompileError`, which names the character.
+   * none. A provider that fails fails with `DerivedStateCompileError`, which names the character;
+   * a lookup of the wrong shape fails with `InvalidAdvancementLookupError`.
    */
   compile(
     campaign: CampaignContext,
@@ -144,7 +146,11 @@ export class AdvancementDerivedStateService {
     });
   }
 
-  /** The provider's compile, whose failure names the character it could not compile. */
+  /**
+   * The provider's compile, whose failure names the character it could not compile. Anything the
+   * provider's own `compile` throws counts as that character's failure, a bug in the provider
+   * included; a lookup of the wrong shape is the app's wiring, and passes through unwrapped.
+   */
   private compileWith(
     campaign: CampaignContext,
     provider: RegisteredAdvancementDerivedStateProvider,
@@ -153,6 +159,10 @@ export class AdvancementDerivedStateService {
     try {
       return provider.compile(input);
     } catch (error) {
+      if (error instanceof InvalidAdvancementLookupError) {
+        throw error;
+      }
+
       const { mappings } = this.systems.get(campaign.system).character;
 
       throw new DerivedStateCompileError(

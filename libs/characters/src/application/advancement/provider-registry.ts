@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
 import type {
   AdvancementDerivedStateLookup,
   AdvancementDerivedStateProvider,
@@ -10,7 +11,7 @@ import type { AdvancementDerivedStateSystem } from '../ports/characters-system-s
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The
  * returned `compile` parses the lookup with the provider's `lookupSchema` first, so a lookup of
- * the wrong shape fails with a clear error instead of inside the provider.
+ * the wrong shape fails with `InvalidAdvancementLookupError` instead of inside the provider.
  */
 export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
   provider: AdvancementDerivedStateProvider<TLookup>
@@ -23,9 +24,10 @@ export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
       const lookup = provider.lookupSchema.safeParse(input.lookup);
 
       if (!lookup.success) {
-        throw new Error(
-          `Invalid lookup for advancement-derived-state provider ${provider.id}: ${z.prettifyError(lookup.error)}`,
-          { cause: lookup.error }
+        throw new InvalidAdvancementLookupError(
+          provider.id,
+          z.prettifyError(lookup.error),
+          lookup.error
         );
       }
 

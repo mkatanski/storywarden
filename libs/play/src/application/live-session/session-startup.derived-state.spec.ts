@@ -12,7 +12,8 @@ import {
 } from '@storywarden/campaigns/testing';
 import {
   DrizzleCharacterDerivedStateRepository,
-  DrizzleCharacterRepository
+  DrizzleCharacterRepository,
+  DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
 import { createLiveSession } from '../../testing/live-session';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
@@ -101,26 +102,27 @@ function clericSheet(weapons: string[], skillProficiencies?: Record<string, stri
   });
 }
 
-/** Rowan, a level 1 Human Fighter with a greatsword. */
-const fighterSheet = levelOneSheet({
-  identity: { name: 'Rowan', className: 'Fighter', species: 'Human', background: 'Soldier' },
-  abilities: {
-    strength: 17,
-    dexterity: 13,
-    constitution: 15,
-    intelligence: 8,
-    wisdom: 12,
-    charisma: 10
-  },
-  weapons: ['greatsword'],
-  armor: 'chain_mail',
-  shield: null,
-  skillProficiencies: {
-    class: ['perception', 'survival'],
-    background: ['athletics', 'intimidation']
-  },
-  preparedSpells: []
-});
+/** Rowan, a level 1 Human Fighter with the weapons given. */
+const fighterSheet = (weapons: string[]) =>
+  levelOneSheet({
+    identity: { name: 'Rowan', className: 'Fighter', species: 'Human', background: 'Soldier' },
+    abilities: {
+      strength: 17,
+      dexterity: 13,
+      constitution: 15,
+      intelligence: 8,
+      wisdom: 12,
+      charisma: 10
+    },
+    weapons,
+    armor: 'chain_mail',
+    shield: null,
+    skillProficiencies: {
+      class: ['perception', 'survival'],
+      background: ['athletics', 'intimidation']
+    },
+    preparedSpells: []
+  });
 
 /**
  * Stores a character the way an earlier version of the `srd5e_v1` provider left it: its sheet, the
@@ -287,7 +289,7 @@ describe('session startup', () => {
     });
     storeCharacter(drizzle, {
       id: fighterId,
-      moduleSheet: fighterSheet,
+      moduleSheet: fighterSheet(['greatsword']),
       providerVersion: '2',
       derivedCache: { displayName: 'Rowan', attacks: { default: { hitBonus: 5 } } }
     });
@@ -320,7 +322,7 @@ describe('session startup', () => {
           providerId: 'srd5e_v1',
           providerVersion: '3',
           error: `The module's compendium has no item "longsword"`,
-          kept: 'stored_derived_state'
+          kept: ['derived_state', 'runtime_state']
         }
       })
     );
@@ -351,6 +353,67 @@ describe('session startup', () => {
       attacks: { mace: { hitBonus: 4 } }
     });
     expect(characters.get(characterId)?.derivedCache).not.toHaveProperty('attacks.default');
+    await session.close();
+  });
+  it('keeps the runtime state of a character it cannot compile, and a reload of the fixed sheet keeps it too', async () => {
+    const dataDir = await createTempDir();
+    const drizzle = await seedCampaign(dataDir);
+    const fighterId = 'pc_fighter_1';
+    const fighter = { kind: 'character' as const, id: fighterId };
+    const resources = new DrizzleRuntimeSubjectResourceRepository(drizzle);
+    const secondWind = () => {
+      const row = resources.get(fighter, 'second_wind');
+
+      return row && { currentValue: row.currentValue, maxValue: row.maxValue };
+    };
+    // Version 2 wrote the Fighter's Second Wind uses as `resources.secondWindMax`; version 3's
+    // resources read `resources.featureUses.second_wind`.
+    storeCharacter(drizzle, {
+      id: fighterId,
+      moduleSheet: fighterSheet(['greatsword', 'longsword']),
+      providerVersion: '2',
+      derivedCache: {
+        displayName: 'Rowan',
+        resources: { hitDiceMax: 1, secondWindMax: 2, actionSurgeMax: 0 },
+        attacks: { default: { hitBonus: 5 } }
+      }
+    });
+    resources.upsert({
+      subject: fighter,
+      resourceId: 'second_wind',
+      currentValue: 1,
+      maxValue: 2,
+      visibility: 'public'
+    });
+    const session = await createLiveSession(
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
+      { ...testAppPaths, campaignId, agentRuntime: createScriptedAgentRuntime().runtime }
+    );
+
+    // The startup neither compiles nor reconciles the Fighter: one use of two stays spent.
+    expect(secondWind()).toEqual({ currentValue: 1, maxValue: 2 });
+    expect(session.listEvents(100).map((event) => event.kind)).not.toContain(
+      'character_state_reconciled'
+    );
+
+    const exported = await session.characters.exportFirst();
+    if (!exported.ok) {
+      throw new Error('Expected the Fighter to export');
+    }
+    const sheet = z
+      .looseObject({
+        mechanics: z.looseObject({ equipped: z.looseObject({ weapons: z.array(z.string()) }) })
+      })
+      .parse(YAML.parse(await fs.readFile(exported.value.filePath, 'utf8')));
+    sheet.mechanics.equipped.weapons = ['greatsword'];
+    await fs.writeFile(exported.value.filePath, YAML.stringify(sheet), 'utf8');
+    await session.characters.reloadFirst();
+
+    // Compiled as version 3, the Fighter has two uses at most, and the spent one stays spent.
+    expect(
+      new DrizzleCharacterDerivedStateRepository(drizzle).get(fighterId)?.document.providerVersion
+    ).toBe('3');
+    expect(secondWind()).toEqual({ currentValue: 1, maxValue: 2 });
     await session.close();
   });
 });
