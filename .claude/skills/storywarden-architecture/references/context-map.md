@@ -86,8 +86,9 @@ the server, closes the database in a synchronous `exit` listener (Claude Desktop
 at once on SIGTERM), and closes its context when the client closes stdin and on SIGTERM, SIGHUP and
 SIGINT. `server.ts` creates the context of `McpServerModule.forRoot(paths)` (`mcp-server.module.ts`,
 which imports `PlayModule` on those paths with an empty environment and
-`AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())`, so its bundle carries no provider
-SDK; `apps/mcp-server-e2e/src/bundle-contents.spec.ts` pins that) with `StderrLogger`, because
+`AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime(MCP_SERVER_RUNS_NO_GM))`, so its
+bundle carries no provider adapter or SDK; `apps/mcp-server-e2e/src/bundle-contents.spec.ts` pins
+that) with `StderrLogger`, because
 stdout carries the protocol. Its one provider, `StdioServer`, the thin wrapper over the MCP SDK,
 takes the tools of one connection from play's `HostToolRegistries.connect()`, holds them, and
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
@@ -104,7 +105,8 @@ one optional argument, `<system-id>[@<version>]`, creates the context of `Module
 `src/__snapshots__/tools-list.json`, `shutdown.spec.ts` (the process closes its database when it
 stops), `default-paths.spec.ts` (the database and the modules it finds without path arguments),
 `legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated) and
-`bundle-contents.spec.ts` (no AI provider SDK in the bundle, read from its source maps).
+`bundle-contents.spec.ts` (no module of core's `/ai-providers` and no AI provider SDK in the
+bundle, read from its source maps and chunks).
 
 ## `play`
 
@@ -376,17 +378,19 @@ validation, the capability contract, and module authoring.
   installed with an app's bundle).
 - `/ai`, which imports no provider SDK: the provider-neutral `AgentRuntime` port,
   `StructuredOutputError` and `parseStructuredOutput` (`structured-output.ts`, how every adapter
-  reads a structured reply), the `AiConfig` union (`CODEX_DM_PROVIDER` has no default), the
+  reads a structured reply), the `AiConfig` union (`CODEX_DM_PROVIDER` has no default) with each
+  provider's config reader (`openai-config.ts`, `claude-config.ts`), the
   helpers every adapter may use (`json-schema.ts`, `agent-tool-call.ts`),
   `AgentRuntimeModule.forRuntime(runtime)` (provides a runtime the app holds) and
-  `UnconfiguredAgentRuntime` (rejects every run and generation, naming `CODEX_DM_PROVIDER`).
+  `UnconfiguredAgentRuntime` (rejects every run and generation with the reason it is given, by
+  default the one that names `CODEX_DM_PROVIDER`).
 - `/ai-providers`, which imports the SDKs: the OpenAI API adapter in `adapters/openai/`
   (`openai_api`), the Claude API adapter in `adapters/claude/` (`anthropic_api`), the adapter
   choice (`create-agent-runtime.ts`) and `AiModule`, which provides the configured provider's
   adapter and fails the bootstrap when the environment names none. Only the TUI imports it,
-  through play's `/ai-providers`. The adapters' `config.ts` files import no SDK, because `/ai`'s
-  `ai-config.ts` and so every app read them. `docs/architecture/ai-adapters.md` explains how to
-  add a provider.
+  through play's `/ai-providers`. It imports `/ai`'s folder (the port, the helpers, each
+  adapter's config), never the other way round. `docs/architecture/ai-adapters.md` explains how
+  to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.
 - `/filesystem`: contained paths, for every path built from an id or locale.

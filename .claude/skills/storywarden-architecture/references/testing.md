@@ -165,7 +165,8 @@ tools of one connection from a context of `McpServerModule` without stdio, and
   Every use-case spec drives the GM with it, passed as `agentRuntime` to play's helpers, which
   hand it to `PlayModule` in `AgentRuntimeModule` (`createPlayApplication`). A context built
   without it runs on `UnconfiguredAgentRuntime`, which rejects every run: enough for a spec whose
-  GM never runs. A spec that needs the configured provider's adapter passes `ai: AiModule`.
+  GM never runs. A spec that needs the configured provider's adapter passes `ai: AiModule`
+  instead; passing both `ai` and `agentRuntime` does not type-check.
 - `drizzleDatabaseOn(db)`, `transactionRunnerOn(db)` and `PassThroughTransactionRunner`: what
   `DatabaseModule` provides, on a connection the spec opened, or a runner for writes that go to
   fakes.
@@ -251,8 +252,9 @@ tools (`openStdioSession`), and the server writes its mechanics in an implicit t
 - `default-paths.spec.ts`: started without `--data-file` and `--systems-root`, under a temporary
   home folder, the process opens the database in the data directory `CODEX_DM_DATA_DIR` names, or
   else in the per-user one, and lists the modules of the systems folder of its install.
-- `bundle-contents.spec.ts`: reads the built bundle without starting it, and fails when an AI
-  provider SDK is in its source maps or imported by its chunks.
+- `bundle-contents.spec.ts`: reads the built bundle without starting it, and fails when a module
+  of `libs/core/src/ai-providers/` or an AI provider SDK is in its source maps, or an SDK is
+  imported by its chunks.
 
 Call `releaseStdioResources` (`support/mcp-stdio.ts`) in `afterEach`.
 

@@ -639,11 +639,15 @@ Bootstrap and shutdown:
   The variable has no default: `loadAiConfig` reads no AI config when it is unset or blank, and
   `AiModule` then fails the bootstrap, before the database opens, with a message that names the
   variable, its values (`anthropic_api`, `openai_api`) and the key each needs. The MCP server
-  process runs no GM and passes `AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())`:
-  sessions open, and every run and generation rejects with that message.
-  `apps/mcp-server-e2e/src/bundle-contents.spec.ts` fails when a provider SDK reaches the server's
-  bundle. Play's spec helpers pass a scripted runtime, or `UnconfiguredAgentRuntime` when the spec
-  passes none (`createPlayApplication`).
+  process runs no GM and passes `AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime(...))`
+  with a reason of its own, `MCP_SERVER_RUNS_NO_GM`: sessions open, and every run and generation
+  rejects with it instead of asking for a variable the server cannot use. `/ai-providers` imports
+  `/ai` (the port, the helpers, each provider's config reader) and never the other way round, so
+  `apps/mcp-server-e2e/src/bundle-contents.spec.ts` can fail when any module of
+  `libs/core/src/ai-providers/`, or a provider SDK, reaches the server's bundle. Play's spec
+  helpers pass a scripted runtime or a module (`ai`), one or the other, and
+  `UnconfiguredAgentRuntime` with its default reason, `AI_PROVIDER_NOT_SET`, when the spec passes
+  neither (`createPlayApplication`).
 - **Data directory.** One data directory per user holds the database and the campaign files, so
   the TUI and the MCP server open the same database by default. `resolveDataDir(env, machine)` in
   core's `/config` finds it: the folder `CODEX_DM_DATA_DIR` names, or else `Storywarden` in the
@@ -2494,7 +2498,7 @@ The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 | `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                   |
 | `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                            |
 | `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                           |
-| `src/bundle-contents.spec.ts` | that the built bundle neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                                                                  |
+| `src/bundle-contents.spec.ts` | that the built bundle includes no module of core's `/ai-providers` and neither includes nor imports an AI provider SDK (from its source maps and chunks), since the server runs no GM (4.1)                                                                 |
 | `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                 |
 
 They launch the built MCP server process directly, most with both paths named

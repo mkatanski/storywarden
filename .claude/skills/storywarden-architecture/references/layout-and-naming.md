@@ -164,7 +164,8 @@ and a new tool contract.
 - `libs/core/src/` has one folder per entry point (`ai/`, `ai-providers/`, `config/`,
   `database/`, `filesystem/`, `mcp/`, `testing/`) instead of layers. `/ai-providers` holds the
   AI provider adapters, which import the SDKs, apart from `/ai`, so a bundle that never imports
-  it carries no SDK.
+  it carries no SDK. It imports `ai/` (the port, the helpers, each provider's config reader), and
+  nothing in `ai/` imports it or an SDK.
 - `libs/shared/src/` has `domain/`, `util/` and `testing/`, also entry points.
 - `libs/plugins/dnd5e-srd-v1/src/` is flat: one provider and its helpers.
 - `libs/game-systems/src/bundled-systems/` holds only specs of other libraries' classes on real

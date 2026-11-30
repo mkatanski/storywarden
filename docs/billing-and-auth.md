@@ -67,8 +67,8 @@ Storywarden does not blend providers or billing modes in the same runtime.
 The implementation follows that rule:
 
 - provider selection happens in `loadAiConfig` (`libs/core/src/ai/ai-config.ts`), which hands the environment to the env reader of the adapter that owns the `CODEX_DM_PROVIDER` value
-- `anthropic_api` goes to `claudeConfigFromEnv` (`libs/core/src/ai-providers/adapters/claude/config.ts`), which produces `{ provider: 'claude', apiKey, model, effort }`
-- `openai_api` goes to `openAiConfigFromEnv` (`libs/core/src/ai-providers/adapters/openai/config.ts`), which produces `{ provider: 'openai', apiKey, model, reasoningEffort }`
+- `anthropic_api` goes to `claudeConfigFromEnv` (`libs/core/src/ai/claude-config.ts`), which produces `{ provider: 'claude', apiKey, model, effort }`
+- `openai_api` goes to `openAiConfigFromEnv` (`libs/core/src/ai/openai-config.ts`), which produces `{ provider: 'openai', apiKey, model, reasoningEffort }`
 - each reader reads only its own provider's variables, so a key of the other provider in the environment is never read
 
 So the effective runtime behavior is:

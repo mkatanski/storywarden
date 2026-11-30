@@ -281,8 +281,9 @@ One process creates one application context, from its app's root module:
   handle and studio of the facade shares the context and its agent runtime. It closes on exit, on the forced exit, and on SIGTERM, SIGHUP or SIGINT.
 - **MCP server**: `McpServerModule.forRoot(paths)` imports `PlayModule` on the database file and
   systems root of its paths, with an empty environment: the client's model is the GM, so it passes
-  `ai: AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())`, which rejects every run and
-  keeps every provider SDK out of its bundle. Its `StdioServer` injects play's
+  `ai: AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime(MCP_SERVER_RUNS_NO_GM))`, which
+  rejects every run, saying the server runs no GM of its own, and keeps every provider adapter and
+  SDK out of its bundle. Its `StdioServer` injects play's
   exported `HostToolRegistries` and holds the tools of its one connection; the connection, which
   holds the campaign and session the client plays, is a value, never a provider. It closes when
   the client closes stdin, on SIGTERM, SIGHUP or SIGINT, or when it cannot serve, and closes the
