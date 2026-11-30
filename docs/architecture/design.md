@@ -1503,8 +1503,7 @@ first (see list_campaigns).` Errors name the listing tool that helps: `see list_
   Every session tool and every host tool that works on the open session (the opening, turn and
   wrap-up tools, the character writes in a session, the draft tools and the owner's tools) runs
   through that one handling, `HostConnection.runInSession`. A status lookup that fails itself
-  leaves the tool's own error. A tool that succeeds on an ended session, such as a draft
-  submission, which logs in no turn, is not dropped by it.
+  leaves the tool's own error.
 - **Two connections on one session are not supported.** One application context may serve several
   connections, but two that open the same session would each hold a live session of their own,
   with a turn of their own, and their turn changes would not wait for each other; neither does one
@@ -1873,9 +1872,9 @@ session value's `turn` reads the turn. Play's domain holds the rules, with the e
   `The session's opening is in progress: record or fail it first`);
 - recording or failing a step needs that step begun
   (`The session's wrap-up was not begun: begin it first`), and a begun turn refuses it;
-- beginning the opening, recording a wrap-up, and an external GM's read-only call outside a turn,
-  need the session still open (`Session <id> has ended`); a turn's begin needs it too, which audit
-  checks when it starts the turn;
+- beginning the opening, recording a wrap-up, submitting a campaign draft, and an external GM's
+  read-only call outside a turn, need the session still open (`Session <id> has ended`); a turn's
+  begin needs it too, which audit checks when it starts the turn;
 - a begun wrap-up always ends its session: a turn cannot begin while it is begun, and both its
   record and its failure end the session. A way back, for an external GM whose player is not done
   yet, would be a command of its own that ends the step and keeps the session, not a change to the
@@ -2266,8 +2265,9 @@ follows the same shape.
   (`z.toJSONSchema(schema, { target: 'draft-07' })`, the dialect the MCP server lists its tool
   schemas in). It refuses a blank request (a blank theme), writes nothing and calls no model.
 - **The submission is a command** (`SubmitCampaignDraftCommand`) that takes the content as
-  `unknown`, because it comes from a model. Its handler refuses a blank request as the brief
-  does, checks the content against the schema, derives what the engine needs (the slug), writes
+  `unknown`, because it comes from a model. Its handler refuses a session that ended
+  (`SessionEndedError`) and a blank request as the brief does, checks the content against the
+  schema, derives what the engine needs (the slug), writes
   it and appends the audit entry. A submission that fails the check writes nothing and fails with
   one error, `NoCampaignDraftError`, whose message the owner reads; the zod error is its `cause`.
 - **The internal path composes the two** (`DraftCampaignHandler`): the brief, then

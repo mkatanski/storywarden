@@ -277,7 +277,8 @@ describe('HostToolRegistries', () => {
       ['begin_session_opening', {}],
       ['begin_turn', { playerInput: 'I look around.' }],
       ['record_session_wrap_up', { narration: 'The ash settles.' }],
-      ['import_character', { templateId: 'apprentice-scout' }]
+      ['import_character', { templateId: 'apprentice-scout' }],
+      ['submit_campaign_draft', { theme: 'ash', draft: { title: 'Ash', synopsis: 'Ash falls.' } }]
     ] as const) {
       const { tools, commandBus } = await openHostConnection();
       const { campaignId, sessionId } = await startPlaying(tools);
