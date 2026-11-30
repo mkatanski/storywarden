@@ -12,6 +12,7 @@ export {
   stringOrIntIdInputSchema,
   stringOrNumberIdInputSchema
 } from './common.dto';
+export { formatParseError } from './parse-error-message';
 export { assertToolOutput } from './tool-contract';
 export type { ToolContract } from './tool-contract';
 export type {

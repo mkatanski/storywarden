@@ -1,9 +1,10 @@
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { z } from 'zod';
 import { defined, expect } from '@storywarden/shared/testing';
 import { GameDatabase } from '@storywarden/core/database';
-import { HostToolRegistries } from '@storywarden/play';
+import { HOST_SERVER_INSTRUCTIONS, HostToolRegistries } from '@storywarden/play';
 
 const mcpHarness = vi.hoisted(() => {
   const tools = new Map<
@@ -200,7 +201,10 @@ describe('startMcpServer', () => {
   it('needs no campaign or session to start, and connects one stdio transport', async () => {
     await startMcpServer(await createServerPaths());
 
-    expect(mcpHarness.McpServer).toHaveBeenCalledWith({ name: 'codex-dm', version: '0.1.0' });
+    expect(mcpHarness.McpServer).toHaveBeenCalledWith(
+      { name: 'codex-dm', version: '0.1.0' },
+      { instructions: HOST_SERVER_INSTRUCTIONS }
+    );
     // Every session tool is listed before a session is open, the influence tool among them.
     expect(mcpHarness.tools.has('open_session')).toBe(true);
     expect(mcpHarness.tools.has('record_narrative_influence')).toBe(true);
@@ -259,7 +263,7 @@ describe('startMcpServer', () => {
 
     expect([...mcpHarness.tools.keys()]).toEqual(names);
     expect(names.slice(0, 2)).toEqual(['list_systems', 'list_campaigns']);
-    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(76);
+    expect(mcpHarness.registerTool).toHaveBeenCalledTimes(87);
   });
 
   it('annotates the read-only tools with readOnlyHint, and no other tool', async () => {
@@ -273,5 +277,35 @@ describe('startMcpServer', () => {
         tool.readOnly ? { readOnlyHint: true } : undefined
       ])
     );
+  });
+
+  it("marks the text of a hidden result for the model only, and leaves an open result's alone", async () => {
+    await startMcpServer(await createServerPaths());
+    const call = (name: string, input: Record<string, unknown>) =>
+      getRegisteredTool(name).handler(input);
+    await call('create_campaign', {
+      systemId: 'dnd5e-basic',
+      systemVersion: '1.0.0',
+      name: 'Flooded ruins',
+      playMode: 'solo'
+    });
+    const { structuredContent } = z
+      .object({ structuredContent: z.object({ characterId: z.string() }) })
+      .parse(await call('import_character', { templateId: 'ironvale-fighter' }));
+    await call('open_session', {});
+    const check = (source: 'rolled' | 'hidden_roll') =>
+      call('resolve_check', {
+        profileId: 'ability_check',
+        actorSubject: { kind: 'character', id: structuredContent.characterId },
+        actor: { source, seed: 7 },
+        target: { kind: 'dc', value: 12, visibility: 'public' }
+      });
+
+    await expect(check('hidden_roll')).resolves.toMatchObject({
+      content: [{ type: 'text', annotations: { audience: ['assistant'] } }],
+      structuredContent: { rollVisibility: 'hidden' }
+    });
+    const open = z.object({ content: z.array(z.looseObject({})) }).parse(await check('rolled'));
+    expect(open.content[0]).not.toHaveProperty('annotations');
   });
 });

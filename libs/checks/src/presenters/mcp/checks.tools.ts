@@ -6,6 +6,7 @@ import { ResolveAttackCommand } from '../../application/commands/resolve-attack.
 import { ResolveCheckCommand } from '../../application/commands/resolve-check.command';
 import { ResolveContestCommand } from '../../application/commands/resolve-contest.command';
 import { ResolveSaveCommand } from '../../application/commands/resolve-save.command';
+import { CheckVisibility } from '../../domain/value-objects/check-visibility';
 import {
   nonEmptyStringInputSchema,
   runtimeSubjectRefInputSchema,
@@ -136,9 +137,18 @@ const resolveContestInput = z.object({
 });
 
 /**
+ * Whether the players must not see a result: its roll or its target is hidden, which is when the
+ * event log stores it as `gm_hidden`.
+ */
+function isHiddenResult({ rollVisibility, target }: z.output<typeof checkResultSchema>): boolean {
+  return CheckVisibility.ofEvent(rollVisibility, target.visibility) === 'gm_hidden';
+}
+
+/**
  * The tools that resolve checks, saves, attacks and contests in the session's campaign. Each maps
  * its parsed input and the call's session to a command and dispatches it; the command's handler
- * resolves the request and logs the result.
+ * resolves the request and logs the result. A result with a hidden roll or target is hidden from
+ * the players.
  */
 @Injectable()
 export class ChecksTools {
@@ -148,7 +158,8 @@ export class ChecksTools {
     name: 'resolve_check',
     description: 'Resolve a module-defined check deterministically.',
     input: resolveCheckInput,
-    output: checkResultSchema
+    output: checkResultSchema,
+    hidesResult: isHiddenResult
   })
   resolveCheck(
     input: z.output<typeof resolveCheckInput>,
@@ -161,7 +172,8 @@ export class ChecksTools {
     name: 'resolve_save',
     description: 'Resolve a module-defined save deterministically.',
     input: resolveSaveInput,
-    output: checkResultSchema
+    output: checkResultSchema,
+    hidesResult: isHiddenResult
   })
   resolveSave(
     input: z.output<typeof resolveSaveInput>,
@@ -174,7 +186,8 @@ export class ChecksTools {
     name: 'resolve_attack',
     description: 'Resolve a module-defined attack deterministically.',
     input: resolveAttackInput,
-    output: checkResultSchema
+    output: checkResultSchema,
+    hidesResult: isHiddenResult
   })
   resolveAttack(
     input: z.output<typeof resolveAttackInput>,
@@ -187,7 +200,8 @@ export class ChecksTools {
     name: 'resolve_contest',
     description: 'Resolve a module-defined contest deterministically.',
     input: resolveContestInput,
-    output: checkResultSchema
+    output: checkResultSchema,
+    hidesResult: isHiddenResult
   })
   resolveContest(
     input: z.output<typeof resolveContestInput>,

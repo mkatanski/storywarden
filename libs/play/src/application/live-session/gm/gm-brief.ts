@@ -1,6 +1,10 @@
 import type { ContextPacket } from './context-packet';
 import type { GmLifecycleContext, GmRunContext } from './gm.types';
-import { buildGmLifecycleInstructions, buildGmTurnInstructions } from './instructions';
+import {
+  buildGmLifecycleInstructions,
+  buildGmTurnInstructions,
+  type GmStandingContext
+} from './instructions';
 
 /** What a GM is asked to narrate: a free-text turn, or the session's opening or wrap-up. */
 export type GmBriefKind = 'turn' | GmLifecycleContext['lifecycleKind'];
@@ -25,6 +29,23 @@ export type GmBrief = {
   readonly request: string;
 };
 
+/**
+ * What a GM takes a session up with before it narrates any step of it: the standing instructions,
+ * the same as every turn's brief carries, and where the story stands. An external GM that keeps
+ * its own conversation, such as an MCP client's model, gets them once when it opens or resumes
+ * the session, so its turns' briefs need not repeat them.
+ */
+export type GmSessionBrief = {
+  /** The standing instructions of every turn of the session (`buildGmTurnInstructions`). */
+  readonly instructions: string;
+  /** The locale the GM narrates in, when the policy names one. */
+  readonly locale?: string;
+  /** The session's recap, which every completed turn adds its exchange to. */
+  readonly recap: string;
+  /** The player's inputs and the GM's responses among the session's latest events. */
+  readonly recentDialogue: readonly string[];
+};
+
 const OPENING_REQUESTS = {
   new_session: 'Open the next session of the campaign and set the immediate situation.',
   resume: 'Reconnect to the already-open session and brief the player before their next move.'
@@ -35,6 +56,19 @@ const WRAP_UP_REQUEST =
 
 function localeOf({ enginePolicy }: Pick<GmRunContext, 'enginePolicy'>) {
   return enginePolicy.locale.length > 0 ? { locale: enginePolicy.locale } : {};
+}
+
+/** The session brief: the standing instructions of `context`, and the story so far. */
+export function buildGmSessionBrief(
+  context: GmStandingContext,
+  story: Pick<GmSessionBrief, 'recap' | 'recentDialogue'>
+): GmSessionBrief {
+  return {
+    instructions: buildGmTurnInstructions(context),
+    ...localeOf(context),
+    recap: story.recap,
+    recentDialogue: story.recentDialogue
+  };
 }
 
 /** The brief of a free-text turn: the GM answers the player's input. */
