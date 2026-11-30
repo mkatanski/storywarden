@@ -39,7 +39,7 @@ Specs count as code of their project: a spec may import only what its project ma
 | `narrative`                      | campaigns, characters, audit, core, shared                          |
 | `game-systems`                   | characters, combat, checks, narrative, rules, plugins, core, shared |
 | `play`                           | every feature library, core, shared                                 |
-| `plugins` (`dnd5e-srd-v1`)       | characters, rules, shared                                           |
+| `plugins` (`srd5e-v1`)           | characters, rules, shared                                           |
 | `tui`                            | play, shared                                                        |
 | `mcp-server`, `mcp-server-e2e`   | every feature library, core, shared                                 |
 | `module-check`                   | game-systems, core, shared                                          |
@@ -57,7 +57,7 @@ play also has `@storywarden/play/ai-providers`, which re-exports core's `AiModul
 Core has `@storywarden/core/ai`, `/ai-providers`, `/config`, `/database`, `/filesystem`, `/mcp`
 and `/testing`;
 shared has `@storywarden/shared/domain`, `/process`, `/util` and `/testing`; the plugin has
-`@storywarden/plugin-dnd5e-srd-v1`. Apps have no entry points.
+`@storywarden/plugin-srd5e-v1`. Apps have no entry points.
 
 ## Apps
 
@@ -381,18 +381,18 @@ validation, the capability contract, and module authoring.
   of every table (`src/database/schema/`), the query helpers, row parsing, and the migrations
   (`persistence.md`).
 - `/config`: the env config and the global `ConfigModule`, which provides `AppConfig`, and where
-  an app finds its files: `resolveDataDir(env, machine?)` (`CODEX_DM_DATA_DIR`, or the per-user
+  an app finds its files: `resolveDataDir(env, machine?)` (`STORYWARDEN_DATA_DIR`, or the per-user
   `Storywarden` folder of the `UserMachine`), `databaseFileIn(dataDir)`,
   `resolveDatabaseFile(env, machine?)` and `bundledSystemsRoot(bundleUrl)` (the `systems/` folder
   installed with an app's bundle).
 - `/ai`, which imports no provider SDK: the provider-neutral `AgentRuntime` port,
   `StructuredOutputError` and `parseStructuredOutput` (`structured-output.ts`, how every adapter
-  reads a structured reply), the `AiConfig` union (`CODEX_DM_PROVIDER` has no default) with each
-  provider's config reader (`openai-config.ts`, `claude-config.ts`), the
-  helpers every adapter may use (`json-schema.ts`, `agent-tool-call.ts`),
+  reads a structured reply), the `AiConfig` union (`STORYWARDEN_PROVIDER`, whose name is
+  `PROVIDER_ENV`, has no default) with each provider's config reader (`openai-config.ts`,
+  `claude-config.ts`), the helpers every adapter may use (`json-schema.ts`, `agent-tool-call.ts`),
   `AgentRuntimeModule.forRuntime(runtime)` (provides a runtime the app holds) and
   `UnconfiguredAgentRuntime` (rejects every run and generation with the reason it is given, by
-  default the one that names `CODEX_DM_PROVIDER`).
+  default the one that names `STORYWARDEN_PROVIDER`).
 - `/ai-providers`, which imports the SDKs: the OpenAI API adapter in `adapters/openai/`
   (`openai_api`), the Claude API adapter in `adapters/claude/` (`anthropic_api`), the adapter
   choice (`create-agent-runtime.ts`) and `AiModule`, which provides the configured provider's
@@ -415,8 +415,8 @@ a domain may not import it. `/testing` holds `defined`, the typed `expect`, `not
 
 ## Plugins
 
-`libs/plugins/dnd5e-srd-v1/` (`@storywarden/plugin-dnd5e-srd-v1`, `scope:plugins`, a flat
-`src/`): the advancement-derived-state provider of the D&D 5e SRD modules, code a system module
+`libs/plugins/srd5e-v1/` (`@storywarden/plugin-srd5e-v1`, `scope:plugins`, a flat
+`src/`): the advancement-derived-state provider of the 5e SRD modules, code a system module
 cannot express as data. Only game-systems imports a plugin and registers it in
 `built-in-advancement-providers.ts`; every other library receives the registry through the
 `AdvancementProviders` port. A system module cannot ship code that the runtime loads.
@@ -433,6 +433,6 @@ cannot express as data. Only game-systems imports a plugin and registers it in
   `layers.mjs` (generates the layer rule) and `no-type-import-injection.mjs`.
 - `nx.json`, `tsconfig.base.json` and each project's `package.json`, `tsconfig*.json` and
   `vitest.config.mts`: the `nx` skill and design doc section 10. The root `package.json` is the
-  Nx project `codex-dm` (`scope:tooling`), which lints and type-checks the workspace tooling.
-- `systems/<system-id>/<version>/`: the versioned system modules (`dnd5e-basic`,
+  Nx project `storywarden` (`scope:tooling`), which lints and type-checks the workspace tooling.
+- `systems/<system-id>/<version>/`: the versioned system modules (`srd5e-basic`,
   `example-fantasy`, `reference-adventure`), data only; `systems/README.md` describes the format.

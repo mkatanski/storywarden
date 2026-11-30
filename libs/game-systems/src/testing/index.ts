@@ -3,7 +3,7 @@
 export { closeGameSystems, openGameSystems } from './game-systems-fixture';
 export type { GameSystemsFixture } from './game-systems-fixture';
 export { builtInAdvancementProviders, createGameSystemRegistry } from './providers';
-export { examplesRoot, moduleUrl } from './dnd5e-basic';
+export { examplesRoot, moduleUrl } from './srd5e-basic';
 export { loadModuleExamples } from './module-examples';
 export { REPO_SYSTEMS_ROOT } from './systems-root';
 export { loadPinnedSystemModule, loadSystemModule } from '../infrastructure/system-module.loader';

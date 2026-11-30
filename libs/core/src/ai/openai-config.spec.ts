@@ -14,7 +14,7 @@ describe('openAiConfigFromEnv', () => {
   it('requires OPENAI_API_KEY, blank or not', () => {
     for (const env of [{}, { OPENAI_API_KEY: '  ' }]) {
       expect(() => openAiConfigFromEnv(env)).toThrow(
-        'OPENAI_API_KEY is required when CODEX_DM_PROVIDER=openai_api'
+        'OPENAI_API_KEY is required when STORYWARDEN_PROVIDER=openai_api'
       );
     }
   });

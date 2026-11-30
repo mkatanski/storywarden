@@ -85,7 +85,7 @@ export async function openCampaigns(
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'campaigns-fixture-'));
   tempDirs.push(dataDir);
   // The policy files live next to this file, whether or not the database is in it.
-  const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+  const dataFile = path.join(dataDir, 'storywarden.sqlite');
   const db = options.connection ?? createDatabase(dataFile);
   openDatabases.push(db);
   runMigrations(db);

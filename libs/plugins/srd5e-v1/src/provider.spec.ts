@@ -6,21 +6,19 @@ import {
   type AdvancementDerivedStateLookup,
   type AdvancementDerivedStateProvider
 } from '@storywarden/characters';
-import type { Dnd5eSrdLookup } from './lookup';
-import { dnd5eSrdV1Provider } from './provider';
+import type { Srd5eLookup } from './lookup';
+import { srd5eV1Provider } from './provider';
 
-describe('dnd5eSrdV1Provider', () => {
+describe('srd5eV1Provider', () => {
   it('is typed by its own lookup, which cannot be widened to an untyped one', () => {
-    expectTypeOf(dnd5eSrdV1Provider).toEqualTypeOf<
-      AdvancementDerivedStateProvider<Dnd5eSrdLookup>
-    >();
-    expectTypeOf<AdvancementDerivedStateProvider<Dnd5eSrdLookup>>().not.toExtend<
+    expectTypeOf(srd5eV1Provider).toEqualTypeOf<AdvancementDerivedStateProvider<Srd5eLookup>>();
+    expectTypeOf<AdvancementDerivedStateProvider<Srd5eLookup>>().not.toExtend<
       AdvancementDerivedStateProvider<AdvancementDerivedStateLookup>
     >();
   });
 
   it('compiles canonical advancement into typed outputs and a compatibility cache', () => {
-    const compiled = dnd5eSrdV1Provider.compile({
+    const compiled = srd5eV1Provider.compile({
       characterId: 'pc_1',
       sheetVersion: 3,
       moduleSheet: {
@@ -96,7 +94,7 @@ describe('dnd5eSrdV1Provider', () => {
   });
 
   it('derives Fighter defense, attack bonus and feature resources, with zero default check and save totals', () => {
-    const compiled = dnd5eSrdV1Provider.compile({
+    const compiled = srd5eV1Provider.compile({
       characterId: 'pc_fighter',
       sheetVersion: 1,
       moduleSheet: {
@@ -178,7 +176,7 @@ describe('dnd5eSrdV1Provider', () => {
   });
 
   it('derives Cleric spell slots, spellcasting modifiers and armor class, with zero default check and save totals', () => {
-    const compiled = dnd5eSrdV1Provider.compile({
+    const compiled = srd5eV1Provider.compile({
       characterId: 'pc_cleric',
       sheetVersion: 1,
       moduleSheet: {
@@ -259,8 +257,8 @@ describe('dnd5eSrdV1Provider', () => {
     });
   });
 
-  it('materializes bounded origin grants and dwarven toughness from the dnd5e-basic sheet', () => {
-    const compiled = dnd5eSrdV1Provider.compile({
+  it('materializes bounded origin grants and dwarven toughness from the srd5e-basic sheet', () => {
+    const compiled = srd5eV1Provider.compile({
       characterId: 'pc_dwarf_cleric',
       sheetVersion: 1,
       moduleSheet: {
@@ -341,8 +339,8 @@ describe('dnd5eSrdV1Provider', () => {
 
   it('checks a lookup passed through the provider registry before compiling', () => {
     // Registered the way game-systems registers its built-in providers.
-    const provider = resolveAdvancementDerivedStateProviderFrom('dnd5e_srd_v1', {
-      [dnd5eSrdV1Provider.id]: withLookupCheck(dnd5eSrdV1Provider)
+    const provider = resolveAdvancementDerivedStateProviderFrom('srd5e_v1', {
+      [srd5eV1Provider.id]: withLookupCheck(srd5eV1Provider)
     });
     const input = {
       characterId: 'pc_1',
@@ -367,7 +365,7 @@ describe('dnd5eSrdV1Provider', () => {
         }
       })
     ).toThrow(
-      /Invalid lookup for advancement-derived-state provider dnd5e_srd_v1:[\s\S]*resolveGrantedAccess must be a function/
+      /Invalid lookup for advancement-derived-state provider srd5e_v1:[\s\S]*resolveGrantedAccess must be a function/
     );
 
     const compiled = provider.compile({

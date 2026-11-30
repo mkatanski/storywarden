@@ -101,7 +101,7 @@ function stubAdvancementDerivedState(
       advancementState: { tracks: [] },
       providerAdvancementView: { tracks: [] },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: input.sheetVersion,
         compiledAt: '2026-04-20T12:00:00.000Z',
@@ -114,8 +114,8 @@ function stubAdvancementDerivedState(
   return { compile, upsert };
 }
 
-const dnd5eBasicPin: CampaignContext['system'] = {
-  systemModuleId: 'dnd5e-basic',
+const srd5eBasicPin: CampaignContext['system'] = {
+  systemModuleId: 'srd5e-basic',
   systemModuleVersion: '1.0.0'
 };
 
@@ -125,7 +125,7 @@ const advancementLookup = {
   resolveGrantedAccess: vi.fn(() => [])
 };
 
-function createDnd5eBasicLookup() {
+function createSrd5eBasicLookup() {
   return {
     resolveTrackRef: () => ({ kind: 'class' as const, id: 'cleric' }),
     resolveNumericScale: ({ scaleId, rank }: { scaleId: string; rank: number }) =>
@@ -152,7 +152,7 @@ function createDnd5eBasicLookup() {
 
 describe('character commands', () => {
   it('imports from library, exports canonical YAML, reloads edits, and keeps runtime state in tables', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -277,7 +277,7 @@ describe('character commands', () => {
   }, 15000);
 
   it('rebuilds derived cache from provider view and summary fields on reload for derived-cache-backed resources', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const loadedSystem = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -426,7 +426,7 @@ describe('character commands', () => {
   }, 15000);
 
   it('preserves module-owned top-level resources and effects when the character schema allows them', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const loadedSystem = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -550,7 +550,7 @@ describe('character commands', () => {
   });
 
   it('unprepares the powers no longer granted before the projection refreshes on reload', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders
@@ -696,16 +696,16 @@ describe('character commands', () => {
     });
   });
 
-  it('seeds canonical owned collections from dnd5e-basic starter sheets on import', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+  it('seeds canonical owned collections from srd5e-basic starter sheets on import', async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
-      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const { db, ownedCollections, service } = await createCharacterService({
       dataDir,
       system,
-      rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
+      rules: { advancementDerivedStateLookup: createSrd5eBasicLookup() }
     });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
@@ -713,7 +713,7 @@ describe('character commands', () => {
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, { system: dnd5eBasicPin });
+    const campaign = charactersCampaign(campaignId, { system: srd5eBasicPin });
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
@@ -766,16 +766,16 @@ describe('character commands', () => {
     ]);
   });
 
-  it('refreshes dnd5e-basic derived mechanics from canonical owned collection mutations', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+  it('refreshes srd5e-basic derived mechanics from canonical owned collection mutations', async () => {
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
-      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const { db, repo, ownedCollections, service } = await createCharacterService({
       dataDir,
       system,
-      rules: { advancementDerivedStateLookup: createDnd5eBasicLookup() }
+      rules: { advancementDerivedStateLookup: createSrd5eBasicLookup() }
     });
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
@@ -783,7 +783,7 @@ describe('character commands', () => {
       systemModuleId: 'example-fantasy',
       systemModuleVersion: '0.2.0'
     });
-    const campaign = charactersCampaign(campaignId, { system: dnd5eBasicPin });
+    const campaign = charactersCampaign(campaignId, { system: srd5eBasicPin });
 
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-04-24T00:00:00.000Z'));
@@ -826,7 +826,7 @@ describe('character commands', () => {
   });
 
   it('rolls back character and runtime resource writes when reconciliation fails', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-characters-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-characters-'));
     const system = loadSystemModule(
       new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
       builtInAdvancementProviders

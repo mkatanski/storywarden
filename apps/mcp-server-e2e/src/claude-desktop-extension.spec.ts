@@ -69,7 +69,7 @@ function repositoryModules(): string[] {
  * real path, as Desktop's own folder is: the temporary folder itself may lie behind a symbolic link.
  */
 async function unpackedExtension(): Promise<string> {
-  const dir = realpathSync(await createTempDir('codex-dm-extension-'));
+  const dir = realpathSync(await createTempDir('storywarden-extension-'));
 
   expect(await unpackExtension({ mcpbPath: PACKED_EXTENSION, outputDir: dir, silent: true })).toBe(
     true
@@ -86,7 +86,7 @@ async function unpackedExtension(): Promise<string> {
 async function startAsClaudeDesktop(extensionDir: string) {
   const manifest = manifestSchema.parse(readJson(path.join(extensionDir, 'manifest.json')));
   const { args } = manifest.server.mcp_config;
-  const homeDir = await createTempDir('codex-dm-extension-home-');
+  const homeDir = await createTempDir('storywarden-extension-home-');
   const client = await connectMcpClient(
     {
       command: process.execPath,
@@ -160,7 +160,10 @@ describe('the Claude Desktop extension', () => {
     const { client, manifestVersion, dataDir } = await startAsClaudeDesktop(extensionDir);
 
     // The server reports the version the manifest declares: both come from its package.json.
-    expect(client.getServerVersion()).toMatchObject({ name: 'codex-dm', version: manifestVersion });
+    expect(client.getServerVersion()).toMatchObject({
+      name: 'storywarden',
+      version: manifestVersion
+    });
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(['list_systems', 'create_campaign', 'open_session', 'resolve_check'])
@@ -171,7 +174,7 @@ describe('the Claude Desktop extension', () => {
     );
 
     await callTool(client, 'create_campaign', {
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Briarwood',
       playMode: 'solo'
@@ -185,13 +188,13 @@ describe('the Claude Desktop extension', () => {
   });
 
   it('starts from an extension folder reached through a symbolic link', async () => {
-    const link = path.join(await createTempDir('codex-dm-extension-link-'), 'storywarden');
+    const link = path.join(await createTempDir('storywarden-extension-link-'), 'storywarden');
     symlinkSync(await unpackedExtension(), link, 'dir');
 
     const { client } = await startAsClaudeDesktop(link);
 
     await expect(callTool(client, 'list_systems', {})).resolves.toMatchObject({
-      systems: expect.arrayContaining([expect.objectContaining({ id: 'dnd5e-basic' })])
+      systems: expect.arrayContaining([expect.objectContaining({ id: 'srd5e-basic' })])
     });
   });
 });

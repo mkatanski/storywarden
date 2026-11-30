@@ -26,7 +26,7 @@ function lookupFunction<TFunction extends (...args: never[]) => unknown>(name: s
   });
 }
 
-export const dnd5eSrdLookupSchema = z.object({
+export const srd5eLookupSchema = z.object({
   resolveTrackRef: lookupFunction<(track: TrackLookupInput) => PackScopedRef>('resolveTrackRef'),
   resolveNumericScale:
     lookupFunction<(input: NumericScaleLookupInput) => number>('resolveNumericScale'),
@@ -34,8 +34,8 @@ export const dnd5eSrdLookupSchema = z.object({
     lookupFunction<(input: GrantedAccessLookupInput) => PackScopedRef[]>('resolveGrantedAccess')
 });
 
-/** How the `dnd5e_srd_v1` provider reads authored class, scaling and granted-feature data. */
-export type Dnd5eSrdLookup = z.infer<typeof dnd5eSrdLookupSchema>;
+/** How the `srd5e_v1` provider reads authored class, scaling and granted-feature data. */
+export type Srd5eLookup = z.infer<typeof srd5eLookupSchema>;
 
 const clericSpellIds = [
   'guidance',
@@ -60,7 +60,7 @@ const clericSpellIds = [
   'zone_of_truth'
 ];
 
-export function createDnd5eSrdV1DefaultLookup(): Dnd5eSrdLookup {
+export function createSrd5eV1DefaultLookup(): Srd5eLookup {
   return {
     resolveTrackRef(track) {
       const subclassId = track.selections.find((selection) => selection.kind === 'subclass')?.id;

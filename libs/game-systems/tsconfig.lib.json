@@ -10,7 +10,7 @@
   "exclude": ["src/**/*.spec.ts"],
   "references": [
     {
-      "path": "../plugins/dnd5e-srd-v1/tsconfig.lib.json"
+      "path": "../plugins/srd5e-v1/tsconfig.lib.json"
     },
     {
       "path": "../rules/tsconfig.lib.json"

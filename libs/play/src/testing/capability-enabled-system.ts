@@ -29,7 +29,7 @@ export async function createCapabilityEnabledSystem(systemsRoot: string) {
   moduleDocument.capabilities = {
     families: ['rules_compendium_access', 'advancement_derived_actor_state'],
     advancementDerivedActorState: {
-      provider: 'dnd5e_srd_v1',
+      provider: 'srd5e_v1',
       config: 'capabilities/advancement-derived-state.yaml'
     }
   };

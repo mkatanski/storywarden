@@ -32,12 +32,12 @@ export async function createSessionFixture(
   systemModuleId = SYSTEM_MODULE_ID,
   systemModuleVersion = SYSTEM_MODULE_VERSION
 ) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-session-runtime-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-session-runtime-'));
   tempDirs.push(dir);
 
   const app = await createPlayApplication({
     env: {},
-    dataFile: path.join(dir, 'codex-dm.sqlite'),
+    dataFile: path.join(dir, 'storywarden.sqlite'),
     systemsRoot: REPO_SYSTEMS_ROOT
   });
   openApps.push(app);

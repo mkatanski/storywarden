@@ -3,17 +3,15 @@
 ## Summary
 
 Storywarden has a completed platform layer and a focused first
-`dnd5e-basic` module slice. (The npm package, the MCP server name, the
-environment variables and the database file still carry the earlier name,
-`codex-dm`.)
+`srd5e-basic` module slice.
 
-The platform-readiness epics are done. The first real D&D system module now
-exists as a narrow SRD-backed slice rather than a broad D&D implementation.
+The platform-readiness epics are done. The first real 5e system module now
+exists as a narrow SRD-backed slice rather than a broad 5e implementation.
 
 The repo is therefore in this state:
 
 - platform: ready
-- first serious game module: focused level 1-3 `dnd5e-basic@1.0.0` slice
+- first serious game module: focused level 1-3 `srd5e-basic@1.0.0` slice
 - architecture stance: still system-agnostic
 
 ## Platform Architecture
@@ -41,12 +39,12 @@ The repo is therefore in this state:
 
 ### Live GM Runtime
 
-- run a persistent live GM session on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`), with the GM's tools in the app's own process; `CODEX_DM_PROVIDER` chooses the provider and has no default, so without it the TUI stops at startup with a message that names the variable, its values and the key each needs
+- run a persistent live GM session on the OpenAI Responses API (`openai_api`) or on the Claude Messages API (`anthropic_api`), with the GM's tools in the app's own process; `STORYWARDEN_PROVIDER` chooses the provider and has no default, so without it the TUI stops at startup with a message that names the variable, its values and the key each needs
 - in `openai_api` mode, run the GM's tools in process and keep the session's whole history client-side, sent with `store: false` and compacted by the API once it passes 200k tokens; no live API call has been made yet, only specs with a fake client
 - in `anthropic_api` mode, run the GM's tools in process and keep one append-only history per session, compacted by the API once a request reaches 150k input tokens; no live API call has been made yet, only specs with a fake client
 - keep durable campaign and session state in SQLite, in one data directory per
   user that the TUI and the MCP server share (`Storywarden` in the operating
-  system's data folder, or the folder `CODEX_DM_DATA_DIR` names)
+  system's data folder, or the folder `STORYWARDEN_DATA_DIR` names)
 - recover recap, scene state, checkpoints, event history, and audit state after restart
 - build a bounded GM context packet with:
   - rules
@@ -298,17 +296,17 @@ The repo is therefore in this state:
 - ship:
   - a minimal smoke pack: `systems/example-fantasy/0.2.0/`
   - a richer reference pack: `systems/reference-adventure/0.1.0/`
-  - a focused SRD-backed D&D slice: `systems/dnd5e-basic/1.0.0/`
+  - a focused SRD-backed 5e slice: `systems/srd5e-basic/1.0.0/`
 
-### D&D Basic Slice
+### 5e SRD Basic Slice
 
-`systems/dnd5e-basic/1.0.0/` is the first focused playable module slice. It
+`systems/srd5e-basic/1.0.0/` is the first focused playable module slice. It
 supports Fighter and Cleric characters from levels 1-3, a bounded set of
 species/backgrounds, starter equipment, selected Cleric and origin spells,
 starter monsters, runtime mechanics definitions, starter character templates,
 and authoring-only proof examples.
 
-It is not a complete D&D game. It does not include the full SRD, broad class or
+It is not a complete 5e game. It does not include the full SRD, broad class or
 species coverage, full condition automation, full spellcasting edge cases,
 attunement, charges, rich containers, or a runtime adventure/campaign artifact
 model.
@@ -347,12 +345,12 @@ In the live REPL, the app currently supports:
 
 ## Important Current Limits
 
-The platform is ready and the repo contains a focused first D&D rules/content
-module slice, but not a full D&D game.
+The platform is ready and the repo contains a focused first 5e rules/content
+module slice, but not a full 5e game.
 
 What is still missing:
 
-- broader D&D classes, species, backgrounds, items, spells, monsters, and
+- broader 5e classes, species, backgrounds, items, spells, monsters, and
   progression data outside the focused level 1-3 slice
 - manual live-play proof through the GM runtime
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
@@ -364,7 +362,7 @@ What is still missing:
   model only and whose structured copy is not (SW-135)
 - one campaign played from the TUI and an MCP client at once: the engine does not support one
   session played from two processes (SW-140 tracks a guard)
-- broader D&D-specific long-tail semantics such as spellbook-style casting,
+- broader 5e-specific long-tail semantics such as spellbook-style casting,
   attunement, charges, containers, and richer loot handling
 - system legality rules for owned items and prepared powers, such as which slot
   an item may take or the Cleric's prepared-spell limit; only "a prepared power
@@ -378,7 +376,7 @@ What is still missing:
 
 Not yet proven. Agents cannot click through Claude Desktop, so the owner runs
 this check on macOS (SW-127, "Decided"); it also covers the MCP side of SW-18,
-the live-play proof of `dnd5e-basic`, and can record SW-135's observations on
+the live-play proof of `srd5e-basic`, and can record SW-135's observations on
 the same run. Use the `.mcpb` that CI keeps as an artifact or one packed with
 `npx nx run @storywarden/mcp-server:pack-extension`. Record the result here.
 
@@ -405,19 +403,19 @@ Install:
 6. `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` shows
    "Using built-in Node.js for MCP server" and no error.
    `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log,
-   which contains `codex-dm MCP server running on stdio` and no stack trace.
+   which contains `Storywarden MCP server running on stdio` and no stack trace.
 7. `ls -R ~/Library/Application\ Support/Claude/Claude\ Extensions/` shows
    the extension's folder with only `manifest.json`, `icon.png`, `server/`
    and `systems/`. `~/Library/Application Support/Storywarden/` exists, with
-   `codex-dm.sqlite`.
+   `storywarden.sqlite`.
 
 Campaign and character:
 
 8. In a new chat: "Let's play a game with Storywarden." Claude lists the
-   systems (`list_systems`: three, `dnd5e-basic` 1.0.0 among them). Note
+   systems (`list_systems`: three, `srd5e-basic` 1.0.0 among them). Note
    whether Desktop asks permission before tools, per tool or once, whether it
    skips the read-only ones, and what "Always allow" covers.
-9. Ask for a solo `dnd5e-basic` campaign named "Briarwood": `create_campaign`.
+9. Ask for a solo `srd5e-basic` campaign named "Briarwood": `create_campaign`.
 10. Ask for the character templates and import the fighter:
     `list_character_templates`, `import_character` (`ironvale-fighter`).
     Optionally build a Cleric step by step: `start_character_draft`,
@@ -472,12 +470,12 @@ Play:
 
 Data, restart and uninstall:
 
-21. `~/Library/Application Support/Storywarden/` holds `codex-dm.sqlite` and
+21. `~/Library/Application Support/Storywarden/` holds `storywarden.sqlite` and
     `campaigns/<campaign id>/policy/`, with `policy.v1.yaml` and one more
     version for each settings change of steps 17 and 18. The extension's
     folder lists the same files as in step 7.
-22. Quit Claude Desktop (Cmd+Q). Note whether `codex-dm.sqlite-wal` and
-    `codex-dm.sqlite-shm` are gone. Copy the `Storywarden` folder to
+22. Quit Claude Desktop (Cmd+Q). Note whether `storywarden.sqlite-wal` and
+    `storywarden.sqlite-shm` are gone. Copy the `Storywarden` folder to
     `~/Desktop/Storywarden-backup`, as the player guide says.
 23. Open Claude Desktop again: `mcp.log` shows a new start. In a new chat,
     "Continue Briarwood" opens "Session 2" and the story carries on.
@@ -499,29 +497,29 @@ Data, restart and uninstall:
 ## Immediate Next Steps
 
 The next work should be validation and live-play proof for the focused
-`dnd5e-basic` slice, not another generic platform foundation epic.
+`srd5e-basic` slice, not another generic platform foundation epic.
 
 Recommended order:
 
-1. run final module validation for `dnd5e-basic@1.0.0`
+1. run final module validation for `srd5e-basic@1.0.0`
 2. run manual live-play proof scenarios through the GM runtime
 3. record any gaps as focused follow-up issues rather than expanding the slice
-   into a broad D&D implementation
+   into a broad 5e implementation
 4. keep the proof boundary clear:
-   - `npm run module:check -- dnd5e-basic@1.0.0`
+   - `npm run module:check -- srd5e-basic@1.0.0`
    - authoring-only `examples/`
    - manual GM runtime play proof
 
 ## After The Slice Is Play-Validated
 
-Once live play has proven the `dnd5e-basic` slice, the next likely work is:
+Once live play has proven the `srd5e-basic` slice, the next likely work is:
 
 1. starter play validation with sample characters, encounters, rests, and spells
 2. content expansion for more monsters, spells, items, and edge cases
-3. broader D&D semantics such as spellbooks, known-spell classes, attunement,
+3. broader 5e semantics such as spellbooks, known-spell classes, attunement,
    charges, and containers
 4. UX polish for commands, audit readability, and authoring ergonomics
-5. docs refresh to reflect the real D&D module scope and limits
+5. docs refresh to reflect the real 5e module scope and limits
 
 ## Where To Start In A Fresh Session
 

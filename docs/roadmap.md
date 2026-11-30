@@ -2,18 +2,18 @@
 
 ## Where The Project Is
 
-The platform is complete on `main`: the platform-readiness epics, the D&D
+The platform is complete on `main`: the platform-readiness epics, the 5e
 platform and runtime work, and the code architecture (an Nx workspace of NestJS
 apps and bounded-context libraries, with CQRS in every context and Drizzle on
 SQLite).
 
-The first real D&D system module exists as a focused, SRD-backed slice:
+The first real 5e system module exists as a focused, SRD-backed slice:
 
-- `systems/dnd5e-basic/1.0.0/`: Fighter and Cleric at levels 1-3, a bounded set
+- `systems/srd5e-basic/1.0.0/`: Fighter and Cleric at levels 1-3, a bounded set
   of species and backgrounds, starter equipment, selected spells, starter
   monsters, runtime mechanics definitions and authoring-only proof examples
 
-It is not a complete D&D game. `docs/current-state.md` lists what it covers and
+It is not a complete 5e game. `docs/current-state.md` lists what it covers and
 what it leaves out.
 
 ## Completed Platform And Runtime Work
@@ -23,11 +23,11 @@ what it leaves out.
 - `Rules and compendium foundation`
 - `Derived values and progression`
 - `Inventory, powers, and creatures runtime support`
-- `First dnd5e-basic module slice`
+- `First srd5e-basic module slice`
 
 ## Next Major Goal
 
-Prove the `dnd5e-basic` slice in live play through the GM runtime, then grow its
+Prove the `srd5e-basic` slice in live play through the GM runtime, then grow its
 content.
 
 ## Platform Direction
@@ -61,7 +61,7 @@ engine (README, "Direction"). In order:
 
 Use:
 
-- `npm run module:check -- dnd5e-basic@1.0.0`
+- `npm run module:check -- srd5e-basic@1.0.0`
 - the module's authoring-only `examples/` and its proof checklist
 - local end-to-end sessions through the live GM runtime
 - live-play proof scenarios with sample characters, encounters, rests and spells
@@ -69,7 +69,7 @@ Use:
 ### 2. Record The Gaps
 
 Record each gap the live play finds as a focused follow-up, rather than growing
-the slice into a broad D&D implementation in one step.
+the slice into a broad 5e implementation in one step.
 
 ## After The Slice Is Play-Validated
 
@@ -81,7 +81,7 @@ the slice into a broad D&D implementation in one step.
 - more classes/species/backgrounds
 - more edge-case coverage
 
-### 2. Broader D&D Runtime Semantics
+### 2. Broader 5e Runtime Semantics
 
 - spellbooks and known-spell classes
 - attunement, charges, and containers
@@ -96,12 +96,12 @@ the slice into a broad D&D implementation in one step.
 
 ### 4. Docs Refresh
 
-- document the D&D module scope as it grows
+- document the 5e module scope as it grows
 - document current limits
 - document recommended module-authoring patterns learned from real use
 
 The longer product plan, from rich AI-assisted campaign building to text-first
-campaign import, is in `docs/dnd-srd-and-campaign-phases-and-epics.md`.
+campaign import, is in `docs/srd-and-campaign-phases-and-epics.md`.
 
 ## Deferred
 

@@ -1,7 +1,7 @@
 type: prompt_assisted
 steps:
   - id: class
-    prompt: Choose Fighter or Cleric for this D&D Basic slice.
+    prompt: Choose Fighter or Cleric for this 5e SRD Basic slice.
     target: /identity/className
     options:
       - id: fighter
@@ -59,7 +59,7 @@ steps:
               - guiding_bolt
               - shield_of_faith
   - id: level
-    prompt: Choose level 1, 2, or 3 for this D&D Basic slice.
+    prompt: Choose level 1, 2, or 3 for this 5e SRD Basic slice.
     target: /mechanics
     options:
       - id: level-1
@@ -143,7 +143,7 @@ steps:
               - kind: subclass
                 id: life_domain
   - id: species
-    prompt: Choose Human, Dwarf, Halfling, or Orc for this D&D Basic slice.
+    prompt: Choose Human, Dwarf, Halfling, or Orc for this 5e SRD Basic slice.
     target: /identity/species
     options:
       - id: human
@@ -171,7 +171,7 @@ steps:
             path: /identity/species
             value: Orc
   - id: background
-    prompt: Choose Acolyte, Criminal, Sage, or Soldier for this D&D Basic slice.
+    prompt: Choose Acolyte, Criminal, Sage, or Soldier for this 5e SRD Basic slice.
     target: /identity/background
     options:
       - id: acolyte

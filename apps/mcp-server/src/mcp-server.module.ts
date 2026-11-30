@@ -7,7 +7,8 @@ import { StdioServer } from './stdio-server';
 
 /**
  * Why the server's agent runtime runs nothing. No host tool reaches play's internal GM today; if
- * one ever did, `CODEX_DM_PROVIDER` would not help, because the server binds no provider adapter.
+ * one ever did, `STORYWARDEN_PROVIDER` would not help, because the server binds no provider
+ * adapter.
  */
 export const MCP_SERVER_RUNS_NO_GM =
   "The Storywarden MCP server runs no GM of its own: the MCP client's model is the GM.";

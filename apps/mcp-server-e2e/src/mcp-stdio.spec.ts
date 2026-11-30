@@ -46,13 +46,13 @@ const resourceMutationSchema = z.object({
 afterEach(releaseStdioResources);
 
 /**
- * Starts a live session for a dnd5e campaign, whose GM never runs, with a fighter in it, and
+ * Starts a live session for an srd5e-basic campaign, whose GM never runs, with a fighter in it, and
  * connects an MCP client to the built server, which opens that session on its connection.
  */
 async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
   const dataDir = await createCampaignDataDir('MCP stdio integration');
   const session = await createLiveSession(
-    { CODEX_DM_DATA_DIR: dataDir },
+    { STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, campaignId: STDIO_CAMPAIGN_ID, sessionId: STDIO_SESSION_ID, dataDir }
   );
   const characterId = await importCharacter(session, FIGHTER_TEMPLATE_ID);
@@ -114,7 +114,7 @@ describe('MCP server over stdio', () => {
   });
 
   it('serves tools when launched from a working directory outside the repository', async () => {
-    const cwd = await createTempDir('codex-dm-mcp-cwd-');
+    const cwd = await createTempDir('storywarden-mcp-cwd-');
     const { client } = await startLiveSessionWithMcpClient({ cwd });
 
     await expect(callTool(client, 'roll_dice', { notation: '2d6+1', seed: 42 })).resolves.toEqual({

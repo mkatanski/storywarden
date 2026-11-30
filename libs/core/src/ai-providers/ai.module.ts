@@ -15,7 +15,7 @@ function configuredRuntime({ ai }: AppConfig): AgentRuntime {
 
 /**
  * The `AgentRuntime` of an application context that runs a GM: the adapter of the AI provider that
- * `CODEX_DM_PROVIDER` names, built from the `AppConfig` of the global `ConfigModule`. When the
+ * `STORYWARDEN_PROVIDER` names, built from the `AppConfig` of the global `ConfigModule`. When the
  * environment names no provider, the bootstrap fails with `AI_PROVIDER_NOT_SET`. Only an app whose
  * sessions run the internal GM imports it (the TUI, through play's `/ai-providers`), because it
  * brings every provider SDK into the app's bundle.

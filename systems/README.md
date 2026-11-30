@@ -109,6 +109,6 @@ Keep the distinction between the minimal smoke pack (`systems/example-fantasy/0.
 
 - `example-fantasy/0.2.0/`: the minimal smoke pack
 - `reference-adventure/0.1.0/`: the reference pack for authoring patterns, with authoring-only `examples/`
-- `dnd5e-basic/1.0.0/`: the first real D&D module, a focused SRD-backed slice: Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It is not a complete D&D game; its `README.md` lists what it supports and what it defers.
+- `srd5e-basic/1.0.0/`: the first real 5e module, a focused SRD-backed slice: Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It is not a complete 5e game; its `README.md` lists what it supports and what it defers.
 
-The next step for `dnd5e-basic` is live-play proof through the GM runtime, then more content on the same capability families.
+The next step for `srd5e-basic` is live-play proof through the GM runtime, then more content on the same capability families.

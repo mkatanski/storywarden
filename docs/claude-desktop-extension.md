@@ -41,7 +41,7 @@ The facts about Claude Desktop come from three sources: its public docs, a read-
 - refuses to start Node itself as a child process (`process.execPath` or `child_process.fork`), with an error that tells the player to turn the setting off;
 - is forked with Electron's `allowLoadingUnsignedLibraries: true`, which is what lets an unsigned native addon, such as `better-sqlite3`'s prebuild, load into Anthropic's signed helper on macOS.
 
-**The working directory** is `/`: Desktop passes `/` to a system Node, and a macOS app started from Finder runs in `/`, which its utility processes inherit. A relative path such as the old default data folder, `.codex-dm-data`, would resolve under `/`. SW-121 replaced it with an absolute per-OS folder.
+**The working directory** is `/`: Desktop passes `/` to a system Node, and a macOS app started from Finder runs in `/`, which its utility processes inherit. A relative path, such as the old default data folder, would resolve under `/`. SW-121 replaced it with an absolute per-OS folder.
 
 **Logs.** `~/Library/Logs/Claude/mcp.log` records which runtime Desktop chose for each server ("Using built-in Node.js for MCP server: …") and its connections. `~/Library/Logs/Claude/mcp-server-<name>.log` holds each server's own log, including its stderr.
 
@@ -99,12 +99,12 @@ Drizzle's node:sqlite driver is the same synchronous `SQLiteAsyncDatabase<'sync'
 - `openTracedDatabase`, the spec helper that records statements, listens on node:sqlite's `sqlite.db.query` diagnostics channel, which Node 24.22 added; the specs run on Node 26.
 - A Node without `node:sqlite` fails to load a bundle that imports it, before any code runs. Node 22.13 to 23.x load `node:sqlite` without the `setReturnArrays` and `isTransaction` that Drizzle's driver and the transactions use, and would fail at the first query. The MCP server's entry, `main.js`, therefore only checks for Node 24.15 or newer with `node:sqlite` and then imports the server from a chunk next to it; on any other Node, the server stops with a message that names the Node version and the setting "Use built-in Node.js for MCP".
 
-Node 24.15.0 and 24.22.3, in which `node:sqlite` is a release candidate, print no `ExperimentalWarning` for it: the server's stderr holds only its own line, `codex-dm MCP server running on stdio`.
+Node 24.15.0 and 24.22.3, in which `node:sqlite` is a release candidate, print no `ExperimentalWarning` for it: the server's stderr holds only its own startup line.
 
 ### `systems/` and the Migrations
 
 - **Migrations.** `copyMigrations` in `tools/build/app-bundle.ts` already emits each `migration.sql` into `dist/migrations/<migration>/`, and the runner finds them next to the bundle through `import.meta.url`. In the extension they sit at `server/migrations/`, next to `server/main.js`. A fresh database under the packed server got all four migrations, with `/` as the working directory.
-- **System modules.** The bundle carries `systems/<system-id>/<version>/` without `examples/`, which are authoring-only. SW-121 ([#90](https://github.com/mkatanski/ttrpg/pull/90)) finds the modules from where the server bundle is installed, as a contract: a bundle at `<install root>/apps/<app>/dist/main.js` uses `<install root>/systems/`, and a package with another layout passes `--systems-root` itself. From `server/main.js` in the extension, that default would point two folders above the extension folder. So the SW-127 manifest either passes `--systems-root ${__dirname}/systems`, as the throwaway does, or packs the server at `apps/mcp-server/dist/main.js` with `systems/` at the bundle root.
+- **System modules.** The bundle carries `systems/<system-id>/<version>/` without `examples/`, which are authoring-only. SW-121 ([#90](https://github.com/mkatanski/storywarden/pull/90)) finds the modules from where the server bundle is installed, as a contract: a bundle at `<install root>/apps/<app>/dist/main.js` uses `<install root>/systems/`, and a package with another layout passes `--systems-root` itself. From `server/main.js` in the extension, that default would point two folders above the extension folder. So the SW-127 manifest either passes `--systems-root ${__dirname}/systems`, as the throwaway does, or packs the server at `apps/mcp-server/dist/main.js` with `systems/` at the bundle root.
 - **No `--data-file`.** After SW-121 the server opens the database in the per-user data directory when no `--data-file` is given (`~/Library/Application Support/Storywarden/` on macOS), so the manifest names no data path.
 - **Nothing writes into the extension folder.** Desktop replaces it on every update and reinstall, so campaign data lives in the user data directory of SW-121. The throwaway breaks this rule on purpose: its seeded database sits inside the bundle.
 - **Size.** The throwaway packs to 9.2 MB (20.5 MB unpacked, 118 files): the server bundle 3.2 MB, the system modules 0.2 MB, and `better-sqlite3`'s eight prebuilds 16.5 MB. With `node:sqlite` and the Codex SDK gone, about 3.5 MB unpacked remains.
@@ -127,7 +127,7 @@ If the reports hold, a hidden roll in Claude Desktop is hidden by convention onl
 
 ## The Throwaway Extension
 
-Built outside the repo, in the session's scratchpad: `sw-122-extension/bundle/` is the unpacked extension and `sw-122-extension/storywarden-spike.mcpb` the packed one. It serves the tools of one seeded `dnd5e-basic` session from a database inside the extension folder, and needs no configuration.
+Built outside the repo, in the session's scratchpad: `sw-122-extension/bundle/` is the unpacked extension and `sw-122-extension/storywarden-spike.mcpb` the packed one. It serves the tools of one seeded `srd5e-basic` session from a database inside the extension folder, and needs no configuration.
 
 ```
 storywarden-spike.mcpb
@@ -142,7 +142,7 @@ storywarden-spike.mcpb
 │   ├── better-sqlite3/         # before SW-134 only: package.json, LICENSE, lib/, prebuilds/
 │   └── @openai/codex-sdk/      # before SW-123 only: package.json, dist/
 └── spike-data/
-    ├── codex-dm.sqlite         # migrated, one campaign and one open session
+    ├── storywarden.sqlite      # migrated, one campaign and one open session
     └── campaigns/spike-campaign/policy/policy.v1.yaml
 ```
 
@@ -155,13 +155,13 @@ The manifest:
   "display_name": "Storywarden (SW-122 spike)",
   "version": "0.0.1",
   "description": "Throwaway proof that the Storywarden MCP server starts as a Claude Desktop extension.",
-  "long_description": "Serves the GM tools of one seeded dnd5e-basic session (campaign `spike-campaign`, session `spike-session`) from a database inside the extension folder. Not for play: SW-122 only checks that the server starts, answers tools/list and how Claude Desktop shows tool calls.",
+  "long_description": "Serves the GM tools of one seeded srd5e-basic session (campaign `spike-campaign`, session `spike-session`) from a database inside the extension folder. Not for play: SW-122 only checks that the server starts, answers tools/list and how Claude Desktop shows tool calls.",
   "author": {
     "name": "Storywarden"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mkatanski/ttrpg"
+    "url": "https://github.com/mkatanski/storywarden"
   },
   "server": {
     "type": "node",
@@ -174,11 +174,11 @@ The manifest:
         "--campaign-id",
         "spike-campaign",
         "--data-file",
-        "${__dirname}/spike-data/codex-dm.sqlite",
+        "${__dirname}/spike-data/storywarden.sqlite",
         "--systems-root",
         "${__dirname}/systems",
         "--system-id",
-        "dnd5e-basic",
+        "srd5e-basic",
         "--system-version",
         "1.0.0",
         "--session-id",
@@ -200,12 +200,12 @@ To build it again, from the repo root, into an empty folder `bundle/` that holds
 
 1. `npx nx run @storywarden/mcp-server:build`.
 2. Copy every `.js` file of `apps/mcp-server/dist/` (`main.js`, and since SW-134 the chunk it imports) and `apps/mcp-server/dist/migrations/` into `bundle/server/`, and `systems/` without `examples/` into `bundle/systems/`. The spike also copied `better-sqlite3` and `@openai/codex-sdk` into `bundle/node_modules/`; since SW-134 and SW-123 the bundle needs neither.
-3. Run `node bundle/server/main.js` with the manifest's arguments, `${__dirname}` replaced by the path of `bundle/`. It migrates `bundle/spike-data/codex-dm.sqlite` and stops with `Missing campaign: spike-campaign`.
+3. Run `node bundle/server/main.js` with the manifest's arguments, `${__dirname}` replaced by the path of `bundle/`. It migrates `bundle/spike-data/storywarden.sqlite` and stops with `Missing campaign: spike-campaign`.
 4. Seed the database, for example with `node:sqlite`, then write `buildDefaultCampaignPolicyFileContents({ locale: 'en', version: 1 })` (`libs/campaigns/src/domain/policy/default-policy.ts`) to `bundle/spike-data/campaigns/spike-campaign/policy/policy.v1.yaml`:
 
    ```sql
    INSERT INTO campaigns (id, name, play_mode, system_module_id, system_module_version, locale, active_policy_version)
-     VALUES ('spike-campaign', 'Desktop extension spike', 'solo', 'dnd5e-basic', '1.0.0', 'en', 1);
+     VALUES ('spike-campaign', 'Desktop extension spike', 'solo', 'srd5e-basic', '1.0.0', 'en', 1);
    INSERT INTO campaign_policy_versions (campaign_id, version, status, activated_at)
      VALUES ('spike-campaign', 1, 'active', CURRENT_TIMESTAMP);
    INSERT INTO sessions (id, campaign_id, title, status)
@@ -216,13 +216,13 @@ To build it again, from the repo root, into an empty folder `bundle/` that holds
 
 What was verified without Claude Desktop:
 
-| Check                                                                                                                    | Runtime                                       | Result                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `mcpb validate`, `mcpb pack`, `mcpb info`                                                                                | CLI 2.1.2                                     | Valid; 9.2 MB, 118 files; "Not signed"                                                       |
-| The packed file, unpacked with `mcpb unpack`, started as Desktop starts a system Node: the manifest's arguments, cwd `/` | Node 26.13.0                                  | Handshake in 290 ms; `tools/list` returns 56 tools; `get_scene_state` returns the camp scene |
-| The same, on Electron's Node                                                                                             | Electron 45.3.3 as Node 24.22.3               | 56 tools; `get_scene_state` succeeds                                                         |
-| The packed file in a utility process, with a host that does what `nodeHost.js` does (argv, stdio over a `MessagePort`)   | Electron 45.3.3 utility process, Node 24.22.3 | `initialize` in 565 ms; 56 tools; `roll_dice` with `1d20` and seed 7 returns 13              |
-| After `SIGTERM` in the utility process                                                                                   | Electron 45.3.3                               | The process exits at once; `codex-dm.sqlite-wal` and `-shm` stay behind, as described above  |
+| Check                                                                                                                    | Runtime                                       | Result                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `mcpb validate`, `mcpb pack`, `mcpb info`                                                                                | CLI 2.1.2                                     | Valid; 9.2 MB, 118 files; "Not signed"                                                         |
+| The packed file, unpacked with `mcpb unpack`, started as Desktop starts a system Node: the manifest's arguments, cwd `/` | Node 26.13.0                                  | Handshake in 290 ms; `tools/list` returns 56 tools; `get_scene_state` returns the camp scene   |
+| The same, on Electron's Node                                                                                             | Electron 45.3.3 as Node 24.22.3               | 56 tools; `get_scene_state` succeeds                                                           |
+| The packed file in a utility process, with a host that does what `nodeHost.js` does (argv, stdio over a `MessagePort`)   | Electron 45.3.3 utility process, Node 24.22.3 | `initialize` in 565 ms; 56 tools; `roll_dice` with `1d20` and seed 7 returns 13                |
+| After `SIGTERM` in the utility process                                                                                   | Electron 45.3.3                               | The process exits at once; `storywarden.sqlite-wal` and `-shm` stay behind, as described above |
 
 The spike's server served the 56 tools of the one session it was started for. Since host mode (SW-124), the owner's tools (SW-126) and the GM protocol (SW-125), the server serves 87: play's 30 host tools first, then the 57 session tools.
 
@@ -264,7 +264,7 @@ storywarden.mcpb
 └── systems/                        # systems/, without each module's examples/
 ```
 
-**The manifest** follows item 3: `manifest_version` `0.3`, `name` `storywarden`, `display_name` `Storywarden`, the `version` of `apps/mcp-server/package.json`, `server.type` `node` with `entry_point` `server/main.js` and `args` `["${__dirname}/server/main.js", "--systems-root", "${__dirname}/systems"]`, `compatibility.platforms` `["darwin", "win32"]` and `compatibility.runtimes.node` copied from `engines` (`>=24.15.0`), no `user_config`, the `icon`, a `description` and `long_description` for players, `repository`, and `documentation`, which links the player guide, `docs/playing-in-claude-desktop.md`. The server reports the same version as its MCP `serverInfo`: the bundle inlines it from the same `package.json`. The manifest names no `license`, because the repository has none yet: SW-31 adds the project's license and the SRD 5.2.1 attribution. Until then the attribution travels as the repository has it, in `systems/dnd5e-basic/1.0.0/README.md` inside `systems/`. It lists no `tools`: the server lists them itself, and a list in the manifest would have to follow every change to them.
+**The manifest** follows item 3: `manifest_version` `0.3`, `name` `storywarden`, `display_name` `Storywarden`, the `version` of `apps/mcp-server/package.json`, `server.type` `node` with `entry_point` `server/main.js` and `args` `["${__dirname}/server/main.js", "--systems-root", "${__dirname}/systems"]`, `compatibility.platforms` `["darwin", "win32"]` and `compatibility.runtimes.node` copied from `engines` (`>=24.15.0`), no `user_config`, the `icon`, a `description` and `long_description` for players, `repository`, and `documentation`, which links the player guide, `docs/playing-in-claude-desktop.md`. The server reports the same version as its MCP `serverInfo`: the bundle inlines it from the same `package.json`. The manifest names no `license`, because the repository has none yet: SW-31 adds the project's license and the SRD 5.2.1 attribution. Until then the attribution travels as the repository has it, in `systems/srd5e-basic/1.0.0/README.md` inside `systems/`. It lists no `tools`: the server lists them itself, and a list in the manifest would have to follow every change to them.
 
 **The icon** is a golden twenty-sided die on a navy rounded square, drawn by a small script once and committed as a PNG.
 
@@ -272,7 +272,7 @@ storywarden.mcpb
 
 **A finding.** The server's entry checked that Node runs it as the program by comparing its `import.meta.url` with the path it was started with. Node gives the program the URL of its real path, so a path through a symbolic link failed the check and the server exited at once, without a word: Desktop would only have seen the connection close. The entry now resolves the path's links first, and a spec starts the extension from a folder reached through a link. The TUI and module-check had the same check until SW-149, which gave all three entries one helper, `runsAsProgram` from `@storywarden/shared/process`.
 
-**Not done here.** A GitHub release with the `.mcpb` (item 8) waits for SW-31. Signing with `mcpb sign` is not set up, so Desktop shows the bundle as unsigned. Nothing ran inside Claude Desktop: the owner's manual proof, a whole `dnd5e-basic` session on a fresh macOS user, is the checklist in `docs/current-state.md`.
+**Not done here.** A GitHub release with the `.mcpb` (item 8) waits for SW-31. Signing with `mcpb sign` is not set up, so Desktop shows the bundle as unsigned. Nothing ran inside Claude Desktop: the owner's manual proof, a whole `srd5e-basic` session on a fresh macOS user, is the checklist in `docs/current-state.md`.
 
 ## Risks
 
@@ -301,10 +301,10 @@ The file: `storywarden-spike.mcpb` (9.2 MB, unsigned), in the spike session's sc
 1. Open Claude Desktop, signed in. In Settings > Extensions > Advanced settings, note whether "Use built-in Node.js for MCP" is on (the default) and which Node versions the page shows; the built-in one should be 24.22.x.
 2. Double-click `storywarden-spike.mcpb`, or drag it onto Settings > Extensions. The preview should show "Storywarden (SW-122 spike)" 0.0.1 by Storywarden. Note any warning about the unsigned bundle. Install and confirm; there are no settings to fill in.
 3. In Settings > Extensions the extension is listed and enabled, with no error.
-4. In Terminal, `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` should show "Using UtilityProcess for extension …" and "Using built-in Node.js for MCP server: …" (or "Using system Node.js …" with the setting off), and no error. `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log; it should contain `codex-dm MCP server running on stdio` and no stack trace.
+4. In Terminal, `grep -i -A3 storywarden ~/Library/Logs/Claude/mcp.log | tail -30` should show "Using UtilityProcess for extension …" and "Using built-in Node.js for MCP server: …" (or "Using system Node.js …" with the setting off), and no error. `ls ~/Library/Logs/Claude/ | grep mcp-server` names the server's own log; it should contain the server's startup line and no stack trace.
 5. In a new chat, open the "+" menu, then Connectors: the extension is there, with the 56 tools of its one session (`roll_dice`, `lookup_rules`, …); the SW-127 extension lists 87.
 6. Ask: "Use the Storywarden roll_dice tool with notation 1d20 and seed 7, then tell me the total." The total is 13. Note whether Desktop asks for permission first (and whether "Always allow" covers later calls), whether the call shows folded or open, and whether, unfolded, it shows the arguments and the raw result `{"notation":"1d20","rolls":[13],"modifier":0,"total":13}`. A player would see a hidden roll the same way. Take a screenshot. Then ask: "Use the Storywarden save_checkpoint tool with the label camp." It answers with a checkpoint id. `roll_dice` is read-only and carries `readOnlyHint: true`; `save_checkpoint` writes and carries no annotation. Note whether Desktop asks for permission before each, which shows whether the hint changes the prompt.
-7. The hidden result (SW-135; it needs an extension built from a commit that includes SW-125: skip it with the spike's file, and run it with the extension SW-127 packs, as step 14 of the manual proof in `docs/current-state.md` does). Ask the model to create a `dnd5e-basic` campaign, import the fighter and open its session, then: "Call resolve_check with profileId ability_check, the fighter as actorSubject, actor { source: hidden_roll, seed: 7 } and target { kind: dc, value: 12, visibility: public }." The result goes out twice: as text content, marked `annotations.audience: ["assistant"]`, and as the same JSON in `structuredContent`, which MCP cannot mark and the SDK requires for a tool with an output schema. Unfold the call and note what Desktop shows of each copy: the roll stays hidden from the player only if it shows neither. Take a screenshot. The comparison of the prompt for a policy change, whose tools carry an explicit `destructiveHint: true` since SW-144, with the prompt for an unannotated write is in the manual proof too (step 17).
+7. The hidden result (SW-135; it needs an extension built from a commit that includes SW-125: skip it with the spike's file, and run it with the extension SW-127 packs, as step 14 of the manual proof in `docs/current-state.md` does). Ask the model to create an `srd5e-basic` campaign, import the fighter and open its session, then: "Call resolve_check with profileId ability_check, the fighter as actorSubject, actor { source: hidden_roll, seed: 7 } and target { kind: dc, value: 12, visibility: public }." The result goes out twice: as text content, marked `annotations.audience: ["assistant"]`, and as the same JSON in `structuredContent`, which MCP cannot mark and the SDK requires for a tool with an output schema. Unfold the call and note what Desktop shows of each copy: the roll stays hidden from the player only if it shows neither. Take a screenshot. The comparison of the prompt for a policy change, whose tools carry an explicit `destructiveHint: true` since SW-144, with the prompt for an unannotated write is in the manual proof too (step 17).
 8. Ask: "Call get_scene_state." The scene is "At Camp".
 9. Ask: "Call search_compendium with kind spell and tell me how many spells came back." The answer is 23, from a 24,761-character result. Note whether Desktop shows the result whole, cuts it, or stores it elsewhere.
 10. Quit Claude Desktop fully and open it again: the extension starts again, and `mcp.log` shows a new start.
@@ -319,7 +319,7 @@ The file: `storywarden-spike.mcpb` (9.2 MB, unsigned), in the spike session's sc
 - Claude Desktop 7.37095.0 for macOS, read-only: `Contents/Frameworks/Electron Framework.framework` (Info.plist and binary strings) and `Contents/Resources/app.asar` (the runtime choice, `mcp-runtime/nodeHost.js`, the log and extension paths).
 - Electron 45.3.3: <https://releases.electronjs.org/release/v45.3.3> (Node 24.22.3). A third-party look at Desktop's built-in Node on Electron 44.9.3: <https://dev.classmethod.jp/articles/claude-desktop-mcpb-bundled-node-electron-runtime/>.
 - Node.js `node:sqlite`: <https://nodejs.org/docs/latest-v24.x/api/sqlite.html> and <https://nodejs.org/docs/latest-v26.x/api/sqlite.html> (stability 1.2, release candidate since 24.15.0; without a flag since 22.13.0).
-- SW-121's systems root and data directory: <https://github.com/mkatanski/ttrpg/pull/90> (`bundledSystemsRoot` in `libs/core/src/config/systems-root.ts`).
+- SW-121's systems root and data directory: <https://github.com/mkatanski/storywarden/pull/90> (`bundledSystemsRoot` in `libs/core/src/config/systems-root.ts`).
 - Drizzle and `node:sqlite`: <https://orm.drizzle.team/docs/connect-node-sqlite>; the driver itself in `drizzle-orm@1.0.0-rc.6` (`drizzle-orm/node-sqlite`, `drizzle-orm/node-sqlite/migrator`).
 - better-sqlite3: <https://github.com/WiseLibs/better-sqlite3> (13.2.0, released 2026-11-14; `binding.gyp` builds with `NAPI_VERSION=10`, and the package ships `prebuilds/`).
 - MCP specification 2025-11-25: tools, `listChanged`, content annotations and structured content, <https://modelcontextprotocol.io/specification/2025-11-25/server/tools>; `InitializeResult.instructions`, <https://modelcontextprotocol.io/specification/2025-11-25/schema>.

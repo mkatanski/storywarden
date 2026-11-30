@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import { parseMcpServerArgs, type McpServerPathDefaults } from './parse-mcp-server-args';
 
-const DEFAULT_DATA_FILE = '/home/ana/.local/share/Storywarden/codex-dm.sqlite';
+const DEFAULT_DATA_FILE = '/home/ana/.local/share/Storywarden/storywarden.sqlite';
 const DEFAULT_SYSTEMS_ROOT = '/opt/storywarden/systems/';
 
 const defaults: McpServerPathDefaults = {
@@ -20,7 +20,7 @@ const unusedDefaults: McpServerPathDefaults = {
   }
 };
 
-const paths = { dataFile: '/tmp/data/codex-dm.sqlite', systemsRoot: '/tmp/systems' };
+const paths = { dataFile: '/tmp/data/storywarden.sqlite', systemsRoot: '/tmp/systems' };
 
 /** Both paths, as the Claude Desktop extension's manifest may pass the systems root. */
 const pathArgs = ['--data-file', paths.dataFile, '--systems-root', paths.systemsRoot];

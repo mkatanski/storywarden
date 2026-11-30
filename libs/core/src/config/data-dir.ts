@@ -4,8 +4,11 @@ import type { EnvInput } from './env-input';
 /** The folder of the per-user data directory, inside the operating system's data folder. */
 const DATA_DIR_NAME = 'Storywarden';
 
-/** The database file in the data directory. The rename to Storywarden renames it later. */
-const DATABASE_FILE_NAME = 'codex-dm.sqlite';
+/** The variable that names the data directory instead of the per-user default. */
+const DATA_DIR_ENV = 'STORYWARDEN_DATA_DIR';
+
+/** The database file in the data directory. */
+const DATABASE_FILE_NAME = 'storywarden.sqlite';
 
 /**
  * The machine an app runs on, as far as the default data directory depends on it. Only an app's
@@ -50,14 +53,14 @@ function defaultDataDir(env: EnvInput, { platform, homeDir }: UserMachine) {
 
 /**
  * The data directory, where the database and the campaign files live: the folder
- * `CODEX_DM_DATA_DIR` names, as it is given, or else the per-user data directory of `machine`.
+ * `STORYWARDEN_DATA_DIR` names, as it is given, or else the per-user data directory of `machine`.
  * Every app finds it here, so the TUI and the MCP server open the same database by default. A
- * relative `CODEX_DM_DATA_DIR` (`.codex-dm-data` in development) is left to the caller to resolve
- * against the working directory. Without the variable and without a machine there is no default,
- * so it fails.
+ * relative `STORYWARDEN_DATA_DIR` (`.storywarden-data` in development) is left to the caller to
+ * resolve against the working directory. Without the variable and without a machine there is no
+ * default, so it fails.
  */
 export function resolveDataDir(env: EnvInput, machine?: UserMachine): string {
-  const configured = readEnvPath(env, 'CODEX_DM_DATA_DIR');
+  const configured = readEnvPath(env, DATA_DIR_ENV);
 
   if (configured !== undefined) {
     return configured;
@@ -65,7 +68,7 @@ export function resolveDataDir(env: EnvInput, machine?: UserMachine): string {
 
   if (machine === undefined) {
     throw new Error(
-      'CODEX_DM_DATA_DIR is not set, and without the platform and home folder there is no default data directory'
+      `${DATA_DIR_ENV} is not set, and without the platform and home folder there is no default data directory`
     );
   }
 

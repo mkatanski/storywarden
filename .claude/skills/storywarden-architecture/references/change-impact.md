@@ -73,7 +73,7 @@ Includes `CharactersModule`.
 
 - `libs/characters/src/**/*.spec.ts`, including `characters.module.spec.ts`
 - `libs/game-systems/src/bundled-systems/characters/*.spec.ts` (characters on real system
-  modules) and `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts`
+  modules) and `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts`
 - `libs/play/src/application/characters/*.spec.ts`, `libs/play/src/application/live-session/*.spec.ts`,
   `libs/play/src/application/module-examples/runner*.spec.ts` (the example harness dispatches the
   resource, effect and recovery commands), `libs/play/src/presenters/mcp/host-character.tools.spec.ts`
@@ -93,7 +93,7 @@ Includes `CharactersModule`.
 Includes `CombatModule` and `ChecksModule`.
 
 - `libs/combat/src/**/*.spec.ts` and `libs/checks/src/**/*.spec.ts`, including their module specs
-- `libs/game-systems/src/bundled-systems/dnd5e-basic/runtime-mechanics.spec.ts` and
+- `libs/game-systems/src/bundled-systems/srd5e-basic/runtime-mechanics.spec.ts` and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - `libs/play/src/play.module.spec.ts`, `libs/play/src/application/tool-server/tool-registries.spec.ts`
   and `libs/play/src/application/live-session/*.spec.ts`
@@ -195,7 +195,7 @@ Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
 - `libs/core/src/{ai,ai-providers}/**/*.spec.ts`, including `structured-output.spec.ts` (the
   port's `StructuredOutputError`) and `ai-providers/ai.module.spec.ts` (the message without
-  `CODEX_DM_PROVIDER`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+  `STORYWARDEN_PROVIDER`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
   `libs/core/src/ai-providers/adapters/openai/openai-reasoning-effort.spec.ts` and
   `adapters/claude/claude-effort.spec.ts` fail type checking when an SDK update adds or removes an
@@ -238,7 +238,7 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 ## A system module under `systems/`
 
 - `npm run module:check` (or `npm run module:check -- <system-id>@<version>`)
-- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `dnd5e-basic`, and
+- `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `srd5e-basic`, and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
 
@@ -250,8 +250,8 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - `libs/game-systems/src/infrastructure/built-in-advancement-providers.spec.ts`,
   `game-system-registry.spec.ts` and `libs/game-systems/src/game-systems.module.spec.ts`
 - `libs/game-systems/src/infrastructure/system-module.loader.capabilities.spec.ts`
-- `libs/game-systems/src/bundled-systems/dnd5e-basic/*.spec.ts` and
-  `libs/play/src/application/module-examples/runner.dnd5e-basic.spec.ts`
+- `libs/game-systems/src/bundled-systems/srd5e-basic/*.spec.ts` and
+  `libs/play/src/application/module-examples/runner.srd5e-basic.spec.ts`
 
 ## Projects and import rules
 
@@ -317,7 +317,7 @@ environment the TUI's entry passes on.
 - `apps/tui/src/env-file.spec.ts` (no file, a file, the environment winning, an unreadable file)
 - the built TUI (`npx nx run @storywarden/tui:build`) run with `node` from a folder with no
   `.env` and stdin not a terminal: it stops at the TTY check, not on the missing file
-- `apps/tui/src/tui.module.spec.ts`: without `CODEX_DM_PROVIDER` the context refuses to start,
+- `apps/tui/src/tui.module.spec.ts`: without `STORYWARDEN_PROVIDER` the context refuses to start,
   naming the variable, its values and their keys, and opens no database
 - README "Environment" and design doc 4.1 ("Configuration" and "The AI provider")
 

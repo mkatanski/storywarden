@@ -109,7 +109,7 @@ describe('@nx/enforce-module-boundaries', () => {
   });
 
   it('lets only game-systems import a plugin', async () => {
-    const importPlugin = "import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';";
+    const importPlugin = "import { srd5eV1Provider } from '@storywarden/plugin-srd5e-v1';";
 
     expect(await lintWithRule(RULE, 'libs/combat/src/probe.ts', importPlugin)).toEqual([
       'A project tagged with "scope:combat" can only depend on libs tagged with "scope:characters", "scope:audit", "scope:core", "scope:shared"'

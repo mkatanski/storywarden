@@ -15,7 +15,7 @@ describe('capability foundation types', () => {
           'entity_instantiation'
         ],
         advancementDerivedActorState: {
-          provider: 'dnd5e_srd_v1',
+          provider: 'srd5e_v1',
           config: 'capabilities/advancement-derived-state.yaml'
         }
       })
@@ -27,7 +27,7 @@ describe('capability foundation types', () => {
         'entity_instantiation'
       ],
       advancementDerivedActorState: {
-        provider: 'dnd5e_srd_v1',
+        provider: 'srd5e_v1',
         config: 'capabilities/advancement-derived-state.yaml'
       }
     });
@@ -66,7 +66,7 @@ describe('capability foundation types', () => {
 
     expect(
       derivedOutputDocumentSchema.parse({
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T12:00:00.000Z',
@@ -82,7 +82,7 @@ describe('capability foundation types', () => {
         ]
       })
     ).toEqual({
-      providerId: 'dnd5e_srd_v1',
+      providerId: 'srd5e_v1',
       providerVersion: '1',
       sourceSheetVersion: 2,
       compiledAt: '2026-04-20T12:00:00.000Z',
@@ -108,14 +108,14 @@ describe('capability foundation types', () => {
       capabilityDeclarationSchema.parse({
         families: ['advancement_derived_actor_state'],
         advancementDerivedActorState: {
-          provider: 'dnd5e_srd_v1',
+          provider: 'srd5e_v1',
           config: 'capabilities/advancement-derived-state.yaml'
         }
       })
     ).toEqual({
       families: ['advancement_derived_actor_state'],
       advancementDerivedActorState: {
-        provider: 'dnd5e_srd_v1',
+        provider: 'srd5e_v1',
         config: 'capabilities/advancement-derived-state.yaml'
       }
     });
@@ -123,7 +123,7 @@ describe('capability foundation types', () => {
     expect(() =>
       capabilityDeclarationSchema.parse({
         advancementDerivedActorState: {
-          provider: 'dnd5e_srd_v1',
+          provider: 'srd5e_v1',
           config: 'capabilities/advancement-derived-state.yaml'
         }
       })
@@ -133,7 +133,7 @@ describe('capability foundation types', () => {
   it('requires derived-output metadata and rejects duplicate non-access ids', () => {
     expect(
       derivedOutputDocumentSchema.parse({
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T12:00:00.000Z',
@@ -152,14 +152,14 @@ describe('capability foundation types', () => {
       })
     ).toEqual(
       expect.objectContaining({
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         sourceSheetVersion: 2
       })
     );
 
     expect(() =>
       derivedOutputDocumentSchema.parse({
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T12:00:00.000Z',
@@ -176,7 +176,7 @@ describe('capability foundation types', () => {
 
     expect(() =>
       derivedOutputDocumentSchema.parse({
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T12:00:00.000Z',

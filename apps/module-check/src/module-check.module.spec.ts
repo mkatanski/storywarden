@@ -29,9 +29,9 @@ describe('ModuleCheckModule', () => {
     const all = await queryBus.execute(new CheckModulesQuery());
 
     expect(all.modules.map((module) => `${module.id}@${module.version}`)).toEqual([
-      'dnd5e-basic@1.0.0',
       'example-fantasy@0.2.0',
-      'reference-adventure@0.1.0'
+      'reference-adventure@0.1.0',
+      'srd5e-basic@1.0.0'
     ]);
     await expect(
       queryBus.execute(new CheckModulesQuery({ id: 'reference-adventure', version: '0.1.0' }))

@@ -30,7 +30,7 @@ interface CheckOptions {
 
 @Command({
   name: 'check',
-  arguments: '[module]', // e.g. dnd5e-basic@1.0.0; omit to check every module
+  arguments: '[module]', // e.g. srd5e-basic@1.0.0; omit to check every module
   description: 'Validate a system module and run its examples'
 })
 export class CheckCommand extends CommandRunner {
@@ -83,7 +83,7 @@ const commandModule = await CommandTestFactory.createTestingCommand({
   .useValue(fakeChecker)
   .compile();
 
-await CommandTestFactory.run(commandModule, ['check', 'dnd5e-basic@1.0.0', '--json']);
+await CommandTestFactory.run(commandModule, ['check', 'srd5e-basic@1.0.0', '--json']);
 ```
 
 `CommandTestFactory.setAnswers([...])` feeds interactive prompts. The package's own examples use
