@@ -68,7 +68,7 @@ describe('campaign, policy version and session repositories', () => {
     }
   );
 
-  it('keeps campaign and lifecycle activation in sync across activation paths', () => {
+  it('activates a policy version, pointing the campaign at it with the locale of its policy', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
@@ -90,9 +90,10 @@ describe('campaign, policy version and session repositories', () => {
       status: 'draft'
     });
 
-    campaigns.setActivePolicy({
-      id: campaignId,
-      activePolicyVersion: 2,
+    policyVersions.activate({
+      campaignId,
+      version: 2,
+      activatedAt: '2026-04-19T11:00:00.000Z',
       locale: 'pl'
     });
 
@@ -109,7 +110,8 @@ describe('campaign, policy version and session repositories', () => {
       }),
       expect.objectContaining({
         version: 2,
-        status: 'active'
+        status: 'active',
+        activatedAt: '2026-04-19T11:00:00.000Z'
       })
     ]);
 
@@ -122,12 +124,14 @@ describe('campaign, policy version and session repositories', () => {
     policyVersions.activate({
       campaignId,
       version: 3,
-      activatedAt: '2026-04-19T12:00:00.000Z'
+      activatedAt: '2026-04-19T12:00:00.000Z',
+      locale: 'en'
     });
 
     expect(campaigns.get(campaignId)).toEqual(
       expect.objectContaining({
-        activePolicyVersion: 3
+        activePolicyVersion: 3,
+        locale: 'en'
       })
     );
     expect(policyVersions.listByCampaign(campaignId)).toEqual([
@@ -200,12 +204,13 @@ describe('campaign, policy version and session repositories', () => {
       policyVersions.activate({
         campaignId,
         version: 3,
-        activatedAt: '2026-04-19T12:00:00.000Z'
+        activatedAt: '2026-04-19T12:00:00.000Z',
+        locale: 'pl'
       });
-    }).toThrow(/policy version/i);
+    }).toThrow(`Cannot activate missing policy version 3 for campaign ${campaignId}`);
   });
 
-  it('rejects active policy updates for missing campaigns or missing lifecycle rows', () => {
+  it('rejects an activation for a missing campaign or a missing lifecycle row, changing nothing', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
@@ -220,41 +225,84 @@ describe('campaign, policy version and session repositories', () => {
       systemModuleVersion: '0.2.0',
       activePolicyVersion: 1
     });
+    const activatedAt = '2026-04-19T12:00:00.000Z';
 
     expect(() => {
-      campaigns.setActivePolicy({
-        id: 'missing-campaign',
-        activePolicyVersion: 1,
+      policyVersions.activate({
+        campaignId: 'missing-campaign',
+        version: 1,
+        activatedAt,
         locale: 'pl'
       });
-    }).toThrow(/campaign/i);
+    }).toThrow('Cannot activate missing policy version 1 for campaign missing-campaign');
 
     expect(() => {
-      campaigns.setActivePolicy({
-        id: campaignId,
-        activePolicyVersion: 2,
-        locale: 'pl'
-      });
-    }).toThrow(/policy version/i);
-
-    policyVersions.upsert({
-      campaignId,
-      version: 2,
-      status: 'draft'
-    });
-
-    campaigns.setActivePolicy({
-      id: campaignId,
-      activePolicyVersion: 2,
-      locale: 'pl'
-    });
+      policyVersions.activate({ campaignId, version: 2, activatedAt, locale: 'pl' });
+    }).toThrow(`Cannot activate missing policy version 2 for campaign ${campaignId}`);
 
     expect(campaigns.get(campaignId)).toEqual(
       expect.objectContaining({
-        activePolicyVersion: 2,
-        locale: 'pl'
+        activePolicyVersion: 1,
+        locale: 'en'
       })
     );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'active'
+      })
+    ]);
+  });
+
+  it('rolls the lifecycle rows back when the campaign row of an activation cannot be written', () => {
+    const db = createDatabase(':memory:');
+    runMigrations(db);
+    const drizzle = drizzleDatabaseOn(db);
+
+    const campaigns = new DrizzleCampaignRepository(drizzle);
+    const policyVersions = new DrizzlePolicyVersionRepository(drizzle);
+
+    const campaignId = campaigns.create({
+      name: 'Ashfall',
+      playMode: 'solo',
+      systemModuleId: 'example-fantasy',
+      systemModuleVersion: '0.2.0',
+      activePolicyVersion: 1
+    });
+    policyVersions.upsert({ campaignId, version: 2, status: 'draft' });
+
+    db.exec(
+      `CREATE TRIGGER fail_campaign_locale BEFORE UPDATE OF locale ON campaigns
+       BEGIN
+         SELECT RAISE(ABORT, 'campaign update failed');
+       END`
+    );
+
+    expect(() => {
+      policyVersions.activate({
+        campaignId,
+        version: 2,
+        activatedAt: '2026-04-19T12:00:00.000Z',
+        locale: 'pl'
+      });
+    }).toThrow('campaign update failed');
+    expect(campaigns.get(campaignId)).toEqual(
+      expect.objectContaining({
+        activePolicyVersion: 1,
+        locale: 'en'
+      })
+    );
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({
+        version: 1,
+        status: 'active'
+      }),
+      expect.objectContaining({
+        version: 2,
+        status: 'draft',
+        activatedAt: null
+      })
+    ]);
   });
 
   it('lists campaigns and enforces one open session per campaign', () => {
