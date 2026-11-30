@@ -13,11 +13,12 @@ import {
 } from './remove-encounter-entity.command';
 
 /**
- * Removes the entity, which must belong to the session: its combatants through combat's port,
- * discards its runtime state, marks it removed and logs `encounter_entity_removed`, in one
- * transaction; then publishes the events of its state and of the entity. An entity of another
- * session is refused before anything is read for the removal. Outside a turn, an entity that still
- * has combatants is refused by the port, and nothing is written.
+ * Removes the entity, which must belong to the session: its combatants in every encounter of the
+ * session through combat's port, discards its runtime state, marks it removed and logs
+ * `encounter_entity_removed`, in one transaction; then publishes the events of its state and of
+ * the entity. An entity of another session is refused before anything is read for the removal.
+ * Outside a turn, an entity that still has combatants in any encounter is refused by the port,
+ * and nothing is written.
  */
 @CommandHandler(RemoveEncounterEntityCommand)
 export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncounterEntityCommand> {
@@ -53,7 +54,6 @@ export class RemoveEncounterEntityHandler implements ICommandHandler<RemoveEncou
       const removedCombatantIds = this.combatants.removeSubjectCombatants(
         session,
         turn,
-        loaded.encounterId,
         loaded.subject
       );
       // Loading parses the entity's state rows before the deletes, so a corrupt row fails removal.

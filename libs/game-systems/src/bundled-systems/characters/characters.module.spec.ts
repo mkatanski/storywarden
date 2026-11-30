@@ -32,7 +32,6 @@ class RecordingCombatantRemoval extends CombatantRemoval {
     (
       session: SessionContext,
       turn: TurnMetadata | undefined,
-      encounterId: string,
       subject: RuntimeSubjectRef
     ) => string[]
   >(() => ['wolf']);
@@ -40,10 +39,9 @@ class RecordingCombatantRemoval extends CombatantRemoval {
   override removeSubjectCombatants(
     session: SessionContext,
     turn: TurnMetadata | undefined,
-    encounterId: string,
     subject: RuntimeSubjectRef
   ): string[] {
-    return this.removed(session, turn, encounterId, subject);
+    return this.removed(session, turn, subject);
   }
 }
 
@@ -145,7 +143,7 @@ describe('CharactersModule', () => {
       entityId: entity.id,
       removedCombatantIds: ['wolf']
     });
-    expect(removeSubjectCombatants).toHaveBeenCalledWith(session, session.turn, 'enc_1', {
+    expect(removeSubjectCombatants).toHaveBeenCalledWith(session, session.turn, {
       kind: 'encounter_entity',
       id: entity.id
     });

@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from 'vitest';
 import { RemoveEncounterEntityCommand } from '@storywarden/characters';
-import { combatCommandFor } from '@storywarden/combat';
+import { combatCommandFor, type CombatCommand } from '@storywarden/combat';
 import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
@@ -14,7 +14,8 @@ type Row = Record<string, unknown>;
  * A live session of the default campaign (`example-fantasy@0.2.0`) whose encounter `enc_1` has a
  * wolf, an encounter entity of the session with 11 hit points, as its only and active combatant,
  * started in a turn of the session. `turn` is that turn; the live session's own value has no turn,
- * since no GM turn runs. `records` and `combatantIds` read what combat stored.
+ * since no GM turn runs. `records` and `combatantIds` read what combat stored, `inCombat` runs a
+ * combat command in `turn`, and `startTurn` starts a later turn of the session.
  */
 async function openSessionWithWolfInCombat() {
   const context = await openLiveSessionContext();
@@ -32,20 +33,17 @@ async function openSessionWithWolfInCombat() {
     status: 'active'
   });
   const subject = { kind: 'encounter_entity', id: wolf.id } as const;
+  const inCombat = (command: CombatCommand) =>
+    commandBus.execute(combatCommandFor({ campaignId, system, sessionId, turn }, command));
 
-  await commandBus.execute(
-    combatCommandFor(
-      { campaignId, system, sessionId, turn },
-      {
-        kind: 'start_combat',
-        encounterId: 'enc_1',
-        counterKey: 'round',
-        combatants: [{ combatantId: wolf.id, displayName: 'Wolf', subject }],
-        initiativeOrder: [{ combatantId: wolf.id, rank: 1 }],
-        activeCombatantId: wolf.id
-      }
-    )
-  );
+  await inCombat({
+    kind: 'start_combat',
+    encounterId: 'enc_1',
+    counterKey: 'round',
+    combatants: [{ combatantId: wolf.id, displayName: 'Wolf', subject }],
+    initiativeOrder: [{ combatantId: wolf.id, rank: 1 }],
+    activeCombatantId: wolf.id
+  });
   storage.characters.runtimeSubjectResources.upsert({
     subject,
     resourceId: 'hp',
@@ -59,18 +57,23 @@ async function openSessionWithWolfInCombat() {
     turn,
     wolf,
     subject,
+    inCombat,
+    startTurn: (): TurnMetadata => ({
+      turnId: storage.turns.start({ sessionId, policyVersionId: 1 }).id,
+      policyVersionId: 1
+    }),
     records: () =>
       storage.db
         .prepare(
-          `SELECT kind, origin_turn_id AS originTurnId FROM progression_records
-           WHERE session_id = ? ORDER BY sequence`
+          `SELECT kind, scope_id AS scopeId, origin_turn_id AS originTurnId
+           FROM progression_records WHERE session_id = ? ORDER BY sequence`
         )
         .all(sessionId) as Row[],
-    combatantIds: () =>
+    combatantIds: (encounterId = 'enc_1') =>
       (
         storage.db
           .prepare('SELECT combatant_id FROM encounter_combatant_states WHERE encounter_id = ?')
-          .all('enc_1') as Array<{ combatant_id: string }>
+          .all(encounterId) as Array<{ combatant_id: string }>
       ).map((row) => row.combatant_id)
   };
 }
@@ -98,11 +101,65 @@ describe('ContextPortsModule', () => {
 
     // The combatants' record and the audit entry come from one read of the turn.
     expect(turnReads).toBe(1);
-    expect(records().at(-1)).toEqual({ kind: 'combatants_detached', originTurnId: turn.turnId });
+    expect(records().at(-1)).toEqual({
+      kind: 'combatants_detached',
+      scopeId: 'enc_1',
+      originTurnId: turn.turnId
+    });
     expect(storage.eventLog.listRecent(session.sessionId, 1)).toEqual([
       expect.objectContaining({ kind: 'encounter_entity_removed', turnId: turn.turnId })
     ]);
     expect(combatantIds()).toEqual([]);
+    expect(storage.characters.encounterEntities.get(wolf.id)).toMatchObject({ status: 'removed' });
+  });
+
+  it("removes an encounter entity's combatants from every encounter of the session, one record per encounter", async () => {
+    const {
+      commandBus,
+      storage,
+      session,
+      wolf,
+      subject,
+      inCombat,
+      startTurn,
+      records,
+      combatantIds
+    } = await openSessionWithWolfInCombat();
+    // The wolf fled `enc_1`, which ended, and fights again in `enc_2` under the same combatant id.
+    await inCombat({ kind: 'end_combat', encounterId: 'enc_1' });
+    await inCombat({
+      kind: 'start_combat',
+      encounterId: 'enc_2',
+      counterKey: 'round',
+      combatants: [{ combatantId: wolf.id, displayName: 'Wolf', subject }],
+      initiativeOrder: [{ combatantId: wolf.id, rank: 1 }],
+      activeCombatantId: wolf.id
+    });
+    const removalTurn = startTurn();
+    const recordCount = records().length;
+
+    await expect(
+      commandBus.execute(
+        new RemoveEncounterEntityCommand(
+          { ...session, turn: removalTurn },
+          { entityId: wolf.id, reasonCode: 'fled' }
+        )
+      )
+    ).resolves.toEqual({ entityId: wolf.id, removedCombatantIds: [wolf.id, wolf.id] });
+
+    expect(records().slice(recordCount)).toEqual([
+      { kind: 'combatants_detached', scopeId: 'enc_1', originTurnId: removalTurn.turnId },
+      { kind: 'combatants_detached', scopeId: 'enc_2', originTurnId: removalTurn.turnId }
+    ]);
+    expect(storage.eventLog.listRecent(session.sessionId, 1)).toEqual([
+      expect.objectContaining({
+        kind: 'encounter_entity_removed',
+        payload: { entityId: wolf.id, removedCombatantIds: [wolf.id, wolf.id], reasonCode: 'fled' },
+        turnId: removalTurn.turnId
+      })
+    ]);
+    expect(combatantIds('enc_1')).toEqual([]);
+    expect(combatantIds('enc_2')).toEqual([]);
     expect(storage.characters.encounterEntities.get(wolf.id)).toMatchObject({ status: 'removed' });
   });
 

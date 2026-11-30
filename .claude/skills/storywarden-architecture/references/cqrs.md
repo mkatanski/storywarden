@@ -264,7 +264,8 @@ rests are records inside the root.
 - **Removing an encounter entity.** Characters' `RemoveEncounterEntityCommand` takes the entity's
   combatants out through its `CombatantRemoval` port, which combat's `CombatantRemover` serves
   inside characters' transaction: it loads the call's session, calls
-  `CombatSession.detachSubjectCombatants` and saves the `CombatantsDetachedEvent` as one
+  `CombatSession.detachSubjectCombatants`, which detaches the subject from every encounter of the
+  session, ended ones too, and saves one `CombatantsDetachedEvent` per encounter as a
   `combatants_detached` record (the combatant ids, and whether the active place was emptied) of
   the turn the handler read once and passed in, never `session.turn`. Outside a turn it refuses
   only when it would detach someone, and then writes nothing. It appends no
