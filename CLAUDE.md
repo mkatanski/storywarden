@@ -275,8 +275,13 @@ ports, commands and queries.
 ## How To Work Safely
 
 - Never push to `main`. Work on a branch and open a pull request; the repo allows squash merges
-  only, and the pull request title becomes the commit subject on `main`. `.githooks/pre-push`
-  blocks pushes to `main` once `git config core.hooksPath .githooks` is set.
+  only, and the pull request title becomes the commit subject on `main`. A GitHub ruleset on
+  `main` rejects direct pushes, force pushes and deletion, and merges a pull request only when
+  both CI jobs pass. `.githooks/pre-push` refuses a push to `main` locally too, once
+  `git config core.hooksPath .githooks` is set; it only fails earlier.
+- The repo is public and the issue tracker (Linear) is private. Pull request titles and bodies,
+  commit messages and review comments name an issue by its id (`SW-123`), never with a
+  `linear.app` link. The forbidden-terms spec keeps such links out of the tree, not out of GitHub.
 - Preserve the separation between storytelling and mechanics.
 - Keep system-specific behaviour in system modules, not in core runtime code. Code a module
   cannot express as data lives in `libs/plugins/` and is registered in
