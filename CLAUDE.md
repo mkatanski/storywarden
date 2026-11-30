@@ -364,8 +364,17 @@ exports stable, and move the internals into a folder named after the file, as
 
 ## Docs
 
-- `README.md`: what Storywarden is, how to install, run and test it
+- `README.md`: for outside readers: what Storywarden is, its features, how it works, getting
+  started in the terminal and in Claude Desktop, status and direction, and the license
 - `SECURITY.md`: how to report a vulnerability privately, and which versions get fixes
+- `CONTRIBUTING.md`: the contribution terms (Apache-2.0 by opening a pull request), setup, the
+  scripts, the verification set, the `pre-push` hook and the squash-merge rule;
+  `.github/pull_request_template.md` carries the terms' checkbox
+- `docs/playing-in-the-terminal.md`: the TUI's player guide: a first campaign, every slash command
+  (which `apps/tui/src/commands/catalog.spec.ts` checks against the TUI's catalog), the keys and
+  the mouse
+- `docs/configuration.md`: the environment variables, the provider and the default models and
+  why, what a session costs, the data directory, and the MCP server's arguments
 - `docs/current-state.md`: what works and what does not, in detail
 - `docs/architecture/design.md`: the code's design (layout, contexts, names, modules, run-time
   context, tools, CQRS, persistence, tests, toolchain)
