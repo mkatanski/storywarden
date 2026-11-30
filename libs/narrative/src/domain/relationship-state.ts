@@ -100,9 +100,11 @@ export class RelationshipState extends NarrativeState<
   /**
    * Ends this relationship `superseded`, for `reasonCode`, and returns the relationship that
    * replaces it: a new active one with the id `successorId`, this one's kind and endpoints, and
-   * the summary, values, visibility and promotion of `change`, as `create` adds one. This one's
-   * resolution names the new one as its replacement. The successor is checked first, so a refused
-   * one leaves this relationship as it was; an ended relationship is not superseded.
+   * the summary and values of `change`, as `create` adds one. It takes the visibility and
+   * promotion `change` gives, and this one's where `change` leaves them out, as an update keeps
+   * them: a hidden relationship is not revealed because a call did not repeat its visibility. This
+   * one's resolution names the new one as its replacement. The successor is checked first, so a
+   * refused one leaves this relationship as it was; an ended relationship is not superseded.
    */
   supersede(
     successorId: string,
@@ -121,13 +123,11 @@ export class RelationshipState extends NarrativeState<
       throw NarrativeLifecycleError.successorKey(this.id);
     }
 
-    const successor = RelationshipState.create(
-      successorId,
-      this.campaignId,
-      kind,
-      endpoints,
-      change
-    );
+    const successor = RelationshipState.create(successorId, this.campaignId, kind, endpoints, {
+      ...change,
+      visibility: change.visibility ?? data.visibility,
+      promotion: change.promotion ?? data.promotion
+    });
 
     this.resolve('superseded', reasonCode, successor.id);
     return successor;

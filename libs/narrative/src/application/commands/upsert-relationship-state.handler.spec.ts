@@ -16,8 +16,14 @@ import { UpsertRelationshipStateHandler } from './upsert-relationship-state.hand
 
 afterEach(closeNarrative);
 
-async function openWithNpcs(definitions: NarrativeDefinitionsDocument = toolSpecDefinitions()) {
-  const fixture = await openNarrative(definitions);
+/**
+ * The narrative fixture with the NPCs `seer` and `oracle`, on a module with `definitions`, or, with
+ * `null`, on one that defines no narrative kinds, where every kind passes.
+ */
+async function openWithNpcs(
+  definitions: NarrativeDefinitionsDocument | null = toolSpecDefinitions()
+) {
+  const fixture = await openNarrative(definitions ?? undefined);
 
   for (const refId of ['seer', 'oracle']) {
     await fixture.commandBus.execute(
@@ -328,6 +334,62 @@ describe('UpsertRelationshipStateHandler', () => {
       ])
     );
   });
+
+  it.each([
+    [
+      "keeps the old one's visibility and promotion when the request leaves them out",
+      {},
+      { visibility: 'gm_hidden', promotion: 'gm_context' }
+    ],
+    [
+      'takes the visibility and promotion the request gives',
+      { visibility: 'reveal_later', promotion: 'none' },
+      { visibility: 'reveal_later', promotion: 'none' }
+    ]
+  ] as const)(
+    'supersedes a hidden, promoted relationship with one that %s',
+    async (_case, given, kept) => {
+      // A module without narrative definitions, such as srd5e-basic, allows any visibility.
+      const fixture = await openWithNpcs(null);
+      const pair = {
+        kind: 'trust',
+        source: { kind: 'npc', id: 'seer' },
+        target: { kind: 'npc', id: 'oracle' }
+      } as const;
+      const old = await fixture.commandBus.execute(
+        new UpsertRelationshipStateCommand(fixture.session, {
+          ...pair,
+          summary: 'The seer secretly trusts the oracle.',
+          visibility: 'gm_hidden',
+          promotion: 'gm_context'
+        })
+      );
+
+      const started = await fixture.commandBus.execute(
+        new UpsertRelationshipStateCommand(fixture.session, {
+          ...pair,
+          summary: 'The trust is tested.',
+          ...given,
+          supersedes: { reasonCode: 'omen' }
+        })
+      );
+
+      expect(started).toMatchObject({ ...kept, status: 'active' });
+      expect(fixture.relationships.get(old.id)).toMatchObject({
+        visibility: 'gm_hidden',
+        promotion: 'gm_context',
+        status: 'superseded'
+      });
+      expect(fixture.eventLog.listRecent(fixture.sessionId, 2).reverse()).toEqual([
+        expect.objectContaining({ kind: 'narrative_state_resolved', visibility: 'gm_hidden' }),
+        expect.objectContaining({
+          kind: 'relationship_state_changed',
+          visibility: kept.visibility,
+          payload: expect.objectContaining({ stateId: started.id, ...kept })
+        })
+      ]);
+    }
+  );
 
   it('rolls the supersession back as a whole when the new relationship cannot be added', async () => {
     const fixture = await openWithNpcs();

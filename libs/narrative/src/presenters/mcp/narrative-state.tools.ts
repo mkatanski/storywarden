@@ -134,9 +134,10 @@ export class NarrativeStateTools {
     description:
       'Update the active narrative relationship state with this kind and endpoints, or create one. ' +
       'When the relationship has become a new one rather than changed (trust broken and rebuilt, ' +
-      'say), pass supersedes with a reasonCode: the active one ends as superseded, naming the new ' +
-      'one, which gets its own id, as its replacement. supersedes needs an active relationship ' +
-      'with this kind and endpoints.',
+      'say), pass supersedes with a reasonCode: the active one ends as superseded, with the new ' +
+      'one (which gets its own id) as its replacement. The new one takes the visibility and ' +
+      "promotion given here, or the old one's when they are left out. supersedes needs an active " +
+      'relationship with this kind and endpoints.',
     input: upsertRelationshipStateInput,
     output: relationshipStateRowSchema
   })

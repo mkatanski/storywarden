@@ -204,7 +204,7 @@ describe('RelationshipState', () => {
     ]);
   });
 
-  it('supersedes itself with a new relationship of its kind and endpoints, which it names as its replacement', () => {
+  it('supersedes itself with a new relationship of its kind and endpoints, which it names as its replacement, with the visibility given and its own promotion left out', () => {
     const relationship = storedRelationship('active');
 
     const successor = relationship.supersede(
@@ -243,7 +243,7 @@ describe('RelationshipState', () => {
       targetRefId: 'seer',
       summary: 'Trust starts over.',
       visibility: 'gm_hidden',
-      promotion: 'none',
+      promotion: 'gm_context',
       status: 'active',
       strengthValue: 1,
       rankKey: null
@@ -256,12 +256,48 @@ describe('RelationshipState', () => {
         target: { kind: 'npc', id: 'seer' },
         summary: 'Trust starts over.',
         visibility: 'gm_hidden',
-        promotion: 'none',
+        promotion: 'gm_context',
         status: 'active',
         strengthValue: 1,
         rankKey: null
       })
     ]);
+  });
+
+  it('gives its successor its own visibility when the change leaves it out, and the promotion the change gives', () => {
+    const relationship = RelationshipState.restore({
+      ...storedRelationship('active').toData(),
+      visibility: 'gm_hidden'
+    });
+
+    const successor = relationship.supersede(
+      'rel-2',
+      trust,
+      trust.endpoints(seer, oracle),
+      { summary: 'The trust is tested.', promotion: 'none' },
+      'omen'
+    );
+
+    expect(successor.toData()).toMatchObject({ visibility: 'gm_hidden', promotion: 'none' });
+    expect(successor.getUncommittedEvents()).toEqual([
+      new RelationshipStateChangedEvent('campaign-1', {
+        stateId: 'rel-2',
+        kind: 'trust',
+        source: { kind: 'npc', id: 'oracle' },
+        target: { kind: 'npc', id: 'seer' },
+        summary: 'The trust is tested.',
+        visibility: 'gm_hidden',
+        promotion: 'none',
+        status: 'active',
+        strengthValue: null,
+        rankKey: null
+      })
+    ]);
+    expect(relationship.toData()).toMatchObject({
+      visibility: 'gm_hidden',
+      promotion: 'gm_context',
+      status: 'superseded'
+    });
   });
 
   it.each([
