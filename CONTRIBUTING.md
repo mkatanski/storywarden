@@ -10,7 +10,7 @@ By opening a pull request, you license your contribution under the [Apache Licen
 
 ## Set Up
 
-You need Git and Node.js in the version that `.nvmrc` names (`nvm use` picks it up). Then:
+You need Git and Node.js in the version that `.nvmrc` names (`nvm use` picks it up). Development and CI use that version, Node 26. The apps run on Node 24.15 or newer, which `engines` in `package.json` declares: the database runs on Node's built-in `node:sqlite`, a release candidate from Node 24.15 on, and Claude Desktop runs the MCP server on the Node 24 of its Electron, so CI runs the end-to-end specs on Node 24.15.0 too. Nothing is compiled on install: the apps carry no native module. Then:
 
 ```sh
 git clone https://github.com/mkatanski/storywarden.git
@@ -26,7 +26,7 @@ To play while you work, copy `.env.example` to `.env`, set `STORYWARDEN_PROVIDER
 
 ## Scripts
 
-The repository is an [Nx](https://nx.dev) workspace, and each npm script runs Nx targets, which Nx caches. Add `--skip-nx-cache` to run a target again.
+The repository is an [Nx](https://nx.dev) workspace. Most npm scripts run Nx targets, which Nx caches; add `--skip-nx-cache` to run a target again. `format` and `format:check` run Prettier directly.
 
 - `npm run dev`: build and start the TUI
 - `npm test`: every project's specs and the end-to-end specs

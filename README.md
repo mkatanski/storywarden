@@ -19,7 +19,7 @@ Every change goes through a tool, is saved in a local SQLite database with the t
 - **An audit for the owner.** Hidden rolls stay hidden from the players in the terminal app, but each one is recorded with its turn, and the owner's audit shows them.
 - **Table policy.** Each campaign has a play mode (solo, kids or mixed) and a versioned policy file with its tone and kid safety level.
 - **Game systems as data.** Rules, character options, items and monsters come from versioned system modules, and a campaign pins one exact version. Three modules ship, among them a first, narrow fantasy module compatible with fifth edition, built on the SRD 5.2.1.
-- **Local data.** One data folder per user holds every campaign, shared by the terminal app and Claude Desktop. Storywarden runs no online service of its own.
+- **Local data.** One data folder per user can hold every campaign, for the terminal app and Claude Desktop alike. Storywarden runs no online service of its own.
 
 ## How It Works
 
@@ -40,7 +40,7 @@ flowchart LR
     tools --> db
 ```
 
-In the terminal app, Storywarden runs the game master itself and serves it the tools in its own process. In Claude Desktop, Claude calls the same tools through Storywarden's MCP server, which Claude Desktop starts. Both run on one engine and one database, so a campaign can move between them; [`docs/architecture/overview.md`](docs/architecture/overview.md) describes how a turn flows.
+In the terminal app, Storywarden runs the game master itself and serves it the tools in its own process. In Claude Desktop, Claude calls the same tools through Storywarden's MCP server, which Claude Desktop starts. Both run on one engine and can share one database, so a campaign can move between them; [`docs/architecture/overview.md`](docs/architecture/overview.md) describes how a turn flows.
 
 ## Getting Started
 
@@ -61,7 +61,7 @@ You also need a terminal and an API key: an Anthropic API key for the Claude API
 cp .env.example .env
 ```
 
-In `.env`, set `STORYWARDEN_PROVIDER` to `anthropic_api` and fill in `ANTHROPIC_API_KEY`, or set it to `openai_api` and fill in `OPENAI_API_KEY`. Then build and start the terminal app:
+In `.env`, set `STORYWARDEN_PROVIDER` to `anthropic_api` and fill in `ANTHROPIC_API_KEY`, or set it to `openai_api` and fill in `OPENAI_API_KEY`. `.env.example` keeps your campaigns in `.storywarden-data` inside the checkout; delete its `STORYWARDEN_DATA_DIR` line to keep them in your per-user folder, which Claude Desktop uses too. Then build and start the terminal app:
 
 ```sh
 npm run dev
@@ -73,7 +73,7 @@ Create your first campaign:
 2. Type `/character import ironvale-fighter` to play a ready-made Fighter, or `/character create <prompt>` to build a character step by step.
 3. The first session opens, and the game master sets the scene. Type what your character does, in plain words. `/campaign end-session` ends the session, and `/quit` leaves.
 
-Every game master turn is a paid request on your API key; [`docs/configuration.md`](docs/configuration.md#what-a-session-costs) explains what drives the cost. [`docs/playing-in-the-terminal.md`](docs/playing-in-the-terminal.md) has every command, the keys and the mouse.
+Every game master turn is billed to your API key; [`docs/configuration.md`](docs/configuration.md#what-a-session-costs) explains what drives the cost. [`docs/playing-in-the-terminal.md`](docs/playing-in-the-terminal.md) has every command, the keys and the mouse.
 
 ### Play In Claude Desktop
 

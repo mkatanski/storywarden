@@ -8,7 +8,7 @@ Nobody has played a live session through either API runtime yet. The automated t
 
 ## What You Need
 
-- Node.js. Development and CI use the version in `.nvmrc`, Node 26; `nvm use` picks it up. The app itself runs on Node 24.15 or newer, which `engines` in `package.json` declares: the database runs on Node's built-in `node:sqlite`, a release candidate from Node 24.15 on, and Claude Desktop runs the MCP server on the Node 24 of its Electron. CI runs the end-to-end specs on Node 24.15.0 too. Nothing is compiled on install: the apps carry no native module.
+- Node.js 24.15 or newer. `nvm use` picks the version in `.nvmrc`, Node 26, which development uses.
 - Git, and npm, which comes with Node.js.
 - An API key: an Anthropic API key, which runs the GM on the Claude API, or an OpenAI API key, which runs it on the OpenAI API. Every GM turn is billed to that key. Storywarden never shares or proxies anyone else's access.
 - A real terminal. The TUI takes over the terminal and stops at once without one, with `Storywarden TUI requires a TTY.`
@@ -89,7 +89,7 @@ Type `/` to see the commands you can use at that moment.
 - `/policy activate <version>` activates a policy version for the next turn
 - `/audit` shows the hidden mechanics of the current session: the structured explanations, and the hidden events no explanation covers, each with the id of its turn, which `/explain-turn` takes
 - `/explain-turn <turn-id|latest>` explains one recorded turn with its captured policy version and its hidden mechanics
-- `/quit` exits the session
+- `/quit` leaves the TUI; the session stays open
 
 ## Keys, Mouse And Scrolling
 

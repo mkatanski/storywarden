@@ -6,7 +6,7 @@ This page lists the settings, why the default models are what they are, what a s
 
 ## Where The Settings Come From
 
-The TUI reads its settings from its environment, and from a `.env` file in the folder it starts in when there is one. A variable set in the environment wins over the file. The file is optional, so an installed TUI starts in any folder with its settings in the shell; a `.env` that exists but cannot be read stops it with an error that names the file. `.env.example` lists every variable; copy it to `.env` to start from it.
+The TUI reads its settings from its environment, and from a `.env` file in the folder it starts in when there is one. A variable set in the environment wins over the file. The file is optional, so a TUI started outside the checkout (`node apps/tui/dist/main.js` from another folder) takes its settings from the shell; a `.env` that exists but cannot be read stops it with an error that names the file. `.env.example` lists every variable; copy it to `.env` to start from it.
 
 A value a variable does not take stops the app at startup with an error that names the variable and the values it accepts.
 
@@ -42,7 +42,7 @@ The app never shares or proxies anyone else's access: every player brings their 
 
 Game mechanics run in deterministic tools, so a GM turn needs reliable tool use and good prose more than maximum reasoning. Both defaults follow from that.
 
-**`openai_api`: `gpt-6.2-sol` with `medium` reasoning effort.** It was checked on 2026-11-29 against the OpenAI API's model list, which recommends `gpt-6.2-sol` for balanced everyday use: it serves the Responses API with function calling and structured outputs, has a 1.05M-token context, and cost $2 and $10 per million input and output tokens, against $8 and $40 for `gpt-6.2-astra`. Above 272k input tokens a request costs more, so the adapter compacts long sessions before they get there. For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capable model, and slower) or raise `OPENAI_REASONING_EFFORT`. Both cost more per turn.
+**`openai_api`: `gpt-6.2-sol` with `medium` reasoning effort.** It was checked on 2026-11-29 against the OpenAI API's model list, which recommends `gpt-6.2-sol` for balanced everyday use: it serves the Responses API with function calling and structured outputs, has a 1.05M-token context, and on that date cost $2 and $10 per million input and output tokens, against $8 and $40 for `gpt-6.2-astra`. Above 272k input tokens a request costs more, so the adapter compacts long sessions before they get there. For richer narrative judgment, set `OPENAI_MODEL=gpt-6.2-astra` (the most capable model, and slower) or raise `OPENAI_REASONING_EFFORT`. Both cost more per turn.
 
 **`anthropic_api`: `claude-opus-5-5` at `medium` effort**, for the same reason: the mechanics run in deterministic tools, and the player waits for every turn. `medium` is Anthropic's recommended starting level for that model; raise `ANTHROPIC_EFFORT` for deeper narrative reasoning at a higher cost per turn. The model always thinks, so effort is the only control over how much. Any model that takes adaptive thinking and an effort level works. [`architecture/ai-adapters.md`](architecture/ai-adapters.md), section 9, describes how the adapter keeps a long session's history inside the context window.
 
@@ -74,12 +74,13 @@ The TUI and the MCP server keep their data in one data directory per user, so a 
 - Linux: `$XDG_DATA_HOME/Storywarden`, by default `~/.local/share/Storywarden`
 - Windows: `%APPDATA%\Storywarden`
 
-`STORYWARDEN_DATA_DIR` names another folder instead, and a relative path is resolved against the folder the app starts in. `.env.example` sets it to `.storywarden-data`, so a development checkout keeps its data in the repository. Without that variable, a `.storywarden-data` folder in the working directory is not picked up: point `STORYWARDEN_DATA_DIR` at it, or move its contents into the per-user folder.
+`STORYWARDEN_DATA_DIR` names another folder instead, and a relative path is resolved against the folder the app starts in. `.env.example` sets it to `.storywarden-data`, so a checkout keeps its data in the repository, where the Claude Desktop extension does not look; delete that line from `.env` to keep the TUI's campaigns in the per-user folder, which Claude Desktop uses too. Without that variable, a `.storywarden-data` folder in the working directory is not picked up: point `STORYWARDEN_DATA_DIR` at it, or move its contents into the per-user folder.
 
 The folder holds:
 
 - `storywarden.sqlite`, the database with every campaign's state. While the TUI or the MCP server runs, `storywarden.sqlite-wal` and `storywarden.sqlite-shm` sit next to it; they go away when the last connection closes.
-- `campaigns/`, with each campaign's files, such as its policy versions (`campaigns/<campaign id>/policy/policy.v<N>.yaml`).
+- `campaigns/`, with each campaign's files: its policy versions (`campaigns/<campaign id>/policy/policy.v<N>.yaml`) and the character YAML that `/character export` writes (`campaigns/<campaign id>/characters/<character id>.yaml`).
+- `characters/library/`, your own character templates, which `/character import` reads next to the module's: `characters/library/<system id>/<template id>.yaml`.
 
 To back it up, quit the TUI and Claude Desktop, then copy the whole folder.
 
@@ -109,7 +110,9 @@ In Claude Desktop's `claude_desktop_config.json`, for example:
 }
 ```
 
-The server finds the data directory the same way the TUI does, so the TUI's campaigns are there too. It finds the system modules in the `systems/` folder of its install, three folders above its bundle (`apps/mcp-server/dist/main.js`). Two arguments override them:
+The server finds the data directory the same way the TUI does: the folder `STORYWARDEN_DATA_DIR` names in its environment, or else the per-user folder. It reads no `.env`, so a checkout whose `.env` sets `STORYWARDEN_DATA_DIR=.storywarden-data` keeps the TUI's campaigns where the server does not look. To share them, delete that line from `.env`, so both use the per-user folder, or set `STORYWARDEN_DATA_DIR` to the same folder in the `env` of the client's server entry. Use an absolute path there: a relative one resolves against the folder the client starts the server in, which the client chooses.
+
+It finds the system modules in the `systems/` folder of its install, three folders above its bundle (`apps/mcp-server/dist/main.js`). Two arguments override the database and the system modules:
 
 - `--data-file <file>`: the database file to open
 - `--systems-root <folder>`: the folder of system modules; a package with another layout, such as the Claude Desktop extension, passes it

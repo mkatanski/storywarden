@@ -2396,9 +2396,9 @@ journal mode, because the MCP server process writes to the same file as the app,
 timeout of 5 s (node:sqlite waits for none by default) and foreign keys on, and is migrated before
 any provider reads it (8.3). While a connection is open, the write-ahead log and its index,
 `storywarden.sqlite-wal` and `storywarden.sqlite-shm`, sit next to the database file; they go
-away when the last connection closes. Raw statements on the connection read integers as numbers and return
-each row as an object without a prototype; node:sqlite throws a failed statement's error with the
-code `ERR_SQLITE_ERROR` and SQLite's result code, as a number, in `errcode`
+away when the last connection closes. Raw statements on the connection read integers as numbers
+and return each row as an object without a prototype; node:sqlite throws a failed statement's
+error with the code `ERR_SQLITE_ERROR` and SQLite's result code, as a number, in `errcode`
 (`SQLITE_CONSTRAINT_FOREIGNKEY` is 787), and refuses to bind `undefined` in Node 24, so a raw
 statement binds `null` for a missing value.
 
@@ -2583,7 +2583,8 @@ A database the runner before Drizzle migrated has a `schema_migrations` history.
 exactly the baseline is adopted: the baseline is recorded in `__drizzle_migrations` and
 `schema_migrations` dropped, with no data touched; an empty one gets the baseline run; any other is
 refused. The takeover is one way: a build from before Drizzle cannot open an adopted database; it
-fails with `table campaigns already exists` and changes no data. `migrateTheLegacyWay` (`@storywarden/core/testing`) builds such a database for specs, and
+fails with `table campaigns already exists` and changes no data. `migrateTheLegacyWay`
+(`@storywarden/core/testing`) builds such a database for specs, and
 `apps/mcp-server-e2e/src/legacy-database.spec.ts` has the MCP server adopt one and play on it.
 
 The baseline is itself a squash: before the first public release, the history of the runner before
