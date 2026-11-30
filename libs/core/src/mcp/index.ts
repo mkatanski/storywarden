@@ -3,6 +3,7 @@
 export {
   characterSubjectRefInputSchema,
   characterSummaryOutputSchema,
+  collectionReconciliationOutputSchema,
   matchesSchema,
   nonEmptyStringInputSchema,
   packScopedRefInputSchema,

@@ -29,7 +29,43 @@ describe('character messages', () => {
     expect(presentCharacterExported({ filePath: '/x/c1.yaml' })).toBe(
       'Character exported: /x/c1.yaml'
     );
-    expect(presentCharacterReloaded({ displayName: 'Ava' })).toBe('Character reloaded: Ava');
+    expect(
+      presentCharacterReloaded({
+        displayName: 'Ava',
+        itemsMovedToCarried: [],
+        removedPreparedPowers: []
+      })
+    ).toBe('Character reloaded: Ava');
+  });
+
+  it('lists what a reload changed in the owned collection, with the reasons', () => {
+    expect(
+      presentCharacterReloaded({
+        displayName: 'Elian',
+        itemsMovedToCarried: [
+          {
+            itemInstanceId: 'item-1',
+            itemRef: { kind: 'item', id: 'chain_mail' },
+            from: { location: 'equipped', assignmentKey: 'armor' },
+            reason: 'one suit of armor at a time'
+          },
+          {
+            itemInstanceId: 'item-2',
+            itemRef: { kind: 'item', id: 'rope' },
+            from: { location: 'assigned' },
+            reason: 'no rope slot'
+          }
+        ],
+        removedPreparedPowers: [{ powerRef: { kind: 'spell', id: 'aid' }, reason: 'level 2' }]
+      })
+    ).toBe(
+      [
+        'Character reloaded: Elian',
+        'Moved back to carried: chain_mail (was equipped as armor): one suit of armor at a time',
+        'Moved back to carried: rope (was assigned): no rope slot',
+        'Unprepared: aid: level 2'
+      ].join('\n')
+    );
   });
 });
 

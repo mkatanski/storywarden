@@ -184,11 +184,13 @@ export class OwnedCollection extends AggregateRoot<OwnedCollectionEvent> {
     const moved: ItemMovedToCarried[] = [];
 
     for (const item of [...this.items.values()]) {
-      const from = item.location.toData();
+      const { location, assignmentKey } = item.location.toData();
 
-      if (from.location === 'carried') {
+      if (location === 'carried') {
         continue;
       }
+
+      const from = assignmentKey === undefined ? { location } : { location, assignmentKey };
 
       const placement = placementOf(item);
       const reason = rules.refuseItemPlacement(placement, kept);

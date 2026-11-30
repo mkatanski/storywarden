@@ -4,6 +4,7 @@ import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCharacterDerivedStateRepository } from '../../infrastructure/persistence/drizzle-character-derived-state.repository';
 import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
+import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import type { OwnedCollectionRules } from '../../domain/owned-collection-rules';
 import { DrizzleOwnedItemRepository } from '../../infrastructure/persistence/drizzle-owned-item.repository';
 import { DrizzlePreparedPowerRepository } from '../../infrastructure/persistence/drizzle-prepared-power.repository';
@@ -46,6 +47,8 @@ function createService(
     listGrantedPowerRefs?: (owner: CharacterOwner) => PackScopedRef[];
     /** The module's rules for every character; by default the campaign's module sets none. */
     rules?: OwnedCollectionRules;
+    /** Why the module's rules cannot be read from a character's stored sheet. */
+    rulesFailure?: Error;
   } = {}
 ) {
   const db = createDatabase(':memory:');
@@ -72,6 +75,14 @@ function createService(
   if (options.rules) {
     vi.spyOn(rules, 'of').mockReturnValue(options.rules);
     vi.spyOn(rules, 'forSheet').mockReturnValue(options.rules);
+  }
+
+  const { rulesFailure } = options;
+
+  if (rulesFailure) {
+    vi.spyOn(rules, 'of').mockImplementation(() => {
+      throw rulesFailure;
+    });
   }
 
   const collections = new OwnedCollections(
@@ -308,5 +319,29 @@ describe('OwnedCollections', () => {
     expect(
       service.reconcileCharacterCollections(campaign, { owner: characterOwner, moduleSheet: {} })
     ).toEqual({ itemsMovedToCarried: [], removedPreparedPowers: [] });
+  });
+
+  it('lists the powers of a character whose rules cannot be read, marking them unavailable, and refuses its changes', () => {
+    const bless = ref('spell', 'bless');
+    const failure = new DerivedStateCompileError(
+      {
+        characterId: 'pc_1',
+        characterName: 'Elian',
+        providerId: 'srd5e_v1',
+        providerVersion: '3'
+      },
+      new Error(`The module's compendium has no class "Wizard"`)
+    );
+    const service = createService({ listGrantedPowerRefs: () => [bless], rulesFailure: failure });
+
+    expect(service.listPowerState(campaign, characterOwner)).toEqual({
+      granted: [{ owner: characterOwner, powerRef: bless, source: 'lookup' }],
+      prepared: [],
+      preparationRules: [],
+      preparationRulesUnavailable: failure.message
+    });
+    expect(() =>
+      service.preparePower(campaign, { owner: characterOwner, powerRef: bless })
+    ).toThrow(failure);
   });
 });

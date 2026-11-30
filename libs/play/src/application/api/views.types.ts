@@ -1,5 +1,6 @@
 import type { AuditEventEntry, OwnerAuditEntry } from '@storywarden/audit';
 import type { GmEnginePolicy, GmPolicySummary, PlayMode } from '@storywarden/campaigns';
+import type { CharacterCollectionsReconciliation } from '@storywarden/characters';
 
 export type SystemSummary = {
   id: string;
@@ -29,6 +30,15 @@ export type CharacterDraftView = {
 };
 export type DraftChoiceOutcome =
   { status: 'continued'; draft: CharacterDraftView } | { status: 'completed'; characterId: string };
+/**
+ * A reloaded character, and what the reload changed in its owned collection because the reloaded
+ * sheet no longer allows it: the items moved back to carried and the powers unprepared, each with
+ * the pinned module's reason.
+ */
+export type CharacterReloaded = {
+  characterId: string;
+  displayName: string;
+} & CharacterCollectionsReconciliation;
 export type RuleHit = { title: string };
 export type CheckpointInfo = { id: string; label: string };
 export type ActivePolicyView = {

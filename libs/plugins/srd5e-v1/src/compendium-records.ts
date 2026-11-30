@@ -25,8 +25,6 @@ const classLevelSchema = z.looseObject({
   featureUses: z.record(z.string(), z.int().min(0)).default({}),
   /** Spell slots by spell level, from level 1. */
   spellSlots: z.array(z.int().min(0)).default([]),
-  /** The cantrips a spellcasting class knows at this level. */
-  cantrips: z.int().min(0).optional(),
   /** How many spells of level 1 and higher a class that prepares spells prepares at this level. */
   preparedSpells: z.int().min(0).optional()
 });

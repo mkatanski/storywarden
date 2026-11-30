@@ -305,7 +305,9 @@ describe('HostOwnerTools', () => {
     await expect(fs.readFile(exported.filePath, 'utf8')).resolves.toContain('Rowan Ironvale');
     await expect(tools.execute('reload_first_character', {})).resolves.toEqual({
       characterId,
-      displayName: 'Rowan Ironvale'
+      displayName: 'Rowan Ironvale',
+      itemsMovedToCarried: [],
+      removedPreparedPowers: []
     });
 
     const events = sessionEvents(storage, sessionId);

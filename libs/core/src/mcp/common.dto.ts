@@ -55,6 +55,28 @@ export const characterSummaryOutputSchema = z.object({
 });
 
 /**
+ * What a character's sheet reload changed in its owned collection because the reloaded sheet no
+ * longer allows it: the items moved back to carried, from where they were, and the powers
+ * unprepared, each with the pinned module's reason.
+ */
+export const collectionReconciliationOutputSchema = z.object({
+  itemsMovedToCarried: z.array(
+    z.object({
+      itemInstanceId: z.string().min(1),
+      itemRef: packScopedRefOutputSchema,
+      from: z.object({
+        location: z.enum(['equipped', 'assigned']),
+        assignmentKey: z.string().min(1).optional()
+      }),
+      reason: z.string().min(1)
+    })
+  ),
+  removedPreparedPowers: z.array(
+    z.object({ powerRef: packScopedRefOutputSchema, reason: z.string().min(1) })
+  )
+});
+
+/**
  * Type guard over `schema.safeParse`: narrows `value` without replacing it with the parsed copy,
  * so keys the schema does not list survive: every caller of the registry gets a tool's result as
  * the handler returned it, the way the MCP server passes `structuredContent` through.

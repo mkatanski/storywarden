@@ -194,7 +194,7 @@ describe('character tools', () => {
 
     await expect(
       registry.execute('reload_character_yaml', { characterId: 'pc-1' })
-    ).resolves.toEqual({ ok: true });
+    ).resolves.toEqual({ ok: true, itemsMovedToCarried: [], removedPreparedPowers: [] });
     expect(run).toHaveBeenCalledTimes(1);
     expect(reloadCharacter).toHaveBeenCalledWith(session, 'pc-1');
     expect(eventLog.events).toEqual([
@@ -205,6 +205,36 @@ describe('character tools', () => {
         visibility: 'gm_hidden',
         turn: undefined
       }
+    ]);
+  });
+
+  it("hands the GM what the reload changed in the character's owned collection, and logs it", async () => {
+    const { eventLog, registry, reloadCharacter } = await setup();
+    const collectionReconciliation = {
+      itemsMovedToCarried: [
+        {
+          itemInstanceId: 'item-1',
+          itemRef: { kind: 'item', id: 'chain_mail' },
+          from: { location: 'equipped' as const, assignmentKey: 'armor' },
+          reason: 'one suit of armor at a time'
+        }
+      ],
+      removedPreparedPowers: [{ powerRef: { kind: 'spell', id: 'aid' }, reason: 'level 2' }]
+    };
+    reloadCharacter.mockImplementationOnce((_campaign, characterId) => ({
+      reconciliation,
+      collectionReconciliation,
+      character: Character.restore(scopedCharacter),
+      collection: OwnedCollection.restore({ kind: 'character', id: characterId }, [], []),
+      state: RuntimeSubjectState.restore({ kind: 'character', id: characterId }, [], [])
+    }));
+
+    await expect(
+      registry.execute('reload_character_yaml', { characterId: 'pc-1' })
+    ).resolves.toEqual({ ok: true, ...collectionReconciliation });
+    expect(eventLog.events.map((event) => event.kind)).toEqual([
+      'owned_collection_reconciled',
+      'character_state_reconciled'
     ]);
   });
 

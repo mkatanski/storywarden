@@ -1,4 +1,4 @@
-import type { CharacterSummary, DraftChoiceOutcome } from '@storywarden/play';
+import type { CharacterReloaded, CharacterSummary, DraftChoiceOutcome } from '@storywarden/play';
 
 export function presentCharacterList(characters: CharacterSummary[]): string {
   if (characters.length === 0) {
@@ -28,6 +28,21 @@ export function presentCharacterExported(result: { filePath: string }): string {
   return `Character exported: ${result.filePath}`;
 }
 
-export function presentCharacterReloaded(result: { displayName: string }): string {
-  return `Character reloaded: ${result.displayName}`;
+/**
+ * The reloaded character, then each item the reload moved back to carried and each power it
+ * unprepared, because the reloaded sheet no longer allows them, with the module's reason.
+ */
+export function presentCharacterReloaded(
+  result: Pick<CharacterReloaded, 'displayName' | 'itemsMovedToCarried' | 'removedPreparedPowers'>
+): string {
+  return [
+    `Character reloaded: ${result.displayName}`,
+    ...result.itemsMovedToCarried.map(
+      ({ itemRef, from, reason }) =>
+        `Moved back to carried: ${itemRef.id} (was ${from.assignmentKey ? `${from.location} as ${from.assignmentKey}` : from.location}): ${reason}`
+    ),
+    ...result.removedPreparedPowers.map(
+      ({ powerRef, reason }) => `Unprepared: ${powerRef.id}: ${reason}`
+    )
+  ].join('\n');
 }

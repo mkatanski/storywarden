@@ -34,6 +34,7 @@ export type {
   CampaignInfo,
   CampaignSummary,
   CharacterDraftView,
+  CharacterReloaded,
   CheckpointInfo,
   DraftChoiceOutcome,
   Narration,

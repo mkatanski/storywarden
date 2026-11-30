@@ -73,7 +73,13 @@ export const coreToolFixtures: Array<[string, ToolFixture]> = [
     'export_character_yaml',
     { input: { characterId: 'pc-1' }, output: { filePath: '/tmp/campaign/pc-1.yaml' } }
   ],
-  ['reload_character_yaml', { input: { characterId: 'pc-1' }, output: { ok: true } }],
+  [
+    'reload_character_yaml',
+    {
+      input: { characterId: 'pc-1' },
+      output: { ok: true, itemsMovedToCarried: [], removedPreparedPowers: [] }
+    }
+  ],
   ['get_scene_state', { input: {}, output: scene }],
   [
     'update_scene_state',

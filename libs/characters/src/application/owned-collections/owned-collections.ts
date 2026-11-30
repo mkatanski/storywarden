@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { CampaignContext, PackScopedRef, RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import { InvalidOwnedCollectionChangeError } from '../../domain/invalid-owned-collection-change.error';
 import type { OwnedCollection } from '../../domain/owned-collection';
 import { OwnedItemNotFoundError } from '../../domain/owned-item-not-found.error';
@@ -66,7 +67,9 @@ export class OwnedCollections {
 
   /**
    * The granted and the prepared powers, and what the module's rules say about preparing them for
-   * the character's stored sheet.
+   * the character's stored sheet. A read answers for a character whose sheet the provider cannot
+   * read, which a session keeps playable (its compile failed at startup): its rules are marked
+   * unavailable, with the reason, where a change of its collection fails.
    */
   listPowerState(campaign: CampaignContext, owner: RuntimeSubjectRef): PowerStateView {
     assertCharacterOwner(owner);
@@ -76,9 +79,11 @@ export class OwnedCollections {
     return {
       granted: grantedPowerRefs.map((powerRef) => ({ owner, powerRef, source: 'lookup' })),
       prepared,
-      preparationRules: this.rules
-        .of(campaign, owner)
-        .describePreparation(prepared.map((power) => power.powerRef))
+      ...this.preparationRulesOf(
+        campaign,
+        owner,
+        prepared.map((power) => power.powerRef)
+      )
     };
   }
 
@@ -184,6 +189,23 @@ export class OwnedCollections {
 
     this.collections.save(collection);
     return { reconciliation, collection };
+  }
+
+  /** What the module's rules say about the prepared powers, or why they cannot be read. */
+  private preparationRulesOf(
+    campaign: CampaignContext,
+    owner: CharacterOwnerRef,
+    prepared: PackScopedRef[]
+  ): Pick<PowerStateView, 'preparationRules' | 'preparationRulesUnavailable'> {
+    try {
+      return { preparationRules: this.rules.of(campaign, owner).describePreparation(prepared) };
+    } catch (error) {
+      if (!(error instanceof DerivedStateCompileError)) {
+        throw error;
+      }
+
+      return { preparationRules: [], preparationRulesUnavailable: error.message };
+    }
   }
 
   /** The item's stored row, read back after a write. */

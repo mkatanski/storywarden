@@ -346,7 +346,12 @@ describe('session startup', () => {
 
     await expect(session.characters.reloadFirst()).resolves.toEqual({
       ok: true,
-      value: { characterId, displayName: 'Elian' }
+      value: {
+        characterId,
+        displayName: 'Elian',
+        itemsMovedToCarried: [],
+        removedPreparedPowers: []
+      }
     });
     expect(derivedStates.get(characterId)?.document.providerVersion).toBe('3');
     expect(characters.get(characterId)?.derivedCache).toMatchObject({

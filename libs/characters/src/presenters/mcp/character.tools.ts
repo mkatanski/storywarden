@@ -4,6 +4,7 @@ import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import {
   characterSummaryOutputSchema,
+  collectionReconciliationOutputSchema,
   nonEmptyStringInputSchema,
   Tool
 } from '@storywarden/core/mcp';
@@ -30,13 +31,14 @@ const reloadCharacterYamlInput = z.object({
 });
 
 const reloadCharacterYamlOutput = z.object({
-  ok: z.literal(true)
+  ok: z.literal(true),
+  ...collectionReconciliationOutputSchema.shape
 });
 
 /**
  * The tools for the campaign's characters: their summaries, a query, and their YAML export and
  * reload, commands the GM asks for, so neither announces itself in the event log; the reload logs
- * its reconciliation.
+ * its reconciliation, and hands the GM what it changed in the owned collection.
  */
 @Injectable()
 export class CharacterTools {
@@ -74,7 +76,8 @@ export class CharacterTools {
 
   @Tool({
     name: 'reload_character_yaml',
-    description: 'Reload a character sheet from its exported YAML file.',
+    description:
+      "Reload a character sheet from its exported YAML file. The result names what the reload changed in the character's owned collection because the reloaded sheet no longer allows it: the items it moved back to carried and the powers it unprepared, each with the pinned module's reason.",
     input: reloadCharacterYamlInput,
     output: reloadCharacterYamlOutput
   })
@@ -82,8 +85,10 @@ export class CharacterTools {
     { characterId }: z.output<typeof reloadCharacterYamlInput>,
     session: SessionContext
   ): Promise<z.output<typeof reloadCharacterYamlOutput>> {
-    await this.commandBus.execute(new ReloadCharacterCommand(session, session, characterId, 'gm'));
+    const { collectionReconciliation } = await this.commandBus.execute(
+      new ReloadCharacterCommand(session, session, characterId, 'gm')
+    );
 
-    return { ok: true as const };
+    return { ok: true as const, ...collectionReconciliation };
   }
 }

@@ -101,7 +101,12 @@ describe('createLiveSession', () => {
 
     expect(await session.characters.reloadFirst()).toEqual({
       ok: true,
-      value: { characterId: exportedId, displayName: 'Tamsin Vale' }
+      value: {
+        characterId: exportedId,
+        displayName: 'Tamsin Vale',
+        itemsMovedToCarried: [],
+        removedPreparedPowers: []
+      }
     });
     expect(eventsOfKind('character_reloaded').map((event) => event.payload)).toEqual([
       { characterId: exportedId }
@@ -200,7 +205,12 @@ describe('createLiveSession', () => {
 
     expect(await session.characters.reloadFirst()).toEqual({
       ok: true,
-      value: { characterId: scopedCharacterId, displayName: 'Mira' }
+      value: {
+        characterId: scopedCharacterId,
+        displayName: 'Mira',
+        itemsMovedToCarried: [],
+        removedPreparedPowers: []
+      }
     });
 
     let partyInTurn: unknown;

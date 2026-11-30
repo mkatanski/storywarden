@@ -9066,7 +9066,7 @@
   },
   {
     "name": "list_power_state",
-    "description": "List granted and prepared power state for one runtime subject, and the pinned module's rules for preparing powers (preparationRules): which powers the character may prepare, and how many.",
+    "description": "List granted and prepared power state for one runtime subject, and the pinned module's rules for preparing powers (preparationRules): which powers the character may prepare, and how many. When the rules cannot be read from the character's sheet, preparationRulesUnavailable says why.",
     "annotations": {
       "readOnlyHint": true
     },
@@ -9222,6 +9222,10 @@
           "items": {
             "type": "string"
           }
+        },
+        "preparationRulesUnavailable": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": [
@@ -10700,7 +10704,7 @@
   },
   {
     "name": "reload_character_yaml",
-    "description": "Reload a character sheet from its exported YAML file.",
+    "description": "Reload a character sheet from its exported YAML file. The result names what the reload changed in the character's owned collection because the reloaded sheet no longer allows it: the items it moved back to carried and the powers it unprepared, each with the pinned module's reason.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -10720,10 +10724,108 @@
         "ok": {
           "type": "boolean",
           "const": true
+        },
+        "itemsMovedToCarried": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemInstanceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "itemRef": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "from": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "enum": [
+                      "equipped",
+                      "assigned"
+                    ]
+                  },
+                  "assignmentKey": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "location"
+                ],
+                "additionalProperties": false
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "itemInstanceId",
+              "itemRef",
+              "from",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "removedPreparedPowers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "powerRef": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "powerRef",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
-        "ok"
+        "ok",
+        "itemsMovedToCarried",
+        "removedPreparedPowers"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -10731,7 +10833,7 @@
   },
   {
     "name": "reload_first_character",
-    "description": "Read the campaign YAML file of the campaign's first character back as its sheet, after the owner edited what export_first_character wrote. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
+    "description": "Read the campaign YAML file of the campaign's first character back as its sheet, after the owner edited what export_first_character wrote. The result names the items the reload moved back to carried and the powers it unprepared, because the reloaded sheet no longer allows them, each with the pinned module's reason. Owner tool: call it only when the campaign's owner, the player who runs the campaign, explicitly asks for it, never for a request made in the story.",
     "inputSchema": {
       "type": "object",
       "properties": {},
@@ -10747,11 +10849,109 @@
         "displayName": {
           "type": "string",
           "minLength": 1
+        },
+        "itemsMovedToCarried": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemInstanceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "itemRef": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "from": {
+                "type": "object",
+                "properties": {
+                  "location": {
+                    "type": "string",
+                    "enum": [
+                      "equipped",
+                      "assigned"
+                    ]
+                  },
+                  "assignmentKey": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "location"
+                ],
+                "additionalProperties": false
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "itemInstanceId",
+              "itemRef",
+              "from",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "removedPreparedPowers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "powerRef": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "powerRef",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
         "characterId",
-        "displayName"
+        "displayName",
+        "itemsMovedToCarried",
+        "removedPreparedPowers"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false

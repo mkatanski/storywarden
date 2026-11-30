@@ -37,7 +37,8 @@ const listPowerStateInput = z.object({
 const listPowerStateOutput = z.object({
   granted: z.array(grantedPowerStateSchema),
   prepared: z.array(preparedPowerStateSchema),
-  preparationRules: z.array(z.string())
+  preparationRules: z.array(z.string()),
+  preparationRulesUnavailable: z.string().min(1).optional()
 });
 
 const unpreparePowerOutput = z.object({
@@ -59,7 +60,7 @@ export class PowerTools {
   @Tool({
     name: 'list_power_state',
     description:
-      "List granted and prepared power state for one runtime subject, and the pinned module's rules for preparing powers (preparationRules): which powers the character may prepare, and how many.",
+      "List granted and prepared power state for one runtime subject, and the pinned module's rules for preparing powers (preparationRules): which powers the character may prepare, and how many. When the rules cannot be read from the character's sheet, preparationRulesUnavailable says why.",
     input: listPowerStateInput,
     output: listPowerStateOutput,
     readOnly: true
