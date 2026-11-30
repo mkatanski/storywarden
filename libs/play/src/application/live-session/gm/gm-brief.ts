@@ -17,8 +17,8 @@ export type GmBrief = {
   readonly kind: GmBriefKind;
   /**
    * The standing instructions: the GM contract, the play mode, the campaign's and the module's
-   * prompt fragments, the engine policy and the policy summary, and for the opening or the wrap-up
-   * its kind.
+   * prompt fragments, the module's resolution profiles, the engine policy and the policy summary,
+   * and for the opening or the wrap-up its kind.
    */
   readonly instructions: string;
   /** The state of the session the GM narrates from. */

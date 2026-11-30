@@ -20,6 +20,11 @@ steps:
               wisdom: 12
               charisma: 10
           - op: set
+            path: /mechanics/skillProficiencies/class
+            value:
+              - perception
+              - survival
+          - op: set
             path: /mechanics/equipped
             value:
               armor: chain_mail
@@ -44,6 +49,11 @@ steps:
               intelligence: 10
               wisdom: 17
               charisma: 12
+          - op: set
+            path: /mechanics/skillProficiencies/class
+            value:
+              - medicine
+              - persuasion
           - op: set
             path: /mechanics/equipped
             value:
@@ -180,21 +190,41 @@ steps:
           - op: set
             path: /identity/background
             value: Acolyte
+          - op: set
+            path: /mechanics/skillProficiencies/background
+            value:
+              - insight
+              - religion
       - id: criminal
         label: Criminal
         apply:
           - op: set
             path: /identity/background
             value: Criminal
+          - op: set
+            path: /mechanics/skillProficiencies/background
+            value:
+              - sleight_of_hand
+              - stealth
       - id: sage
         label: Sage
         apply:
           - op: set
             path: /identity/background
             value: Sage
+          - op: set
+            path: /mechanics/skillProficiencies/background
+            value:
+              - arcana
+              - history
       - id: soldier
         label: Soldier
         apply:
           - op: set
             path: /identity/background
             value: Soldier
+          - op: set
+            path: /mechanics/skillProficiencies/background
+            value:
+              - athletics
+              - intimidation

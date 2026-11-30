@@ -26,6 +26,21 @@ export const baseGmRunContext: GmRunContext = {
     gm_narration: 'Narration fragment for atmospheric pacing.',
     rules_rulings: 'Rules fragment for fair adjudication.'
   },
+  resolutionProfiles: [
+    {
+      id: 'saving_throw',
+      kind: 'save',
+      parameters: [
+        {
+          name: 'ability',
+          kind: 'enum',
+          values: ['strength', 'wisdom'],
+          description: 'the ability of the saving throw'
+        }
+      ]
+    },
+    { id: 'weapon_attack', kind: 'attack' }
+  ],
   contextPacket: {
     rules: [{ title: 'Rule', text: 'Always roll openly unless the table agrees otherwise.' }],
     scene: {
@@ -117,5 +132,6 @@ export const baseGmLifecycleContext: GmLifecycleContext = {
     ...baseGmRunContext.promptBundle,
     session_opening: 'Start the session with a short recap and clear next pressure.'
   },
+  resolutionProfiles: baseGmRunContext.resolutionProfiles,
   contextPacket: baseGmRunContext.contextPacket
 };

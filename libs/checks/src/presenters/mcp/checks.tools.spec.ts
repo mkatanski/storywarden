@@ -248,4 +248,59 @@ describe('check tools', () => {
     expect(handlers.resolveCheck).not.toHaveBeenCalled();
     expect(handlers.resolveContest).not.toHaveBeenCalled();
   });
+
+  it("forwards each tool's profileArguments, trimmed, to its command", async () => {
+    const { registry, handlers } = await setup();
+    const actor = { source: 'passive' as const, reasonCode: 'watchful' };
+    const profileArguments = { ability: 'wisdom' };
+
+    await registry.execute('resolve_check', {
+      profileId: 'stealth',
+      profileArguments: { ability: ' wisdom ' },
+      actorSubject,
+      actor,
+      target: { kind: 'dc', value: 12, visibility: 'public' }
+    });
+    await registry.execute('resolve_save', {
+      profileId: 'dex-save',
+      profileArguments,
+      actorSubject,
+      actor,
+      target: { kind: 'dc', value: 13, visibility: 'public' }
+    });
+    await registry.execute('resolve_attack', {
+      profileId: 'longsword',
+      profileArguments,
+      actorSubject,
+      opponentSubject,
+      actor
+    });
+    await registry.execute('resolve_contest', {
+      profileId: 'grapple',
+      profileArguments,
+      actorSubject,
+      opponentSubject,
+      actor,
+      opponent: actor
+    });
+
+    for (const handler of Object.values(handlers)) {
+      expect(handler.mock.calls[0]?.[0].request.profileArguments).toEqual(profileArguments);
+    }
+  });
+
+  it('rejects an empty argument before dispatching a command', async () => {
+    const { registry, handlers } = await setup();
+
+    await expect(
+      registry.execute('resolve_save', {
+        profileId: 'dex-save',
+        profileArguments: { ability: '  ' },
+        actorSubject,
+        actor: { source: 'passive', reasonCode: 'watchful' },
+        target: { kind: 'dc', value: 13, visibility: 'public' }
+      })
+    ).rejects.toThrow(/^Input validation error: Invalid arguments for tool resolve_save: /);
+    expect(handlers.resolveSave).not.toHaveBeenCalled();
+  });
 });

@@ -30,6 +30,9 @@ characters:
           intelligence: 8
           wisdom: 12
           charisma: 10
+        skillProficiencies:
+          class: [perception, survival]
+          background: [athletics, intimidation]
         equipped:
           armor: chain_mail
           shield: null
@@ -47,8 +50,6 @@ characters:
         actionSurgeMax: 1
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      checks: { default: { total: 0 } }
-      saves: { default: { total: 0 } }
       attacks: { default: { hitBonus: 5 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
@@ -79,6 +80,9 @@ characters:
           intelligence: 10
           wisdom: 17
           charisma: 12
+        skillProficiencies:
+          class: [medicine, persuasion]
+          background: [insight, religion]
         equipped:
           armor: chain_shirt
           shield: shield
@@ -102,8 +106,6 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 2
         spellSlots: { 1: 4, 2: 2 }
-      checks: { default: { total: 0 } }
-      saves: { default: { total: 0 } }
       attacks: { default: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 5, spellSaveDc: 13 }
       access: { grantedFeatures: [] }
@@ -131,6 +133,9 @@ characters:
           intelligence: 10
           wisdom: 8
           charisma: 8
+        skillProficiencies:
+          class: [perception, survival]
+          background: [sleight_of_hand, stealth]
         equipped:
           armor: null
           shield: null
@@ -148,8 +153,6 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      checks: { default: { total: 0 } }
-      saves: { default: { total: 0 } }
       attacks: { default: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }
@@ -177,6 +180,9 @@ characters:
           intelligence: 10
           wisdom: 8
           charisma: 8
+        skillProficiencies:
+          class: [perception, survival]
+          background: [sleight_of_hand, stealth]
         equipped:
           armor: null
           shield: shield
@@ -194,8 +200,6 @@ characters:
         actionSurgeMax: 0
         channelDivinityMax: 0
         spellSlots: { 1: 0, 2: 0 }
-      checks: { default: { total: 0 } }
-      saves: { default: { total: 0 } }
       attacks: { default: { hitBonus: 4 } }
       spellcasting: { spellAttackModifier: 0, spellSaveDc: 0 }
       access: { grantedFeatures: [] }

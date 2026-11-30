@@ -1,11 +1,10 @@
-import { evaluateSummedValue } from './summed-value-evaluator';
+import { evaluateSummedValue, type EvaluationContext } from './summed-value-evaluator';
 import type {
   AppliedRollMode,
   ParticipantRequest,
   CheckModifier,
   CheckRoll,
   CheckSpecialFlag,
-  CheckSubject,
   CheckVisibilityLevel,
   SummedValue
 } from './check.types';
@@ -23,11 +22,8 @@ export type ResolvedParticipant = {
   specialFlags: CheckSpecialFlag[];
 };
 
-/** The subjects a participant's values are read from. */
-export type ParticipantSubjects = {
-  actor: CheckSubject;
-  opponent: CheckSubject | null;
-};
+/** The subjects a participant's values are read from, with the request's profile arguments. */
+export type ParticipantSubjects = EvaluationContext;
 
 function resolvePassiveTotal(
   passive: SummedValue | undefined,

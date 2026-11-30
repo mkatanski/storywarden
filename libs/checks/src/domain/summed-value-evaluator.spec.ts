@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { CheckProfileOf } from './check.types';
 import { evaluateSummedValue } from './summed-value-evaluator';
+import { ProfileArguments } from './value-objects/profile-arguments';
 
 const actor = {
   moduleSheet: {
@@ -15,6 +17,25 @@ const actor = {
     }
   }
 };
+
+const skillCheck: CheckProfileOf<'check'> = {
+  id: 'skill_check',
+  kind: 'check',
+  parameters: [{ name: 'skill', kind: 'enum', values: ['stealth', 'athletics'] }],
+  modifier: {
+    terms: [
+      {
+        label: 'Skill total',
+        source: 'derived_cache',
+        scope: 'actor',
+        path: '/checks/{skill}/total'
+      }
+    ]
+  }
+};
+
+/** The arguments of a request whose profile has no parameters. */
+const noArguments = ProfileArguments.of({ ...skillCheck, parameters: [] }, undefined);
 
 describe('evaluateSummedValue', () => {
   it('sums constants, moduleSheet terms, and derivedCache terms', () => {
@@ -37,7 +58,7 @@ describe('evaluateSummedValue', () => {
             { label: 'Flat bonus', source: 'constant', value: 2 }
           ]
         },
-        { actor, opponent: null }
+        { actor, opponent: null, profileArguments: noArguments }
       )
     ).toEqual({
       total: 10,
@@ -63,9 +84,22 @@ describe('evaluateSummedValue', () => {
             }
           ]
         },
-        { actor, opponent: null }
+        { actor, opponent: null, profileArguments: noArguments }
       ).total
     ).toBe(7);
+  });
+
+  it("reads a term's path with its placeholders filled by the request's arguments", () => {
+    expect(
+      evaluateSummedValue(skillCheck.modifier, {
+        actor,
+        opponent: null,
+        profileArguments: ProfileArguments.of(skillCheck, { skill: 'stealth' })
+      })
+    ).toEqual({
+      total: 5,
+      modifiers: [{ label: 'Skill total', value: 5, source: 'derived_cache' }]
+    });
   });
 
   it('throws when a resolved value is null', () => {
@@ -84,7 +118,8 @@ describe('evaluateSummedValue', () => {
         },
         {
           actor: { moduleSheet: {}, derivedCache: { checks: { stealth: { total: null } } } },
-          opponent: null
+          opponent: null,
+          profileArguments: noArguments
         }
       )
     ).toThrow('Resolution term "Null value" did not resolve to a number');

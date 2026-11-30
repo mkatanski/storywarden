@@ -167,6 +167,42 @@ describe('loadSystemModule', () => {
     ).toThrow(/resolution profile/i);
   });
 
+  it('rejects a resolution profile whose path names a parameter the profile does not declare', () => {
+    const moduleRoot = createModuleRoot({
+      extraTopLevelLines: ['resolution:', '  profiles: resolution/profiles.yaml']
+    });
+    const root = pathToFileURL(moduleRoot + path.sep);
+
+    writeResolutionProfiles(moduleRoot, [
+      'profiles:',
+      '  - id: saving_throw',
+      '    kind: save',
+      '    parameters:',
+      '      - name: ability',
+      '        kind: enum',
+      '        values: [strength, wisdom]',
+      '    modifier:',
+      '      terms:',
+      '        - label: Saving throw total',
+      '          source: derived_cache',
+      '          scope: actor',
+      '          path: /saves/{abilty}/total'
+    ]);
+
+    const message =
+      'Resolution profile saving_throw: path /saves/{abilty}/total names {abilty}, which is not a declared parameter';
+
+    expect(checkSystemModuleRoot(root, builtInModuleCheck).diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'module_resolution_invalid',
+          message: expect.stringContaining(message)
+        })
+      ])
+    );
+    expect(() => loadSystemModule(root, builtInAdvancementProviders)).toThrow(message);
+  });
+
   it('rejects unknown completion recoveries in cadence rest kinds', () => {
     const moduleRoot = createModuleRoot({
       extraTopLevelLines: ['cadence:', '  definitions: cadence/definitions.yaml']

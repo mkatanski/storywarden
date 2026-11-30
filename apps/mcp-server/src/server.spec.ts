@@ -314,6 +314,7 @@ describe('startMcpServer', () => {
     const check = (source: 'rolled' | 'hidden_roll') =>
       call('resolve_check', {
         profileId: 'ability_check',
+        profileArguments: { ability: 'wisdom' },
         actorSubject: { kind: 'character', id: structuredContent.characterId },
         actor: { source, seed: 7 },
         target: { kind: 'dc', value: 12, visibility: 'public' }
