@@ -47,6 +47,11 @@ Done:
   templates, a character draft, open the campaign's session, the connection's status) and runs
   the session tools on the session it opened as an external GM's calls, in implicit turns
   (`libs/play/src/presenters/mcp/`, design doc 6.5)
+- a whole session from an MCP client: `open_session` returns the GM protocol, the standing GM
+  instructions and the story so far, once, in the tool result; host tools narrate the opening,
+  begin and complete each turn and wrap the session up, and draft a campaign; a new chat picks the
+  session up from its stored turns; hidden results are hidden by convention, and the server marks
+  them for the model only (design doc 6.5)
 - one user-level data directory that the TUI and the MCP server share, so a campaign can move
   between them, and the system modules found from each app's bundle in the install's `systems/`
   (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
@@ -60,8 +65,9 @@ Not done:
 - a manual live-play proof of the `dnd5e-basic` slice through the GM runtime
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
-- a whole session from an MCP client: no tools yet for the GM's turns, the opening, the wrap-up
-  and campaign drafts, nor standing GM instructions (SW-125), nor the owner's tools (SW-126)
+- the owner's tools over MCP: audit, turn explanations, policy and character export (SW-126)
+- a live session played from Claude Desktop, and whether Desktop hides a result marked for the
+  model only (SW-135)
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -72,8 +78,8 @@ narrow D&D slice. `docs/current-state.md` has the details.
 
 ## Direction
 
-This is where the project is heading. The API-key runtimes and the MCP server's host mode are
-built so far. New work should move towards it:
+This is where the project is heading. The API-key runtimes, the MCP server's host mode and a
+whole session from an MCP client are built so far. New work should move towards it:
 
 - **Two ways to play on one engine.**
   - The MCP server becomes a complete way to play on its own. A player installs it in an MCP
@@ -181,7 +187,8 @@ ports, commands and queries.
   (`PlayTurnHandler`), the GM agent and its brief, the campaign studio (the draft's brief, its
   submission and the draft agent), the tool order (`TOOL_PROVIDERS`), the MCP host tools and
   their registries (`presenters/mcp/`: `HOST_TOOL_PROVIDERS`, `HostConnection`,
-  `HostToolRegistries`), `PlayModule` (the runtime's root module) and `ContextPortsModule`
+  `HostToolRegistries`, and `GM_PROTOCOL`, how a client's model drives a session),
+  `PlayModule` (the runtime's root module) and `ContextPortsModule`
 - `libs/campaigns/` (`scope:campaigns`): campaigns and their pin, canon, policy versions,
   sessions, scene and recap, checkpoints, campaign drafts; the scene tools
 - `libs/characters/` (`scope:characters`): characters, creation, sheets, resources, effects,
@@ -259,14 +266,16 @@ ports, commands and queries.
   `references/change-impact.md` and run the specs it lists. The guards that catch the most:
   - `libs/play/src/application/tool-server/tool-providers.spec.ts`: the order of all 57 tools,
     and the 56 without a turn context
-  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 11 host
+  - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts`: the order of play's 22 host
     tools, which the MCP server lists before the 57, and how session tools bind to a connection
   - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts`: every tool called
     in one GM turn, and every event it appends carrying that turn
   - `apps/mcp-server-e2e/src/mcp-stdio.spec.ts`: the `tools/list` snapshot, every tool's schema
     (update with `npx nx e2e @storywarden/mcp-server-e2e -- src/mcp-stdio.spec.ts -u` and review
     the diff)
-  - `apps/mcp-server-e2e/src/golden-session.spec.ts`: a whole session through the built server
+  - `apps/mcp-server-e2e/src/golden-session.spec.ts`: a whole session from MCP clients through
+    the built server, with a TUI turn between two chats; every event of a tool that writes carries
+    its turn
   - each library's `<library>.module.spec.ts` and `libs/play/src/play.module.spec.ts`: the
     wiring resolves
   - `tools/architecture/src/*.spec.ts`: the tags, constraints and layer rule

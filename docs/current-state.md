@@ -63,7 +63,7 @@ The repo is therefore in this state:
   context packet), then a command that records the narration; in a session an
   external GM drives, a tool that writes, called outside any turn, opens an
   implicit turn, so every change still carries a turn, and a read-only tool
-  opens none. No MCP tool exposes these operations yet
+  opens none. The MCP server's host tools expose them (below)
 - close what a stopped process left in progress when a session opens again,
   with the internal GM or an external one: a turn still in progress is marked
   failed and logs `turn_abandoned` for `/audit` and `/explain-turn`, its
@@ -96,6 +96,27 @@ The repo is therefore in this state:
 - switch campaigns within one connection, keeping each campaign's open session
   and its turn for when it is chosen again, and drop a session that ended,
   telling the model to open the next one
+- play a whole session with the client's model as the GM: `open_session`
+  returns the GM protocol (how to drive the session with the tools), the
+  standing GM instructions (the GM contract, the module's prompts, the engine
+  policy and the policy summary) and the story so far; the model narrates the
+  opening (`begin_session_opening`, `record_session_opening`), begins a turn for
+  each player message (`begin_turn`, which returns the session's state),
+  completes it with its narration (`complete_turn`), and wraps the session up
+  (`begin_session_wrap_up`, `record_session_wrap_up`), which ends it. Each step
+  can fail (`fail_session_opening`, `fail_turn`, `fail_session_wrap_up`). The
+  instructions arrive once, in tool results, because Claude Desktop drops a
+  server's `instructions`; the server sends them too, as a copy
+- continue across chats: Storywarden keeps no chat history in MCP mode, so a
+  new chat picks the session up from its stored turns (recap and recent
+  dialogue), and so does the TUI, on the same data directory
+- draft a campaign seed from the client's model (`get_campaign_draft_brief`,
+  `submit_campaign_draft`), with the reasons a wrong draft failed
+- hide hidden rolls by convention only: the GM is told never to reveal hidden
+  results, and the server marks a hidden check's result for the model only
+  (`annotations.audience`), but a client such as Claude Desktop can show the
+  player every tool result; whether Desktop honours the mark is the owner's
+  check (SW-135). Only the TUI keeps hidden rolls secret
 
 ### Campaign And Prompting
 
@@ -107,7 +128,7 @@ The repo is therefore in this state:
   - module default locale
 - draft a local campaign from a theme and promote it into canon. The draft is a brief (the
   instructions and the draft's JSON Schema) and a submission that checks and promotes it, so a
-  model outside Storywarden can write one too; no MCP tool exposes them yet
+  model outside Storywarden can write one too, as an MCP client's model does
 - keep prompt, policy, and locale decisions outside hardcoded TypeScript
 
 ### Character Runtime
@@ -300,10 +321,10 @@ What is still missing:
 - a live call to the OpenAI or Claude API: the `openai_api` and `anthropic_api` runtimes have
   run only against fake clients so far, and since the Codex runtime was removed they are the only
   ones the TUI has
-- a whole session from an MCP client: the server has no tools yet for the GM's turns, the
-  opening, the wrap-up or campaign drafts, and gives the model no standing GM instructions
-  (SW-125), nor the owner's audit, turn explanations, policy or character export tools (SW-126);
-  until then a session's writes over MCP share one implicit turn
+- the owner's tools over MCP: audit, turn explanations, policy and character export (SW-126);
+  the TUI's `/audit` and `/explain-turn` already cover sessions an MCP client played
+- a live proof of a session played from Claude Desktop, and whether Desktop hides a result
+  marked for the model only (SW-135)
 - one campaign played from the TUI and an MCP client at once: the engine does not support one
   session played from two processes (SW-140 tracks a guard)
 - broader D&D-specific long-tail semantics such as spellbook-style casting,

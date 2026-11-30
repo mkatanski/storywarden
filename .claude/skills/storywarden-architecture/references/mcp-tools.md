@@ -41,7 +41,7 @@ which exports it; play's `ToolRegistries` injects them all.
 | `ChecksTools`              | `checks`     | 4     |
 
 57 tools in all; 56 without a turn context, because `record_narrative_influence` needs one.
-Play's host tools for an MCP client (11, `HOST_TOOL_PROVIDERS`) are a list of their own; see
+Play's host tools for an MCP client (22, `HOST_TOOL_PROVIDERS`) are a list of their own; see
 "Play's host tools" below.
 
 ## Writing a tool
@@ -74,7 +74,8 @@ applyEffect(
 ```
 
 - One method per tool, with `@Tool({ name, description, input, output })`, plus `isAvailable`
-  when gated and `readOnly: true` when it changes nothing (below). Its parameters are the parsed
+  when gated, `readOnly: true` when it changes nothing (below), and `hidesResult` when one of its
+  results can be hidden from the players (below). Its parameters are the parsed
   input and the call's `SessionContext`. A tool that reads no input names the parameter `_input`;
   a tool that needs no session leaves the second parameter out.
 - The input and output schemas are module-level zod constants, because the method's types name
@@ -157,6 +158,18 @@ costs at most an empty implicit turn and a permission prompt, never a change wit
   changed but the event log, where only `rules_lookup` is logged, with no turn; a read-only tool
   it does not call fails it.
 
+## Hidden results
+
+A tool whose result can be hidden from the players declares `hidesResult`, a predicate over one
+result its output schema accepted; the contract and every registry keep it
+(`ToolContract.hidesResult`). The check tools hide a result whose roll or target is hidden, by the
+rule that stores its event as `gm_hidden` (`CheckVisibility.ofEvent`), so the rule stays in the
+domain. The MCP server marks such a result's text content `annotations: { audience: ['assistant']
+}`; `structuredContent` takes no annotations, and the in-process path ignores the flag. Whether a
+client hides the marked text from the player is up to the client (Claude Desktop: SW-135), so the
+GM protocol tells the model never to reveal a hidden result either way. Specs: the tool class's
+spec, `tool.decorator.spec.ts`, `tool-registry.spec.ts` and `apps/mcp-server/src/server.spec.ts`.
+
 ## Order and the registry
 
 - `TOOL_PROVIDERS` (`libs/play/src/application/tool-server/tool-providers.ts`) lists every tool
@@ -178,7 +191,7 @@ Both paths serve the same registry, so the tools, their order and their contract
   way the internal GM reaches them; the scripted runtime in specs calls them the same way.
 - **Over stdio**: an MCP client starts `node apps/mcp-server/dist/main.js` with no required
   argument (`--data-file` and `--systems-root` are optional). `StdioServer` takes the tools of one
-  connection from play's `HostToolRegistries.connect()`: the 11 host tools, then all 57 session
+  connection from play's `HostToolRegistries.connect()`: the 22 host tools, then all 57 session
   tools, every one listed from the start. It registers each in order on the MCP SDK's server, a
   read-only one with `readOnlyHint: true`, and connects the stdio transport. A session tool runs
   through `ExternalGmToolRegistries` on the session the connection opened, so a write outside a
@@ -191,14 +204,32 @@ module scanning (no explicit order, no availability filter) and turns domain err
 
 ## Play's host tools
 
-The tools an MCP client's model needs before it can play: `list_systems`, `list_campaigns`,
-`create_campaign`, `choose_campaign`, `list_campaign_characters`, `list_character_templates`,
-`import_character`, `start_character_draft`, `answer_character_draft`, `open_session` and
-`get_play_status` (design doc 6.5 lists what each dispatches and which are read-only). They live
-in `libs/play/src/presenters/mcp/`, with the use cases they expose.
+The tools an MCP client's model plays a session with as its GM: before play, `list_systems`,
+`list_campaigns`, `create_campaign`, `choose_campaign`, `list_campaign_characters`,
+`list_character_templates`, `import_character`, `start_character_draft`,
+`answer_character_draft`, `open_session` and `get_play_status`; then the protocol tools
+`begin_session_opening`, `record_session_opening`, `fail_session_opening`, `begin_turn`,
+`complete_turn`, `fail_turn`, `begin_session_wrap_up`, `record_session_wrap_up` and
+`fail_session_wrap_up`, which dispatch play's engine operations (design doc 7.6); and the
+campaign draft's `get_campaign_draft_brief` and `submit_campaign_draft` (7.8). Design doc 6.5
+lists what each dispatches and which are read-only. They live in `libs/play/src/presenters/mcp/`,
+with the use cases they expose.
 
-- Their classes (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`) are providers of
-  `PlayModule`, listed in `HOST_TOOL_PROVIDERS` in registration order, never in `TOOL_PROVIDERS`.
+- Their classes (`HostCampaignTools`, `HostCharacterTools`, `HostSessionTools`,
+  `HostOpeningTools`, `HostTurnTools`, `HostWrapUpTools`, `HostCampaignDraftTools`) are providers
+  of `PlayModule`, listed in `HOST_TOOL_PROVIDERS` in registration order, never in
+  `TOOL_PROVIDERS`.
+- **The GM's instructions arrive in tool results.** Claude Desktop drops a server's
+  `instructions`, so `open_session` returns the protocol (`GM_PROTOCOL`, `gm-protocol.ts`: how to
+  drive the session, implicit turns, discarded influences, hidden results), the standing
+  instructions (`GetGmSessionBriefQuery`) and the story so far, every time it opens or picks up a
+  session. A turn's result carries only the turn id and the context packet: the client keeps the
+  chat. The opening's and wrap-up's briefs keep their instructions, which add the module's prompt
+  for the step. The server's `instructions` (`HOST_SERVER_INSTRUCTIONS`) only copy the protocol.
+  A tool description or protocol change is a change to what the GM is told: keep them in step.
+- A tool whose step ends the session (`record_session_wrap_up`, `fail_session_wrap_up`, and
+  `begin_session_wrap_up` when it finds the session ended) calls `connection.dropSession()`, so
+  the session tools name `open_session` again.
 - A host tool is a `@HostTool` method (`host-tool.decorator.ts`) and takes
   `(input, connection: HostConnection)`; TypeScript refuses another context. `HostConnection` is
   what one client connection plays: the chosen campaign with its character handle
@@ -216,11 +247,11 @@ in `libs/play/src/presenters/mcp/`, with the use cases they expose.
   belongs here and never in `TOOL_PROVIDERS`: the external GM's wrapper runs every tool of
   `TOOL_PROVIDERS` as a queued turn change, and such a tool's command, queued from inside that
   call, would wait for it forever. `host-tool-registries.spec.ts` checks that no host tool goes
-  through the wrapper. SW-125's turn, opening, wrap-up and draft tools and SW-126's owner tools
-  join this list.
+  through the wrapper. SW-126's owner tools join this list.
 - `libs/play/src/presenters/mcp/host-tool-registries.spec.ts` pins the host tools' order and
   their read-only flags; each class has its `host-<area>.tools.spec.ts`, on `openHostConnection()`
-  from play's `testing/` (a `PlayModule` context with no AI provider and one connection).
+  from play's `testing/` (a `PlayModule` context with no AI provider and one connection), or
+  `openPlayingHostConnection()` for a connection whose session is open.
 
 ## Adding a tool
 

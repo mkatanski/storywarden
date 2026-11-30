@@ -393,7 +393,7 @@ contexts, then the apps. Each context's commands, queries and aggregates are in 
 
 Registration order is the order of this table, and within a class the order of its methods
 (section 6). 57 tools in all; `record_narrative_influence` is listed only where a turn is
-available (6.4). Play's 11 host tools are not among them: they have a list of their own (6.5).
+available (6.4). Play's 22 host tools are not among them: they have a list of their own (6.5).
 
 | Class                     | File                                                             | Tools |
 | ------------------------- | ---------------------------------------------------------------- | ----- |
@@ -1070,7 +1070,9 @@ provider (5.1); stdio carries one client, so the process serves one connection.
   then every session tool, all listed from the start, because Claude Desktop ignores
   `tools/list_changed`. It registers each in order with its zod schemas, connects
   `StdioServerTransport`, and closes the SDK server in `onModuleDestroy`. The root module's destroy
-  hooks run first, so no call reaches a closed database.
+  hooks run first, so no call reaches a closed database. It sends play's `HOST_SERVER_INSTRUCTIONS`
+  as the server's `instructions`, a copy of the GM protocol that `open_session` returns (6.5), and
+  marks the text of a result the tool hides from the players for the model only (6.3).
 
 `apps/mcp-server/src/testing/` has `connectHostTools` (a context from `createMcpServer` and the
 tools of one connection, without stdio) and `openSessionTools` (the same after the connection chose
@@ -1154,12 +1156,13 @@ The database backs the rule where a row can name its owner: `checkpoints` has `c
 entity out of scope answers as a missing one and names no other object: `findScopedEffect` asks
 `RuntimeSubjectScope.includes` before it reads further.
 
-Play's host tools (6.5) take no session: their scope is the connection. Only `choose_campaign`
-takes an id, the campaign to play, and it may name any campaign of the data directory, which all
-belong to the player; an unknown id answers `Campaign not found: <id>`. Every other host tool works
-on the campaign the connection chose (its characters, its templates, its session), and every
-session tool on the session the connection opened, so no id a host tool takes reaches another
-campaign. Choosing another campaign switches the session tools to that campaign's session, if the
+Play's host tools (6.5) take no session: their scope is the connection. `choose_campaign` takes
+an id, the campaign to play, and it may name any campaign of the data directory, which all belong
+to the player; an unknown id answers `Campaign not found: <id>`. `fail_turn` may name a turn, and
+fails it only when it is the open session's turn in progress (`Turn <id> is not in progress`
+otherwise). Every other host tool works on the campaign the connection chose (its characters, its
+templates, its session), and every session tool on the session the connection opened, so no id a
+host tool takes reaches another campaign or session. Choosing another campaign switches the session tools to that campaign's session, if the
 connection opened one.
 
 ---
@@ -1216,6 +1219,10 @@ export class CombatTools {
   file, writes. A tool that does not say so writes, so a forgotten flag costs an implicit turn,
   never a lost one. An external GM's read-only call opens no implicit turn (7.6), and the MCP
   server lists the tool with `readOnlyHint: true` (6.3).
+- A tool whose result can be hidden from the players says so with `hidesResult`, a predicate over
+  one result that its output schema accepted. The check tools hide a result whose roll or target
+  is hidden, the rule that stores its event as `gm_hidden` (`CheckVisibility.ofEvent`). The MCP
+  server marks such a result's text for the model only (6.3); the in-process path ignores it.
 - `@Tool` is a legacy method decorator (section 10). It records the method on its class's
   prototype when the class is defined, and `SESSION_TOOLS.toolsOf(instance)` binds the recorded
   methods to the instance and lists them in declaration order, a base class's methods first. It
@@ -1263,10 +1270,10 @@ with a factory whose `inject` is that list, so a tool class that no module provi
 bootstrap instead of the first call. `tool-providers.spec.ts` pins the order: 57 tools with a turn
 context, 56 without. It also pins which 15 are read-only; `tool-providers.turn-events.spec.ts`
 calls each of those outside a turn and checks that no row changed but the event log, where only
-the rules lookup logs. The MCP server lists play's 11 host tools before these 57, in the order of
+the rules lookup logs. The MCP server lists play's 22 host tools before these 57, in the order of
 their own list (6.5). The `tools/list` snapshot
 (`apps/mcp-server-e2e/src/__snapshots__/tools-list.json`) sorts the tools by name and pins their
-contracts byte for byte; it holds the 68 tools the MCP server serves (5.6).
+contracts byte for byte; it holds the 79 tools the MCP server serves (5.6).
 
 Adding a tool:
 
@@ -1307,7 +1314,11 @@ output validation, error texts), for both paths:
   read-only tool with the annotation `readOnlyHint: true`, and connects the stdio transport (5.6).
   A session tool runs through `ExternalGmToolRegistries` on the session the connection opened, so
   it has the same contract as in process. Clients may call a read-only tool without asking the
-  player. The other annotations are left at their defaults.
+  player. The other annotations are left at their defaults. A result the tool's `hidesResult` hides
+  (6.1) carries `annotations: { audience: ['assistant'] }` on its text content, so a client may
+  keep it from the player; `structuredContent` has no annotations. Whether Claude Desktop honours
+  the audience is the owner's check (SW-135); either way the GM is told not to reveal hidden
+  results (6.5).
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
   from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
   for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
@@ -1338,32 +1349,48 @@ discarded when that turn ends without a response, as for any such turn.
 ### 6.5 Play's host tools for an MCP client
 
 An MCP client's model starts with no campaign and no session. Play's host tools give it the use
-cases the TUI's campaign and character commands give the player, through play's and the contexts'
-existing commands and queries. They live with those use cases, in
-`libs/play/src/presenters/mcp/`, in their own registration order:
+cases the TUI's campaign and character commands give the player, and the engine operations a GM
+narrates a session through (7.6, 7.8), through play's and the contexts' existing commands and
+queries. They live with those use cases, in `libs/play/src/presenters/mcp/`, in their own
+registration order, the order a session is played in:
 
 ```ts
 // libs/play/src/presenters/mcp/host-tool-providers.ts
 export const HOST_TOOL_PROVIDERS = [
   HostCampaignTools,
   HostCharacterTools,
-  HostSessionTools
+  HostSessionTools,
+  HostOpeningTools,
+  HostTurnTools,
+  HostWrapUpTools,
+  HostCampaignDraftTools
 ] as const;
 ```
 
-| Tool                       | Class                | Read-only | What it dispatches                                                                                            |
-| -------------------------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| `list_systems`             | `HostCampaignTools`  | yes       | game-systems' `ListInstalledSystemsQuery`                                                                     |
-| `list_campaigns`           | `HostCampaignTools`  | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                        |
-| `create_campaign`          | `HostCampaignTools`  | no        | play's `SetUpCampaignCommand`, as the TUI's facade: an installed module and a name; chooses the campaign      |
-| `choose_campaign`          | `HostCampaignTools`  | yes       | play's `GetCampaignToPlayQuery`, as the facade's resume: the campaign, its module loaded; chooses it          |
-| `list_campaign_characters` | `HostCharacterTools` | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                   |
-| `list_character_templates` | `HostCharacterTools` | yes       | characters' `ListCharacterTemplatesQuery`; a file that does not read is listed apart, with an error naming it |
-| `import_character`         | `HostCharacterTools` | no        | the character handle: `ImportCharacterCommand`                                                                |
-| `start_character_draft`    | `HostCharacterTools` | no        | the character handle: `StartCharacterDraftCommand`; the draft, kept in the handle, names the step's options   |
-| `answer_character_draft`   | `HostCharacterTools` | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step             |
-| `open_session`             | `HostSessionTools`   | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand`  |
-| `get_play_status`          | `HostSessionTools`   | yes       | nothing: what the connection plays                                                                            |
+| Tool                       | Class                    | Read-only | What it dispatches                                                                                                                          |
+| -------------------------- | ------------------------ | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_systems`             | `HostCampaignTools`      | yes       | game-systems' `ListInstalledSystemsQuery`                                                                                                   |
+| `list_campaigns`           | `HostCampaignTools`      | yes       | campaigns' `ListCampaignsQuery`, each campaign with its latest session                                                                      |
+| `create_campaign`          | `HostCampaignTools`      | no        | play's `SetUpCampaignCommand`, as the TUI's facade: an installed module and a name; chooses the campaign                                    |
+| `choose_campaign`          | `HostCampaignTools`      | yes       | play's `GetCampaignToPlayQuery`, as the facade's resume: the campaign, its module loaded; chooses it                                        |
+| `list_campaign_characters` | `HostCharacterTools`     | yes       | the campaign's character handle (`CharacterHandles`): `ListCharactersQuery`                                                                 |
+| `list_character_templates` | `HostCharacterTools`     | yes       | characters' `ListCharacterTemplatesQuery`; a file that does not read is listed apart, with an error naming it                               |
+| `import_character`         | `HostCharacterTools`     | no        | the character handle: `ImportCharacterCommand`                                                                                              |
+| `start_character_draft`    | `HostCharacterTools`     | no        | the character handle: `StartCharacterDraftCommand`; the draft, kept in the handle, names the step's options                                 |
+| `answer_character_draft`   | `HostCharacterTools`     | no        | the character handle: `AnswerCreationStepCommand`, then `CreateCharacterCommand` at the last step                                           |
+| `open_session`             | `HostSessionTools`       | no        | play's `OpenExternalGmSessionCommand`: a playable character, `StartSessionCommand`, `OpenLiveSessionCommand`; then `GetGmSessionBriefQuery` |
+| `get_play_status`          | `HostSessionTools`       | yes       | nothing: what the connection plays                                                                                                          |
+| `begin_session_opening`    | `HostOpeningTools`       | no        | play's `GetOpeningKindQuery`, then `BeginSessionOpeningCommand` of that kind                                                                |
+| `record_session_opening`   | `HostOpeningTools`       | no        | play's `RecordSessionOpeningCommand`                                                                                                        |
+| `fail_session_opening`     | `HostOpeningTools`       | no        | play's `FailSessionOpeningCommand`                                                                                                          |
+| `begin_turn`               | `HostTurnTools`          | no        | play's `BeginGmTurnCommand`; returns the turn id and the brief's context packet                                                             |
+| `complete_turn`            | `HostTurnTools`          | no        | play's `CompleteGmTurnCommand`                                                                                                              |
+| `fail_turn`                | `HostTurnTools`          | no        | play's `FailGmTurnCommand`, of the turn it names or the one in progress                                                                     |
+| `begin_session_wrap_up`    | `HostWrapUpTools`        | no        | play's `BeginSessionWrapUpCommand`; a session it finds ended is dropped from the connection                                                 |
+| `record_session_wrap_up`   | `HostWrapUpTools`        | no        | play's `RecordSessionWrapUpCommand`, which ends the session; the connection drops it                                                        |
+| `fail_session_wrap_up`     | `HostWrapUpTools`        | no        | play's `FailSessionWrapUpCommand`, which ends the session too; the connection drops it                                                      |
+| `get_campaign_draft_brief` | `HostCampaignDraftTools` | yes       | play's `GetCampaignDraftBriefQuery`                                                                                                         |
+| `submit_campaign_draft`    | `HostCampaignDraftTools` | no        | play's `SubmitCampaignDraftCommand`; a draft that fails the check fails with the zod issues                                                 |
 
 - **The call context is the connection.** A host tool is a `@HostTool` method
   (`presenters/mcp/host-tool.decorator.ts`, the kind `HOST_TOOLS`, 6.1) and takes a
@@ -1405,7 +1432,7 @@ first (see list_campaigns).` Errors name the listing tool that helps: `see list_
   checked that the session is still open; one that ended elsewhere is dropped and the campaign's
   next session opens.
 - **Host tools never run through the external GM's wrapper.** Their commands queue turn changes of
-  the session themselves (opening a session, and SW-125's turn, opening and wrap-up tools), which
+  the session themselves (opening a session, and the turn, opening and wrap-up tools), which
   would wait forever for the queued call that sent them (7.6). They are not in `TOOL_PROVIDERS`,
   which is all the wrapper serves, and they are another kind of tool: a registry of the contexts'
   tools refuses them (`tool-providers.spec.ts`), and `host-tool-registries.spec.ts` checks that
@@ -1420,9 +1447,63 @@ first (see list_campaigns).` Errors name the listing tool that helps: `see list_
   session played from the TUI and an MCP client at once (7.6, SW-140 tracks a guard). Stdio carries
   one connection per process.
 
+**The protocol.** The client's model is the session's GM (7.6), and the host tools are how it
+drives the engine: open the session, narrate the opening (`begin_session_opening`, then
+`record_session_opening`), and for each player message begin a turn with the message, run the
+mechanics with the session tools and complete the turn with the narration, then wrap up
+(`begin_session_wrap_up`, then `record_session_wrap_up`). Each step's failure has its tool. The
+protocol text (`GM_PROTOCOL`, `presenters/mcp/gm-protocol.ts`) says this, names the tools, and
+adds the rules the engine holds: a write outside a begun turn runs in an implicit turn, which the
+next begin or record ends; an influence recorded in an implicit turn is discarded then; hidden
+results are for the GM alone; a begin refused because a turn or step is in progress needs that
+one ended first; and a new chat picks up from the stored turns.
+
+- **Standing instructions arrive in tool results, once.** Claude Desktop drops a server's
+  `instructions` (`docs/claude-desktop-extension.md`), and MCP mode relies on tools only. So
+  `open_session` returns, every time it opens or picks up a session, `gm`: the protocol, the
+  standing instructions and the locale, from play's `GetGmSessionBriefQuery` (the GM contract, the
+  play mode, the campaign's and the module's contract, narration and rulings prompts, the engine
+  policy and the policy summary: exactly the instructions of every turn's brief,
+  `buildGmTurnInstructions`), and `story`: the session's recap and recent dialogue. Calling it
+  again for the open session changes nothing and returns them again, which the protocol tells a
+  model that lost track of them.
+- **A turn's brief carries only the session's state.** `begin_turn` returns the turn id and the
+  brief's context packet (rules, scene, combat, narrative, party, recap, dialogue and the live
+  policy), not its instructions: the client keeps the chat, so the instructions `open_session`
+  returned are still in it, and repeating some kilobytes per turn would only fill the client's
+  context. The packet carries the active policy, so a policy changed mid-session reaches the next
+  turn. The opening's and the wrap-up's briefs keep their instructions (`lifecycleBriefSchema`):
+  they add the module's opening or wrap-up prompt to the standing ones, and come once per session.
+  The context packet is declared loosely (`contextPacketSchema`), so it adds nothing to
+  `tools/list`.
+- **The opening's kind is the engine's.** `begin_session_opening` asks `GetOpeningKindQuery`, as
+  the TUI's facade does: `resume`, a briefing before the player's next move, once an opening of
+  the session completed, `new_session` before.
+- **The wrap-up ends the session, so the connection drops it.** After a recorded or failed
+  wrap-up, and when `begin_session_wrap_up` finds the session ended or its brief unbuildable, the
+  connection drops the session; every session tool then names `open_session`, which opens the
+  campaign's next session.
+- **Continuity across chats.** Storywarden keeps no chat of its own in MCP mode. A new chat (in
+  Claude Desktop, one server process serves every chat) picks the session up with `open_session`,
+  whose `story`, and then the resumed opening's brief, come from the stored turns.
+- **Hidden results are hidden by convention.** A client may show the player every tool call and
+  result, so the protocol tells the GM never to reveal a hidden roll, a hidden target or
+  `gm_hidden` state. The server also marks a hidden result's text for the model only (6.3).
+  Visibility stays persisted as before, for `/audit` and `/explain-turn`. Only the TUI keeps hidden
+  rolls secret.
+- **Campaign drafts** follow 7.8: the brief, then the submission with the theme passed back and
+  the draft as any object, so the handler's check, not the SDK's, answers a wrong one; its zod
+  issues reach the model (`formatParseError(error.cause)`), the owner keeps the one message. Both
+  need an open session, because the submission logs `campaign_drafted` there, outside any turn, as
+  the TUI's `/draft` does.
+- **The server's `instructions` are a copy.** `StdioServer` sends `HOST_SERVER_INSTRUCTIONS`: how
+  to start (campaign, character, `open_session`), then the protocol, for the clients that read
+  them.
+
 `host-tool-registries.spec.ts` pins the host tools' order and which of them are read-only; each
 class has its `host-<area>.tools.spec.ts`, on a `PlayModule` context with no AI provider and one
-connection (`openHostConnection` in play's `testing/`).
+connection (`openHostConnection` in play's `testing/`, `openPlayingHostConnection` for one whose
+session is open).
 
 ---
 
@@ -1626,9 +1707,9 @@ bus. The rules:
 Every GM narrates the same way: play hands it a **brief**, the GM narrates, and play records the
 narration. Those steps are engine operations, commands of play that any GM drives. The internal GM
 (the TUI's, an agent on the application context's runtime) drives them through play's
-compositions; an external GM, such as an MCP client's model, dispatches them itself. No client
-repeats a step, and the rules of which step may follow which live in play's domain, not in a
-client.
+compositions; an external GM, such as an MCP client's model, dispatches them itself, through
+play's host tools (6.5). No client repeats a step, and the rules of which step may follow which
+live in play's domain, not in a client.
 
 **The brief.** One builder, `libs/play/src/application/live-session/gm/gm-brief.ts`, makes it from
 the GM context of a turn (`GetTurnContextQuery`) or of the opening or wrap-up
@@ -1647,6 +1728,12 @@ export type GmBrief = {
 The internal GM renders it into its model input (`renderGmInput` in `gm-input.ts`, which adds how
 to reply in the terminal); an external GM receives it as data. The internal GM's input is the same,
 byte for byte, as before the brief existed.
+
+**The session brief.** An external GM that keeps its own conversation takes the session up once,
+with `GetGmSessionBriefQuery`: a `GmSessionBrief` holds the standing instructions every turn's
+brief carries (`buildGmTurnInstructions` on the campaign's active policy and prompts), the locale,
+and the session's recap and recent dialogue. The MCP host tools return it from `open_session` and
+hand each turn only the brief's context packet (6.5).
 
 **The operations**, in `libs/play/src/application/commands/`:
 
@@ -2111,11 +2198,12 @@ follows the same shape.
   failures pass through; for a character suggestion it is a fallback to an unsuggested draft and a
   note to the player.
 - **Clients expose the query and the command**, never their own checks: the TUI through the
-  facade's `draftCampaign`, which dispatches `DraftCampaignCommand`. MCP tools that dispatch the
-  query and the command for a client's model are not built yet, and their input shape is theirs
-  to choose. Whatever it is, a client's model needs the reason its submission failed to correct
-  it: the tool returns the cause's issues (as `formatParseError(error.cause)` formats them for the
-  tool registry), while the owner keeps the one message.
+  facade's `draftCampaign`, which dispatches `DraftCampaignCommand`, and an MCP client's model
+  through play's host tools `get_campaign_draft_brief` and `submit_campaign_draft` (6.5). The
+  submission takes the theme back and the draft as any object, so the handler's check answers a
+  wrong draft, and a client's model needs the reason its submission failed to correct it: the tool
+  fails with the cause's issues (`formatParseError(error.cause)`, as the tool registry formats a
+  parse error), while the owner keeps the one message.
 
 ---
 
@@ -2473,15 +2561,15 @@ no top-level `tests/` folder.
 The tests that drive a whole process live in **`apps/mcp-server-e2e`**
 (`implicitDependencies: ["@storywarden/mcp-server"]`, target `e2e`):
 
-| Spec                          | Covers                                                                                                                                                                                                                                                      |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/host-mode.spec.ts`       | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                  |
-| `src/golden-session.spec.ts`  | a campaign begun from a scripted MCP client on the built server (campaign, character, session, mechanics in an implicit turn), then continued in the TUI's live session, which closes the turn the stopped server left and narrates from the server's state |
-| `src/mcp-stdio.spec.ts`       | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                         |
-| `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                   |
-| `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                            |
-| `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                           |
-| `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                 |
+| Spec                          | Covers                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/host-mode.spec.ts`       | the server started with no argument in an empty home folder: create a campaign, import a character, open a session and run a mechanic, whose events carry an implicit turn                                                                                                                                                                                                             |
+| `src/golden-session.spec.ts`  | a whole session from scripted MCP clients on the built server: a chat creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check, a fight); the TUI plays a turn and explains the client's turn with its hidden check; a second chat resumes from the stored story, plays a turn and wraps up. Every event of a tool that writes carries its turn |
+| `src/mcp-stdio.spec.ts`       | the MCP stdio protocol and `tools/list` against `src/__snapshots__/tools-list.json`                                                                                                                                                                                                                                                                                                    |
+| `src/shutdown.spec.ts`        | that the process closes its database (no `-wal` file left) on stdin close, SIGTERM, SIGHUP and SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does                                                                                                                                                                                                              |
+| `src/default-paths.spec.ts`   | that the process, without path arguments, opens the database in the data directory and loads the bundled modules                                                                                                                                                                                                                                                                       |
+| `src/legacy-database.spec.ts` | the server adopting a database the runner before Drizzle migrated, whose rows stay, and playing the campaign's next session on it                                                                                                                                                                                                                                                      |
+| `src/support/mcp-stdio.ts`    | the helpers                                                                                                                                                                                                                                                                                                                                                                            |
 
 They launch the built MCP server process directly, most with both paths named
 (`stdioServerLaunch` in `src/support/mcp-stdio.ts`), `host-mode.spec.ts` and

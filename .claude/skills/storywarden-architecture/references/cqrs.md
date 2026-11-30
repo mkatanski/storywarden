@@ -304,7 +304,8 @@ the caller to commit.
 Play stores no state, so it has no aggregate and publishes no events. Its commands are the flows it
 orchestrates across the contexts: `OpenLiveSessionCommand`, `DraftCampaignCommand`, and the GM's
 turn, opening and wrap-up (below); its queries are `ExplainTurnQuery`, `GetRuntimeResourcesQuery`,
-`GetTurnContextQuery`, `GetLifecycleContextQuery` and `GetOpeningKindQuery`. Where play would only
+`GetTurnContextQuery`, `GetLifecycleContextQuery`, `GetGmSessionBriefQuery` and
+`GetOpeningKindQuery`. Where play would only
 forward, the facade dispatches the context's own command or query (`CreateCampaignCommand`,
 `StartSessionCommand`, `ListCampaignsQuery`, `ListInstalledSystemsQuery`, `GetOwnerAuditQuery`).
 
@@ -326,12 +327,17 @@ the narration.
   that writes, dispatched only inside that call's turn change (`TurnChanges.runToolCall`); a
   read-only call outside a turn opens none.
 - One builder makes the brief, `live-session/gm/gm-brief.ts` (`GmBrief`: kind, instructions,
-  context packet, locale, request); the internal GM renders it with `renderGmInput`.
+  context packet, locale, request); the internal GM renders it with `renderGmInput`. An external
+  GM that keeps its own chat takes the session up once with `GetGmSessionBriefQuery`
+  (`GmSessionBrief`: the standing instructions every turn's brief carries, the locale, the recap
+  and the recent dialogue), so the MCP host tools hand each turn only the brief's context packet.
 
 `PlayTurnHandler`, `NarrateOpeningHandler` and `WrapUpSessionHandler` are the internal GM's
 compositions: begin, the GM's run on the brief, record. They are handlers, not sagas, because the
 steps run in order and a failure reaches the caller. A new client never copies a step: it
-dispatches the operations, or a composition when it runs the internal GM.
+dispatches the operations, or a composition when it runs the internal GM. The MCP server's host
+tools (`presenters/mcp/host-turn.tools.ts`, `host-opening.tools.ts`, `host-wrap-up.tools.ts`) are
+such a client: each dispatches one operation for the client's model.
 
 **What a live session has in progress**, its turn and the begun step of its opening or wrap-up,
 lives in `LiveSessionRuntimes`, keyed by the `SessionContext` value that `OpenLiveSessionCommand`
