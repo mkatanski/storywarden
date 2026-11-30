@@ -84,6 +84,7 @@ const opposedTotalTargetSchema = z.object({
 export const checkResultSchema = z.object({
   kind: z.enum(['check', 'save', 'attack', 'contest']),
   profileId: z.string().min(1),
+  profileArguments: z.record(z.string(), z.string()).optional(),
   sourceOfResolution: z.enum(['rolled', 'hidden_roll', 'passive', 'auto']),
   rollVisibility: checkVisibilitySchema,
   classification: z.enum(['success', 'success_with_cost', 'failure']),
@@ -101,8 +102,16 @@ export const checkResultSchema = z.object({
 
 const requestedClassificationSchema = z.literal('success_with_cost').optional();
 
+/** The arguments of the profile's parameters, by name; a profile without parameters takes none. */
+const profileArgumentsInputSchema = z.record(z.string(), nonEmptyStringInputSchema).optional();
+
+/** How a resolve tool's description tells the GM where its profile's parameters come from. */
+const PROFILE_ARGUMENTS_HINT =
+  "Give each parameter of the profile a value in profileArguments; the GM instructions list the module's profiles, their parameters and the values each takes.";
+
 const resolveCheckInput = z.object({
   profileId: nonEmptyStringInputSchema,
+  profileArguments: profileArgumentsInputSchema,
   actorSubject: runtimeSubjectRefInputSchema,
   actor: participantRequestInputSchema,
   target: difficultyTargetInputSchema,
@@ -111,6 +120,7 @@ const resolveCheckInput = z.object({
 
 const resolveSaveInput = z.object({
   profileId: nonEmptyStringInputSchema,
+  profileArguments: profileArgumentsInputSchema,
   actorSubject: runtimeSubjectRefInputSchema,
   actor: participantRequestInputSchema,
   target: difficultyTargetInputSchema,
@@ -119,6 +129,7 @@ const resolveSaveInput = z.object({
 
 const resolveAttackInput = z.object({
   profileId: nonEmptyStringInputSchema,
+  profileArguments: profileArgumentsInputSchema,
   actorSubject: runtimeSubjectRefInputSchema,
   opponentSubject: runtimeSubjectRefInputSchema.optional(),
   actor: participantRequestInputSchema,
@@ -129,6 +140,7 @@ const resolveAttackInput = z.object({
 
 const resolveContestInput = z.object({
   profileId: nonEmptyStringInputSchema,
+  profileArguments: profileArgumentsInputSchema,
   actorSubject: runtimeSubjectRefInputSchema,
   opponentSubject: runtimeSubjectRefInputSchema,
   actor: participantRequestInputSchema,
@@ -156,7 +168,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_check',
-    description: 'Resolve a module-defined check deterministically.',
+    description: `Resolve a module-defined check deterministically. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveCheckInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
@@ -170,7 +182,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_save',
-    description: 'Resolve a module-defined save deterministically.',
+    description: `Resolve a module-defined save deterministically. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveSaveInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
@@ -184,7 +196,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_attack',
-    description: 'Resolve a module-defined attack deterministically.',
+    description: `Resolve a module-defined attack deterministically. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveAttackInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult
@@ -198,7 +210,7 @@ export class ChecksTools {
 
   @Tool({
     name: 'resolve_contest',
-    description: 'Resolve a module-defined contest deterministically.',
+    description: `Resolve a module-defined contest deterministically. ${PROFILE_ARGUMENTS_HINT}`,
     input: resolveContestInput,
     output: checkResultSchema,
     hidesResult: isHiddenResult

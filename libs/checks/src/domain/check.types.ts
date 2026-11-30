@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { safeJsonPointerPathSchema } from '@storywarden/shared/util';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
+import { profileParameterIssues, profileParameterSchema } from './profile-parameters';
 
 const numericPointerTermSchema = z
   .object({
@@ -43,6 +44,7 @@ const checkOrSaveProfileSchema = z
   .object({
     id: z.string().min(1),
     kind: z.enum(['check', 'save']),
+    parameters: z.array(profileParameterSchema).optional(),
     modifier: summedValueSchema,
     passive: summedValueSchema.optional()
   })
@@ -52,6 +54,7 @@ const attackProfileSchema = z
   .object({
     id: z.string().min(1),
     kind: z.literal('attack'),
+    parameters: z.array(profileParameterSchema).optional(),
     modifier: summedValueSchema,
     target: attackTargetSchema
   })
@@ -61,6 +64,7 @@ const contestProfileSchema = z
   .object({
     id: z.string().min(1),
     kind: z.literal('contest'),
+    parameters: z.array(profileParameterSchema).optional(),
     actorModifier: summedValueSchema,
     opponentModifier: summedValueSchema,
     ties: z.enum(['actor_wins', 'opponent_wins']),
@@ -84,6 +88,14 @@ export const checkProfilesDocumentSchema = z
     const seenIds = new Map<string, number>();
 
     document.profiles.forEach((profile, index) => {
+      for (const issue of profileParameterIssues(profile)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['profiles', index, 'parameters'],
+          message: `Resolution profile ${profile.id}: ${issue}`
+        });
+      }
+
       const firstIndex = seenIds.get(profile.id);
       if (firstIndex !== undefined) {
         ctx.addIssue({
@@ -119,6 +131,14 @@ export type CheckModifier = {
 };
 
 export type RequestedClassification = 'success_with_cost';
+
+/**
+ * The arguments a request gives its profile's parameters, by parameter name: `{ ability: 'wisdom' }`
+ * fills the profile's `{ability}` placeholders. A profile without parameters takes none.
+ */
+export type ProfileArgumentsRequest = {
+  profileArguments?: Readonly<Record<string, string>>;
+};
 
 type SubjectIdentityRequest = {
   actorSubject: RuntimeSubjectRef;
@@ -195,14 +215,16 @@ export type CheckResolutionRequest = {
   actor: ParticipantRequest;
   target: DifficultyTarget;
   requestedClassification?: RequestedClassification;
-} & SubjectIdentityRequest;
+} & SubjectIdentityRequest &
+  ProfileArgumentsRequest;
 
 export type SaveResolutionRequest = {
   profileId: string;
   actor: ParticipantRequest;
   target: DifficultyTarget;
   requestedClassification?: RequestedClassification;
-} & SubjectIdentityRequest;
+} & SubjectIdentityRequest &
+  ProfileArgumentsRequest;
 
 export type AttackResolutionRequest = {
   profileId: string;
@@ -210,17 +232,21 @@ export type AttackResolutionRequest = {
   targetOverride?: AttackTarget;
   targetVisibility?: CheckVisibilityLevel;
   requestedClassification?: RequestedClassification;
-} & SubjectIdentityRequest;
+} & SubjectIdentityRequest &
+  ProfileArgumentsRequest;
 
 export type ContestResolutionRequest = {
   profileId: string;
   actor: ParticipantRequest;
   opponent: ParticipantRequest;
   requestedClassification?: RequestedClassification;
-} & SubjectContestIdentityRequest;
+} & SubjectContestIdentityRequest &
+  ProfileArgumentsRequest;
 
 type BaseResolutionResult = {
   profileId: string;
+  /** The arguments the profile's parameters took; left out for a profile without parameters. */
+  profileArguments?: Record<string, string>;
   sourceOfResolution: ParticipantRequest['source'];
   rollVisibility: CheckVisibilityLevel;
   classification: CheckClassification;

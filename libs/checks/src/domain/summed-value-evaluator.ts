@@ -1,10 +1,14 @@
 import { getPointer } from '@storywarden/shared/util';
 import type { CheckModifier, CheckSubject, NumericTerm, SummedValue } from './check.types';
 import { Modifier } from './value-objects/modifier';
+import type { ProfileArguments } from './value-objects/profile-arguments';
 
-type EvaluationContext = {
+/** What a profile's terms are read from: the two sides' sheets, and the request's arguments. */
+export type EvaluationContext = {
   actor: CheckSubject;
   opponent: CheckSubject | null;
+  /** The arguments that fill the `{name}` placeholders of the term paths. */
+  profileArguments: ProfileArguments;
 };
 
 function resolvePointerValue(
@@ -27,14 +31,16 @@ function termModifier(term: NumericTerm, context: EvaluationContext): Modifier {
     return Modifier.of(term.label, term.value, 'profile');
   }
 
-  const value = resolvePointerValue(term.source, term.scope, term.path, context);
+  const path = context.profileArguments.fill(term.path);
+  const value = resolvePointerValue(term.source, term.scope, path, context);
 
   return Modifier.of(term.label, value === undefined ? term.default : value, term.source);
 }
 
 /**
  * Evaluates each term of `input` against the actor's and the opponent's sheets, in order, and sums
- * them. A term that reads no number fails with `UnresolvedTermError`.
+ * them; a term's path reads at its placeholders the request's arguments. A term that reads no
+ * number fails with `UnresolvedTermError`.
  */
 export function evaluateSummedValue(
   input: SummedValue,
