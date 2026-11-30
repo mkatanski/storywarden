@@ -56,9 +56,9 @@ export async function createTempDir(prefix: string) {
 }
 
 /**
- * A temporary data directory holding one srd5e-basic campaign and its first policy file. With `legacy`,
- * the database is migrated the way the runner before Drizzle did, like a player's database from
- * before the takeover.
+ * A temporary data directory holding one srd5e-basic campaign and its first policy file. With
+ * `legacy`, the database is migrated the way the runner before Drizzle did, like a player's
+ * database from before the takeover.
  */
 export async function createCampaignDataDir(
   campaignName: string,

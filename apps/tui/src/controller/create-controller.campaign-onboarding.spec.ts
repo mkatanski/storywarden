@@ -72,7 +72,7 @@ describe('the campaign creation dialog', () => {
     ]);
   });
 
-  it('starts a srd5e-basic campaign from a bundled starter character', async () => {
+  it('starts an srd5e-basic campaign from a bundled starter character', async () => {
     const characters = createFakeCharacters();
     const campaign = fakeCampaign({
       name: 'Briarbridge',

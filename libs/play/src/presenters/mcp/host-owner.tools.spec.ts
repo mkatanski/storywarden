@@ -43,7 +43,7 @@ function hiddenCheckOf(characterId: string) {
   };
 }
 
-/** Creates a `srd5e-basic` campaign on the connection, which chooses it. */
+/** Creates an `srd5e-basic` campaign on the connection, which chooses it. */
 async function createCampaign(tools: SessionToolRegistry) {
   return created.parse(
     await tools.execute('create_campaign', {
@@ -55,7 +55,9 @@ async function createCampaign(tools: SessionToolRegistry) {
   ).campaign;
 }
 
-/** A connection that created a `srd5e-basic` campaign, imported a fighter and opened its session. */
+/**
+ * A connection that created an `srd5e-basic` campaign, imported a fighter and opened its session.
+ */
 async function startPlaying() {
   const context = await openHostConnection();
   const { tools } = context;
