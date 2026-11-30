@@ -64,7 +64,7 @@ describe('EnsureCampaignHandler', () => {
         id: 'camp-1',
         name: 'Local Campaign',
         playMode: 'solo',
-        pin: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+        pin: { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
       })
     );
 

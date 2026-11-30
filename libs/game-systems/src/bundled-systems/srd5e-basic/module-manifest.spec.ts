@@ -2,16 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
-import { moduleRoot, moduleUrl, promptsRoot } from '../../testing/dnd5e-basic';
+import { moduleRoot, moduleUrl, promptsRoot } from '../../testing/srd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
-describe('dnd5e-basic module', () => {
-  it('loads the dnd5e-basic module skeleton', () => {
+describe('srd5e-basic module', () => {
+  it('loads the srd5e-basic module skeleton', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
-    expect(system.id).toBe('dnd5e-basic');
+    expect(system.id).toBe('srd5e-basic');
     expect(system.version).toBe('1.0.0');
-    expect(system.displayName).toBe('D&D 5e Basic');
+    expect(system.displayName).toBe('5e SRD Basic');
     expect(system.defaultLocale).toBe('en');
     expect(system.supportedLocales).toEqual(['en']);
     expect(system.promptsRoot).toBe(promptsRoot);
@@ -25,12 +25,12 @@ describe('dnd5e-basic module', () => {
       const promptText = fs.readFileSync(path.join(moduleRoot, 'prompts', 'en', fragment), 'utf8');
 
       expect(promptText).not.toMatch(/\bskeleton\b/i);
-      expect(promptText).not.toMatch(/\blight D&D\b/i);
+      expect(promptText).not.toMatch(/\blight 5e\b/i);
       expect(promptText).not.toMatch(/\bnot a complete\b/i);
     }
   });
 
-  it('declares all four capability families and the dnd5e_srd_v1 provider config', () => {
+  it('declares all four capability families and the srd5e_v1 provider config', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.capabilities).toEqual({
@@ -41,7 +41,7 @@ describe('dnd5e-basic module', () => {
         'entity_instantiation'
       ],
       advancementDerivedActorState: {
-        provider: 'dnd5e_srd_v1',
+        provider: 'srd5e_v1',
         config: 'capabilities/advancement-derived-state.yaml'
       }
     });
@@ -50,7 +50,7 @@ describe('dnd5e-basic module', () => {
     });
   });
 
-  it('declares the dnd5e-basic compendium kinds and recipes', () => {
+  it('declares the srd5e-basic compendium kinds and recipes', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
 
     expect(system.compendium?.definitions.kinds.map((kind) => kind.id).sort()).toEqual([

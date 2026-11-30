@@ -4,11 +4,11 @@ import { ModuleRef } from './module-ref';
 
 describe('ModuleRef', () => {
   it('names a module as <id>@<version>, from its parts or from a pin', () => {
-    const ref = ModuleRef.ofPin({ systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' });
+    const ref = ModuleRef.ofPin({ systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' });
 
-    expect(ref.toString()).toBe('dnd5e-basic@1.0.0');
-    expect([ref.id, ref.version]).toEqual(['dnd5e-basic', '1.0.0']);
-    expect(ModuleRef.of('dnd5e-basic', '1.0.0').toString()).toBe('dnd5e-basic@1.0.0');
+    expect(ref.toString()).toBe('srd5e-basic@1.0.0');
+    expect([ref.id, ref.version]).toEqual(['srd5e-basic', '1.0.0']);
+    expect(ModuleRef.of('srd5e-basic', '1.0.0').toString()).toBe('srd5e-basic@1.0.0');
   });
 
   it('equals a ref with the same id and version only', () => {

@@ -1,7 +1,7 @@
-# D&D 5e Basic 1.0.0
+# 5e SRD Basic 1.0.0
 
-This is the first focused `dnd5e-basic` module slice. It is a real SRD-backed
-level 1-3 proof, not a complete D&D game.
+This is the first focused `srd5e-basic` module slice. It is a real SRD-backed
+level 1-3 proof, not a complete 5e game.
 
 ## Supported Player Options
 
@@ -79,7 +79,7 @@ runs deterministic tools against character subjects.
 
 The module declares resources, recoveries, effects, resolution profiles, and
 combat and time definitions (`cadence/`) for the focused slice. Condition
-effects are runtime tracking markers only in this slice; they do not yet automate all D&D condition
+effects are runtime tracking markers only in this slice; they do not yet automate all 5e condition
 modifiers such as disadvantage, movement denial, action denial, automatic save
 failures, or critical-hit behavior.
 
@@ -113,8 +113,8 @@ document section used for that record.
 - No Elf, Dragonborn, Gnome, Goliath, Tiefling, or other deferred species
 - No arbitrary Human feat selection
 - No Druid spell support
-- No full D&D spellcasting model for spellbooks or known-spell classes
+- No full 5e spellcasting model for spellbooks or known-spell classes
 - No attunement, charges, containers, or rich loot semantics
 - No full automated condition modifier engine
 - No runtime starter campaign, adventure, or scene artifact shape
-- No claim of complete D&D compatibility
+- No claim to be fully compatible with fifth edition

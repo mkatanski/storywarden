@@ -1,6 +1,6 @@
-id: dnd5e-basic
+id: srd5e-basic
 version: 1.0.0
-displayName: D&D 5e Basic
+displayName: 5e SRD Basic
 engineVersion: 1
 defaultLocale: en
 supportedLocales:
@@ -51,7 +51,7 @@ capabilities:
     - owned_runtime_collections
     - entity_instantiation
   advancementDerivedActorState:
-    provider: dnd5e_srd_v1
+    provider: srd5e_v1
     config: capabilities/advancement-derived-state.yaml
 resolution:
   profiles: resolution/profiles.yaml

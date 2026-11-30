@@ -2,16 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { dnd5eSrdV1Provider } from '@storywarden/plugin-dnd5e-srd-v1';
+import { srd5eV1Provider } from '@storywarden/plugin-srd5e-v1';
 import { loadSystemModule } from '../infrastructure/system-module.loader';
 import { defined } from '@storywarden/shared/testing';
 import { builtInAdvancementProviders } from './providers';
 
-// Shared fixtures for the dnd5e-basic module tests: module paths, starter templates,
+// Shared fixtures for the srd5e-basic module tests: module paths, starter templates,
 // derived-cache compilation, and compendium lookups.
-export const moduleUrl = new URL('../../../../systems/dnd5e-basic/1.0.0/', import.meta.url);
+export const moduleUrl = new URL('../../../../systems/srd5e-basic/1.0.0/', import.meta.url);
 export const promptsRoot = fileURLToPath(
-  new URL('../../../../systems/dnd5e-basic/1.0.0/prompts', import.meta.url)
+  new URL('../../../../systems/srd5e-basic/1.0.0/prompts', import.meta.url)
 );
 export const moduleRoot = fileURLToPath(moduleUrl);
 export const examplesRoot = path.join(moduleRoot, 'examples');
@@ -118,7 +118,7 @@ export function compileStarterDerivedCache(fileName: string) {
   const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
   const moduleSheet = readStarterTemplate(fileName);
   const className = (moduleSheet.identity as Record<string, unknown>).className;
-  const compiled = dnd5eSrdV1Provider.compile({
+  const compiled = srd5eV1Provider.compile({
     characterId: fileName,
     sheetVersion: 1,
     moduleSheet,

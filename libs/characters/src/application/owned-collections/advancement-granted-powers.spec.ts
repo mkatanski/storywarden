@@ -17,7 +17,7 @@ const derivedState: CharacterDerivedStateRecord = {
   characterId: 'pc_1',
   advancementState: { tracks: [] },
   document: {
-    providerId: 'dnd5e_srd_v1',
+    providerId: 'srd5e_v1',
     providerVersion: '1',
     sourceSheetVersion: 1,
     compiledAt: '2026-11-27T10:00:00.000Z',
@@ -32,7 +32,7 @@ const derivedState: CharacterDerivedStateRecord = {
 
 /** A campaign whose module compiles advancement, and one whose module does not. */
 const withAdvancement = charactersCampaign('campaign-1', {
-  system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+  system: { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
 });
 const withoutAdvancement = charactersCampaign('campaign-2');
 
@@ -56,8 +56,8 @@ function powersWith(record: CharacterDerivedStateRecord | null) {
     new AdvancementDerivedStateService(
       new OneRecordRepository(record),
       new StaticAdvancementProviders({
-        dnd5e_srd_v1: {
-          id: 'dnd5e_srd_v1',
+        srd5e_v1: {
+          id: 'srd5e_v1',
           version: '1',
           compile: () => {
             throw new Error('The granted powers compile nothing.');
@@ -67,10 +67,10 @@ function powersWith(record: CharacterDerivedStateRecord | null) {
       new StaticCharactersSystemSource(
         charactersSystem(),
         charactersSystem({
-          id: 'dnd5e-basic',
+          id: 'srd5e-basic',
           version: '1.0.0',
           advancementDerivedActorState: {
-            provider: 'dnd5e_srd_v1',
+            provider: 'srd5e_v1',
             configPath: 'capabilities/advancement-derived-state.yaml',
             config: { canonicalAdvancementPath: '/mechanics/advancement' }
           }

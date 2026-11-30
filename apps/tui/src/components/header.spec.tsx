@@ -9,7 +9,7 @@ describe('Header', () => {
       phase: 'session',
       activeCampaign: { id: 'camp-1', name: 'Moonshadow Keep' },
       activeSession: { id: 'sess-3', title: 'Session 3' },
-      systemModule: { id: 'dnd5e-basic', version: '1.0.0' },
+      systemModule: { id: 'srd5e-basic', version: '1.0.0' },
       playMode: 'mixed',
       onboardingStep: undefined
     };
@@ -18,7 +18,7 @@ describe('Header', () => {
     expect(frame).toContain('codex-dm');
     expect(frame).toContain('Moonshadow Keep');
     expect(frame).toContain('Session 3');
-    expect(frame).toContain('dnd5e-basic@1.0.0');
+    expect(frame).toContain('srd5e-basic@1.0.0');
     expect(frame).toContain('play=mixed');
     expect(frame).toContain('phase=session');
   });

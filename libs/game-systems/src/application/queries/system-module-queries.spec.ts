@@ -37,9 +37,9 @@ describe('ListInstalledSystemsHandler', () => {
     const modules = await queryBus.execute(new ListInstalledSystemsQuery());
 
     expect(modules.map((module) => `${module.id}@${module.version}`)).toEqual([
-      'dnd5e-basic@1.0.0',
       'example-fantasy@0.2.0',
-      'reference-adventure@0.1.0'
+      'reference-adventure@0.1.0',
+      'srd5e-basic@1.0.0'
     ]);
   });
 
@@ -64,9 +64,9 @@ describe('GetSystemModuleHandler', () => {
 
     await expect(
       queryBus.execute(
-        new GetSystemModuleQuery({ systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' })
+        new GetSystemModuleQuery({ systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' })
       )
-    ).resolves.toMatchObject({ id: 'dnd5e-basic', version: '1.0.0' });
+    ).resolves.toMatchObject({ id: 'srd5e-basic', version: '1.0.0' });
   });
 
   it('refuses a pin no installed module folder matches', async () => {

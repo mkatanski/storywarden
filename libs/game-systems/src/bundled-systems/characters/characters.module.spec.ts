@@ -51,7 +51,7 @@ const tempDirs: string[] = [];
 const openModules: TestingModule[] = [];
 
 const exampleFantasy = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
-const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+const srd5eBasic = { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' };
 
 afterEach(async () => {
   await Promise.all(openModules.splice(0).map((moduleRef) => moduleRef.close()));
@@ -112,7 +112,7 @@ describe('CharactersModule', () => {
     expect(advancement.isEnabled(charactersCampaign(campaignId, { system: exampleFantasy }))).toBe(
       false
     );
-    expect(advancement.isEnabled(charactersCampaign(campaignId, { system: dnd5eBasic }))).toBe(
+    expect(advancement.isEnabled(charactersCampaign(campaignId, { system: srd5eBasic }))).toBe(
       true
     );
   });

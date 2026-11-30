@@ -1,7 +1,7 @@
 id: conditions
 title: Conditions
 summary: This module ships the supported SRD condition set as compendium records with stable planned runtime-effect ids for later mechanics integration.
-text: Conditions describe ongoing mechanical states applied to creatures. The dnd5e-basic slice supports Blinded, Charmed, Frightened, Grappled, Incapacitated, Invisible, Paralyzed, Poisoned, Prone, Restrained, and Unconscious. Each supported condition record carries a stable condition id and planned runtimeEffectId so Task 8 can materialize matching effect definitions before tools claim mechanical application.
+text: Conditions describe ongoing mechanical states applied to creatures. The srd5e-basic slice supports Blinded, Charmed, Frightened, Grappled, Incapacitated, Invisible, Paralyzed, Poisoned, Prone, Restrained, and Unconscious. Each supported condition record carries a stable condition id and planned runtimeEffectId so Task 8 can materialize matching effect definitions before tools claim mechanical application.
 sectionType: reference
 tags:
   - condition

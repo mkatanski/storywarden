@@ -223,7 +223,7 @@ describe('PlayModule', () => {
 
   it("binds the character rules lookups to the registry's, or to the lookups it is given", async () => {
     const dataDir = await createTempDir();
-    const dnd5eBasic = { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' };
+    const srd5eBasic = { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' };
     const served = await create({ env: { CODEX_DM_DATA_DIR: dataDir } });
     const given = new StaticCharacterRulesLookups();
     const replaced = await create({
@@ -234,7 +234,7 @@ describe('PlayModule', () => {
     const rulesLookups = served.get<CharacterRulesLookups>(CharacterRulesLookups);
 
     expect(rulesLookups).toBeInstanceOf(RegistryCharacterRulesLookups);
-    expect(rulesLookups.advancementDerivedStateLookup(dnd5eBasic)).toBeDefined();
+    expect(rulesLookups.advancementDerivedStateLookup(srd5eBasic)).toBeDefined();
     expect(replaced.get<CharacterRulesLookups>(CharacterRulesLookups)).toBe(given);
   });
 

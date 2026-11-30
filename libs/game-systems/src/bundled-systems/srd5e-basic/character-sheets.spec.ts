@@ -13,11 +13,11 @@ import {
   recordIdsByKind,
   templateFileNames,
   templateWith
-} from '../../testing/dnd5e-basic';
+} from '../../testing/srd5e-basic';
 import { builtInAdvancementProviders } from '../../testing/providers';
 
 const campaign = charactersCampaign('cmp_1', {
-  system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+  system: { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
 });
 
 /** The creation rules over the character schema and creation config of `system`. */
@@ -27,7 +27,7 @@ function creationServiceFor(system: CharactersSystem) {
   return new ModuleCharacterCreation(systems);
 }
 
-describe('dnd5e-basic module', () => {
+describe('srd5e-basic module', () => {
   it('validates only the approved bundled starter character templates', () => {
     const system = loadSystemModule(moduleUrl, builtInAdvancementProviders);
     const validator = createCharacterSchemaValidator(system.character.schemaPath);
@@ -201,7 +201,7 @@ describe('dnd5e-basic module', () => {
     });
 
     expect(draft.currentStepId).toBe('class');
-    expect(draft.nextPrompt).toBe('Choose Fighter or Cleric for this D&D Basic slice.');
+    expect(draft.nextPrompt).toBe('Choose Fighter or Cleric for this 5e SRD Basic slice.');
 
     const afterClass = service.applyChoice(campaign, {
       draft,

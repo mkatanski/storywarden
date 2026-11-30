@@ -33,7 +33,7 @@ describe('loadAdvancementDerivedActorStateConfig', () => {
             'canonicalAdvancementPath: /mechanics/advancement',
             'lookupRoles: {}',
             'compatibility:',
-            '  derivedCacheLayout: dnd5e_srd_v1'
+            '  derivedCacheLayout: srd5e_v1'
           ].join('\n')
         )
       )

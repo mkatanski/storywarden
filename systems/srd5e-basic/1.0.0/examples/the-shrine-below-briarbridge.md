@@ -1,6 +1,6 @@
 # The Shrine Below Briarbridge
 
-This file is authoring/proof material for the focused `dnd5e-basic` slice. It is not runtime campaign data, not a campaign seed, not an adventure schema, and not a scene artifact shape. The runnable harness examples in this directory are the YAML files only.
+This file is authoring/proof material for the focused `srd5e-basic` slice. It is not runtime campaign data, not a campaign seed, not an adventure schema, and not a scene artifact shape. The runnable harness examples in this directory are the YAML files only.
 
 ## Scene 1: Road Trail Approach
 
@@ -49,6 +49,6 @@ Proof focus:
 - `runModuleExamples()` returns `ok: true` for each runnable example.
 - `cleric_guiding_bolt.yaml` proves spell attack behavior, not spell-slot spending.
 - `channel_divinity_turn_undead.yaml` proves tracking-only effect application to undead, not combined Channel Divinity spend plus effect.
-- `npm run module:check -- dnd5e-basic@1.0.0` validates the examples as module authoring material.
+- `npm run module:check -- srd5e-basic@1.0.0` validates the examples as module authoring material.
 - This Markdown remains proof/checklist material and is not loaded by the runnable example harness.
 - No runtime campaign, adventure, or scene artifact shape is introduced by this outline.

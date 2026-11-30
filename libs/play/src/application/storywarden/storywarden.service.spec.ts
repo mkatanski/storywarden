@@ -146,7 +146,7 @@ describe('StorywardenService', () => {
       supportedLocales: ['en', 'pl']
     });
     expect(systems.map((system) => `${system.id}@${system.version}`)).toContain(
-      'dnd5e-basic@1.0.0'
+      'srd5e-basic@1.0.0'
     );
   });
 
@@ -203,7 +203,7 @@ describe('StorywardenService', () => {
     const fresh = campaigns.create({
       name: 'Empty Road',
       playMode: 'solo',
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0',
       activePolicyVersion: 1
     });
@@ -227,7 +227,7 @@ describe('StorywardenService', () => {
         {
           id: fresh,
           name: 'Empty Road',
-          systemModuleId: 'dnd5e-basic',
+          systemModuleId: 'srd5e-basic',
           systemModuleVersion: '1.0.0',
           playMode: 'solo',
           latestSession: null
@@ -350,7 +350,7 @@ describe('StorywardenService', () => {
     });
     const onboarding = unwrap(
       await facade.createCampaign({
-        systemId: 'dnd5e-basic',
+        systemId: 'srd5e-basic',
         systemVersion: '1.0.0',
         name: 'Briarbridge',
         playMode: 'solo'
