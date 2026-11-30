@@ -94,8 +94,9 @@ takes the tools of one connection from play's `HostToolRegistries.connect()`, ho
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
 stdio) and `openSessionTools` (the same after `choose_campaign` and `open_session`). Its
 `extension/` is the Claude Desktop extension: `assemble-extension.ts`, which the `pack-extension`
-target runs before `mcpb pack` (the manifest, the icon, the bundle, `systems/` without
-`examples/`, and `THIRD_PARTY_NOTICES.md`), and `icon.png`; the packed `extension/dist/storywarden.mcpb` is git-ignored.
+target runs before `mcpb pack` (the manifest, the icon, the root `LICENSE`, the bundle,
+`systems/` without `examples/`, and `THIRD_PARTY_NOTICES.md`), and `icon.png`; the packed
+`extension/dist/storywarden.mcpb` is git-ignored.
 
 **`apps/module-check/`** (`scope:module-check`, `npm run module:check`): `src/main.ts` parses
 one optional argument, `<system-id>[@<version>]`, creates the context of `ModuleCheckModule`
@@ -424,7 +425,9 @@ cannot express as data. Only game-systems imports a plugin and registers it in
 ## Workspace tooling and `systems/`
 
 - `tools/architecture/` (`scope:tooling`): specs that pin the workspace rules through the
-  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule.
+  configuration ESLint resolves: the tags and constraints, the layer rule, the local rule; and
+  `forbidden-terms.spec.ts`, which keeps forbidden terms out of every file and path outside
+  `docs/history/`.
 - `tools/build/`: `app-bundle.ts`, the rolldown config of every app (one ESM bundle in `dist/`,
   each migration's SQL copied to `dist/migrations/<migration>/`, and `THIRD_PARTY_NOTICES.md` when
   the bundle includes npm packages' code: the MCP server's packages, and in every app rolldown's

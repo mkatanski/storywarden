@@ -28,6 +28,7 @@ find every heading that matches what you touched, run the specs it lists
 - Where an app finds its data directory and system modules
 - How the TUI reads its settings
 - How an app's entry tells that it runs as the program
+- Any text or file name in the tree
 - Docs that change with the code
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
@@ -241,6 +242,13 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
 - `libs/game-systems/src/bundled-systems/**/*.spec.ts` for `srd5e-basic`, and
   `libs/play/src/application/module-examples/runner*.spec.ts`
 - The module's own `README.md` and `systems/README.md` when the format or the bundled set changes
+- For a module's license or attribution: `systems/README.md` ("Licenses"), which says which module
+  is under which license; a module with material under another license keeps that `LICENSE` and
+  notice in its version folder. `libs/game-systems/src/bundled-systems/srd5e-basic/module-manifest.spec.ts`
+  pins the 5e module's `LICENSE` byte for byte (the SHA-256 of the CC BY 4.0 legal code) and the
+  SRD 5.2.1 attribution, word for word, as the first paragraph of its `README.md`;
+  `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` checks that every module folder with
+  a `LICENSE` reaches the extension with that `LICENSE` and its `README.md` unchanged
 
 ## A plugin, the advancement provider contract or the provider registry
 
@@ -292,18 +300,18 @@ Adding, moving or renaming a project, or changing the import rules.
 
 `apps/mcp-server/extension/` (the assembly script, the manifest it writes, the icon), the
 `pack-extension` target, the `@anthropic-ai/mcpb` version, the MCP server's entry (`main.ts`), the
-upload step in `.github/workflows/ci.yml`, the third-party notices
-(`tools/build/third-party-notices.ts` and the standard license texts in `tools/build/licenses/`),
-or a package the server bundles. A new package that declares no license, or ships no license file
-and declares one without a standard text in `tools/build/licenses/`, fails the build until that
-text is added.
+root `LICENSE` or a `license` field, the upload step in `.github/workflows/ci.yml`, the
+third-party notices (`tools/build/third-party-notices.ts` and the standard license texts in
+`tools/build/licenses/`), or a package the server bundles. A new package that declares no license,
+or ships no license file and declares one without a standard text in `tools/build/licenses/`,
+fails the build until that text is added.
 
 - `npx nx run @storywarden/mcp-server:pack-extension`, whose `mcpb pack` validates the manifest and
   the icon
 - `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the manifest, the files, the
-  notices of every package in the server bundle's source maps, and the server started as Claude
-  Desktop starts it), on Node 24.15.0 too for a change to what the server runs, and
-  `node-runtime.spec.ts` for the entry
+  licenses, the notices of every package in the server bundle's source maps, and the server
+  started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server runs,
+  and `node-runtime.spec.ts` for the entry
 - `tools/build/third-party-notices.spec.ts` (`npx nx test storywarden`) for the notices
 - `docs/claude-desktop-extension.md` ("The Extension"), the player guide
   `docs/playing-in-claude-desktop.md` for anything a player sees (installing, the settings, the
@@ -348,6 +356,19 @@ environment the TUI's entry passes on.
 - `apps/mcp-server-e2e/src/claude-desktop-extension.spec.ts` (the extension started from a folder
   reached through a link) and `node-runtime.spec.ts` (the entry's Node check)
 - design doc section 10 ("Build and run")
+
+## Any text or file name in the tree
+
+Every change: a doc, a comment, a prompt, a spec fixture, a module's text, a file name, the
+lockfile or a generated file, anything git tracks or would track outside `docs/history/`.
+
+- `tools/architecture/src/forbidden-terms.spec.ts`
+  (`npx nx test @storywarden/architecture -- src/forbidden-terms.spec.ts`): no text and no path
+  names the project's earlier working name, the trademark the 5e module avoids or a link into the
+  private issue tracker, and every match is listed as `path:line: text`. Write "Storywarden" and
+  "5e", and name an issue by its id. Every file git does not ignore is an input of the project's
+  `test` target, so `nx affected` runs it for any change. A new forbidden term goes into the
+  spec's list with its reason.
 
 ## Docs that change with the code
 

@@ -2,6 +2,7 @@
   "name": "@storywarden/module-check",
   "version": "0.1.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "dependencies": {
     "@nestjs/common": "^12.6.3",

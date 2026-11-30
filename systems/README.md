@@ -112,3 +112,10 @@ Keep the distinction between the minimal smoke pack (`systems/example-fantasy/0.
 - `srd5e-basic/1.0.0/`: the first real 5e module, a focused SRD-backed slice: Fighter and Cleric at levels 1-3, a bounded set of species and backgrounds, starter equipment, selected spells and starter monsters. It is not a complete 5e game; its `README.md` lists what it supports and what it defers.
 
 The next step for `srd5e-basic` is live-play proof through the GM runtime, then more content on the same capability families.
+
+## Licenses
+
+- `example-fantasy/` and `reference-adventure/` are under the code license of the repository, the PolyForm Shield License 1.0.0 in the root `LICENSE`.
+- `srd5e-basic/` includes material from the SRD 5.2.1 and is under the Creative Commons Attribution 4.0 International License (CC-BY-4.0), not under the code license. Its version folder holds the license's legal code in `LICENSE`, and its `README.md` starts with the attribution statement the SRD 5.2.1 asks for.
+
+A module that includes material under another license keeps that license and the notice it asks for in its version folder, `systems/<system-id>/<version>/`, next to `module.yaml`. The version folder is the module: a campaign pins it, `npm run module:check` checks it, and the Claude Desktop extension ships it without its `examples/`, so a license there travels with every copy.
