@@ -1241,7 +1241,10 @@ export class CombatTools {
   `destructiveHint: true` (6.3): the owner's policy changes, `set_campaign_policy` and
   `activate_campaign_policy` (6.5). The two flags exclude each other in `ToolOptions`'s type, as
   MCP's `destructiveHint` means something only when `readOnlyHint` is false. A tool that writes
-  and does not say so carries no annotation, so MCP's defaults stand.
+  and does not say so carries no annotation, so MCP's defaults stand; MCP's default for
+  `destructiveHint` is true, so leaving it out does not mean "not destructive", and a client that
+  follows the spec treats every such tool as destructive. The explicit hint marks the two policy
+  changes for clients that act only on an explicit flag.
 - `@Tool` is a legacy method decorator (section 10). It records the method on its class's
   prototype when the class is defined, and `SESSION_TOOLS.toolsOf(instance)` binds the recorded
   methods to the instance and lists them in declaration order, a base class's methods first. It
@@ -1339,8 +1342,9 @@ output validation, error texts), for both paths:
   `destructiveHint: true` (6.1), and connects the stdio transport (5.6). A session tool runs
   through `ExternalGmToolRegistries` on the session the connection opened, so it has the same
   contract as in process. Clients may call a read-only tool without asking the player, and a
-  client that honours `destructiveHint` asks before a destructive one. The other annotations are
-  left at their defaults.
+  client that acts on an explicit `destructiveHint` asks before a destructive one. The other
+  annotations are left at their defaults, `destructiveHint: true` for the other writes among
+  them (6.1).
 - **In-process path:** the live session's opening builds the session's `AgentToolAccess.tools`
   from the same registry, `ToolRegistries.create({ turnContextAvailable: true }).bind(session)`,
   for the internal GM's runtime (the OpenAI and Claude adapters) and the scripted runtime in specs.
@@ -1434,7 +1438,8 @@ export const HOST_TOOL_PROVIDERS = [
   explicitly asks, never for a request made in the story, and the audit's and the explanation's
   that they reveal hidden mechanics, which an MCP client can show; their read-only flags follow
   the definition (6.1), so a client may call the four reads without asking. The two policy changes
-  are destructive (6.1), so a client that honours `destructiveHint` asks the player first.
+  carry an explicit `destructiveHint: true` (6.1), so a client that acts on the explicit flag asks
+  the player first.
 - **The model cannot lower the kid safety level.** In a kids campaign the player in the chat may
   be a child, and a request in the chat, or text the model reads, can steer the client's model;
   the owner-only descriptions are a convention, not a guard. So the policy commands take a

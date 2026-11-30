@@ -104,7 +104,7 @@ function noCharacterTo(action: 'export' | 'reload'): Error {
  * They dispatch the commands and queries those commands dispatch; `get_campaign_policy` answers
  * with the policy by section rather than `/policy show`'s summary of it, so the model sees the
  * paths `set_campaign_policy` takes. The policy changes run under the kid safety floor, and MCP
- * clients see them as destructive, so a client that honours the hint asks the player first. The
+ * clients see an explicit `destructiveHint` on them, so a client that acts on it asks first. The
  * owner's reads and policy changes run as turn changes of the session that open no turn
  * (`HostConnection.runOwnerCall`); the character writes run in a turn, as every host character
  * write in a session does (`HostConnection.writeCharacters`).

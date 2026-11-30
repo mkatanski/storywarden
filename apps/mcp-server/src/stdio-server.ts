@@ -15,8 +15,10 @@ function buildReply<T extends Record<string, unknown>>(value: T) {
 
 /**
  * The MCP annotations of a tool: `readOnlyHint` for one that changes nothing, which clients may
- * call without asking the player, and `destructiveHint` for one whose write the player should
- * approve. A tool that writes and is not destructive carries none, so MCP's defaults stand.
+ * call without asking the player, and an explicit `destructiveHint` for one whose write the player
+ * should approve. Any other tool that writes carries none, so MCP's defaults stand, and MCP's
+ * default for `destructiveHint` is true: the explicit hint marks the destructive tools for clients
+ * that act only on an explicit flag.
  */
 function annotationsOf(tool: ToolContract): ToolAnnotations | undefined {
   if (tool.readOnly) {

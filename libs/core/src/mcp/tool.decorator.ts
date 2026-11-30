@@ -27,9 +27,11 @@ type ToolEffect =
       readOnly?: false;
       /**
        * The tool's write is one a client should have the player approve: it can undo a choice the
-       * owner made, such as a change of the campaign policy. MCP clients see `destructiveHint`,
-       * and a client that honours it asks before each call. Defaults to false, which leaves the
-       * annotation out, at MCP's default.
+       * owner made, such as a change of the campaign policy. MCP clients see an explicit
+       * `destructiveHint: true`. Defaults to false, which leaves the annotation out. That does not
+       * mark the tool as not destructive: MCP's own default for a tool that writes is
+       * `destructiveHint: true`, so the explicit hint matters to clients that act only on an
+       * explicit flag.
        */
       destructive?: boolean;
     };

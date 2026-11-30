@@ -278,7 +278,7 @@ describe('startMcpServer', () => {
             : undefined
       ])
     );
-    // The owner's policy changes, which a client that honours the hint asks the player about.
+    // The owner's policy changes, which a client that acts on the explicit hint asks about.
     expect(tools.filter((tool) => tool.destructive).map((tool) => tool.name)).toEqual([
       'set_campaign_policy',
       'activate_campaign_policy'

@@ -166,9 +166,11 @@ owner made, says `destructive: true`; today only the owner's policy changes,
 `set_campaign_policy` and `activate_campaign_policy`. `ToolOptions`'s type refuses it next to
 `readOnly: true`, since MCP's `destructiveHint` means something only for a tool that writes. The
 registry keeps the flag (`RegisteredTool.destructive`, `SessionTool.destructive`), and the MCP
-server lists the tool with `annotations: { destructiveHint: true }`, so a client that honours it
-asks before each call. A tool that writes and does not say so carries no annotation, at MCP's
-default. The annotation is a hint, never a guard: a rule the model must not break, such as "never
+server lists the tool with `annotations: { destructiveHint: true }`. A tool that writes and does
+not say so carries no annotation, and MCP's default for `destructiveHint` is true: leaving it out
+does not mean "not destructive", so the explicit hint marks the tool only for clients that act on
+an explicit flag. Do not add `destructiveHint: false` to the other writes; that is an open owner
+decision. The annotation is a hint, never a guard: a rule the model must not break, such as "never
 lower the kid safety level", lives in the domain and the command (design doc 6.5).
 
 ## Order and the registry

@@ -106,8 +106,8 @@ The repo is therefore in this state:
 - refuse a policy change from an MCP client that lowers the campaign's kid
   safety level, by a draft or an activation: the client's model may raise it,
   and the owner lowers it in the TUI's `/policy` or the policy file; the two
-  policy changes carry `destructiveHint: true`, so a client that honours it asks
-  the player first
+  policy changes carry an explicit `destructiveHint: true`, so a client that
+  acts on the explicit flag asks the player first
 - ship as one self-contained bundle of about 3.5 MB that carries no AI provider
   SDK: the server runs no GM of its own, so it binds no provider adapter, and an
   end-to-end spec fails when an SDK reaches its bundle
