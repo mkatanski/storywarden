@@ -12,7 +12,7 @@ import {
 
 /**
  * The built server, started without `--data-file` and `--systems-root`, finds both the way every
- * app does: the database in the data directory (`CODEX_DM_DATA_DIR`, or else the user's per-OS
+ * app does: the database in the data directory (`STORYWARDEN_DATA_DIR`, or else the user's per-OS
  * folder), and the system modules installed with its bundle, the workspace's `systems/`. The home
  * folder is always a temporary one, so no test touches the user's own data directory.
  */
@@ -35,27 +35,27 @@ async function listedSystems(client: Awaited<ReturnType<typeof connectWithoutPat
 }
 
 describe('the MCP server process without path arguments', () => {
-  it('opens the database in the data directory CODEX_DM_DATA_DIR names', async () => {
-    const dataDir = path.join(await createTempDir('codex-dm-mcp-default-paths-'), 'data');
+  it('opens the database in the data directory STORYWARDEN_DATA_DIR names', async () => {
+    const dataDir = path.join(await createTempDir('storywarden-mcp-default-paths-'), 'data');
 
     const client = await connectWithoutPaths({
-      CODEX_DM_DATA_DIR: dataDir,
-      HOME: await createTempDir('codex-dm-mcp-home-')
+      STORYWARDEN_DATA_DIR: dataDir,
+      HOME: await createTempDir('storywarden-mcp-home-')
     });
 
     // The server lists the modules of its install; its write-ahead log shows which database file
     // it holds open.
-    await expect(listedSystems(client)).resolves.toContain('"id":"dnd5e-basic"');
+    await expect(listedSystems(client)).resolves.toContain('"id":"srd5e-basic"');
     expect(fs.existsSync(`${databaseFileIn(dataDir)}-wal`)).toBe(true);
   });
 
-  it("opens the database in the user's per-OS data directory when CODEX_DM_DATA_DIR is unset", async () => {
-    const homeDir = await createTempDir('codex-dm-mcp-home-');
+  it("opens the database in the user's per-OS data directory when STORYWARDEN_DATA_DIR is unset", async () => {
+    const homeDir = await createTempDir('storywarden-mcp-home-');
     const dataDir = resolveDataDir({}, { platform: process.platform, homeDir });
 
     const client = await connectWithoutPaths({ HOME: homeDir });
 
-    await expect(listedSystems(client)).resolves.toContain('"id":"dnd5e-basic"');
+    await expect(listedSystems(client)).resolves.toContain('"id":"srd5e-basic"');
     expect(dataDir.startsWith(path.join(homeDir, path.sep))).toBe(true);
     expect(fs.existsSync(`${databaseFileIn(dataDir)}-wal`)).toBe(true);
   });

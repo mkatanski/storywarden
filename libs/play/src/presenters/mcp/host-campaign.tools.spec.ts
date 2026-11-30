@@ -30,7 +30,7 @@ describe('HostCampaignTools', () => {
       .parse(await tools.execute('list_systems', {}));
 
     expect(systems.map(({ id, version }) => `${id}@${version}`)).toEqual(
-      expect.arrayContaining(['dnd5e-basic@1.0.0', 'example-fantasy@0.2.0'])
+      expect.arrayContaining(['srd5e-basic@1.0.0', 'example-fantasy@0.2.0'])
     );
   });
 

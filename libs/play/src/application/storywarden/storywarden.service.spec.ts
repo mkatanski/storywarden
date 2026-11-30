@@ -40,7 +40,7 @@ const SHRINE_SCENE = {
 };
 
 async function createTempDir() {
-  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'codex-dm-storywarden-'));
+  const dir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'storywarden-service-'));
   tempDirs.push(dir);
   return dir;
 }
@@ -48,7 +48,7 @@ async function createTempDir() {
 /** The facade on the repository's systems, with the test's injections. */
 async function open(dataDir: string, injected?: Omit<OpenStorywardenOptions, keyof AppPaths>) {
   const facade = await openStorywarden(
-    { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir },
+    { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, ...injected }
   );
   openFacades.push(facade);
@@ -57,7 +57,7 @@ async function open(dataDir: string, injected?: Omit<OpenStorywardenOptions, key
 
 /** A second connection to the same database, to seed rows and check what the facade wrote. */
 function inspect(dataDir: string) {
-  const storage = openPlayStorage(path.join(dataDir, 'codex-dm.sqlite'));
+  const storage = openPlayStorage(path.join(dataDir, 'storywarden.sqlite'));
   openStorages.push(storage);
   return storage;
 }
@@ -146,7 +146,7 @@ describe('StorywardenService', () => {
       supportedLocales: ['en', 'pl']
     });
     expect(systems.map((system) => `${system.id}@${system.version}`)).toContain(
-      'dnd5e-basic@1.0.0'
+      'srd5e-basic@1.0.0'
     );
   });
 
@@ -169,7 +169,7 @@ describe('StorywardenService', () => {
     fs.symlinkSync(path.join(outside, 'linked'), path.join(systemsRoot, 'linked'), 'dir');
 
     const facade = await openStorywarden(
-      { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: await createTempDir() },
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: await createTempDir() },
       { ...testAppPaths, systemsRoot }
     );
     openFacades.push(facade);
@@ -203,7 +203,7 @@ describe('StorywardenService', () => {
     const fresh = campaigns.create({
       name: 'Empty Road',
       playMode: 'solo',
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0',
       activePolicyVersion: 1
     });
@@ -227,7 +227,7 @@ describe('StorywardenService', () => {
         {
           id: fresh,
           name: 'Empty Road',
-          systemModuleId: 'dnd5e-basic',
+          systemModuleId: 'srd5e-basic',
           systemModuleVersion: '1.0.0',
           playMode: 'solo',
           latestSession: null
@@ -350,7 +350,7 @@ describe('StorywardenService', () => {
     });
     const onboarding = unwrap(
       await facade.createCampaign({
-        systemId: 'dnd5e-basic',
+        systemId: 'srd5e-basic',
         systemVersion: '1.0.0',
         name: 'Briarbridge',
         playMode: 'solo'

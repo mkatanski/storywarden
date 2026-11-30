@@ -26,7 +26,7 @@ export type LiveSession = Awaited<ReturnType<typeof createLiveSession>>;
 export const STDIO_CAMPAIGN_ID = 'campaign-stdio';
 /** The session of the stdio campaign that the specs open and the server serves. */
 export const STDIO_SESSION_ID = 'session-stdio';
-const STDIO_SYSTEM_MODULE_ID = 'dnd5e-basic';
+const STDIO_SYSTEM_MODULE_ID = 'srd5e-basic';
 const STDIO_SYSTEM_MODULE_VERSION = '1.0.0';
 export const FIGHTER_TEMPLATE_ID = 'ironvale-fighter';
 
@@ -56,18 +56,18 @@ export async function createTempDir(prefix: string) {
 }
 
 /**
- * A temporary data directory holding one dnd5e campaign and its first policy file. With `legacy`,
- * the database is migrated the way the runner before Drizzle did, like a player's database from
- * before the takeover.
+ * A temporary data directory holding one srd5e-basic campaign and its first policy file. With
+ * `legacy`, the database is migrated the way the runner before Drizzle did, like a player's
+ * database from before the takeover.
  */
 export async function createCampaignDataDir(
   campaignName: string,
   options: { legacy?: boolean } = {}
 ) {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-mcp-stdio-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-mcp-stdio-'));
   tempDirs.push(dataDir);
 
-  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
   if (options.legacy) {
     migrateTheLegacyWay(db);
   } else {
@@ -108,7 +108,7 @@ export function stdioServerLaunch(dataDir: string): McpServerLaunch {
       BUILT_MCP_SERVER_ENTRY,
       '--stdio',
       '--data-file',
-      path.join(dataDir, 'codex-dm.sqlite'),
+      path.join(dataDir, 'storywarden.sqlite'),
       '--systems-root',
       REPO_SYSTEMS_ROOT
     ]
@@ -125,7 +125,7 @@ export async function connectMcpClient(
   options: { cwd?: string; env?: Record<string, string> } = {}
 ) {
   const transport = new StdioClientTransport({ ...launch, ...options, stderr: 'pipe' });
-  const client = new Client({ name: 'codex-dm-stdio-test', version: '0.0.0' });
+  const client = new Client({ name: 'storywarden-stdio-test', version: '0.0.0' });
 
   // Registered before connecting, so cleanup also stops a server whose handshake failed.
   clients.push(client);

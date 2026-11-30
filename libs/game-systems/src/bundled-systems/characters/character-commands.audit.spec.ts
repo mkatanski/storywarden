@@ -41,7 +41,7 @@ type EventRow = { kind: string; payload: unknown; visibility: string };
  * reads the session's event log in the order it was written.
  */
 async function openCharacterCommands() {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-character-commands-'));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-character-commands-'));
   tempDirs.push(dataDir);
   const system = loadSystemModule(
     new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url),
@@ -248,10 +248,10 @@ describe('character commands', () => {
   });
 
   it('rebuilds a stale derived state at startup through the character, and publishes its event', async () => {
-    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-character-commands-'));
+    const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-character-commands-'));
     tempDirs.push(dataDir);
     const system = loadSystemModule(
-      new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),
+      new URL('../../../../../systems/srd5e-basic/1.0.0/', import.meta.url),
       builtInAdvancementProviders
     );
     const { db, commandBus, published } = await openCharactersModule({
@@ -265,12 +265,12 @@ describe('character commands', () => {
     const campaignId = seedCampaign(db, {
       name: 'Briarbridge',
       playMode: 'solo',
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0'
     });
     const session = charactersSession(
       charactersCampaign(campaignId, {
-        system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+        system: { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
       }),
       seedSession(db, { id: 'session_1', campaignId, title: 'Session' })
     );

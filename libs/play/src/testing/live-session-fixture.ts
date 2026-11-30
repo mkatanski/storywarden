@@ -5,7 +5,7 @@ import path from 'node:path';
 const tempDirs: string[] = [];
 
 export async function createTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-live-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-live-'));
   tempDirs.push(dir);
   return dir;
 }

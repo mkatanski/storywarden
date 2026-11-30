@@ -78,7 +78,7 @@ async function compileCampaignsModule() {
       // rules tools of the imported `RulesModule` inject them.
       CqrsModule.forRoot(),
       DatabaseModule.forRootAsync({
-        useFactory: () => new DatabaseOptions(path.join(dataDir, 'codex-dm.sqlite'))
+        useFactory: () => new DatabaseOptions(path.join(dataDir, 'storywarden.sqlite'))
       }),
       CharactersPortsModule.forSpec({
         systems: new StaticCharactersSystemSource(charactersSystem()),

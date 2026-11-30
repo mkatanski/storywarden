@@ -59,15 +59,15 @@ describe('GameSystemsModule', () => {
 
     expect(inspector).toBeInstanceOf(FileSystemModuleInspector);
 
-    expect(Object.keys(advancementProviders.registry)).toEqual(['dnd5e_srd_v1']);
+    expect(Object.keys(advancementProviders.registry)).toEqual(['srd5e_v1']);
     // Its own handlers read the same providers through characters' port.
     expect(moduleRef.get<AdvancementProviders>(AdvancementProviders)).toBe(advancementProviders);
     expect(
-      systems.get({ systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' })
+      systems.get({ systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' })
     ).toMatchObject({
-      id: 'dnd5e-basic',
+      id: 'srd5e-basic',
       version: '1.0.0',
-      advancementDerivedActorState: { provider: 'dnd5e_srd_v1' }
+      advancementDerivedActorState: { provider: 'srd5e_v1' }
     });
   });
 

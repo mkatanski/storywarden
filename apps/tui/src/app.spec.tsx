@@ -8,7 +8,7 @@ import { promiseTry } from '@storywarden/shared/util';
 import { FORCE_EXIT_HINT, THINKING_LABEL } from './text';
 import { waitForFrame } from './testing/wait-for-frame';
 
-const WELCOME = 'Welcome to the codex-dm test TUI.';
+const WELCOME = 'Welcome to the Storywarden test TUI.';
 
 /** The cursor block the input box draws after the typed text. */
 const CURSOR = '\u2588';

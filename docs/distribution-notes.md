@@ -29,7 +29,7 @@ That means:
 - `anthropic_api` users provide their own `ANTHROPIC_API_KEY`
 - `openai_api` users provide their own `OPENAI_API_KEY`
 
-The app has no default provider: each user chooses one (`CODEX_DM_PROVIDER`) and brings its key.
+The app has no default provider: each user chooses one (`STORYWARDEN_PROVIDER`) and brings its key.
 
 The Claude Desktop extension needs no key at all: it runs no model of its own. The player's Claude is the game master, on the player's own Claude account and plan, and the extension only serves Storywarden's tools to it.
 
@@ -77,8 +77,8 @@ Publishing the source does not change the non-sharing rule.
 `npx nx run @storywarden/mcp-server:pack-extension` packs the MCP server as `apps/mcp-server/extension/dist/storywarden.mcpb`, and CI keeps that file for a week as an artifact of each run that builds it. `docs/claude-desktop-extension.md` describes what it holds; `docs/playing-in-claude-desktop.md` tells players how to install and play it.
 
 - **Where players get it.** The plan is a GitHub release with the `.mcpb` attached. Players download it, double-click it, and install a newer file the same way, because Claude Desktop does not update such an extension itself. The Claude directory no longer takes `.mcpb` submissions.
-- **Licenses.** The bundle carries the root `LICENSE` at its top level, with the Required Notice the license asks anyone who passes the software on to pass on, and its manifest's `license` points at that file. The SRD-backed `dnd5e-basic` module carries its own CC-BY-4.0 `LICENSE` and the SRD 5.2.1 attribution inside `systems/`.
-- **Before a public release.** The bundle has to carry the license notices of the third-party packages its server bundle includes, under the MIT, ISC, BSD and Apache-2.0 licenses; it does not yet. The trademark goes out of module ids and texts before then too (SW-128).
+- **Licenses.** The bundle carries the root `LICENSE` at its top level, with the Required Notice the license asks anyone who passes the software on to pass on, and its manifest's `license` points at that file. The SRD-backed `srd5e-basic` module carries its own CC-BY-4.0 `LICENSE` and the SRD 5.2.1 attribution inside `systems/`.
+- **Before a public release.** The bundle has to carry the license notices of the third-party packages its server bundle includes, under the MIT, ISC, BSD and Apache-2.0 licenses; it does not yet.
 - **Signing.** The file is not signed, so Claude Desktop shows it as unsigned. `mcpb sign` can sign it once there is a certificate to sign with.
 - **Nothing leaves the player's computer through Storywarden.** The extension calls no online service; its data stays in the player's `Storywarden` folder. The chat itself runs on Claude, as every chat does.
 

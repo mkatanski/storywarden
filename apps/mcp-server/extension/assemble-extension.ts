@@ -23,7 +23,7 @@ const OUTPUT = new URL('dist/', import.meta.url);
 const EXTENSION = new URL('storywarden/', OUTPUT);
 
 const PLAYER_GUIDE =
-  'https://github.com/mkatanski/ttrpg/blob/main/docs/playing-in-claude-desktop.md';
+  'https://github.com/mkatanski/storywarden/blob/main/docs/playing-in-claude-desktop.md';
 
 function readPackageJson(folder: URL): unknown {
   return JSON.parse(readFileSync(new URL('package.json', folder), 'utf8'));
@@ -61,7 +61,7 @@ function buildManifest() {
       `Storywarden calls no online service of its own. The player guide: ${PLAYER_GUIDE}`
     ].join('\n\n'),
     author: { name: 'Storywarden' },
-    repository: { type: 'git', url: 'https://github.com/mkatanski/ttrpg' },
+    repository: { type: 'git', url: 'https://github.com/mkatanski/storywarden' },
     license,
     documentation: PLAYER_GUIDE,
     icon: 'icon.png',

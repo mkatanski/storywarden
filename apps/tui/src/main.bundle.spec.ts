@@ -11,7 +11,7 @@ describe('the built TUI', () => {
     const result = runThroughLink(BUILT_TUI_ENTRY);
 
     expect(result.stderr).toContain(
-      "codex-dm TUI requires a TTY. Drive the use cases programmatically through PlayModule's StorywardenService."
+      "Storywarden TUI requires a TTY. Drive the use cases programmatically through PlayModule's StorywardenService."
     );
     expect(result.status).toBe(1);
   });

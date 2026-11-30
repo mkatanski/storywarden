@@ -28,7 +28,7 @@ afterEach(cleanupTempDirs);
 
 /** The checkpoint labels the GM context of a session is built from (never rendered into the input). */
 function readCheckpointLabels(dataDir: string, sessionId: string) {
-  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
   runMigrations(db);
 
   try {
@@ -43,7 +43,7 @@ function readCheckpointLabels(dataDir: string, sessionId: string) {
 }
 
 function readSessionStatus(dataDir: string, sessionId: string) {
-  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
   runMigrations(db);
 
   try {
@@ -54,7 +54,7 @@ function readSessionStatus(dataDir: string, sessionId: string) {
 }
 
 function readLatestTurn(dataDir: string, sessionId: string) {
-  const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+  const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
   runMigrations(db);
 
   try {
@@ -70,7 +70,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -93,7 +93,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -143,7 +143,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -176,7 +176,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -211,7 +211,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -237,7 +237,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -256,7 +256,7 @@ describe('createLiveSession', () => {
 
   it('ends a session once across handles: a handle on a session another one ended narrates and writes nothing', async () => {
     const dataDir = await createTempDir();
-    const env = { OPENAI_API_KEY: 'test-key', CODEX_DM_DATA_DIR: dataDir };
+    const env = { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir };
     const first = createScriptedAgentRuntime();
     const second = createScriptedAgentRuntime();
     const ending = await createLiveSession(env, { ...testAppPaths, agentRuntime: first.runtime });
@@ -281,7 +281,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -321,11 +321,11 @@ describe('createLiveSession', () => {
     const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const campaigns = new DrizzleCampaignRepository(drizzleDatabaseOn(db));
 
@@ -355,12 +355,12 @@ describe('createLiveSession', () => {
         payload: { checkpointId: checkpoint.id, label: 'before-door' }
       })
     ]);
-    await expect(fs.stat(path.join(dataDir, 'codex-dm.sqlite'))).resolves.toBeDefined();
+    await expect(fs.stat(path.join(dataDir, 'storywarden.sqlite'))).resolves.toBeDefined();
 
     const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -411,7 +411,7 @@ describe('createLiveSession', () => {
     const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -433,7 +433,7 @@ describe('createLiveSession', () => {
 
     await firstSession.runGmTurn('Set the opening scene.');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
     const characters = new DrizzleCharacterRepository(drizzle);
@@ -512,7 +512,7 @@ describe('createLiveSession', () => {
     const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -578,7 +578,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -602,7 +602,7 @@ describe('createLiveSession', () => {
 
   it('fails a turn and marks it failed when the GM replies with nothing', async () => {
     const dataDir = await createTempDir();
-    const env = { CODEX_DM_DATA_DIR: dataDir };
+    const env = { STORYWARDEN_DATA_DIR: dataDir };
     // An adapter hands an empty reply back as it came (the adapters' specs pin it); the GM decides
     // that it fails the turn.
     const scripted = createScriptedAgentRuntime();
@@ -633,7 +633,7 @@ describe('createLiveSession', () => {
     const firstSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -661,7 +661,7 @@ describe('createLiveSession', () => {
     const secondSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -698,7 +698,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -729,7 +729,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );

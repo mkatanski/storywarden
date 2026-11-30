@@ -84,7 +84,7 @@ async function playTurn(
 async function playFirstChat(client: Client) {
   const { campaign } = createdCampaign.parse(
     await callTool(client, 'create_campaign', {
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Flooded ruins',
       playMode: 'solo'
@@ -98,7 +98,7 @@ async function playFirstChat(client: Client) {
 
   expect(opened.session.resumed).toBe(false);
   expect(opened.gm.protocol).toContain('call begin_turn with the message');
-  expect(opened.gm.instructions).toContain('Run this D&D 5e Basic table');
+  expect(opened.gm.instructions).toContain('Run this 5e SRD Basic table');
   expect(opened.story).toEqual({ recap: '', recentDialogue: [] });
 
   await expect(callTool(client, 'begin_session_opening', {})).resolves.toMatchObject({
@@ -284,7 +284,7 @@ async function continueInTui(dataDir: string, played: FirstChat) {
     { inputIncludes: ['I hold my ground.', 'Skeleton'], reply: TUI_TURN }
   );
   const facade = await openStorywarden(
-    { CODEX_DM_DATA_DIR: dataDir },
+    { STORYWARDEN_DATA_DIR: dataDir },
     { ...testAppPaths, agentRuntime: gm.runtime }
   );
 
@@ -335,7 +335,7 @@ async function continueInTui(dataDir: string, played: FirstChat) {
 
 describe('golden session', () => {
   it('plays a whole session from MCP clients on the built server, with a turn in the TUI between two chats', async () => {
-    const dataDir = await createTempDir('codex-dm-golden-');
+    const dataDir = await createTempDir('storywarden-golden-');
     const launch = stdioServerLaunch(dataDir);
     const firstChat = await connectMcpClient(launch);
     const played = await playFirstChat(firstChat);
@@ -352,7 +352,7 @@ describe('golden session', () => {
     await secondChat.close();
 
     const { events, turns } = readSessionRecords(
-      path.join(dataDir, 'codex-dm.sqlite'),
+      path.join(dataDir, 'storywarden.sqlite'),
       played.sessionId
     );
     const [openingImplicit, wrapUpImplicit] = events

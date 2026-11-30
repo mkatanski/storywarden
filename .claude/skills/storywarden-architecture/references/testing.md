@@ -70,7 +70,7 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   `migrations-and-schema.spec.ts`, `turns-and-events.spec.ts`), and so does campaigns'
   `campaign-commands.transactions.spec.ts`, which pins the transaction of every campaigns command.
 - A spec of another library's class that needs a loaded system module lives in
-  `libs/game-systems/src/bundled-systems/` (`characters/`, and `dnd5e-basic/` for that module's
+  `libs/game-systems/src/bundled-systems/` (`characters/`, and `srd5e-basic/` for that module's
   content and runtime mechanics): game-systems depends on those libraries, so they cannot load a
   module themselves. Play's specs load modules in place.
 - Specs that drive the built MCP server process live in `apps/mcp-server-e2e/src/`. A spec that
@@ -251,7 +251,7 @@ an implicit turn of its own:
 - `host-mode.spec.ts`: started with no argument under an empty temporary home folder, the client
   creates a campaign, imports a character, opens a session and runs a mechanic, whose events carry
   the implicit turn.
-- `mcp-stdio.spec.ts`: the real MCP SDK client over stdio, against a temporary dnd5e campaign, and
+- `mcp-stdio.spec.ts`: the real MCP SDK client over stdio, against a temporary srd5e-basic campaign, and
   the `tools/list` snapshot in `src/__snapshots__/tools-list.json`.
 - `golden-session.spec.ts`: a whole session from scripted MCP clients on the built server: a chat
   creates a campaign, opens the session, narrates the opening and plays two turns (a hidden check,
@@ -265,7 +265,7 @@ an implicit turn of its own:
 - `shutdown.spec.ts`: the process closes its database when stdin closes and on SIGTERM, SIGHUP and
   SIGINT, and when a host ends it at once on SIGTERM, as Claude Desktop does.
 - `default-paths.spec.ts`: started without `--data-file` and `--systems-root`, under a temporary
-  home folder, the process opens the database in the data directory `CODEX_DM_DATA_DIR` names, or
+  home folder, the process opens the database in the data directory `STORYWARDEN_DATA_DIR` names, or
   else in the per-user one, and lists the modules of the systems folder of its install.
 - `bundle-contents.spec.ts`: reads the built bundle without starting it, and fails when a module
   of `libs/core/src/ai-providers/` or an AI provider SDK is in its source maps, or an SDK is

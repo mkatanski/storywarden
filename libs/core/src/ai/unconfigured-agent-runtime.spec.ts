@@ -4,7 +4,7 @@ import type { AgentRuntime } from './agent-runtime.port';
 import { UnconfiguredAgentRuntime } from './unconfigured-agent-runtime';
 
 const PROVIDER_NOT_SET =
-  'CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).';
+  'STORYWARDEN_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).';
 
 /** Opens a session on `runtime`, then runs it and asks for a generation, which both reject. */
 async function expectRunAndGenerateToReject(runtime: AgentRuntime, message: string) {

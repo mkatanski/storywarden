@@ -88,13 +88,13 @@ function rowsOutsideEventLog(app: INestApplicationContext) {
  * `turn` in progress or none.
  */
 async function openScenario() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-tool-turn-events-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-tool-turn-events-'));
   tempDirs.push(dir);
   const systemsRoot = path.join(dir, 'systems');
   const { systemId, systemVersion } = await createCapabilityEnabledSystem(systemsRoot);
   const app = await createPlayApplication({
     env: {},
-    dataFile: path.join(dir, 'codex-dm.sqlite'),
+    dataFile: path.join(dir, 'storywarden.sqlite'),
     systemsRoot,
     characterRulesLookups: createSpellGrantRulesLookups('bless')
   });
@@ -145,7 +145,7 @@ async function openScenario() {
     characterId: CLERIC,
     advancementState: { tracks: [] },
     document: {
-      providerId: 'dnd5e_srd_v1',
+      providerId: 'srd5e_v1',
       providerVersion: '1',
       sourceSheetVersion: 1,
       compiledAt: '2026-04-22T12:00:00.000Z',

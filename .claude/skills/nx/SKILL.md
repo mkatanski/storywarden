@@ -18,7 +18,7 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   session) and `module-check` (a CLI on a Nest application context), none of them HTTP, plus the
   e2e project `apps/mcp-server-e2e`; one library per bounded context in `libs/` (`campaigns`,
   `characters`, `combat`, `checks`, `narrative`, `rules`, `audit`, `game-systems`, `play`), plus
-  `core`, `shared` and `plugins/dnd5e-srd-v1`; `tools/architecture` holds the specs that pin the
+  `core`, `shared` and `plugins/srd5e-v1`; `tools/architecture` holds the specs that pin the
   boundaries. Each is named `@storywarden/<name>`. Some persisted and external names keep older
   words (`cadence`, `resolution`; `docs/architecture/design.md` 3.2).
 - **Each project** has a `package.json` (its name, `exports` mapping its entry points to source,
@@ -42,7 +42,7 @@ Storywarden is an Nx monorepo of NestJS apps and bounded-context libraries:
   `targetDefaults` prefix with deleting the project's `out-tsc/`, so Nx's cache key, not `tsc`'s
   timestamp test, decides when a project is checked again. Run `npx nx sync` after changing
   dependencies between projects; CI runs `nx sync:check`.
-- **The root `package.json`** is the Nx project `codex-dm` (`scope:tooling`, `type:tooling`),
+- **The root `package.json`** is the Nx project `storywarden` (`scope:tooling`, `type:tooling`),
   which lints the workspace tooling and type-checks `tools/build/` and the config files
   (`tsconfig.tools.json`).
 - **Boundaries**: `eslint.config.mjs` holds the `depConstraints` and `eslint/layers.mjs`

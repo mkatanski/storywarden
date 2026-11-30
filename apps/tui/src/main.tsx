@@ -35,8 +35,8 @@ const appPaths: AppPaths = { systemsRoot: bundledSystemsRoot(import.meta.url) };
 
 /**
  * Nest logs nothing, because ink draws on stdout, and a failed bootstrap rejects instead of ending
- * the process, so `main` reports it: without `CODEX_DM_PROVIDER`, the message names it, its values
- * and the key each needs.
+ * the process, so `main` reports it: without `STORYWARDEN_PROVIDER`, the message names it, its
+ * values and the key each needs.
  */
 function contextOptions(): NestApplicationContextOptions {
   const options = new NestApplicationContextOptions();
@@ -68,7 +68,7 @@ export async function main(env: NodeJS.ProcessEnv = process.env): Promise<void> 
 
   if (!process.stdin.isTTY) {
     console.error(
-      "codex-dm TUI requires a TTY. Drive the use cases programmatically through PlayModule's StorywardenService."
+      "Storywarden TUI requires a TTY. Drive the use cases programmatically through PlayModule's StorywardenService."
     );
     process.exitCode = 1;
     return;

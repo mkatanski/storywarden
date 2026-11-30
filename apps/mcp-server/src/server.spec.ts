@@ -210,7 +210,7 @@ describe('startMcpServer', () => {
     await startMcpServer(await createServerPaths());
 
     expect(mcpHarness.McpServer).toHaveBeenCalledWith(
-      { name: 'codex-dm', version: SERVER_VERSION },
+      { name: 'storywarden', version: SERVER_VERSION },
       { instructions: HOST_SERVER_INSTRUCTIONS }
     );
     // Every session tool is listed before a session is open, the influence tool among them.
@@ -302,7 +302,7 @@ describe('startMcpServer', () => {
     const call = (name: string, input: Record<string, unknown>) =>
       getRegisteredTool(name).handler(input);
     await call('create_campaign', {
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Flooded ruins',
       playMode: 'solo'

@@ -40,7 +40,7 @@ describe('AdvancementDerivedStateService', () => {
       characterId: 'pc_1',
       advancementState: { tracks: [] },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '0',
         sourceSheetVersion: 1,
         compiledAt: '2026-04-20T11:00:00.000Z',
@@ -50,13 +50,13 @@ describe('AdvancementDerivedStateService', () => {
     const upsert = vi.spyOn(repo, 'upsert');
 
     const fakeProvider = {
-      id: 'dnd5e_srd_v1',
+      id: 'srd5e_v1',
       version: '1',
       compile: vi.fn().mockReturnValue({
         advancementState: { tracks: [] },
         providerAdvancementView: { tracks: [] },
         document: {
-          providerId: 'dnd5e_srd_v1',
+          providerId: 'srd5e_v1',
           providerVersion: '1',
           sourceSheetVersion: 2,
           compiledAt: '2026-04-20T12:00:00.000Z',
@@ -73,14 +73,14 @@ describe('AdvancementDerivedStateService', () => {
     const service = new AdvancementDerivedStateService(
       repo,
       new StaticAdvancementProviders({
-        dnd5e_srd_v1: fakeProvider
+        srd5e_v1: fakeProvider
       }),
       new StaticCharactersSystemSource(
         charactersSystem({
-          id: 'dnd5e-basic',
+          id: 'srd5e-basic',
           version: '1.0.0',
           advancementDerivedActorState: {
-            provider: 'dnd5e_srd_v1',
+            provider: 'srd5e_v1',
             configPath: '/tmp/advancement-derived-state.yaml',
             config: {
               canonicalAdvancementPath: '/mechanics/advancement'
@@ -90,13 +90,13 @@ describe('AdvancementDerivedStateService', () => {
       )
     );
     const campaign = charactersCampaign('cmp_1', {
-      system: { systemModuleId: 'dnd5e-basic', systemModuleVersion: '1.0.0' }
+      system: { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' }
     });
 
     const character = {
       id: 'pc_1',
       campaignId: 'cmp_1',
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0',
       kind: 'player',
       sheetVersion: 2,
@@ -133,7 +133,7 @@ describe('AdvancementDerivedStateService', () => {
       characterId: 'pc_1',
       advancementState: { tracks: [] },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 2,
         compiledAt: '2026-04-20T12:00:00.000Z',

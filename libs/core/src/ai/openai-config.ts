@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { readEnvChoice } from '../config/env-choice';
 import type { EnvInput } from '../config/env-input';
+import { PROVIDER_ENV } from './provider-env';
 
 // Mirrors `ReasoningEffort` from the `openai` SDK without its `null`. This folder must not import
 // the SDK, because every app reads this config; `openai-reasoning-effort.spec.ts` next to the OpenAI
@@ -34,7 +35,7 @@ export const openAiConfigSchema = z.object({
 
 export type OpenAiConfig = z.infer<typeof openAiConfigSchema>;
 
-/** The `CODEX_DM_PROVIDER` values the OpenAI adapter owns. */
+/** The `STORYWARDEN_PROVIDER` values the OpenAI adapter owns. */
 export const OPENAI_PROVIDER_ENV_VALUES = ['openai_api'] as const;
 
 /** The variable that holds the API key the OpenAI adapter needs. */
@@ -45,7 +46,7 @@ export function openAiConfigFromEnv(env: EnvInput): OpenAiConfig {
   const apiKey = env[OPENAI_API_KEY_ENV]?.trim();
 
   if (!apiKey) {
-    throw new Error(`${OPENAI_API_KEY_ENV} is required when CODEX_DM_PROVIDER=openai_api`);
+    throw new Error(`${OPENAI_API_KEY_ENV} is required when ${PROVIDER_ENV}=openai_api`);
   }
 
   return openAiConfigSchema.parse({

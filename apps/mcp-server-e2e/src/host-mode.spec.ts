@@ -45,7 +45,7 @@ function hiddenCheckOf(characterId: string) {
  * here with a home folder of its own.
  */
 async function startWithoutArguments() {
-  const homeDir = await createTempDir('codex-dm-mcp-host-home-');
+  const homeDir = await createTempDir('storywarden-mcp-host-home-');
   const client = await connectMcpClient(
     { command: process.execPath, args: [BUILT_MCP_SERVER_ENTRY] },
     { cwd: '/', env: { HOME: homeDir } }
@@ -65,7 +65,7 @@ describe('the MCP server in host mode', () => {
 
     const { campaign } = createdCampaign.parse(
       await callTool(client, 'create_campaign', {
-        systemId: 'dnd5e-basic',
+        systemId: 'srd5e-basic',
         systemVersion: '1.0.0',
         name: 'Briarwood',
         playMode: 'solo'
@@ -102,7 +102,7 @@ describe('the MCP server in host mode', () => {
   it('shows the owner a hidden check in the audit, with the turn that explain_turn explains', async () => {
     const { client } = await startWithoutArguments();
     await callTool(client, 'create_campaign', {
-      systemId: 'dnd5e-basic',
+      systemId: 'srd5e-basic',
       systemVersion: '1.0.0',
       name: 'Briarwood',
       playMode: 'solo'

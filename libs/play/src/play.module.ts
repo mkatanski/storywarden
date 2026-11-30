@@ -65,13 +65,13 @@ export type PlayModuleOptions = {
   /** The environment the configuration is read from. */
   readonly env: EnvInput;
   /**
-   * The database file. By default it is `codex-dm.sqlite` in the data directory that
+   * The database file. By default it is `storywarden.sqlite` in the data directory that
    * `resolveDataDir` finds for `env` and `machine`, resolved against the working directory.
    */
   readonly dataFile?: string;
   /**
    * The user's machine, which the app reads from the process, for the default data directory when
-   * neither `dataFile` nor `CODEX_DM_DATA_DIR` names one. Specs name one of those instead.
+   * neither `dataFile` nor `STORYWARDEN_DATA_DIR` names one. Specs name one of those instead.
    */
   readonly machine?: UserMachine;
   /**

@@ -46,7 +46,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -54,7 +54,7 @@ describe('createLiveSession', () => {
     const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `UPDATE runtime_subject_resource_states
@@ -246,7 +246,7 @@ describe('createLiveSession', () => {
 
   it('derives granted power access for collection tools from advancement outputs in live sessions', async () => {
     const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const dataFile = path.join(dataDir, 'storywarden.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
@@ -314,7 +314,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -395,9 +395,9 @@ describe('createLiveSession', () => {
     );
   });
 
-  it('refreshes dnd5e derived mechanics from owned collection mutations in live sessions', async () => {
+  it('refreshes srd5e-basic derived mechanics from owned collection mutations in live sessions', async () => {
     const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const dataFile = path.join(dataDir, 'storywarden.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
@@ -405,14 +405,14 @@ describe('createLiveSession', () => {
     const campaigns = new DrizzleCampaignRepository(drizzle);
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedState = new DrizzleCharacterDerivedStateRepository(drizzle);
-    const campaignId = 'campaign-dnd-owned-refresh';
+    const campaignId = 'campaign-srd5e-owned-refresh';
     const characterId = 'pc_cleric_1';
 
     campaigns.ensure({
       id: campaignId,
-      name: 'D&D Owned Refresh',
+      name: '5e Owned Refresh',
       playMode: 'solo',
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0',
       locale: 'en',
       activePolicyVersion: 1
@@ -431,7 +431,7 @@ describe('createLiveSession', () => {
     characters.upsert({
       id: characterId,
       campaignId,
-      systemModuleId: 'dnd5e-basic',
+      systemModuleId: 'srd5e-basic',
       systemModuleVersion: '1.0.0',
       kind: 'player',
       sheetVersion: 1,
@@ -484,7 +484,7 @@ describe('createLiveSession', () => {
         tracks: []
       },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 1,
         compiledAt: '2026-04-24T12:00:00.000Z',
@@ -502,7 +502,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -544,7 +544,7 @@ describe('createLiveSession', () => {
 
   it('keeps owned collections stable while encounter entities are instantiated and removed in live sessions', async () => {
     const dataDir = await createTempDir();
-    const dataFile = path.join(dataDir, 'codex-dm.sqlite');
+    const dataFile = path.join(dataDir, 'storywarden.sqlite');
     const db = createDatabase(dataFile);
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
@@ -615,7 +615,7 @@ describe('createLiveSession', () => {
         tracks: []
       },
       document: {
-        providerId: 'dnd5e_srd_v1',
+        providerId: 'srd5e_v1',
         providerVersion: '1',
         sourceSheetVersion: 1,
         compiledAt: '2026-04-22T12:00:00.000Z',
@@ -633,7 +633,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
