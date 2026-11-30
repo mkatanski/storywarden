@@ -22,6 +22,7 @@ export type {
   EmptyCampaignName,
   NoActiveDraft,
   NoCharacters,
+  NoOpenSession,
   NoPlayableCharacter,
   SystemNotInstalled,
   UseCaseResult

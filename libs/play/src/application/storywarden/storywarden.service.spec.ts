@@ -669,6 +669,44 @@ describe('StorywardenService', () => {
     ).toEqual(['Session 1: open']);
   });
 
+  it('ends a session that keeps failing to open without a wrap-up, and the next resume opens the next session', async () => {
+    const dataDir = await createTempDir();
+    const storage = inspect(dataDir);
+    const facade = await open(dataDir, { agentRuntime: replyingRuntime('Opening.') });
+    const onboarding = await createExampleCampaign(facade);
+    const campaignId = onboarding.campaign.id;
+    const policyFile = path.join(dataDir, 'campaigns', campaignId, 'policy', 'policy.v1.yaml');
+    const policy = await fsPromises.readFile(policyFile, 'utf8');
+
+    await onboarding.characters.importTemplate('apprentice-scout');
+    // A campaign whose pinned policy file is missing cannot set up a live session.
+    await fsPromises.rm(policyFile);
+    await expect(onboarding.startSession()).rejects.toThrow('policy.v1.yaml');
+    await expect(facade.resumeCampaign(campaignId)).rejects.toThrow('policy.v1.yaml');
+    const failed = storage.campaign.sessions.listByCampaign(campaignId).at(0);
+
+    await expect(facade.endSessionWithoutWrapUp(campaignId)).resolves.toEqual({
+      ok: true,
+      value: { id: failed?.id, title: 'Session 1' }
+    });
+    expect(sessionStatuses(storage, campaignId)).toEqual(['closed']);
+    await expect(facade.endSessionWithoutWrapUp(campaignId)).resolves.toEqual({
+      ok: false,
+      error: { kind: 'no_open_session', campaignId }
+    });
+    await expect(facade.endSessionWithoutWrapUp('missing-campaign')).resolves.toEqual({
+      ok: false,
+      error: { kind: 'campaign_not_found', campaignId: 'missing-campaign' }
+    });
+
+    await fsPromises.writeFile(policyFile, policy);
+    const next = expectSession(unwrap(await facade.resumeCampaign(campaignId)));
+
+    expect(next.session.session.title).toBe('Session 2');
+    expect(next.opening).toEqual({ text: 'Opening.' });
+    expect(sessionStatuses(storage, campaignId)).toEqual(['open', 'closed']);
+  });
+
   it('closes the session on end() even when the wrap-up fails', async () => {
     const dataDir = await createTempDir();
     const storage = inspect(dataDir);
