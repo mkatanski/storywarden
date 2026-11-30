@@ -172,7 +172,9 @@ describe('ContextPortsModule', () => {
       commandBus.execute(
         new RemoveEncounterEntityCommand(session, { entityId: wolf.id, reasonCode: 'fled' })
       )
-    ).rejects.toThrow('Cadence mutations require active turn metadata');
+    ).rejects.toThrow(
+      'Combat can only change during a turn, and no turn is in progress. Begin a turn, then make the change again.'
+    );
 
     expect(storage.characters.encounterEntities.get(wolf.id)).toMatchObject({ status: 'active' });
     expect(storage.characters.runtimeSubjectResources.listBySubject(subject)).toEqual([

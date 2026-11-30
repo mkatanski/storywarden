@@ -3,7 +3,7 @@ import type { OpeningKind } from '../live-session/live-session.types';
 
 /**
  * Logs that the session's opening failed, from its begin whose brief could not be built or from
- * its failure. The opening runs outside any turn, so the entry carries none.
+ * its failure. The opening is no turn, so the entry carries none.
  */
 export function logOpeningFailed(
   eventLog: Pick<EventLogRepository, 'append'>,
@@ -21,7 +21,7 @@ export function logOpeningFailed(
 
 /**
  * Logs that the session's wrap-up failed, from its begin whose brief could not be built or from
- * its failure. The wrap-up runs outside any turn, so the entry carries none.
+ * its failure. The wrap-up is no turn, so the entry carries none.
  */
 export function logWrapUpFailed(
   eventLog: Pick<EventLogRepository, 'append'>,

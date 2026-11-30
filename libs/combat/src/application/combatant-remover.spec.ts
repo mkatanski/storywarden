@@ -232,7 +232,7 @@ describe('CombatantRemover', () => {
     const { state, progression, sessionId, outsideTurn, remove } = createEncounter('hero');
 
     expect(() => remove(outsideTurn, wolf)).toThrow(
-      'Cadence mutations require active turn metadata'
+      'Combat can only change during a turn, and no turn is in progress. Begin a turn, then make the change again.'
     );
     expect(remove(outsideTurn, { kind: 'encounter_entity', id: 'bear' })).toEqual([]);
     expect(progression.listBySession(sessionId)).toHaveLength(5);
