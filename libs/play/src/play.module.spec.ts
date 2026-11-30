@@ -5,9 +5,10 @@ import path from 'node:path';
 import { Injectable, type INestApplicationContext } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { AgentRuntime, AiModule } from '@storywarden/core/ai';
+import { AgentRuntime, AgentRuntimeModule, UnconfiguredAgentRuntime } from '@storywarden/core/ai';
+import { AiModule } from '@storywarden/core/ai-providers';
 import { AppConfig } from '@storywarden/core/config';
 import { DatabaseOptions, GameDatabase, TransactionRunner } from '@storywarden/core/database';
 import { createScriptedAgentRuntime, seedCampaign, seedSession } from '@storywarden/core/testing';
@@ -84,7 +85,7 @@ import { ToolRegistries } from './application/tool-server/tool-registries';
 import { FileSystemPromptBundles } from './infrastructure/file-system-prompt-bundles';
 import { HOST_TOOL_PROVIDERS } from './presenters/mcp/host-tool-providers';
 import { HostToolRegistries } from './presenters/mcp/host-tool-registries';
-import { createPlayApplication } from './testing/play-application';
+import { createPlayApplication, type PlayApplicationRuntime } from './testing/play-application';
 import { PlayModule, type PlayModuleOptions } from './play.module';
 
 /**
@@ -106,14 +107,15 @@ async function createTempDir() {
 }
 
 /** The context of `PlayModule` on the repository's `systems/`, closed after the test. */
-async function create(options: Omit<PlayModuleOptions, 'systemsRoot'>) {
+async function create(
+  options: Omit<PlayModuleOptions, 'systemsRoot' | 'ai'> & PlayApplicationRuntime
+) {
   const app = await createPlayApplication({ ...options, systemsRoot: REPO_SYSTEMS_ROOT });
   openApps.push(app);
   return app;
 }
 
 afterEach(async () => {
-  vi.restoreAllMocks();
   await Promise.all(openApps.splice(0).map((app) => app.close()));
   await Promise.all(
     tempDirs.splice(0).map((dir) => fsPromises.rm(dir, { recursive: true, force: true }))
@@ -121,7 +123,7 @@ afterEach(async () => {
 });
 
 describe('PlayModule', () => {
-  it('provides the configuration, the database, its transaction runner and the agent runtime', async () => {
+  it('provides the configuration, the database, its transaction runner and the agent runtime of its AI module', async () => {
     const dataDir = await createTempDir();
     const app = await create({
       env: {
@@ -129,7 +131,8 @@ describe('PlayModule', () => {
         CODEX_DM_PROVIDER: 'openai_api',
         OPENAI_API_KEY: 'sk-test',
         OPENAI_MODEL: 'gpt-test'
-      }
+      },
+      ai: AiModule
     });
 
     expect(app.get<AppConfig>(AppConfig).ai?.model).toBe('gpt-test');
@@ -369,7 +372,8 @@ describe('PlayModule', () => {
       imports: [
         PlayModule.forRoot({
           env: { CODEX_DM_DATA_DIR: await createTempDir() },
-          systemsRoot: REPO_SYSTEMS_ROOT
+          systemsRoot: REPO_SYSTEMS_ROOT,
+          ai: AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())
         })
       ],
       providers: [PlayConsumer]
@@ -484,40 +488,18 @@ describe('PlayModule', () => {
     expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
   });
 
-  it('fails with the provider message and opens no database when it requires an AI provider and the environment names none', async () => {
+  it('fails with the provider message and opens no database when its AI module finds no provider in the environment', async () => {
     const dataDir = await createTempDir();
 
     await expect(
       createPlayApplication({
         env: { CODEX_DM_DATA_DIR: dataDir, OPENAI_API_KEY: 'sk-test' },
         systemsRoot: REPO_SYSTEMS_ROOT,
-        requireAiProvider: true
+        ai: AiModule
       })
     ).rejects.toThrow(
       'CODEX_DM_PROVIDER is not set. Set it to the AI provider the GM runs on: anthropic_api (needs ANTHROPIC_API_KEY) or openai_api (needs OPENAI_API_KEY).'
     );
-    expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
-  });
-
-  it('opens no database when building the agent runtime fails', async () => {
-    const dataDir = await createTempDir();
-
-    vi.spyOn(AiModule, 'forRoot').mockReturnValueOnce({
-      module: AiModule,
-      providers: [
-        {
-          provide: AgentRuntime,
-          useFactory: () => {
-            throw new Error('provider unavailable');
-          }
-        }
-      ],
-      exports: [AgentRuntime]
-    });
-
-    await expect(
-      createPlayApplication({ env: { CODEX_DM_DATA_DIR: dataDir }, systemsRoot: REPO_SYSTEMS_ROOT })
-    ).rejects.toThrow('provider unavailable');
     expect(fs.existsSync(path.join(dataDir, 'codex-dm.sqlite'))).toBe(false);
   });
 });

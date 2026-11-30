@@ -43,8 +43,9 @@ export type StructuredRequest<S extends z.ZodType> = {
 };
 
 /**
- * Runs agents on one AI provider. An abstract class, so it is also the token `AiModule` provides
- * the configured runtime under. Adapters live in `adapters/<provider>/` and implement it.
+ * Runs agents on one AI provider. An abstract class, so it is also the token the application
+ * context provides its runtime under (`AiModule`, `AgentRuntimeModule`). Adapters live in
+ * `libs/core/src/ai-providers/adapters/<provider>/` and implement it.
  */
 export abstract class AgentRuntime {
   /** Provider and model, for display (`LiveSession.model`). */

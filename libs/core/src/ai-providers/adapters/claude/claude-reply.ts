@@ -1,5 +1,5 @@
 import type { BetaTextBlock } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { StructuredOutputError } from '../../structured-output';
+import { StructuredOutputError } from '../../../ai/structured-output';
 import type { ClaudeReply } from './claude-client';
 import { MAX_TOKENS } from './claude-request';
 

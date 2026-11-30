@@ -12,12 +12,12 @@ import { describe, it, vi } from 'vitest';
 import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
 import { invokeTool } from '../../../mcp/tool-contract';
-import type { AgentSessionSpec, AgentTool } from '../../agent-runtime.port';
-import { StructuredOutputError } from '../../structured-output';
+import type { AgentSessionSpec, AgentTool } from '../../../ai/agent-runtime.port';
+import { StructuredOutputError } from '../../../ai/structured-output';
 import type { ClaudeClient, ClaudeReply, CreateClaudeClient } from './claude-client';
 import { ClaudeRuntime } from './claude-runtime';
 import { MAX_REQUESTS_PER_RUN } from './claude-session';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 const config: ClaudeAiConfig = {
   provider: 'claude',

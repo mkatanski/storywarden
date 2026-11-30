@@ -1,6 +1,6 @@
-import { Module, type DynamicModule } from '@nestjs/common';
+import { Module, type DynamicModule, type Type } from '@nestjs/common';
 import { CqrsModule, QueryBus } from '@nestjs/cqrs';
-import { AgentRuntime, AiModule } from '@storywarden/core/ai';
+import { AgentRuntime } from '@storywarden/core/ai';
 import type { ToolProvider } from '@storywarden/core/mcp';
 import {
   AppConfig,
@@ -79,14 +79,14 @@ export type PlayModuleOptions = {
    * repository's.
    */
   readonly systemsRoot: string;
-  /** Replaces the configured provider's agent runtime; specs pass a scripted one. */
-  readonly agentRuntime?: AgentRuntime;
   /**
-   * Fails the bootstrap when the environment names no AI provider (`CODEX_DM_PROVIDER`). The TUI
-   * sets it, because every session it opens runs the internal GM. A context that runs no GM, such
-   * as the MCP server's, leaves it out, and its agent runtime rejects every run instead.
+   * The module that provides the `AgentRuntime` play's internal GM and campaign draft agent run on.
+   * The app chooses it, so a process that runs no GM loads no provider SDK: the TUI passes
+   * `AiModule` (play's `/ai-providers`), the configured provider's adapter, which fails the
+   * bootstrap when the environment names none; the MCP server, whose client's model is the GM,
+   * `AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime())`; specs a scripted runtime.
    */
-  readonly requireAiProvider?: boolean;
+  readonly ai: Type<unknown> | DynamicModule;
   /**
    * Replaces the character rules lookups that the pinned modules' advancement providers serve;
    * specs pass their own.
@@ -113,11 +113,9 @@ export class PlayModule {
     dataFile,
     machine,
     systemsRoot,
-    agentRuntime,
-    requireAiProvider,
+    ai,
     characterRulesLookups
   }: PlayModuleOptions): DynamicModule {
-    const ai = AiModule.forRoot({ agentRuntime, requireProvider: requireAiProvider });
     const gameSystems = GameSystemsModule.forRoot({ systemsRoot });
 
     return {

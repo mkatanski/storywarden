@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import { readEnvChoice } from '../../../config/env-choice';
-import type { EnvInput } from '../../../config/env-input';
+import { readEnvChoice } from '../config/env-choice';
+import type { EnvInput } from '../config/env-input';
 
-// Mirrors `ReasoningEffort` from the `openai` SDK without its `null`; a type test fails when they
-// drift. Which levels a model actually accepts is the API's call: gpt-6.2-sol rejects `none`.
+// Mirrors `ReasoningEffort` from the `openai` SDK without its `null`. This folder must not import
+// the SDK, because every app reads this config; `openai-reasoning-effort.spec.ts` next to the OpenAI
+// adapter fails type checking when they drift. Which levels a model actually accepts is the API's
+// call: gpt-6.2-sol rejects `none`.
 export const openAiReasoningEffortSchema = z.enum([
   'none',
   'minimal',
