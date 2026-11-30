@@ -15,7 +15,7 @@ describe('Header', () => {
     };
     const { lastFrame } = render(<Header view={view} />);
     const frame = lastFrame() ?? '';
-    expect(frame).toContain('codex-dm');
+    expect(frame).toContain('Storywarden');
     expect(frame).toContain('Moonshadow Keep');
     expect(frame).toContain('Session 3');
     expect(frame).toContain('dnd5e-basic@1.0.0');
@@ -34,7 +34,7 @@ describe('Header', () => {
     };
     const { lastFrame } = render(<Header view={view} />);
     const frame = lastFrame() ?? '';
-    expect(frame).toContain('codex-dm');
+    expect(frame).toContain('Storywarden');
     expect(frame).toContain('phase=idle');
     expect(frame).not.toContain('Moonshadow');
     expect(frame).not.toContain('Session 3');

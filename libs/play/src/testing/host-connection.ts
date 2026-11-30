@@ -33,7 +33,7 @@ export type HostConnectionContext = {
  * `closeHostConnections` closes everything after each test.
  */
 export async function openHostConnection(): Promise<HostConnectionContext> {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-host-connection-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-host-connection-'));
   tempDirs.push(dataDir);
   const dataFile = databaseFileIn(dataDir);
   const app = await createPlayApplication({ env: {}, dataFile, systemsRoot: REPO_SYSTEMS_ROOT });

@@ -41,7 +41,7 @@ function writeLibraryTemplate(dataDir: string, fileName: string, name: string) {
 
 /** `CharactersModule` over `dnd5e-basic@1.0.0`, with a campaign pinned to it. */
 async function openDnd5eCampaign() {
-  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'codex-dm-character-templates-'));
+  const dataDir = mkdtempSync(path.join(os.tmpdir(), 'storywarden-character-templates-'));
   dataDirs.push(dataDir);
   const system = loadSystemModule(
     new URL('../../../../../systems/dnd5e-basic/1.0.0/', import.meta.url),

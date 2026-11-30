@@ -45,7 +45,7 @@ function hiddenCheckOf(characterId: string) {
  * here with a home folder of its own.
  */
 async function startWithoutArguments() {
-  const homeDir = await createTempDir('codex-dm-mcp-host-home-');
+  const homeDir = await createTempDir('storywarden-mcp-host-home-');
   const client = await connectMcpClient(
     { command: process.execPath, args: [BUILT_MCP_SERVER_ENTRY] },
     { cwd: '/', env: { HOME: homeDir } }

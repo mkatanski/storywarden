@@ -20,7 +20,7 @@ async function createPolicyFiles() {
   return {
     dataDir,
     files: new FileSystemCampaignPolicyFiles(
-      new DatabaseOptions(path.join(dataDir, 'codex-dm.sqlite'))
+      new DatabaseOptions(path.join(dataDir, 'storywarden.sqlite'))
     )
   };
 }

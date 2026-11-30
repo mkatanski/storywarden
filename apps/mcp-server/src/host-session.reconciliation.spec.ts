@@ -22,14 +22,14 @@ describe('the session a connection opens', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `DELETE FROM runtime_subject_resource_states
@@ -38,7 +38,7 @@ describe('the session a connection opens', () => {
 
     const registry = await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      dataFile: path.join(dataDir, 'storywarden.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT
     });
 
@@ -73,7 +73,7 @@ describe('the session a connection opens', () => {
 
     await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      dataFile: path.join(dataDir, 'storywarden.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT
     });
 
@@ -97,14 +97,14 @@ describe('the session a connection opens', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     const { characterId } = await session.characters.importTemplate('apprentice-scout');
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `UPDATE runtime_subject_resource_states
@@ -114,7 +114,7 @@ describe('the session a connection opens', () => {
 
     await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      dataFile: path.join(dataDir, 'storywarden.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT
     });
 
@@ -151,7 +151,7 @@ describe('the session a connection opens', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -184,7 +184,7 @@ resources:
       'utf8'
     );
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
 
     const beforeCharacter = db
@@ -225,7 +225,7 @@ resources:
 
     const registry = await openSessionTools({
       campaignId: 'default-campaign',
-      dataFile: path.join(dataDir, 'codex-dm.sqlite'),
+      dataFile: path.join(dataDir, 'storywarden.sqlite'),
       systemsRoot: REPO_SYSTEMS_ROOT
     });
 

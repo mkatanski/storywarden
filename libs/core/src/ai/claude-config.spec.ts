@@ -43,7 +43,7 @@ describe('claudeConfigFromEnv', () => {
   it('requires ANTHROPIC_API_KEY, blank or not', () => {
     for (const env of [{}, { ANTHROPIC_API_KEY: '  ' }]) {
       expect(() => claudeConfigFromEnv(env)).toThrow(
-        'ANTHROPIC_API_KEY is required when CODEX_DM_PROVIDER=anthropic_api'
+        'ANTHROPIC_API_KEY is required when STORYWARDEN_PROVIDER=anthropic_api'
       );
     }
   });

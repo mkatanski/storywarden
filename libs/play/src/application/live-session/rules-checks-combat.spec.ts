@@ -19,7 +19,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -42,7 +42,7 @@ describe('createLiveSession', () => {
       reply: 'resolved'
     });
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `
@@ -121,12 +121,12 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     db.prepare(
       `
@@ -173,7 +173,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -201,7 +201,7 @@ describe('createLiveSession', () => {
       }
     );
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
     const drizzle = drizzleDatabaseOn(db);
     const campaigns = new DrizzleCampaignRepository(drizzle);
@@ -322,7 +322,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -352,7 +352,7 @@ describe('createLiveSession', () => {
     const restartedSession = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       {
         ...testAppPaths,
@@ -388,7 +388,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: createScriptedAgentRuntime().runtime }
     );
@@ -410,7 +410,7 @@ describe('createLiveSession', () => {
     const session = await createLiveSession(
       {
         OPENAI_API_KEY: 'test-key',
-        CODEX_DM_DATA_DIR: dataDir
+        STORYWARDEN_DATA_DIR: dataDir
       },
       { ...testAppPaths, agentRuntime: scripted.runtime }
     );
@@ -422,7 +422,7 @@ describe('createLiveSession', () => {
     await expect(session.runGmTurn('Who acts first?')).resolves.toEqual({ text: 'looked up' });
     await expect(session.searchRules('initiative')).resolves.toEqual({ title: 'Initiative' });
 
-    const db = createDatabase(path.join(dataDir, 'codex-dm.sqlite'));
+    const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     const turn = new DrizzleTurnRepository(drizzleDatabaseOn(db)).getLatestForSession(
       session.session.id
     );

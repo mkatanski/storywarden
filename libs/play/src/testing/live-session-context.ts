@@ -77,7 +77,7 @@ export async function openLiveSessionContext(
 
 /** A data directory of its own, which `closeLiveSessionContexts` removes. */
 async function createDataDir(): Promise<string> {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-dm-live-session-context-'));
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'storywarden-live-session-context-'));
   tempDirs.push(dataDir);
 
   return dataDir;

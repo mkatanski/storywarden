@@ -4,7 +4,7 @@ dist
 out-tsc
 .env
 !.env.example
-.codex-dm-data
+.storywarden-data
 coverage
 .nx/cache
 .nx/workspace-data

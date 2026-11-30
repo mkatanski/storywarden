@@ -23,11 +23,11 @@ function readFrom(files: Partial<Record<string, string>>): ReadTextFile {
 
 describe('loadOptionalEnvFile', () => {
   it('leaves the environment as it is when there is no file', () => {
-    const env = { CODEX_DM_PROVIDER: 'openai_api' };
+    const env = { STORYWARDEN_PROVIDER: 'openai_api' };
 
     loadOptionalEnvFile(env, ENV_FILE, readFrom({}));
 
-    expect(env).toEqual({ CODEX_DM_PROVIDER: 'openai_api' });
+    expect(env).toEqual({ STORYWARDEN_PROVIDER: 'openai_api' });
   });
 
   it('adds the variables the file sets', () => {
@@ -37,28 +37,28 @@ describe('loadOptionalEnvFile', () => {
       env,
       ENV_FILE,
       readFrom({
-        [ENV_FILE]: '# development\nCODEX_DM_PROVIDER=openai_api\nOPENAI_MODEL="gpt-6.2-astra"\n'
+        [ENV_FILE]: '# development\nSTORYWARDEN_PROVIDER=openai_api\nOPENAI_MODEL="gpt-6.2-astra"\n'
       })
     );
 
-    expect(env).toEqual({ CODEX_DM_PROVIDER: 'openai_api', OPENAI_MODEL: 'gpt-6.2-astra' });
+    expect(env).toEqual({ STORYWARDEN_PROVIDER: 'openai_api', OPENAI_MODEL: 'gpt-6.2-astra' });
   });
 
   it('keeps a variable the environment already sets, even a blank one', () => {
-    const env = { OPENAI_MODEL: 'gpt-6.2-sol', CODEX_DM_DATA_DIR: '' };
+    const env = { OPENAI_MODEL: 'gpt-6.2-sol', STORYWARDEN_DATA_DIR: '' };
 
     loadOptionalEnvFile(
       env,
       ENV_FILE,
       readFrom({
         [ENV_FILE]:
-          'OPENAI_MODEL=gpt-6.2-astra\nCODEX_DM_DATA_DIR=.codex-dm-data\nOPENAI_REASONING_EFFORT=high\n'
+          'OPENAI_MODEL=gpt-6.2-astra\nSTORYWARDEN_DATA_DIR=.storywarden-data\nOPENAI_REASONING_EFFORT=high\n'
       })
     );
 
     expect(env).toEqual({
       OPENAI_MODEL: 'gpt-6.2-sol',
-      CODEX_DM_DATA_DIR: '',
+      STORYWARDEN_DATA_DIR: '',
       OPENAI_REASONING_EFFORT: 'high'
     });
   });
@@ -69,10 +69,10 @@ describe('loadOptionalEnvFile', () => {
     loadOptionalEnvFile(
       env,
       ENV_FILE,
-      readFrom({ [ENV_FILE]: 'not a variable\nCODEX_DM_PROVIDER=openai_api\n' })
+      readFrom({ [ENV_FILE]: 'not a variable\nSTORYWARDEN_PROVIDER=openai_api\n' })
     );
 
-    expect(env).toEqual({ CODEX_DM_PROVIDER: 'openai_api' });
+    expect(env).toEqual({ STORYWARDEN_PROVIDER: 'openai_api' });
   });
 
   it('fails with an error that names the file when the file exists but cannot be read', () => {

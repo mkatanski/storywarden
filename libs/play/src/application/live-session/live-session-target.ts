@@ -24,9 +24,9 @@ export function liveSessionIds(options: Pick<LiveSessionOptions, 'campaignId' | 
 
 /**
  * What a live session plays and where: the data directory (the option's, or the one
- * `CODEX_DM_DATA_DIR` names), and the campaign and session ids. Checks both ids as path segments;
- * opens and writes nothing, so a caller that creates an application context for the session runs
- * it first.
+ * `STORYWARDEN_DATA_DIR` names), and the campaign and session ids. Checks both ids as path
+ * segments; opens and writes nothing, so a caller that creates an application context for the
+ * session runs it first.
  */
 export function resolveLiveSessionTarget(env: EnvInput, options: LiveSessionOptions) {
   return {

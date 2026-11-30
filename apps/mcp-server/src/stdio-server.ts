@@ -54,7 +54,7 @@ export class StdioServer implements OnModuleDestroy {
   // The version comes from the server's `package.json`, which the bundle inlines, as the Claude
   // Desktop extension's manifest does, so a client sees the version of the extension it installed.
   private readonly server = new McpServer(
-    { name: 'codex-dm', version },
+    { name: 'storywarden', version },
     { instructions: HOST_SERVER_INSTRUCTIONS }
   );
 

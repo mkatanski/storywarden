@@ -34,37 +34,39 @@ describe('resolveDataDir', () => {
     expect(resolveDataDir({}, windows)).toBe('C:\\Users\\ana\\AppData\\Roaming\\Storywarden');
   });
 
-  it('takes CODEX_DM_DATA_DIR over the default, trimmed and as it is given', () => {
-    expect(resolveDataDir({ CODEX_DM_DATA_DIR: ' /srv/storywarden ' }, mac)).toBe(
+  it('takes STORYWARDEN_DATA_DIR over the default, trimmed and as it is given', () => {
+    expect(resolveDataDir({ STORYWARDEN_DATA_DIR: ' /srv/storywarden ' }, mac)).toBe(
       '/srv/storywarden'
     );
-    expect(resolveDataDir({ CODEX_DM_DATA_DIR: '.codex-dm-data' }, linux)).toBe('.codex-dm-data');
+    expect(resolveDataDir({ STORYWARDEN_DATA_DIR: '.storywarden-data' }, linux)).toBe(
+      '.storywarden-data'
+    );
   });
 
-  it('needs no machine when CODEX_DM_DATA_DIR names the folder', () => {
-    expect(resolveDataDir({ CODEX_DM_DATA_DIR: '/srv/storywarden' })).toBe('/srv/storywarden');
+  it('needs no machine when STORYWARDEN_DATA_DIR names the folder', () => {
+    expect(resolveDataDir({ STORYWARDEN_DATA_DIR: '/srv/storywarden' })).toBe('/srv/storywarden');
   });
 
-  it('fails without CODEX_DM_DATA_DIR and without a machine to find the default for', () => {
-    expect(() => resolveDataDir({ CODEX_DM_DATA_DIR: ' ' })).toThrow(
-      'CODEX_DM_DATA_DIR is not set, and without the platform and home folder there is no default data directory'
+  it('fails without STORYWARDEN_DATA_DIR and without a machine to find the default for', () => {
+    expect(() => resolveDataDir({ STORYWARDEN_DATA_DIR: ' ' })).toThrow(
+      'STORYWARDEN_DATA_DIR is not set, and without the platform and home folder there is no default data directory'
     );
   });
 });
 
 describe('databaseFileIn', () => {
-  it('names codex-dm.sqlite in the data directory', () => {
-    expect(databaseFileIn('/srv/storywarden')).toBe('/srv/storywarden/codex-dm.sqlite');
+  it('names storywarden.sqlite in the data directory', () => {
+    expect(databaseFileIn('/srv/storywarden')).toBe('/srv/storywarden/storywarden.sqlite');
   });
 });
 
 describe('resolveDatabaseFile', () => {
-  it('is codex-dm.sqlite in the data directory resolveDataDir finds', () => {
+  it('is storywarden.sqlite in the data directory resolveDataDir finds', () => {
     expect(resolveDatabaseFile({}, linux)).toBe(
-      '/home/ana/.local/share/Storywarden/codex-dm.sqlite'
+      '/home/ana/.local/share/Storywarden/storywarden.sqlite'
     );
-    expect(resolveDatabaseFile({ CODEX_DM_DATA_DIR: '/srv/storywarden' })).toBe(
-      '/srv/storywarden/codex-dm.sqlite'
+    expect(resolveDatabaseFile({ STORYWARDEN_DATA_DIR: '/srv/storywarden' })).toBe(
+      '/srv/storywarden/storywarden.sqlite'
     );
   });
 });
