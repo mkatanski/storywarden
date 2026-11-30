@@ -4,7 +4,7 @@
 // patch release reaches it without review, and the specs pin what the adapter expects of it.
 import { toStrictJsonSchema } from 'openai/lib/transform';
 import type * as z from 'zod';
-import { toJsonSchema, type JsonSchemaIo } from '../../json-schema';
+import { toJsonSchema, type JsonSchemaIo } from '../../../ai/json-schema';
 
 /** A schema as the API takes it, and whether the API enforces it in strict mode. */
 export type OpenAiSchema = {

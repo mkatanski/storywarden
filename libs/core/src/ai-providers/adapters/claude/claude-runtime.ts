@@ -4,8 +4,8 @@ import {
   type AgentSession,
   type AgentSessionSpec,
   type StructuredRequest
-} from '../../agent-runtime.port';
-import { parseStructuredOutput } from '../../structured-output';
+} from '../../../ai/agent-runtime.port';
+import { parseStructuredOutput } from '../../../ai/structured-output';
 import {
   createClaudeClient,
   sendMessage,
@@ -15,7 +15,7 @@ import {
 import { replyText, unfinishedOutputError } from './claude-reply';
 import { generateRequest } from './claude-request';
 import { openClaudeSession } from './claude-session';
-import type { ClaudeAiConfig } from './config';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 /**
  * The Claude adapter, on the Messages API with an Anthropic API key. A session calls its tools in

@@ -1,7 +1,7 @@
 import { ClaudeRuntime } from './adapters/claude/claude-runtime';
 import { OpenAiRuntime } from './adapters/openai/openai-runtime';
-import type { AiConfig } from './ai-config';
-import type { AgentRuntime } from './agent-runtime.port';
+import type { AiConfig } from '../ai/ai-config';
+import type { AgentRuntime } from '../ai/agent-runtime.port';
 
 type AiProvider = AiConfig['provider'];
 type AiConfigFor<P extends AiProvider> = Extract<AiConfig, { provider: P }>;

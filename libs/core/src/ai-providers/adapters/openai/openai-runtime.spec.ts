@@ -14,10 +14,10 @@ import {
   message,
   reasoning
 } from '../../../testing/fake-openai-client';
-import type { AgentSessionSpec, AgentTool } from '../../agent-runtime.port';
-import { toJsonSchema } from '../../json-schema';
-import { StructuredOutputError } from '../../structured-output';
-import type { OpenAiConfig } from './config';
+import type { AgentSessionSpec, AgentTool } from '../../../ai/agent-runtime.port';
+import { toJsonSchema } from '../../../ai/json-schema';
+import { StructuredOutputError } from '../../../ai/structured-output';
+import type { OpenAiConfig } from '../../../ai/openai-config';
 import { MAX_OUTPUT_TOKENS } from './openai-response';
 import { OpenAiRuntime } from './openai-runtime';
 import { COMPACT_THRESHOLD_TOKENS, MAX_TOOL_ROUNDS } from './openai-session';

@@ -7,9 +7,13 @@ import type {
 // It is not documented on its own, so the SDK is pinned with `~`.
 import { transformJSONSchema } from '@anthropic-ai/sdk/lib/transform-json-schema';
 import type * as z from 'zod';
-import type { AgentSessionSpec, AgentTool, StructuredRequest } from '../../agent-runtime.port';
-import { toJsonSchema } from '../../json-schema';
-import type { ClaudeAiConfig } from './config';
+import type {
+  AgentSessionSpec,
+  AgentTool,
+  StructuredRequest
+} from '../../../ai/agent-runtime.port';
+import { toJsonSchema } from '../../../ai/json-schema';
+import type { ClaudeAiConfig } from '../../../ai/claude-config';
 
 /**
  * The output limit of one request, a GM turn's or a structured generation's. Thinking counts

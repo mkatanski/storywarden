@@ -52,8 +52,10 @@ needs something from a library later in the chain (characters needs combat to re
 combatants, every context needs game-systems for its pinned module), it owns a port and play
 binds it (`modules-and-ports.md`, "Ports implemented by a later library").
 
-Entry points: each context library has `@storywarden/<lib>` and `@storywarden/<lib>/testing`.
-Core has `@storywarden/core/ai`, `/config`, `/database`, `/filesystem`, `/mcp` and `/testing`;
+Entry points: each context library has `@storywarden/<lib>` and `@storywarden/<lib>/testing`;
+play also has `@storywarden/play/ai-providers`, which re-exports core's `AiModule` for the TUI.
+Core has `@storywarden/core/ai`, `/ai-providers`, `/config`, `/database`, `/filesystem`, `/mcp`
+and `/testing`;
 shared has `@storywarden/shared/domain`, `/util` and `/testing`; the plugin has
 `@storywarden/plugin-dnd5e-srd-v1`. Apps have no entry points.
 
@@ -65,7 +67,8 @@ MCP server) from its own location, three folders below the workspace root in `sr
 bundle alike, loads the optional `.env` of the folder it starts in into `process.env`
 (`src/env-file.ts`), reads the user's machine (`process.platform`, `os.homedir()`), and creates the
 application context of `TuiModule` (`src/tui.module.ts`, which imports `PlayModule.forRoot` with
-`process.env`, the machine and those paths; no use case computes a path from its own file). It takes
+`process.env`, the machine, those paths and `AiModule` from `@storywarden/play/ai-providers`, the
+configured provider's adapter; no use case computes a path from its own file). It takes
 the facade from the context (`StorywardenService.open()`), renders the app, and closes the context
 when the TUI exits, on the forced exit (a second Ctrl+C while the GM thinks) and on SIGTERM, SIGHUP
 or SIGINT. Folders: `commands/` (parser and command catalog), `controller/`
@@ -82,7 +85,10 @@ resolver finds (the database in the user's data directory, the modules of the in
 the server, closes the database in a synchronous `exit` listener (Claude Desktop ends the process
 at once on SIGTERM), and closes its context when the client closes stdin and on SIGTERM, SIGHUP and
 SIGINT. `server.ts` creates the context of `McpServerModule.forRoot(paths)` (`mcp-server.module.ts`,
-which imports `PlayModule` on those paths with an empty environment) with `StderrLogger`, because
+which imports `PlayModule` on those paths with an empty environment and
+`AgentRuntimeModule.forRuntime(new UnconfiguredAgentRuntime(MCP_SERVER_RUNS_NO_GM))`, so its
+bundle carries no provider adapter or SDK; `apps/mcp-server-e2e/src/bundle-contents.spec.ts` pins
+that) with `StderrLogger`, because
 stdout carries the protocol. Its one provider, `StdioServer`, the thin wrapper over the MCP SDK,
 takes the tools of one connection from play's `HostToolRegistries.connect()`, holds them, and
 registers them in order. Its `src/testing/` has `connectHostTools` (a connection's tools without
@@ -97,8 +103,10 @@ one optional argument, `<system-id>[@<version>]`, creates the context of `Module
 **`apps/mcp-server-e2e/`** (`type:e2e`, target `e2e`): specs that drive the built server bundle:
 `golden-session.spec.ts`, `mcp-stdio.spec.ts` with the `tools/list` snapshot in
 `src/__snapshots__/tools-list.json`, `shutdown.spec.ts` (the process closes its database when it
-stops), `default-paths.spec.ts` (the database and the modules it finds without path arguments)
-and `legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated).
+stops), `default-paths.spec.ts` (the database and the modules it finds without path arguments),
+`legacy-database.spec.ts` (a turn on a database the pre-Drizzle runner migrated) and
+`bundle-contents.spec.ts` (no module of core's `/ai-providers` and no AI provider SDK in the
+bundle, read from its source maps and chunks).
 
 ## `play`
 
@@ -167,15 +175,18 @@ slash syntax, and the root module of the runtime.
   session's `turn` is a getter read at each access.
 - `application/module-examples/`: runs module examples. Only specs import it, so authoring
   examples never reach the runtime.
-- `play.module.ts`: `PlayModule.forRoot(options)`, whose options are `env`, `systemsRoot`, and
-  the optional `dataFile`, `machine` (the user's platform and home folder, for the default data
-  directory), `requireAiProvider` (the TUI's: fail the bootstrap without `CODEX_DM_PROVIDER`),
-  `agentRuntime` and `characterRulesLookups`. It imports `ConfigModule`, `AiModule`,
-  `DatabaseModule` (after the agent runtime, see `modules-and-ports.md`), `CqrsModule.forRoot()`,
-  every context module, `GameSystemsModule.forRoot({ systemsRoot })` and
+- `play.module.ts`: `PlayModule.forRoot(options)`, whose options are `env`, `systemsRoot`, `ai`
+  (the module that provides the `AgentRuntime`, which the app chooses: `AiModule` in the TUI,
+  `AgentRuntimeModule.forRuntime(...)` in the MCP server and the specs), and the optional
+  `dataFile`, `machine` (the user's platform and home folder, for the default data directory) and
+  `characterRulesLookups`, a replacement only specs pass. It imports `ConfigModule`, the `ai`
+  module, `DatabaseModule` (after the agent runtime, see `modules-and-ports.md`),
+  `CqrsModule.forRoot()`, every context module, `GameSystemsModule.forRoot({ systemsRoot })` and
   `ContextPortsModule.forRoot(gameSystems, characterRulesLookups)`; it provides play's own
-  providers and handlers, and exports `HostToolRegistries` for the MCP server's root module. `agentRuntime` and `characterRulesLookups`
-  are replacements only specs pass.
+  providers and handlers, and exports `HostToolRegistries` for the MCP server's root module.
+- `ai-providers/index.ts`: the `/ai-providers` entry point, which re-exports core's `AiModule` for
+  the TUI. It is apart from the main entry point, which the MCP server imports, so the server
+  bundles no provider SDK.
 - `context-ports.module.ts`: `ContextPortsModule`, the bindings of ports a later library
   implements (`modules-and-ports.md`).
 
@@ -365,14 +376,21 @@ validation, the capability contract, and module authoring.
   `Storywarden` folder of the `UserMachine`), `databaseFileIn(dataDir)`,
   `resolveDatabaseFile(env, machine?)` and `bundledSystemsRoot(bundleUrl)` (the `systems/` folder
   installed with an app's bundle).
-- `/ai`: the provider-neutral `AgentRuntime` port, `StructuredOutputError` and
-  `parseStructuredOutput` (`structured-output.ts`, how every adapter reads a structured reply), the
-  `AiConfig` union (`CODEX_DM_PROVIDER` has no default), the adapter choice
-  (`create-agent-runtime.ts`), `AiModule` (which fails a bootstrap that requires a provider when
-  none is set, and otherwise provides `UnconfiguredAgentRuntime`), the helpers every adapter may
-  use (`json-schema.ts`, `agent-tool-call.ts`), the OpenAI API adapter in `adapters/openai/`
-  (`openai_api`) and the Claude API adapter in `adapters/claude/` (`anthropic_api`).
-  `docs/architecture/ai-adapters.md` explains how to add a provider.
+- `/ai`, which imports no provider SDK: the provider-neutral `AgentRuntime` port,
+  `StructuredOutputError` and `parseStructuredOutput` (`structured-output.ts`, how every adapter
+  reads a structured reply), the `AiConfig` union (`CODEX_DM_PROVIDER` has no default) with each
+  provider's config reader (`openai-config.ts`, `claude-config.ts`), the
+  helpers every adapter may use (`json-schema.ts`, `agent-tool-call.ts`),
+  `AgentRuntimeModule.forRuntime(runtime)` (provides a runtime the app holds) and
+  `UnconfiguredAgentRuntime` (rejects every run and generation with the reason it is given, by
+  default the one that names `CODEX_DM_PROVIDER`).
+- `/ai-providers`, which imports the SDKs: the OpenAI API adapter in `adapters/openai/`
+  (`openai_api`), the Claude API adapter in `adapters/claude/` (`anthropic_api`), the adapter
+  choice (`create-agent-runtime.ts`) and `AiModule`, which provides the configured provider's
+  adapter and fails the bootstrap when the environment names none. Only the TUI imports it,
+  through play's `/ai-providers`. It imports `/ai`'s folder (the port, the helpers, each
+  adapter's config), never the other way round. `docs/architecture/ai-adapters.md` explains how
+  to add a provider.
 - `/mcp`: the `@Tool` decorator, the tool registry, the tool contract and `common.dto.ts`, the
   tool schemas every area shares.
 - `/filesystem`: contained paths, for every path built from an id or locale.

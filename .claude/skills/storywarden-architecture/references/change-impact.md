@@ -30,7 +30,7 @@ find every heading that matches what you touched, run the specs it lists
 
 ## App root modules, the facade, play's providers, `PlayModule`, core modules
 
-- `libs/play/src/play.module.spec.ts`, `libs/core/src/{config,database,ai}/*.module.spec.ts` and
+- `libs/play/src/play.module.spec.ts`, `libs/core/src/{config,database,ai,ai-providers}/*.module.spec.ts` and
   every context's module spec, `libs/{audit,rules,characters,combat,checks,campaigns,narrative,game-systems}/src/*.module.spec.ts`
 - `libs/play/src/application/tool-server/tool-providers.spec.ts` and `tool-registries.spec.ts`,
   and `libs/play/src/application/live-session/session-startup.spec.ts`
@@ -49,6 +49,9 @@ find every heading that matches what you touched, run the specs it lists
 - `apps/tui/src/tui.module.spec.ts` and `apps/tui/src/controller/*.spec.ts`
 - `apps/mcp-server/src/mcp-server.module.spec.ts` (its root module imports `PlayModule`) and
   `apps/mcp-server-e2e/src/golden-session.spec.ts`
+- For what an app or `PlayModule` imports: `apps/mcp-server-e2e/src/bundle-contents.spec.ts`, which
+  fails when a module of core's `/ai-providers` or an AI provider SDK reaches the MCP server's
+  bundle (only `AiModule`, from core's and play's `/ai-providers`, brings them in)
 
 ## A campaigns command, query, handler, aggregate, port or adapter
 
@@ -164,20 +167,25 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   `apps/mcp-server/src/*.spec.ts` and `apps/mcp-server-e2e/src/host-mode.spec.ts`, and design doc
   6.5
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
-- `libs/core/src/ai/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas to the APIs
+- `libs/core/src/ai-providers/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas
+  to the APIs
 - design doc section 6
 
 ## The AI runtime port, its config or an adapter
 
 Includes an update of the `openai` SDK or `@anthropic-ai/sdk`.
 
-- `libs/core/src/ai/**/*.spec.ts`, including `structured-output.spec.ts` (the port's
-  `StructuredOutputError`) and `ai.module.spec.ts` (the message without `CODEX_DM_PROVIDER`),
-  `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
+- `libs/core/src/{ai,ai-providers}/**/*.spec.ts`, including `structured-output.spec.ts` (the
+  port's `StructuredOutputError`) and `ai-providers/ai.module.spec.ts` (the message without
+  `CODEX_DM_PROVIDER`), `libs/core/src/testing/scripted-agent-runtime.spec.ts`, and
   `libs/core/src/config/env.spec.ts` for a config or env reader;
-  `libs/core/src/ai/adapters/openai/config.spec.ts` and `adapters/claude/config.spec.ts` fail type
-  checking when an SDK update adds or removes an effort level, and
+  `libs/core/src/ai-providers/adapters/openai/openai-reasoning-effort.spec.ts` and
+  `adapters/claude/claude-effort.spec.ts` fail type checking when an SDK update adds or removes an
+  effort level, and
   `adapters/claude/claude-client.spec.ts` runs the real Anthropic SDK client on a fake `fetch`
+- `apps/mcp-server-e2e/src/bundle-contents.spec.ts`: no module of `libs/core/src/ai-providers/`
+  and no provider SDK in the MCP server's bundle. Keep SDK imports out of `libs/core/src/ai/`,
+  config readers included: every app reads it
 - `libs/play/src/application/live-session/gm/*.spec.ts`, and
   `libs/play/src/application/live-session/lifecycle-and-turns.spec.ts` (an empty reply fails the
   turn)
@@ -244,7 +252,8 @@ Adding, moving or renaming a project, or changing the import rules.
 `rolldown.config.ts`, `tools/build/`, or the Node versions (`engines`, `.nvmrc`, the CI workflow).
 
 - `npm run dev` on a real terminal: the TUI renders and takes keys
-- `apps/mcp-server-e2e/src/*.spec.ts`, which start the MCP server bundle; CI's `e2e-node-24` job
+- `apps/mcp-server-e2e/src/*.spec.ts`, which start the MCP server bundle (and
+  `bundle-contents.spec.ts` reads it: no provider adapter or SDK in it); CI's `e2e-node-24` job
   runs them on Node 24.15.0, the floor, because Claude Desktop runs the server on Node 24
 - `npm run module:check`, which runs the module-check bundle
 - `docs/architecture/design.md` section 10, and the `nx` and `nestjs` skills
