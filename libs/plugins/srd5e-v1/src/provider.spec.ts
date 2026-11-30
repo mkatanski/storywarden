@@ -326,6 +326,37 @@ describe('srd5eV1Provider', () => {
     expect(compile('Cleric').skills).toMatchObject({ athletics: { total: 3 } });
   });
 
+  it('compiles as version 2, so startup compiles again the state an earlier version stored', () => {
+    // Version 1 wrote `checks.default` and `saves.default` zeroes; version 2 writes totals per
+    // ability and skill. A sheet stored before skill proficiencies existed still compiles, with
+    // none.
+    const compiled = srd5eV1Provider.compile({
+      characterId: 'pc_1',
+      sheetVersion: 1,
+      moduleSheet: {
+        identity: { className: 'Cleric' },
+        mechanics: {
+          advancement: { tracks: [{ trackId: 'class_progression', rank: 1 }] },
+          abilities: { intelligence: 10, wisdom: 17 }
+        }
+      },
+      config: { canonicalAdvancementPath: '/mechanics/advancement' },
+      lookup: {
+        resolveTrackRef: () => ({ kind: 'class', id: 'cleric' }),
+        resolveNumericScale: () => 2,
+        resolveGrantedAccess: () => []
+      }
+    });
+
+    expect(srd5eV1Provider.version).toBe('2');
+    expect(compiled.document.providerVersion).toBe('2');
+    expect(compiled.derivedCacheView).toMatchObject({
+      saves: { wisdom: { total: 5 } },
+      skills: { religion: { total: 0 }, insight: { total: 3 } }
+    });
+    expect(compiled.derivedCacheView).not.toHaveProperty('checks.default');
+  });
+
   it('materializes bounded origin grants and dwarven toughness from the srd5e-basic sheet', () => {
     const compiled = srd5eV1Provider.compile({
       characterId: 'pc_dwarf_cleric',

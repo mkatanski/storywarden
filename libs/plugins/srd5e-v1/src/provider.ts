@@ -24,9 +24,17 @@ import {
   speciesIdFromSheet
 } from './sheet-readers';
 
+/**
+ * The version of what the provider compiles. Session startup compiles a character's derived state
+ * again when the stored one names another version, so a change to the derived cache's shape bumps
+ * it: version 2 replaced the `checks.default` and `saves.default` zeroes with totals per ability
+ * and skill.
+ */
+const PROVIDER_VERSION = '2';
+
 export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
   id: 'srd5e_v1',
-  version: '1',
+  version: PROVIDER_VERSION,
   lookupSchema: srd5eLookupSchema,
   createDefaultLookup: createSrd5eV1DefaultLookup,
   compile(input) {
@@ -70,7 +78,7 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
       providerAdvancementView,
       document: {
         providerId: 'srd5e_v1',
-        providerVersion: '1',
+        providerVersion: PROVIDER_VERSION,
         sourceSheetVersion: input.sheetVersion,
         compiledAt: '1970-01-01T00:00:00.000Z',
         outputs: [
