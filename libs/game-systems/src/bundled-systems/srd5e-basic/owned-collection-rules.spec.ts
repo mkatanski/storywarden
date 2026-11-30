@@ -6,6 +6,7 @@ import { afterEach, describe, it } from 'vitest';
 import { defined, expect } from '@storywarden/shared/testing';
 import type { CampaignContext, PackScopedRef } from '@storywarden/shared/domain';
 import {
+  CharacterRepository,
   ExportCharacterCommand,
   GetPowerStateQuery,
   GrantOwnedItemCommand,
@@ -136,6 +137,32 @@ async function openSrd5eCharacters() {
 
 const spell = (id: string): PackScopedRef => ({ kind: 'spell', id });
 
+/**
+ * Exports the starter Cleric's sheet and edits it to level 1, without a subclass, with Bless
+ * prepared and `armor` equipped on the sheet, as a player edits the YAML before a reload.
+ */
+async function editToLevelOne(
+  fixture: Awaited<ReturnType<typeof openSrd5eCharacters>>,
+  characterId: string,
+  armor = 'chain_shirt'
+) {
+  const { filePath } = await fixture.commandBus.execute(
+    new ExportCharacterCommand(fixture.campaign, null, characterId, 'gm')
+  );
+  const sheet = YAML.parse(readFileSync(filePath, 'utf8')) as {
+    identity: Record<string, unknown>;
+    mechanics: Record<string, unknown> & { equipped: Record<string, unknown> };
+  };
+  delete sheet.identity.subclassName;
+  sheet.mechanics.level = 1;
+  sheet.mechanics.advancement = {
+    tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
+  };
+  sheet.mechanics.preparedSpells = ['bless'];
+  sheet.mechanics.equipped.armor = armor;
+  writeFileSync(filePath, YAML.stringify(sheet), 'utf8');
+}
+
 describe('srd5e-basic owned items and prepared powers', () => {
   it('lets a Fighter wear one suit of armor and wield one shield at a time', async () => {
     const { importTemplate, itemOf, grant, move, items, events } = await openSrd5eCharacters();
@@ -244,20 +271,7 @@ describe('srd5e-basic owned items and prepared powers', () => {
       .run(chainMail.id);
 
     // The player drops the Cleric to level 1, without a subclass.
-    const { filePath } = await commandBus.execute(
-      new ExportCharacterCommand(campaign, null, cleric.id, 'gm')
-    );
-    const sheet = YAML.parse(readFileSync(filePath, 'utf8')) as {
-      identity: Record<string, unknown>;
-      mechanics: Record<string, unknown>;
-    };
-    delete sheet.identity.subclassName;
-    sheet.mechanics.level = 1;
-    sheet.mechanics.advancement = {
-      tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
-    };
-    sheet.mechanics.preparedSpells = ['bless'];
-    writeFileSync(filePath, YAML.stringify(sheet), 'utf8');
+    await editToLevelOne(fixture, cleric.id);
     const before = fixture.events().length;
 
     const { collectionReconciliation } = await commandBus.execute(
@@ -313,5 +327,31 @@ describe('srd5e-basic owned items and prepared powers', () => {
       new UnpreparePowerCommand(session, { owner: cleric, powerRef: spell('bane') })
     );
     await prepare(cleric, spell('guiding_bolt'));
+  });
+
+  it("compiles a reloaded character's derived state from its reconciled collection, not the sheet's seeds", async () => {
+    const fixture = await openSrd5eCharacters();
+    const { commandBus, campaign, session, importTemplate, prepare, preparedIds, items } = fixture;
+    const characters = fixture.moduleRef.get(CharacterRepository);
+    const cleric = await importTemplate('briarbridge-cleric');
+
+    await prepare(cleric, spell('bane'));
+    // The sheet's `equipped` and `preparedSpells` only seed a new character: the player edits
+    // them, but the collection wears the Chain Shirt and the Shield.
+    await editToLevelOne(fixture, cleric.id, 'chain_mail');
+
+    await commandBus.execute(new ReloadCharacterCommand(campaign, session, cleric.id, 'player'));
+
+    const equipped = (await items(cleric))
+      .filter((item) => item.location === 'equipped')
+      .map((item) => item.itemRef.id)
+      .sort();
+    expect(equipped).toEqual(['chain_shirt', 'mace', 'shield']);
+    expect(await preparedIds(cleric)).toEqual(['bane', 'bless', 'cure_wounds', 'guiding_bolt']);
+    // Chain Shirt 13, Dexterity 8 (-1), and the Shield's 2; the sheet's Chain Mail would be 18.
+    expect(characters.get(cleric.id)?.derivedCache).toMatchObject({
+      defense: { armorClass: 14 },
+      spellcasting: { preparedSpells: ['bane', 'bless', 'cure_wounds', 'guiding_bolt'] }
+    });
   });
 });

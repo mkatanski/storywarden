@@ -2,10 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { TransactionRunner } from '@storywarden/core/database';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { Character } from '../../domain/character';
-import {
-  mergeCharacterSummaryIntoDerivedCache,
-  summarizeModuleSheet
-} from '../../domain/character-summary';
 import { CharacterNotFoundError } from '../../domain/character-not-found.error';
 import type { RuntimeSubjectState } from '../../domain/runtime-subject-state';
 import type { CharacterStateReconciliation } from '../../domain/runtime-subject-state.types';
@@ -66,9 +62,10 @@ export class CampaignSheets {
   }
 
   /**
-   * Reads the campaign YAML file back as the next sheet version, then reconciles the owned
-   * runtime collections against the new sheet (the powers it grants, and the module's rules for
-   * it) and the runtime state, in one transaction.
+   * Reads the campaign YAML file back as the next sheet version, then, in one transaction,
+   * reconciles the owned runtime collections against the new sheet (the powers it grants, and the
+   * module's rules for it), compiles the derived state from the sheet and the reconciled
+   * collections, and reconciles the runtime state.
    */
   reload(campaign: CampaignContext, characterId: string): CharacterReload {
     const character = this.characterOf(campaign, characterId);
@@ -77,25 +74,40 @@ export class CampaignSheets {
     const moduleSheet = validator.validate(
       this.files.readCampaignSheet(campaign.campaignId, characterId)
     );
-    const summary = summarizeModuleSheet(
-      { ...character.toRecord(), moduleSheet },
-      system.character.mappings
-    );
-    const compiled = this.derivedState.compileIfEnabled(campaign, {
-      characterId,
-      sheetVersion: character.sheetVersion + 1,
-      moduleSheet
+    const sheet = { characterId, sheetVersion: character.sheetVersion + 1, moduleSheet };
+    // Compiled before anything is written, so a sheet the provider cannot read fails the reload
+    // and writes nothing; the powers it grants are the ones the reconciliation keeps.
+    const granting = this.derivedState.compileIfEnabled(campaign, {
+      ...sheet,
+      runtimeCollections: this.derivedState.buildRuntimeCollectionsView(characterId)
     });
 
-    character.reloadSheet(
-      moduleSheet,
-      mergeCharacterSummaryIntoDerivedCache({
-        derivedCache: compiled?.derivedCacheView ?? {},
-        summary
-      })
-    );
-
     return this.transaction.run(() => {
+      if (granting) {
+        this.advancementDerivedStateService.upsert({ characterId, compiled: granting });
+      }
+
+      const { reconciliation: collectionReconciliation, collection } =
+        this.ownedCollections.reconcileCharacterCollections(campaign, {
+          owner: { kind: 'character', id: characterId },
+          moduleSheet
+        });
+      // The derived cache reads the equipped items and the prepared powers, which the
+      // reconciliation may have changed, so it is compiled from the reconciled collections.
+      const compiled = this.derivedState.compileIfEnabled(campaign, {
+        ...sheet,
+        runtimeCollections: this.derivedState.buildRuntimeCollectionsView(characterId)
+      });
+
+      character.reloadSheet(
+        moduleSheet,
+        this.derivedState.mergeCompiledDerivedCache(
+          system,
+          { ...character.toRecord(), moduleSheet },
+          compiled
+        )
+      );
+
       const record = character.toRecord();
 
       this.repo.upsert(record);
@@ -104,11 +116,6 @@ export class CampaignSheets {
         this.advancementDerivedStateService.upsert({ characterId, compiled });
       }
 
-      const { reconciliation: collectionReconciliation, collection } =
-        this.ownedCollections.reconcileCharacterCollections(campaign, {
-          owner: { kind: 'character', id: characterId },
-          moduleSheet
-        });
       const { reconciliation, state } = this.projectionService.project(campaign, {
         character: record,
         trigger: 'reloaded'
