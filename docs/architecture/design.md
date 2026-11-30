@@ -2273,10 +2273,10 @@ Some aggregates and rules worth knowing:
   inside the transaction, after the reconciliation, from the reconciled collection: the derived
   cache reads the equipped items and prepared powers from the collection. The `srd5e_v1` provider
   still falls back to the sheet's `equipped` and `preparedSpells` when the collection has no
-  equipped item or no prepared spell. The reload's result carries the reconciliation, which `reload_character_yaml`,
-  `reload_first_character` and `/character reload` show. `list_power_state` answers for a
-  character whose rules cannot be read from its stored sheet (one the session startup kept), with
-  `preparationRulesUnavailable` and the reason.
+  equipped item or no prepared spell. The reload's result carries the reconciliation, which
+  `reload_character_yaml`, `reload_first_character` and `/character reload` show.
+  `list_power_state` answers for a character whose rules cannot be read from its stored sheet (one
+  the session startup kept), with `preparationRulesUnavailable` and the reason.
 - A character's write runs, in one transaction, the write itself, its audit entry and the
   reconciliation's `character_state_reconciled` when there is a session (a reload also logs its
   collection's reconciliation, `owned_collection_reconciled`, public and in the turn, when it moved
