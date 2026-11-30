@@ -282,7 +282,7 @@ The repo is therefore in this state:
 - validate optional normalized compendium bundles declared in `module.yaml`
 - index module rules sections and compendium records into SQLite
 - scope rules and compendium retrieval to the active module pack
-- expose deterministic compendium lookup, search, relationship traversal, and play-bundle assembly through the GM runtime
+- expose deterministic compendium lookup, full-text search with facet filters, relationship traversal, and play-bundle assembly through the GM runtime
 - support optional module seams, each a folder of the module:
   - `resolution/` (check, save, attack and contest profiles)
   - `cadence/` (combat and time definitions)
