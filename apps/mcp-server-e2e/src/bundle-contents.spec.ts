@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { BUILT_MCP_SERVER_ENTRY } from './support/mcp-stdio';
+import { BUNDLE_DIR, bundledPackages, bundleSources } from './support/server-bundle';
 
 /**
  * The server runs no GM, since the client's model is the GM, so it needs no AI provider adapter
@@ -14,37 +14,11 @@ import { BUILT_MCP_SERVER_ENTRY } from './support/mcp-stdio';
 const AI_PROVIDERS_FOLDER = 'libs/core/src/ai-providers/';
 const PROVIDER_SDKS = ['@anthropic-ai/sdk', 'openai'];
 
-/** The folder of the built server: its entry, the chunks the entry imports and their source maps. */
-const BUNDLE_DIR = path.dirname(BUILT_MCP_SERVER_ENTRY);
-
-const files = readdirSync(BUNDLE_DIR);
-
 /** The chunks: the entry and the chunks it imports. */
-const chunks = files.filter((file) => file.endsWith('.js'));
+const chunks = readdirSync(BUNDLE_DIR).filter((file) => file.endsWith('.js'));
 
-/**
- * The source of every module in the chunks, from their source maps. Rolldown writes one for every
- * chunk with modules in it; a chunk of its own helpers, which has no source, gets none.
- */
-const sources = files
-  .filter((file) => file.endsWith('.js.map'))
-  .flatMap((sourceMap) => {
-    const map = JSON.parse(readFileSync(path.join(BUNDLE_DIR, sourceMap), 'utf8')) as {
-      sources: string[];
-    };
-
-    return map.sources;
-  });
-
-/** The npm package a bundled module comes from, by the last `node_modules/` in its source path. */
-function packageOf(source: string): string | undefined {
-  return [...source.matchAll(/node_modules\/((?:@[^/]+\/)?[^/]+)\//g)].at(-1)?.[1];
-}
-
-/** The npm packages whose modules the chunks include. */
-function bundledPackages(): Set<string> {
-  return new Set(sources.map(packageOf).filter((name) => name !== undefined));
-}
+/** The source of every module in the chunks, from their source maps. */
+const sources = bundleSources();
 
 /**
  * The packages the chunks still import at run time instead of including them: `from "x"`,
@@ -72,7 +46,7 @@ describe('the MCP server bundle', () => {
   });
 
   it('includes no AI provider SDK', () => {
-    const packages = bundledPackages();
+    const packages = new Set(bundledPackages().map(({ name }) => name));
 
     // The server's own packages are there, so their sources were read.
     expect([...packages]).toEqual(expect.arrayContaining(['@modelcontextprotocol/sdk', 'zod']));

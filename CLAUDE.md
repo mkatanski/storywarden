@@ -56,9 +56,10 @@ Done:
   between them, and the system modules found from each app's bundle in the install's `systems/`
   (`resolveDataDir` and `bundledSystemsRoot` in core's `/config`)
 - the Claude Desktop extension: `npx nx run @storywarden/mcp-server:pack-extension` packs the
-  MCP server, its migrations and the system modules into one `.mcpb` with a manifest that needs no
-  setting, which the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too)
-  and CI keeps as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
+  MCP server, its migrations, the system modules and the license notices of the third-party
+  packages in the server's bundle into one `.mcpb` with a manifest that needs no setting, which
+  the e2e specs unpack and start as Claude Desktop does (on Node 24.15.0 in CI too) and CI keeps
+  as an artifact; the player guide is `docs/playing-in-claude-desktop.md`
 - the license: the code is source-available under the PolyForm Shield License 1.0.0 (`LICENSE`,
   with its Required Notice), which every `package.json` names as `SEE LICENSE IN LICENSE` and the
   `.mcpb` carries; the 5e module's SRD 5.2.1 material stays under CC-BY-4.0, with its own
@@ -76,8 +77,7 @@ Not done:
 - a live session played from Claude Desktop, through the extension: the owner's checklist in
   `docs/current-state.md` ("Manual Proof In Claude Desktop") has not been run, and what Desktop
   shows of a hidden result's two copies, the marked text and the unmarked structured content, is
-  unknown (SW-135); the `.mcpb` is unsigned, has no GitHub release yet, and does not carry the
-  license notices of the third-party packages bundled into its server
+  unknown (SW-135); the `.mcpb` is unsigned and has no GitHub release yet
 - vector retrieval
 - loading code that a system module ships at run time. `libs/plugins/` holds only built-in
   provider code that is compiled into the apps
@@ -232,7 +232,9 @@ ports, commands and queries.
   game-systems imports it
 - `tools/architecture/` (`scope:tooling`): specs that pin the tags, the dependency constraints
   and the layer rule, and the guard that keeps forbidden terms out of the tree
-- `tools/build/`: the rolldown config of every app and the Vitest config of every project
+- `tools/build/`: the rolldown config of every app, the plugin that writes the third-party
+  notices of a bundle (`third-party-notices.ts`, with the standard license texts in `licenses/`),
+  and the Vitest config of every project; the root project's `test` target runs its specs
 - `eslint.config.mjs`, `eslint/`: the flat config with the dependency constraints, the layer
   rule generator (`layers.mjs`) and the local rule `no-type-import-injection.mjs`
 - `nx.json`, `tsconfig.base.json`: the Nx plugins and the compiler options (legacy decorators

@@ -53,6 +53,7 @@
     "@nx/js": "24.1.0",
     "@nx/rolldown": "24.1.0",
     "@nx/vitest": "24.1.0",
+    "@oxc-project/runtime": "0.160.0",
     "@types/node": "^22.14.0",
     "@types/react": "^19.2.14",
     "drizzle-kit": "1.0.0-rc.6",
@@ -89,6 +90,21 @@
           {
             "externalDependencies": [
               "eslint"
+            ]
+          }
+        ]
+      },
+      "test": {
+        "command": "vitest run --config tools/build/vitest.config.mts",
+        "cache": true,
+        "inputs": [
+          "{workspaceRoot}/tools/build/**/*",
+          {
+            "externalDependencies": [
+              "vitest",
+              "rolldown",
+              "@oxc-project/runtime",
+              "zod"
             ]
           }
         ]

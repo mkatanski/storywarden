@@ -15,6 +15,7 @@ import {
   FIGHTER_TEMPLATE_ID,
   releaseStdioResources
 } from './support/mcp-stdio';
+import { bundledPackages, embeddedPackages } from './support/server-bundle';
 
 /**
  * The Claude Desktop extension that `@storywarden/mcp-server:pack-extension` packs, which the e2e
@@ -39,6 +40,14 @@ const manifestSchema = z.object({
 const systemList = z.object({
   systems: z.array(z.object({ id: z.string(), version: z.string() }))
 });
+const packageManifestSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  license: z.string()
+});
+
+/** The extension's notices of what it carries under another license than Storywarden's own. */
+const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
 
 function readJson(file: URL | string): unknown {
   return JSON.parse(readFileSync(file, 'utf8'));
@@ -73,6 +82,18 @@ function repositoryModules(): string[] {
   return repositoryModuleFolders()
     .map((folder) => folder.replace('/', '@'))
     .sort();
+}
+
+/** The repository's module folders with a `LICENSE` of their own, as `<id>/<version>`. */
+function modulesWithOwnLicense(): string[] {
+  return repositoryModuleFolders().filter((folder) =>
+    existsSync(path.join(REPO_SYSTEMS_ROOT, folder, 'LICENSE'))
+  );
+}
+
+/** The name and version of each package the notices quote, in their order. */
+function noticedPackages(notices: string): string[] {
+  return Array.from(notices.matchAll(/^### (.+)\n\nLicense: /gm), ([, heading]) => heading);
 }
 
 /**
@@ -145,12 +166,14 @@ describe('the Claude Desktop extension', () => {
   it('carries the server bundle without source maps, the system modules without examples, and a 512x512 icon', async () => {
     const extensionDir = await unpackedExtension();
     const files = filesUnder(extensionDir);
+    // The bundle's notices go to the extension's top level, into its own.
     const bundle = filesUnder(path.dirname(BUILT_MCP_SERVER_ENTRY)).filter(
-      (file) => !file.endsWith('.map')
+      (file) => !file.endsWith('.map') && file !== NOTICES_FILE
     );
 
     expect(files.filter((file) => !/^(server|systems)\//.test(file))).toEqual([
       'LICENSE',
+      NOTICES_FILE,
       'icon.png',
       'manifest.json'
     ]);
@@ -167,6 +190,38 @@ describe('the Claude Desktop extension', () => {
     expect([icon.readUInt32BE(16), icon.readUInt32BE(20)]).toEqual([512, 512]);
   });
 
+  it('carries the notices of every npm package in the server bundle and of the modules with a license of their own', async () => {
+    const notices = readFileSync(path.join(await unpackedExtension(), NOTICES_FILE), 'utf8');
+    const packages = [...bundledPackages(), ...embeddedPackages()].map(({ folder }) =>
+      packageManifestSchema.parse(readJson(path.join(folder, 'package.json')))
+    );
+
+    // The source maps and the chunks were read: the server's own packages are among them, and the
+    // packages of the code rolldown writes into the bundle.
+    expect(packages.map(({ name }) => name)).toEqual(
+      expect.arrayContaining([
+        '@modelcontextprotocol/sdk',
+        'drizzle-orm',
+        'rolldown',
+        '@oxc-project/runtime'
+      ])
+    );
+    // One notice per name and version, whichever folders the bundle took the package from.
+    expect(noticedPackages(notices).sort()).toEqual(
+      [...new Set(packages.map(({ name, version }) => `${name} ${version}`))].sort()
+    );
+    for (const { name, version, license } of packages) {
+      expect(notices).toContain(`### ${name} ${version}\n\nLicense: ${license}\n`);
+    }
+    for (const folder of modulesWithOwnLicense()) {
+      expect(notices).toContain(`\`systems/${folder}/LICENSE\``);
+    }
+    expect(notices).toContain(
+      '- `systems/srd5e-basic/1.0.0/`: the Creative Commons Attribution 4.0 International License ' +
+        '(CC-BY-4.0), in `systems/srd5e-basic/1.0.0/LICENSE`'
+    );
+  });
+
   it('carries the code license with its Required Notice, and every module with a LICENSE of its own that LICENSE and its README', async () => {
     const extensionDir = await unpackedExtension();
     const license = readFileSync(path.join(extensionDir, 'LICENSE'), 'utf8');
@@ -175,9 +230,7 @@ describe('the Claude Desktop extension', () => {
     expect(license.split('\n')[0]).toBe('# PolyForm Shield License 1.0.0');
     expect(license).toMatch(/^Required Notice: Copyright .+$/m);
 
-    const licensedModules = repositoryModuleFolders().filter((folder) =>
-      existsSync(path.join(REPO_SYSTEMS_ROOT, folder, 'LICENSE'))
-    );
+    const licensedModules = modulesWithOwnLicense();
     expect(licensedModules).not.toEqual([]);
     for (const folder of licensedModules) {
       for (const file of [`${folder}/LICENSE`, `${folder}/README.md`]) {

@@ -139,7 +139,9 @@ The repo is therefore in this state:
   `apps/mcp-server/extension/dist/storywarden.mcpb` (about 0.8 MB): the
   manifest (MCPB 0.3, a Node server on Node 24.15 or newer, macOS and Windows,
   no settings), the icon, the repository's `LICENSE`, the server bundle with
-  its migrations, and the system modules without their `examples/`
+  its migrations, the system modules without their `examples/`, and
+  `THIRD_PARTY_NOTICES.md`, which the build writes from the npm packages the
+  server bundle includes
 - check it in the end-to-end specs, on Node 26 and on Node 24.15.0 in CI: the
   packed file unpacks, its server starts as Claude Desktop starts it, serves
   the bundled modules, plays from the per-user data directory and writes
@@ -147,9 +149,7 @@ The repo is therefore in this state:
   for a week
 - tell players how to install and play it: `docs/playing-in-claude-desktop.md`
 - not yet proven in Claude Desktop itself: see "Manual Proof In Claude
-  Desktop" below. The file is unsigned, there is no GitHub release yet, and it
-  does not carry the license notices of the third-party packages its server
-  bundle includes
+  Desktop" below. The file is unsigned, and there is no GitHub release yet
 
 ### Campaign And Prompting
 
@@ -387,7 +387,8 @@ Install:
    which contains `Storywarden MCP server running on stdio` and no stack trace.
 7. `ls -R ~/Library/Application\ Support/Claude/Claude\ Extensions/` shows
    the extension's folder with only `manifest.json`, `icon.png`, `LICENSE`,
-   `server/` and `systems/`. `~/Library/Application Support/Storywarden/` exists, with
+   `THIRD_PARTY_NOTICES.md`, `server/` and `systems/`.
+   `~/Library/Application Support/Storywarden/` exists, with
    `storywarden.sqlite`.
 
 Campaign and character:

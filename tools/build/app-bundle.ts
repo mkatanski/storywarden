@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin, type RolldownOptions } from 'rolldown';
+import { thirdPartyNotices } from './third-party-notices.ts';
 
 /**
  * The migrations, which `libs/core/src/database/migration-runner.ts` reads from a folder next to
@@ -60,7 +61,9 @@ export type AppBundleOptions = {
 
 /**
  * The rolldown config of one app, which runs in the app's folder (`apps/<app>/`): one ESM bundle
- * in `dist/`, with the migrations next to it. Code the entry imports dynamically goes into a chunk
+ * in `dist/`, with the migrations next to it, and `THIRD_PARTY_NOTICES.md`, the notices of the npm
+ * packages whose code it includes: every package the MCP server imports, and in every app the
+ * runtime and helpers rolldown writes into it. Code the entry imports dynamically goes into a chunk
  * next to it, as the MCP server's does.
  */
 export function defineAppBundle({ input, external }: AppBundleOptions): RolldownOptions {
@@ -73,7 +76,7 @@ export function defineAppBundle({ input, external }: AppBundleOptions): Rolldown
     transform: { target: nodeTarget() },
     external: (id) =>
       external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
-    plugins: [copyMigrations()],
+    plugins: [copyMigrations(), thirdPartyNotices()],
     output: {
       dir: 'dist',
       format: 'esm',

@@ -61,7 +61,8 @@ libs/
 systems/                  versioned game system modules (content)
 tools/architecture/       specs that pin the workspace rules (tags, layer rule, local lint rule)
                           and keep forbidden terms out of the tree
-tools/build/              the rolldown config of every app and the Vitest config of every project
+tools/build/              the rolldown config of every app with its third-party notices, and the
+                          Vitest config of every project
 eslint/                   layers.mjs (the layer rule) and the local rule no-type-import-injection
 drizzle.config.ts         drizzle-kit's view of the schema and the migrations folder (8.3)
 ```
@@ -120,9 +121,9 @@ Rules for names and paths:
 - Nx project names equal the import paths (Nx 24 names a project after its `package.json` name),
   so commands read `nx test @storywarden/combat`.
 - The workspace root is the project `storywarden`, the npm package's name. It lints the tooling
-  (`tools/build/`, `eslint/`, the config files) and type-checks `tools/build/` and the config files
-  that `tsconfig.tools.json` includes. It imports no project, and carries the tooling tags so that
-  every project has one `scope:` and one `type:` tag.
+  (`tools/build/`, `eslint/`, the config files), type-checks `tools/build/` and the config files
+  that `tsconfig.tools.json` includes, and runs the specs of `tools/build/`. It imports no
+  project, and carries the tooling tags so that every project has one `scope:` and one `type:` tag.
 
 The import paths resolve through the TS solution setup Nx 24 generates (section 10): npm
 workspaces, TypeScript project references kept current by `nx sync`, and one `package.json` per
@@ -2640,7 +2641,8 @@ no top-level `tests/` folder.
   project). Vitest 5 on Vite 8 compiles specs with the same Oxc transform and decorator options as
   the app bundles, runs files in parallel on two workers, and sets `FORCE_COLOR = '0'` (Nx forces
   colours, which breaks the TUI specs that compare plain text). A Nest context costs about 1.4 ms,
-  so specs may create one per test.
+  so specs may create one per test. `tools/build/` is no project of its own: the root project's
+  `test` target runs its specs with `tools/build/vitest.config.mts`.
 
 ### 9.2 Test support
 
@@ -2821,7 +2823,17 @@ each item names the spike's section.
   Claude Desktop's Node 24 is lowered. Libraries are not buildable.
   `tui` and `module-check` keep third-party packages external, Nest, rxjs and `drizzle-orm`
   included; `mcp-server` bundles every package it imports, for a fast start and no `node_modules`
-  next to it, except the optional packages Nest loads on demand. The database driver is Node's own
+  next to it, except the optional packages Nest loads on demand. A bundle that includes npm
+  packages gets `THIRD_PARTY_NOTICES.md` next to it (`thirdPartyNotices` in
+  `tools/build/third-party-notices.ts`): every package whose code is in a chunk, read from the
+  modules rolldown rendered, with its version, the license its `package.json` declares, and the
+  license and notice files it ships, or the standard text of its license from
+  `tools/build/licenses/` when it ships none; a package with neither fails the build. Rolldown's
+  runtime and the decorator helpers it embeds from `@oxc-project/runtime` count as packages too:
+  the notices quote their license files as installed, with `@oxc-project/runtime` a dev dependency
+  pinned to the version rolldown embeds, which the build checks. The TUI's and module-check's
+  notices name only those two, because they keep the packages they import external. The database
+  driver is Node's own
   `node:sqlite`, so no bundle needs a native module. The MCP server's entry, `main.ts`, only checks
   that the Node it runs on is 24.15 or newer and has `node:sqlite`, then imports the server
   (`launch.ts`), which the bundle keeps in a chunk next to `main.js`. A Node without `node:sqlite`
@@ -2859,8 +2871,9 @@ each item names the spike's section.
   `@anthropic-ai/mcpb`, pinned exactly, into the git-ignored
   `apps/mcp-server/extension/dist/storywarden.mcpb`: the manifest (MCPB 0.3, the server's version
   and `license`, `engines` as the Node range, `--systems-root ${__dirname}/systems`), the icon, the
-  root `LICENSE`, the bundle's JavaScript and migrations under `server/`, and `systems/` without
-  each module's `examples/`.
+  root `LICENSE`, the bundle's JavaScript and migrations under `server/`, `systems/` without each
+  module's `examples/`, and `THIRD_PARTY_NOTICES.md`: the system modules that carry a license of
+  their own, then the bundle's notices.
   `docs/claude-desktop-extension.md` records the choices.
 - **MCP launch** (5): an MCP client runs `node apps/mcp-server/dist/main.js` with no required
   argument (5.6). The TUI does not launch the server, so its build does not build it. From spawn to the first `tools/list` reply takes about 250 ms.

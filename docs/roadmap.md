@@ -53,8 +53,7 @@ engine (README, "Status And Direction"). In order:
    `docs/playing-in-claude-desktop.md`. `docs/claude-desktop-extension.md`
    records what the spike found and what this step built. Still open: the
    owner's manual proof in Claude Desktop (`docs/current-state.md`), and a
-   public release, once the extension carries the license notices of the
-   third-party packages its server bundle includes.
+   public release.
 
 ## Immediate Next Steps
 

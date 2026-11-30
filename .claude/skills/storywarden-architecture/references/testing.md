@@ -30,10 +30,11 @@ anything a regression guard pins. `docs/architecture/design.md` section 9 has th
   relative to the project: `npx nx test @storywarden/core -- src/mcp -t 'binds each tool'`.
 - Nx caches a passing run; add `--skip-nx-cache` to run it again, and `--output-style=stream` to see
   the output inline.
-- Every `vitest.config.mts` calls `defineProjectTests` (`tools/build/vitest-project.ts`): specs
-  match `src/**/*.spec.{ts,tsx}`, files run in parallel on two forked workers, a test times out
-  after 20 seconds, and `FORCE_COLOR` is `0`, because Nx forces colours and the TUI specs compare
-  plain text.
+- Every project's `vitest.config.mts` calls `defineProjectTests` (`tools/build/vitest-project.ts`):
+  specs match `src/**/*.spec.{ts,tsx}`, files run in parallel on two forked workers, a test times
+  out after 20 seconds, and `FORCE_COLOR` is `0`, because Nx forces colours and the TUI specs
+  compare plain text. The specs of `tools/build/`, which is no project, sit next to their subject
+  there; the root project's `test` target runs them (`npx nx test storywarden`).
 - The `e2e` target builds the MCP server and packs its Claude Desktop extension first
   (`@storywarden/mcp-server:build` and `:pack-extension`): its specs start
   `apps/mcp-server/dist/main.js` as an MCP client does, and one unpacks and starts
@@ -273,7 +274,11 @@ an implicit turn of its own:
   imported by its chunks.
 - `claude-desktop-extension.spec.ts`: unpacks the packed `.mcpb` with `mcpb`'s `unpackExtension`,
   pins its manifest and files, the root `LICENSE` among them and, for each module with a `LICENSE`
-  of its own, that `LICENSE` and the module's README, and starts its server as Claude Desktop does (the manifest's
+  of its own, that `LICENSE` and the module's README, checks that `THIRD_PARTY_NOTICES.md` names
+  every npm package the server bundle's source maps name, and the packages of the code rolldown
+  marks as its own in the chunks (`support/server-bundle.ts`, which `bundle-contents.spec.ts`
+  reads too), with its version and license, and every module with a `LICENSE` of its own, and
+  starts its server as Claude Desktop does (the manifest's
   arguments with `${__dirname}` replaced, the folder `/`, a temporary home folder, and once
   through a symbolic link); the server plays from the data directory and writes nothing into the
   extension's folder.
