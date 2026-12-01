@@ -7,7 +7,8 @@ import { REPO_SYSTEMS_ROOT, srd5eBasicLookup } from '@storywarden/game-systems/t
 
 /**
  * The numbers of `srd5e-basic`'s wolf that the `srd5e_v1` provider reads for an encounter entity's
- * derived cache, which an entity's instantiation computes to start its resources.
+ * derived cache, which an entity's instantiation computes to start its resources. Its Armor Class
+ * is the one the record's module sheet gives the longsword attack (`defense.armor_class`).
  */
 const WOLF_STAT_BLOCK = {
   armorClass: 12,
@@ -27,8 +28,9 @@ const WOLF_STAT_BLOCK = {
 /**
  * Copies `example-fantasy@0.2.0` under `systemsRoot` as a new module with the advancement-derived
  * actor state capability, a `creature` compendium kind with a wolf whose stat block the
- * `srd5e_v1` provider reads, and a longsword attack that reads its target from the module sheet. `systemsRoot` must be a temporary folder: tests never
- * write into the repository's `systems/` folder, which other test files read at the same time.
+ * `srd5e_v1` provider reads, and a longsword attack that reads its target from the module sheet.
+ * `systemsRoot` must be a temporary folder: tests never write into the repository's `systems/`
+ * folder, which other test files read at the same time.
  */
 export async function createCapabilityEnabledSystem(systemsRoot: string) {
   const systemId = `advancement-derived-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -101,7 +103,7 @@ export async function createCapabilityEnabledSystem(systemsRoot: string) {
     source: [{ sourceId: 'core_rules', citation: 'Core Rules', locator: 'Wolf' }],
     data: {
       defense: {
-        armor_class: 13
+        armor_class: WOLF_STAT_BLOCK.armorClass
       },
       ...WOLF_STAT_BLOCK
     }
