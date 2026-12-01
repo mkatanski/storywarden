@@ -1,12 +1,18 @@
 import { afterEach, describe, it, vi } from 'vitest';
+import { EncounterEntityRepository } from '@storywarden/characters';
 import { expect } from '@storywarden/shared/testing';
 import { closeCombat, openCombat } from '../../testing/combat-fixture';
 
 afterEach(closeCombat);
 
 describe('combat command side effects', () => {
-  it('derives elapsed-time expiry contexts when time advances', async () => {
-    const { execute, session, effectService } = await openCombat();
+  it("derives elapsed-time expiry contexts for the campaign's characters, then the session's active encounter entities, when time advances", async () => {
+    const { execute, session, effectService, db, moduleRef } = await openCombat();
+    // Instantiated at one time, the entities come by id. `wolf_2` was removed and left play.
+    db.prepare('UPDATE instantiated_encounter_entities SET created_at = ?').run(
+      '2026-04-19 10:00:00'
+    );
+    moduleRef.get<EncounterEntityRepository>(EncounterEntityRepository).markRemoved('wolf_2');
 
     await execute(session, {
       kind: 'advance_time',
@@ -14,14 +20,16 @@ describe('combat command side effects', () => {
       amount: 10
     });
 
-    expect(effectService.evaluateEffectExpiry).toHaveBeenCalledWith({
-      subject: { kind: 'character', id: 'pc_1' },
-      context: {
-        kind: 'elapsed_time',
-        unit: 'minute',
-        amount: 10
-      }
-    });
+    const context = { kind: 'elapsed_time', unit: 'minute', amount: 10 };
+
+    expect(effectService.evaluateEffectExpiry.mock.calls).toEqual([
+      [{ subject: { kind: 'character', id: 'pc_1' }, context }],
+      [{ subject: { kind: 'encounter_entity', id: 'npc_1' }, context }],
+      [{ subject: { kind: 'encounter_entity', id: 'npc_2' }, context }],
+      [{ subject: { kind: 'encounter_entity', id: 'ogre_1' }, context }],
+      [{ subject: { kind: 'encounter_entity', id: 'wolf_1' }, context }]
+    ]);
+    expect(effectService.expireEffects).toHaveBeenCalledTimes(5);
     expect(effectService.expireEffects).toHaveBeenCalledWith(session, {
       effectStateIds: [],
       durationUpdates: [],
