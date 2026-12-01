@@ -581,7 +581,8 @@ describe('the check commands', () => {
   });
 
   it('supports mixed contest passive and rolled participants and keeps hidden visibility aggregated', async () => {
-    const service = await createService();
+    // Seed 1 rolls a natural 13: the opponent's 15 beats the actor's passive 14.
+    const service = await createService([1]);
 
     expect(
       await service.resolveContest({
@@ -601,19 +602,19 @@ describe('the check commands', () => {
       sourceOfResolution: 'passive',
       rollVisibility: 'hidden',
       reasonCode: 'passive_watch',
-      classification: 'success',
+      classification: 'failure',
       total: 14,
       target: {
         kind: 'opposed_total',
         participant: 'opponent',
-        value: 8,
+        value: 15,
         visibility: 'hidden'
       },
       rolls: [
         {
           notation: '1d20',
-          rolls: [6],
-          kept: [6]
+          rolls: [13],
+          kept: [13]
         }
       ]
     });

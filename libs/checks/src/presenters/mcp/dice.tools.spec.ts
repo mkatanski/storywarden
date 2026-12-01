@@ -62,7 +62,8 @@ describe('dice tools', () => {
     const { registry, moduleRef } = await setup();
     const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
 
-    await expect(registry.execute('roll_dice', { notation: '1d20', seed: 7 })).resolves.toEqual({
+    // Seed 1 would roll a natural 13; the roll draws 42, a natural 6.
+    await expect(registry.execute('roll_dice', { notation: '1d20', seed: 1 })).resolves.toEqual({
       notation: '1d20',
       seed: 42,
       rolls: [6],

@@ -56,7 +56,10 @@ const begunTurn = z.object({
   contextPacket: z.looseObject({ scene: z.looseObject({}) })
 });
 const withId = z.looseObject({ id: z.string() });
-/** A roll as the event log keeps it: with the seed the server drew. */
+/**
+ * A roll as the event log keeps it: with the seed the server drew and the version of the algorithm
+ * that rolled it, which together reproduce its dice.
+ */
 const seededRoll = z.looseObject({ seed: z.number().int(), rollAlgorithm: z.literal(2) });
 const resolutionRolls = z.looseObject({ rolls: z.array(seededRoll) });
 

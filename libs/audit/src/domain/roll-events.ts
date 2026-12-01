@@ -1,10 +1,16 @@
 /**
- * The event kind of a resolved check, save, attack or contest: each of its rolls with the seed it
- * drew, its total and its outcome. Checks appends it; the name is stored data and never changes.
+ * The event kind of a resolved check, save, attack or contest: its total, its outcome and each of
+ * its rolls, with the seed the roll drew and its `rollAlgorithm`, which together reproduce its
+ * dice; a roll without `rollAlgorithm` was rolled by version 1. Checks appends it; the name is
+ * stored data and never changes.
  */
 export const RESOLUTION_RESOLVED = 'resolution_resolved';
 
-/** The event kind of a free roll (`roll_dice`): its notation, seed, dice and total. */
+/**
+ * The event kind of a free roll (`roll_dice`): its notation, dice and total, with its seed and
+ * `rollAlgorithm`, which together reproduce the dice; a roll without `rollAlgorithm` was rolled by
+ * version 1.
+ */
 export const DICE_ROLLED = 'dice_rolled';
 
 /**
