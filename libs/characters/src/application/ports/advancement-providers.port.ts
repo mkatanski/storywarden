@@ -65,6 +65,11 @@ export interface AdvancementDerivedStateCompileInput<TLookup> {
   characterId: string;
   sheetVersion: number;
   moduleSheet: Record<string, unknown>;
+  /**
+   * The character's owned items and prepared powers. `undefined` means a new character before its
+   * collection is seeded, and the provider then reads the equipped items and prepared powers from
+   * the sheet, which seeds them. A passed collection, even an empty one, is their only source.
+   */
   runtimeCollections?: DerivedRuntimeCollectionsView;
   config: AdvancementDerivedActorStateConfig;
   lookup: TLookup;

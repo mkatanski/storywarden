@@ -13,6 +13,8 @@ import {
 import {
   DrizzleCharacterDerivedStateRepository,
   DrizzleCharacterRepository,
+  DrizzleOwnedItemRepository,
+  DrizzlePreparedPowerRepository,
   DrizzleRuntimeSubjectResourceRepository
 } from '@storywarden/characters/testing';
 import { createLiveSession } from '../../testing/live-session';
@@ -57,7 +59,19 @@ async function seedCampaign(dataDir: string) {
   return drizzle;
 }
 
-/** A level 1 character's sheet: its identity, abilities and equipment, with the rest it needs. */
+const classTrack = { trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] };
+/**
+ * A track `srd5e-basic` does not have, as a hand-edited sheet may list. The module's schema takes
+ * any track whose rank is 1 to 3 and compares only the class track's rank with the sheet's level,
+ * so such a sheet passes it, but its tracks add up to level 4, past the class tables: the
+ * `srd5e_v1` provider refuses it, and a reload without the track fixes it.
+ */
+const strayTrack = { trackId: 'stray_track', rank: 3, selections: [], breakpointIds: [] };
+
+/**
+ * A level 1 character's sheet: its identity, abilities and equipment, with the rest it needs, and
+ * the stray track too when `pastTheClassTable` is set.
+ */
 function levelOneSheet(input: {
   identity: Record<string, string>;
   abilities: Record<string, number>;
@@ -66,13 +80,14 @@ function levelOneSheet(input: {
   shield: string | null;
   skillProficiencies?: Record<string, string[]>;
   preparedSpells: string[];
+  pastTheClassTable?: boolean;
 }) {
   return {
     identity: input.identity,
     mechanics: {
       level: 1,
       advancement: {
-        tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
+        tracks: input.pastTheClassTable ? [classTrack, strayTrack] : [classTrack]
       },
       abilities: input.abilities,
       ...(input.skillProficiencies ? { skillProficiencies: input.skillProficiencies } : {}),
@@ -82,8 +97,12 @@ function levelOneSheet(input: {
   };
 }
 
-/** Elian, a level 1 Dwarf Cleric, with the weapons and skill proficiencies given. */
-function clericSheet(weapons: string[], skillProficiencies?: Record<string, string[]>) {
+/** Elian, a level 1 Dwarf Cleric with a Mace, and the skill proficiencies given. */
+function clericSheet(
+  options: { skillProficiencies?: Record<string, string[]>; pastTheClassTable?: boolean } = {}
+) {
+  const { skillProficiencies, pastTheClassTable } = options;
+
   return levelOneSheet({
     identity: { name: 'Elian', className: 'Cleric', species: 'Dwarf', background: 'Acolyte' },
     abilities: {
@@ -94,16 +113,17 @@ function clericSheet(weapons: string[], skillProficiencies?: Record<string, stri
       wisdom: 17,
       charisma: 12
     },
-    weapons,
+    weapons: ['mace'],
     armor: 'chain_shirt',
     shield: 'shield',
     ...(skillProficiencies ? { skillProficiencies } : {}),
-    preparedSpells: ['bless']
+    preparedSpells: ['bless'],
+    pastTheClassTable
   });
 }
 
-/** Rowan, a level 1 Human Fighter with the weapons given. */
-const fighterSheet = (weapons: string[]) =>
+/** Rowan, a level 1 Human Fighter with Chain Mail and a Greatsword. */
+const fighterSheet = (options: { pastTheClassTable?: boolean } = {}) =>
   levelOneSheet({
     identity: { name: 'Rowan', className: 'Fighter', species: 'Human', background: 'Soldier' },
     abilities: {
@@ -114,29 +134,58 @@ const fighterSheet = (weapons: string[]) =>
       wisdom: 12,
       charisma: 10
     },
-    weapons,
+    weapons: ['greatsword'],
     armor: 'chain_mail',
     shield: null,
     skillProficiencies: {
       class: ['perception', 'survival'],
       background: ['athletics', 'intimidation']
     },
-    preparedSpells: []
+    preparedSpells: [],
+    pastTheClassTable: options.pastTheClassTable
   });
+
+/** The sheet of `levelOneSheet` as an exported YAML file holds it, with what a spec edits. */
+const exportedSheet = z.looseObject({
+  mechanics: z.looseObject({
+    advancement: z.looseObject({ tracks: z.array(z.looseObject({ trackId: z.string() })) })
+  })
+});
+
+/** Drops the stray track from the exported sheet in `filePath`, as a player fixes it. */
+async function dropStrayTrack(filePath: string) {
+  const sheet = exportedSheet.parse(YAML.parse(await fs.readFile(filePath, 'utf8')));
+
+  sheet.mechanics.advancement.tracks = sheet.mechanics.advancement.tracks.filter(
+    (track) => track.trackId !== strayTrack.trackId
+  );
+  await fs.writeFile(filePath, YAML.stringify(sheet), 'utf8');
+}
 
 /**
  * Stores a character the way an earlier version of the `srd5e_v1` provider left it: its sheet, the
- * derived cache that version wrote, and a derived state compiled by that version.
+ * owned items and prepared spells its sheet seeded, the derived cache that version wrote, and a
+ * derived state compiled by that version.
  */
 function storeCharacter(
   drizzle: ReturnType<typeof drizzleDatabaseOn>,
   stored: {
     id: string;
-    moduleSheet: Record<string, unknown>;
+    moduleSheet: ReturnType<typeof levelOneSheet>;
     providerVersion: string;
     derivedCache: Record<string, unknown>;
   }
 ) {
+  const owner = { kind: 'character' as const, id: stored.id };
+  const { equipped, preparedSpells } = stored.moduleSheet.mechanics;
+  const items = new DrizzleOwnedItemRepository(drizzle);
+  const preparedPowers = new DrizzlePreparedPowerRepository(drizzle);
+  const equippedItems = [
+    { id: equipped.armor, assignmentKey: 'armor' },
+    { id: equipped.shield, assignmentKey: 'shield' },
+    ...equipped.weapons.map((id) => ({ id, assignmentKey: 'weapon' }))
+  ];
+
   new DrizzleCharacterRepository(drizzle).upsert({
     id: stored.id,
     campaignId,
@@ -158,6 +207,22 @@ function storeCharacter(
       outputs: []
     }
   });
+
+  for (const { id, assignmentKey } of equippedItems) {
+    if (id !== null) {
+      items.create({
+        owner,
+        itemRef: { kind: 'item', id },
+        quantity: 1,
+        location: 'equipped',
+        assignmentKey
+      });
+    }
+  }
+
+  for (const spellId of preparedSpells) {
+    preparedPowers.create({ owner, powerRef: { kind: 'spell', id: spellId } });
+  }
 }
 
 /**
@@ -172,7 +237,7 @@ async function seedStoredCleric(
 
   storeCharacter(drizzle, {
     id: characterId,
-    moduleSheet: clericSheet(['mace']),
+    moduleSheet: clericSheet(),
     providerVersion: stored.providerVersion,
     derivedCache: { displayName: 'Elian', summary: ['Cleric'], ...stored.derivedCache }
   });
@@ -226,7 +291,7 @@ describe('session startup', () => {
     expect(results.map((result) => resolution.parse(result).total)).toEqual([5, 0]);
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
-    ).toBe('3');
+    ).toBe('4');
     expect(new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache).toMatchObject({
       checks: { wisdom: { total: 3 } },
       saves: { wisdom: { total: 5 } },
@@ -267,7 +332,7 @@ describe('session startup', () => {
     expect(results.map((result) => resolution.parse(result).total)).toEqual([4]);
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
-    ).toBe('3');
+    ).toBe('4');
     const derivedCache = new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache;
     expect(derivedCache).toMatchObject({ attacks: { mace: { hitBonus: 4 } } });
     expect(derivedCache).not.toHaveProperty('attacks.default');
@@ -277,31 +342,35 @@ describe('session startup', () => {
     const dataDir = await createTempDir();
     const drizzle = await seedCampaign(dataDir);
     const fighterId = 'pc_fighter_2';
-    // `srd5e-basic` has no longsword, but a stored sheet may name one.
+    // A stored sheet may list a track that takes it past the class table.
     storeCharacter(drizzle, {
       id: characterId,
-      moduleSheet: clericSheet(['mace', 'longsword'], {
-        class: ['medicine', 'persuasion'],
-        background: ['insight', 'religion']
+      moduleSheet: clericSheet({
+        skillProficiencies: {
+          class: ['medicine', 'persuasion'],
+          background: ['insight', 'religion']
+        },
+        pastTheClassTable: true
       }),
       providerVersion: '2',
       derivedCache: { displayName: 'Elian', ...VERSION_TWO_CACHE }
     });
     storeCharacter(drizzle, {
       id: fighterId,
-      moduleSheet: fighterSheet(['greatsword']),
+      moduleSheet: fighterSheet(),
       providerVersion: '2',
       derivedCache: { displayName: 'Rowan', attacks: { default: { hitBonus: 5 } } }
     });
     const characters = new DrizzleCharacterRepository(drizzle);
     const derivedStates = new DrizzleCharacterDerivedStateRepository(drizzle);
+    const pastTheClericTable = `The sheet's level 4 is beyond the table of class "cleric" (levels 1, 2, 3)`;
     const session = await createLiveSession(
       { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
       { ...testAppPaths, campaignId, agentRuntime: createScriptedAgentRuntime().runtime }
     );
 
     // The Fighter is compiled again; the Cleric keeps what version 2 stored.
-    expect(derivedStates.get(fighterId)?.document.providerVersion).toBe('3');
+    expect(derivedStates.get(fighterId)?.document.providerVersion).toBe('4');
     expect(characters.get(fighterId)?.derivedCache).toMatchObject({
       attacks: { greatsword: { hitBonus: 5 } }
     });
@@ -320,8 +389,8 @@ describe('session startup', () => {
           characterId,
           characterName: 'Elian',
           providerId: 'srd5e_v1',
-          providerVersion: '3',
-          error: `The module's compendium has no item "longsword"`,
+          providerVersion: '4',
+          error: pastTheClericTable,
           kept: ['derived_state', 'runtime_state']
         }
       })
@@ -334,15 +403,9 @@ describe('session startup', () => {
       throw new Error('Expected the Cleric to export');
     }
     await expect(session.characters.reloadFirst()).rejects.toThrow(
-      `Character "Elian" (${characterId}) cannot be compiled by advancement provider srd5e_v1: The module's compendium has no item "longsword"`
+      `Character "Elian" (${characterId}) cannot be compiled by advancement provider srd5e_v1: ${pastTheClericTable}`
     );
-    const sheet = z
-      .looseObject({
-        mechanics: z.looseObject({ equipped: z.looseObject({ weapons: z.array(z.string()) }) })
-      })
-      .parse(YAML.parse(await fs.readFile(exported.value.filePath, 'utf8')));
-    sheet.mechanics.equipped.weapons = ['mace'];
-    await fs.writeFile(exported.value.filePath, YAML.stringify(sheet), 'utf8');
+    await dropStrayTrack(exported.value.filePath);
 
     await expect(session.characters.reloadFirst()).resolves.toEqual({
       ok: true,
@@ -353,7 +416,7 @@ describe('session startup', () => {
         removedPreparedPowers: []
       }
     });
-    expect(derivedStates.get(characterId)?.document.providerVersion).toBe('3');
+    expect(derivedStates.get(characterId)?.document.providerVersion).toBe('4');
     expect(characters.get(characterId)?.derivedCache).toMatchObject({
       attacks: { mace: { hitBonus: 4 } }
     });
@@ -375,7 +438,7 @@ describe('session startup', () => {
     // resources read `resources.featureUses.second_wind`.
     storeCharacter(drizzle, {
       id: fighterId,
-      moduleSheet: fighterSheet(['greatsword', 'longsword']),
+      moduleSheet: fighterSheet({ pastTheClassTable: true }),
       providerVersion: '2',
       derivedCache: {
         displayName: 'Rowan',
@@ -405,19 +468,13 @@ describe('session startup', () => {
     if (!exported.ok) {
       throw new Error('Expected the Fighter to export');
     }
-    const sheet = z
-      .looseObject({
-        mechanics: z.looseObject({ equipped: z.looseObject({ weapons: z.array(z.string()) }) })
-      })
-      .parse(YAML.parse(await fs.readFile(exported.value.filePath, 'utf8')));
-    sheet.mechanics.equipped.weapons = ['greatsword'];
-    await fs.writeFile(exported.value.filePath, YAML.stringify(sheet), 'utf8');
+    await dropStrayTrack(exported.value.filePath);
     await session.characters.reloadFirst();
 
-    // Compiled as version 3, the Fighter has two uses at most, and the spent one stays spent.
+    // Compiled as version 4, the Fighter has two uses at most, and the spent one stays spent.
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(fighterId)?.document.providerVersion
-    ).toBe('3');
+    ).toBe('4');
     expect(secondWind()).toEqual({ currentValue: 1, maxValue: 2 });
     await session.close();
   });

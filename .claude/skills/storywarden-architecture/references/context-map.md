@@ -259,7 +259,8 @@ tools.
   `EncounterEntityDerivedCaches`, the derived cache the module's provider computes from an
   entity's module state, on each read, which `RuntimeSubjectSheets` gives the checks),
   `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
-  subject, which combat also uses) and `commands/collection-changes.ts`. Design doc 5.8 lists
+  subject, which combat also uses; `requireActive` also refuses a removed entity, for a write that
+  brings a subject into play) and `commands/collection-changes.ts`. Design doc 5.8 lists
   every scope check.
 - `CharactersModule` imports `AuditModule` and `RulesModule` (encounter blueprints come from the
   compendium). It binds nine repository ports and the file ports `CharacterSchemas`,
@@ -290,7 +291,8 @@ the combat tools. The one event-sourced context (design doc 7.4).
   progression record per encounter) and `CombatSessionEncounters` (which serves characters'
   `SessionEncounters`) and `CombatTools`, exports those three, and injects `CombatSystemSource`.
   `start_combat`, `add_combatant` and `start_rest` check their subjects through characters'
-  `RuntimeSubjectScope`.
+  `RuntimeSubjectScope`; `start_combat` and `add_combatant` ask `requireActive`, so a removed
+  encounter entity cannot join combat again.
 
 ## `checks`
 

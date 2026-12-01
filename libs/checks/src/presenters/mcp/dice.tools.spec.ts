@@ -46,6 +46,19 @@ describe('dice tools', () => {
     expect(eventLog.events.map((event) => event.kind)).toEqual(['dice_rolled']);
   });
 
+  it('rolls 1d6 + 2 as the compendium writes it, and returns and logs it as 1d6+2', async () => {
+    const { registry, moduleRef, eventLog } = await setup();
+    const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
+
+    const roll = { notation: '1d6+2', seed: 42, rolls: [3], modifier: 2, total: 5 };
+
+    await expect(registry.execute('roll_dice', { notation: '1d6 + 2' })).resolves.toEqual(roll);
+    expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '1d6 + 2'));
+    expect(eventLog.events.map((event) => [event.kind, event.payload])).toEqual([
+      ['dice_rolled', roll]
+    ]);
+  });
+
   it('takes no seed: one in the input is dropped, and the roll draws its own', async () => {
     const { registry, moduleRef } = await setup();
     const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
@@ -60,11 +73,30 @@ describe('dice tools', () => {
     expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '1d20'));
   });
 
+  it("states the domain's limits of the notation in its description", async () => {
+    const { registry } = await setup();
+
+    expect(registry.tools.map((tool) => tool.description)).toEqual([
+      'Roll dice in NdM notation with an optional flat modifier, such as 2d6+1; spaces around ' +
+        'the sign are allowed, as in 2d6 + 1. It takes 1 to 100 dice, 2 to 1000 faces and a ' +
+        'modifier from -1000 to +1000. Storywarden draws the seed and logs the roll.'
+    ]);
+  });
+
   it('returns the refusal of notation it cannot roll unchanged', async () => {
     const { registry } = await setup();
 
     await expect(registry.execute('roll_dice', { notation: '2x6' })).rejects.toThrow(
       /^Unsupported dice notation: 2x6$/
     );
+  });
+
+  it('returns the refusal of notation outside the limits unchanged, and logs nothing', async () => {
+    const { registry, eventLog } = await setup();
+
+    await expect(registry.execute('roll_dice', { notation: '101d6' })).rejects.toThrow(
+      /^Dice notation 101d6 is out of limits: the number of dice is 101, not 1 to 100\. Use 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to \+1000\.$/
+    );
+    expect(eventLog.events).toEqual([]);
   });
 });

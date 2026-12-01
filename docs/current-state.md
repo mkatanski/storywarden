@@ -219,6 +219,12 @@ The repo is therefore in this state:
   `/audit` and `/explain-turn` list every roll, public ones too, so a reroll
   shows; `roll_dice` therefore writes, and an MCP client's call of it outside a
   turn opens an implicit turn
+- refuse a free roll outside 1 to 100 dice, 2 to 1000 faces and a modifier
+  from -1000 to +1000, with an error that names the limit it breaks; the
+  refused roll draws no seed and logs nothing, and `roll_dice`'s description
+  states the limits
+- read a free roll's notation with spaces around the modifier's sign, as the
+  compendium writes it (`1d6 + 2`), and log it without them (`1d6+2`)
 - represent minimal result classification such as:
   - success
   - failure
