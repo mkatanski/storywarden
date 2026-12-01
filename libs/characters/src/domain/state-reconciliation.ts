@@ -4,15 +4,13 @@ import type {
   ResourceNumericSource,
   ResourcesDocument
 } from './character-state.types';
-import type {
-  CharacterSheetView,
-  CharacterStateReconciliation
-} from './runtime-subject-state.types';
+import type { CharacterSheetView, ResourceReconciliation } from './runtime-subject-state.types';
 import type { SubjectResource, SubjectResourceState } from './subject-resource';
 import { UnreconcilableStateError } from './unreconcilable-state.error';
 
-// How a reconciliation brings a character's resources in line with the pinned module and its
-// sheet. `RuntimeSubjectState.reconcile` applies what these work out.
+// How a reconciliation brings a subject's resources in line with the pinned module and its sheet.
+// `RuntimeSubjectState.reconcile` applies what these work out to a character's resources, and
+// `RuntimeSubjectState.initializeResources` to a new encounter entity's.
 
 /**
  * The value a resource definition's initial or maximum value names: a fixed number, or a
@@ -69,12 +67,10 @@ export function assertReconcilable(
 export function planReconciliation(
   definitions: ResourcesDocument,
   existing: ReadonlyMap<string, SubjectResource>,
-  sheet: CharacterSheetView,
-  trigger: CharacterStateReconciliation['trigger']
-): { pools: SubjectResourceState[]; reconciliation: CharacterStateReconciliation } {
+  sheet: CharacterSheetView
+): { pools: SubjectResourceState[]; changes: ResourceReconciliation } {
   const pools: SubjectResourceState[] = [];
-  const reconciliation: CharacterStateReconciliation = {
-    trigger,
+  const changes: ResourceReconciliation = {
     initializedResources: [],
     clampedResources: [],
     maxValueChangedResources: [],
@@ -92,7 +88,7 @@ export function planReconciliation(
         maxValue,
         visibility: definition.visibility
       });
-      reconciliation.initializedResources.push(definition.id);
+      changes.initializedResources.push(definition.id);
       continue;
     }
 
@@ -107,7 +103,7 @@ export function planReconciliation(
     });
 
     if (currentValue !== fromCurrentValue) {
-      reconciliation.clampedResources.push({
+      changes.clampedResources.push({
         resourceId: resource.id,
         fromCurrentValue,
         toCurrentValue: currentValue
@@ -115,7 +111,7 @@ export function planReconciliation(
     }
 
     if (maxValue !== fromMaxValue) {
-      reconciliation.maxValueChangedResources.push({
+      changes.maxValueChangedResources.push({
         resourceId: resource.id,
         fromMaxValue,
         toMaxValue: maxValue
@@ -123,7 +119,7 @@ export function planReconciliation(
     }
 
     if (definition.visibility !== resource.visibility) {
-      reconciliation.visibilityChangedResources.push({
+      changes.visibilityChangedResources.push({
         resourceId: resource.id,
         fromVisibility: resource.visibility,
         toVisibility: definition.visibility
@@ -131,5 +127,5 @@ export function planReconciliation(
     }
   }
 
-  return { pools, reconciliation };
+  return { pools, changes };
 }

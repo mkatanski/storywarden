@@ -25,6 +25,12 @@ const resolutionSchema = z.looseObject({
   target: z.looseObject({ kind: z.string(), value: z.number() })
 });
 const entitySchema = z.looseObject({ id: z.string() });
+const runtimeStateSchema = z.looseObject({
+  resources: z.array(
+    z.looseObject({ resourceId: z.string(), currentValue: z.number(), maxValue: z.number() })
+  ),
+  effects: z.array(z.looseObject({ effectId: z.string() }))
+});
 
 /** A data directory with an `srd5e-basic` campaign and its policy. */
 async function seedCampaign(dataDir: string) {
@@ -158,6 +164,94 @@ describe('encounter entities in a live session', () => {
       modifiers: [{ value: 4, source: 'derived_cache' }],
       target: { kind: 'armor_class', value: 16 }
     });
+    await session.close();
+  });
+
+  it("starts an srd5e-basic creature's resources from its stat block, which the runtime state tools change until it is removed", async () => {
+    const dataDir = await createTempDir();
+    await seedCampaign(dataDir);
+    const scripted = createScriptedAgentRuntime();
+    const session = await createLiveSession(
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
+      { ...testAppPaths, campaignId, agentRuntime: scripted.runtime }
+    );
+    const states = new Map<string, z.infer<typeof runtimeStateSchema>>();
+    let refusal = '';
+
+    scripted.queueRuns(async ({ callTool }) => {
+      const readState = async (subject: Record<string, unknown>) =>
+        runtimeStateSchema.parse(await callTool('get_runtime_state', { subject }));
+      const instantiate = async (id: string) => ({
+        kind: 'encounter_entity',
+        id: entitySchema.parse(
+          await callTool('instantiate_encounter_entity', {
+            encounterId: 'enc_goblins',
+            blueprintRef: { kind: 'creature', id }
+          })
+        ).id
+      });
+      const goblin = await instantiate('goblin_warrior');
+      const skeleton = await instantiate('skeleton');
+
+      states.set('goblin', await readState(goblin));
+      states.set('skeleton', await readState(skeleton));
+      await callTool('spend_resource', {
+        subject: goblin,
+        resourceId: 'hit_points',
+        amount: 4,
+        reasonCode: 'greatsword_hit'
+      });
+      await callTool('apply_effect', {
+        subject: goblin,
+        effectId: 'frightened',
+        reasonCode: 'turn_undead'
+      });
+      states.set('goblin hit', await readState(goblin));
+      await callTool('remove_encounter_entity', { entityId: goblin.id, reasonCode: 'fled' });
+      refusal = await callTool('spend_resource', {
+        subject: goblin,
+        resourceId: 'hit_points',
+        amount: 1,
+        reasonCode: 'parting_shot'
+      }).then(
+        () => 'spent',
+        (error: unknown) => (error instanceof Error ? error.message : String(error))
+      );
+
+      return 'tracked';
+    });
+
+    await expect(session.runGmTurn('The goblins spring their ambush.')).resolves.toEqual({
+      text: 'tracked'
+    });
+
+    const hitPoints = (name: string) =>
+      states.get(name)?.resources.find((resource) => resource.resourceId === 'hit_points');
+
+    // The stat blocks' hit points: the Goblin Warrior's 10, the Skeleton's 13. A creature has no
+    // spell slots, hit dice or class features, so those start at 0 of 0.
+    expect(hitPoints('goblin')).toMatchObject({ currentValue: 10, maxValue: 10 });
+    expect(hitPoints('skeleton')).toMatchObject({ currentValue: 13, maxValue: 13 });
+    expect(states.get('goblin')?.resources).toHaveLength(7);
+    expect(
+      states
+        .get('goblin')
+        ?.resources.filter((resource) => resource.resourceId !== 'hit_points')
+        .every((resource) => resource.currentValue === 0 && resource.maxValue === 0)
+    ).toBe(true);
+    expect(hitPoints('goblin hit')).toMatchObject({ currentValue: 6, maxValue: 10 });
+    expect(states.get('goblin hit')?.effects).toEqual([
+      expect.objectContaining({ effectId: 'frightened' })
+    ]);
+    expect(refusal).toMatch(/^Encounter entity was removed: /);
+    expect(
+      session
+        .listEvents(100)
+        .filter((event) => event.kind === 'encounter_entity_resources_initialized')
+    ).toEqual([
+      expect.objectContaining({ visibility: 'public', turnId: expect.any(String) }),
+      expect.objectContaining({ visibility: 'public', turnId: expect.any(String) })
+    ]);
     await session.close();
   });
 });

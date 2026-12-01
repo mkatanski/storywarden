@@ -13,8 +13,9 @@ import { appendResourceStateChangedEvent } from './append-runtime-state-events';
 import { SpendResourceCommand } from './spend-resource.command';
 
 /**
- * Spends the amount from the subject's resource, which must be in the session's scope and defined
- * by its module, and logs the change, in one transaction; then publishes the state's events.
+ * Spends the amount from the subject's resource, which must be in the session's scope, still in
+ * play (a removed encounter entity is refused) and defined by its module, and logs the change, in
+ * one transaction; then publishes the state's events.
  */
 @CommandHandler(SpendResourceCommand)
 export class SpendResourceHandler implements ICommandHandler<SpendResourceCommand> {
@@ -34,7 +35,7 @@ export class SpendResourceHandler implements ICommandHandler<SpendResourceComman
 
   private spend({ session, request }: SpendResourceCommand): ResourceMutationResult {
     const { state, result } = this.transactions.run(() => {
-      this.scope.require(session, request.subject);
+      this.scope.requireActive(session, request.subject);
 
       const amount = ResourceAmount.of(request.amount);
       const reasonCode = ReasonCode.of(request.reasonCode);

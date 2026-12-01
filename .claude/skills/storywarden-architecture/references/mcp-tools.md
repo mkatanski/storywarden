@@ -54,17 +54,17 @@ handler does the work, the checks and the audit entry (`cqrs.md`). Every class i
 // libs/characters/src/presenters/mcp/effect.tools.ts
 @Tool({
   name: 'apply_effect',
-  description: 'Apply a live runtime effect to a character.',
+  description: 'Apply a live runtime effect to a character or an encounter entity.',
   input: applyEffectInput,
   output: applyEffectResultSchema
 })
 applyEffect(
-  { characterId, effectId, reasonCode, state }: z.output<typeof applyEffectInput>,
+  { subject, effectId, reasonCode, state }: z.output<typeof applyEffectInput>,
   session: SessionContext
 ): Promise<z.output<typeof applyEffectResultSchema>> {
   return this.commandBus.execute(
     new ApplyEffectCommand(session, {
-      subject: characterSubject(characterId),
+      subject,
       effectId,
       reasonCode,
       ...(state ? { state } : {})
@@ -87,6 +87,11 @@ applyEffect(
 - A method without `@Tool` is not a tool. Helpers are private methods or module-level functions.
 - Schemas several areas share live in `@storywarden/core/mcp` (`common.dto.ts`) or the area's
   `dto/` folder; a schema another area reuses stays exported from the area that owns it.
+- A tool that names a runtime subject takes it as `{ kind, id }`, never a bare character id:
+  `runtimeSubjectRefInputSchema` (`subject`, `actorSubject`, `owner`) where either kind may be
+  named, and `characterSubjectRefInputSchema` where the schema allows only a character
+  (`start_rest`'s `subjects`). With the first, the handler's scope check refuses a kind it does not
+  serve: `RuntimeSubjectScope` takes both, an owner of items and powers only a character.
 - Tool names, descriptions and JSON property names are a contract with the GM model: some keep
   old words (`get_cadence_state`, the `cadence` key) on purpose (design doc 3.2).
 

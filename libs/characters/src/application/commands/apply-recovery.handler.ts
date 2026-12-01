@@ -13,9 +13,10 @@ import {
 import { ApplyRecoveryCommand } from './apply-recovery.command';
 
 /**
- * Applies the recovery to the subject, which must be in the session's scope, and logs each
- * resource change, each removed effect and then the recovery, with the most restrictive visibility
- * of its changes, in one transaction; then publishes the state's events.
+ * Applies the recovery to the subject, which must be in the session's scope and still in play (a
+ * removed encounter entity is refused), and logs each resource change, each removed effect and
+ * then the recovery, with the most restrictive visibility of its changes, in one transaction; then
+ * publishes the state's events.
  */
 @CommandHandler(ApplyRecoveryCommand)
 export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryCommand> {
@@ -34,7 +35,7 @@ export class ApplyRecoveryHandler implements ICommandHandler<ApplyRecoveryComman
 
   private recover({ session, request }: ApplyRecoveryCommand): RecoveryApplicationResult {
     const { state, result } = this.transactions.run(() => {
-      this.scope.require(session, request.subject);
+      this.scope.requireActive(session, request.subject);
 
       const recovery = this.recoveries.recover(session, request);
       const turn = session.turn;

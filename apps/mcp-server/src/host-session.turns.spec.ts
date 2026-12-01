@@ -52,7 +52,7 @@ describe('the session tools of a session the server opened', () => {
     const before = session.listEvents(100).length;
 
     await tools.execute('spend_resource', {
-      characterId,
+      subject: { kind: 'character', id: characterId },
       resourceId: 'stamina',
       amount: 1,
       reasonCode: 'ability_used'

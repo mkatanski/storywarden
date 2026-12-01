@@ -53,6 +53,7 @@ describe('createLiveSession', () => {
 
     const { characterId } = await session.characters.importTemplate('apprentice-scout');
     expect(characterId).toBeTruthy();
+    const subject = { kind: 'character', id: characterId };
 
     const db = createDatabase(path.join(dataDir, 'storywarden.sqlite'));
     runMigrations(db);
@@ -63,27 +64,27 @@ describe('createLiveSession', () => {
     ).run(characterId);
 
     scripted.queueRuns(async ({ callTool }) => {
-      await callTool('get_character_runtime_state', { characterId });
+      await callTool('get_runtime_state', { subject });
       await callTool('spend_resource', {
-        characterId,
+        subject,
         resourceId: 'stamina',
         amount: 2,
         reasonCode: 'ability_used'
       });
       await callTool('restore_resource', {
-        characterId,
+        subject,
         resourceId: 'stamina',
         amount: 1,
         reasonCode: 'catch_breath'
       });
       await callTool('set_resource_value', {
-        characterId,
+        subject,
         resourceId: 'stamina',
         value: 3,
         reasonCode: 'gm_adjustment'
       });
       await callTool('apply_effect', {
-        characterId,
+        subject,
         effectId: 'watchful_focus',
         reasonCode: 'ability_used',
         state: { source: 'test' }
@@ -91,7 +92,7 @@ describe('createLiveSession', () => {
 
       const expiry = effectExpirySchema.parse(
         await callTool('evaluate_effect_expiry', {
-          characterId,
+          subject,
           context: {
             kind: 'step_advanced',
             counter: 'round',
@@ -108,7 +109,7 @@ describe('createLiveSession', () => {
 
       const secondEffect = appliedEffectSchema.parse(
         await callTool('apply_effect', {
-          characterId,
+          subject,
           effectId: 'watchful_focus',
           reasonCode: 'ability_used'
         })
@@ -119,7 +120,7 @@ describe('createLiveSession', () => {
         reasonCode: 'effect_removed'
       });
       await callTool('apply_recovery', {
-        characterId,
+        subject,
         recoveryId: 'breather',
         context: {
           elapsed: {
@@ -148,7 +149,7 @@ describe('createLiveSession', () => {
     expect(appliedEffectStateId).toEqual(expect.any(String));
     expect(scripted.toolCalls.map(({ name, result }) => ({ name, result }))).toMatchObject([
       {
-        name: 'get_character_runtime_state',
+        name: 'get_runtime_state',
         result: {
           subject: { kind: 'character', id: characterId },
           resources: [

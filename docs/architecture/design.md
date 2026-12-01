@@ -472,13 +472,17 @@ Only `game-systems` imports a plugin, in one file:
   paths a character's cache uses, so resolution profiles read an entity as they read a character.
   `AdvancementDerivedStateService` reads it from the provider the module names, and characters'
   `EncounterEntityDerivedCaches` serves it for an entity, which `RuntimeSubjectSheets` gives the
-  checks; a module whose provider computes none leaves every entity an empty cache. An entity's
-  module state never changes after it is instantiated, so the cache is computed each time it is
-  read and never stored: no column, and no stale cache when the provider changes. A provider that
-  fails names the entity (`EncounterEntityDerivedCacheError`). The `srd5e_v1` provider computes
-  a creature's from its record (`creature-derived-cache.ts`): Armor Class and average hit points,
-  each ability's modifier and save, each skill's bonus or else its ability's modifier, and the hit
-  bonus of each attack action by its id; an entity of another blueprint kind gets an empty cache.
+  checks, and the instantiation, which starts the entity's resources against it; a module whose
+  provider computes none leaves every entity an empty cache. An entity's module state never
+  changes after it is instantiated, so the cache is computed each time it is read and never
+  stored: no column, and no stale cache when the provider changes. A provider that fails names the
+  entity (`EncounterEntityDerivedCacheError`). An instantiation it fails writes nothing and is
+  refused with `EncounterBlueprintNotInstantiableError`, which names the blueprint and the provider
+  instead of the entity it rolled back, and tells the GM to pick another creature or to report the
+  record to the campaign's owner. The `srd5e_v1` provider computes a creature's from its record
+  (`creature-derived-cache.ts`): Armor Class and average hit points, each ability's modifier and
+  save, each skill's bonus or else its ability's modifier, and the hit bonus of each attack action
+  by its id; an entity of another blueprint kind gets an empty cache.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`
@@ -1201,7 +1205,7 @@ session, for the TUI and for the MCP server's connection alike); every id inside
 | an encounter entity                                | the session              | `EncounterEntityScope` (characters): an entity belongs to the session that instantiated it (`instantiated_encounter_entities.session_id`)                                                         |
 | an encounter to instantiate an entity into         | the session              | `EncounterEntityScope.assertJoinable`, over characters' `SessionEncounters` port, which combat's `CombatSessionEncounters` implements: one no combat started yet, or an active one of the session |
 | a combatant's or a resting character's subject     | campaign or session      | `RuntimeSubjectScope` in `start_combat`, `add_combatant` and `start_rest`; an entity may join any encounter of its session until it is removed (`requireActive`)                                  |
-| a runtime subject, or an effect by its id          | campaign or session      | `RuntimeSubjectScope` (characters), for the resource, effect, recovery and expiry handlers; checks find subjects through `RuntimeSubjectSheets` with the same scope                               |
+| a runtime subject, or an effect by its id          | campaign or session      | `RuntimeSubjectScope` (characters), for the resource, effect, recovery and expiry handlers, whose writes refuse a removed entity (`requireActive`); checks go through `RuntimeSubjectSheets`      |
 | an encounter, combatant, travel or rest            | the session              | combat's `CombatSession` aggregate, one per session; a travel or rest id of another session is refused (`StateOfAnotherSessionError`)                                                             |
 | a narrative ref, relationship, consequence, thread | the campaign             | `NarrativeRefResolver` (characters through `CharacterScope`) and `NarrativeStateStore`                                                                                                            |
 | the outcome event of a narrative influence         | the session              | `EventLogRepository.includes(sessionId, eventId)`                                                                                                                                                 |
@@ -2309,7 +2313,11 @@ Some aggregates and rules worth knowing:
 - `RuntimeSubjectState` holds the rules that span one subject (an exclusive slot is unique among
   its active effects; a recovery changes resources and then removes effects), and it reconciles a
   character's resources with its module and sheet (`reconcile(definitions, sheet, trigger)`, over
-  `domain/state-reconciliation.ts`). It is not part of `Character`: a sheet reload and a spend
+  `domain/state-reconciliation.ts`). The same reconciliation starts a new encounter entity's
+  resources against its module state and derived cache (`initializeResources`), which
+  `InstantiateEncounterEntityHandler` logs as `encounter_entity_resources_initialized` in the
+  instantiation's turn, with the most restrictive visibility of the resources, apart from the
+  public `encounter_entity_instantiated`. It is not part of `Character`: a sheet reload and a spend
   never need each other's invariants. Writing one statement per event keeps the statements and
   their order the old ones (a superseded effect leaves its slot before the new one takes it, which
   the unique index needs).

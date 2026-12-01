@@ -199,6 +199,19 @@ The repo is therefore in this state:
   provider computes from the entity's module state, each time a check reads
   it, so resolution profiles read an entity as they read a character; a
   module without a provider leaves the cache empty
+- start an encounter entity's resources when it is instantiated, from the
+  pinned module's resource definitions read against its module state and
+  derived cache, as a new character's start (on `srd5e-basic` a skeleton has
+  13 of 13 hit points, a goblin warrior 10 of 10), and log them in their own
+  `encounter_entity_resources_initialized` entry, in the instantiation's turn,
+  with the most restrictive visibility of the resources; an entity
+  instantiated before this has no resources, and the resource tools refuse it
+- track an encounter entity's resources and effects with the tools a
+  character's go through: `get_runtime_state`, `spend_resource`,
+  `restore_resource`, `set_resource_value`, `apply_effect`,
+  `evaluate_effect_expiry` and `apply_recovery` take a `subject`, a character
+  of the campaign or an entity of the session; the ones that write refuse an
+  entity the session removed, and write nothing
 - route shared mechanics hooks through explicit runtime subjects for:
   - characters
   - encounter entities

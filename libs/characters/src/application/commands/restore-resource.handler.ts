@@ -13,8 +13,9 @@ import { appendResourceStateChangedEvent } from './append-runtime-state-events';
 import { RestoreResourceCommand } from './restore-resource.command';
 
 /**
- * Restores the amount to the subject's resource, which must be in the session's scope and defined
- * by its module, and logs the change, in one transaction; then publishes the state's events.
+ * Restores the amount to the subject's resource, which must be in the session's scope, still in
+ * play (a removed encounter entity is refused) and defined by its module, and logs the change, in
+ * one transaction; then publishes the state's events.
  */
 @CommandHandler(RestoreResourceCommand)
 export class RestoreResourceHandler implements ICommandHandler<RestoreResourceCommand> {
@@ -34,7 +35,7 @@ export class RestoreResourceHandler implements ICommandHandler<RestoreResourceCo
 
   private restore({ session, request }: RestoreResourceCommand): ResourceMutationResult {
     const { state, result } = this.transactions.run(() => {
-      this.scope.require(session, request.subject);
+      this.scope.requireActive(session, request.subject);
 
       const amount = ResourceAmount.of(request.amount);
       const reasonCode = ReasonCode.of(request.reasonCode);

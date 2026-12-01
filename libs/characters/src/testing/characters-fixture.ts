@@ -52,6 +52,7 @@ import { CharacterCreationConfigs } from '../application/ports/character-creatio
 import { CharacterRepository } from '../application/ports/character.repository';
 import { CharacterRulesLookups } from '../application/ports/character-rules-lookups.port';
 import { CharacterSchemas } from '../application/ports/character-schemas.port';
+import type { AdvancementProviders } from '../application/ports/advancement-providers.port';
 import { CombatantRemoval } from '../application/ports/combatant-removal.port';
 import {
   CharactersSystemSource,
@@ -70,6 +71,7 @@ import { CharacterReconciliationRecorder } from '../application/state/character-
 import { CharacterStateProjectionService } from '../application/state/character-state-projection.service';
 import { RecoveryStateService } from '../application/state/recovery-state.service';
 import { RuntimeSubjectScope } from '../application/runtime-subject-scope';
+import { RuntimeSubjectSheets } from '../application/runtime-subject-sheets';
 import { CharacterTools } from '../presenters/mcp/character.tools';
 import { EffectTools } from '../presenters/mcp/effect.tools';
 import { EncounterEntityTools } from '../presenters/mcp/encounter-entity.tools';
@@ -82,7 +84,8 @@ import { charactersCampaign, charactersSession } from './characters-contexts';
 import {
   StaticAdvancementProviders,
   StaticCharacterRulesLookups,
-  StaticCharactersSystemSource
+  StaticCharactersSystemSource,
+  type StaticCharacterRules
 } from './characters-systems';
 import { SeededSessionEncounters } from './seeded-session-encounters';
 
@@ -125,6 +128,7 @@ export async function openCharacters({
       { provide: CharacterScope, useValue: providers.characterScope },
       { provide: EncounterEntityScope, useValue: providers.encounterEntityScope },
       { provide: RuntimeSubjectScope, useValue: providers.runtimeSubjectScope },
+      { provide: RuntimeSubjectSheets, useValue: providers.subjectSheets },
       { provide: CharacterRepository, useValue: providers.characters },
       { provide: CharactersSystemSource, useValue: systems },
       { provide: CharacterRulesLookups, useValue: rulesLookups },
@@ -224,9 +228,13 @@ export type CharactersSpec = CharactersFixture & {
 /**
  * A fresh in-memory database with a campaign pinned to `system`, whose player character `pc_1` is
  * in scope, a session of it, and the characters handlers over it (`openCharacters`). A spec
- * seeds the subjects' resources and effects through `providers`.
+ * seeds the subjects' resources and effects through `providers`. The module's advancement
+ * provider and the rules lookup it reads come from `options`; by default there are none.
  */
-export async function openCharactersSpec(system: CharactersSystem): Promise<CharactersSpec> {
+export async function openCharactersSpec(
+  system: CharactersSystem,
+  options: { advancementProviders?: AdvancementProviders; rules?: StaticCharacterRules } = {}
+): Promise<CharactersSpec> {
   const db = createDatabase(':memory:');
   openDatabases.push(db);
   runMigrations(db);
@@ -235,7 +243,7 @@ export async function openCharactersSpec(system: CharactersSystem): Promise<Char
   const transaction = transactionRunnerOn(db);
   const eventLog = new DrizzleEventLogRepository(drizzle);
   const systems = new StaticCharactersSystemSource(system);
-  const rulesLookups = new StaticCharacterRulesLookups();
+  const rulesLookups = new StaticCharacterRulesLookups(options.rules);
   const providers = createCharacterProviders({
     database: drizzle,
     // Sheet files sit next to the database file; a spec that reads or writes one opens its own.
@@ -244,7 +252,7 @@ export async function openCharactersSpec(system: CharactersSystem): Promise<Char
     eventLog,
     rules: new DrizzleRulesRepository(drizzle),
     systems,
-    advancementProviders: new StaticAdvancementProviders(),
+    advancementProviders: options.advancementProviders ?? new StaticAdvancementProviders(),
     rulesLookups,
     combatantRemoval: new NoCombatants(),
     sessionEncounters: new SeededSessionEncounters(drizzle)

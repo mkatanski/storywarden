@@ -4,12 +4,12 @@ import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import {
   nonEmptyStringInputSchema,
+  runtimeSubjectRefInputSchema,
   runtimeSubjectRefOutputSchema,
   stringOrIntIdInputSchema,
   Tool
 } from '@storywarden/core/mcp';
 import { ApplyRecoveryCommand } from '../../application/commands/apply-recovery.command';
-import { characterSubject } from '../../application/runtime-subjects';
 import { removeEffectResultSchema } from './effect.tools';
 import { resourceMutationSchema } from './runtime-state.tools';
 
@@ -22,7 +22,7 @@ const recoveryContextInputSchema = z.object({
 });
 
 const applyRecoveryInput = z.object({
-  characterId: nonEmptyStringInputSchema,
+  subject: runtimeSubjectRefInputSchema,
   recoveryId: stringOrIntIdInputSchema,
   context: recoveryContextInputSchema,
   reasonCode: nonEmptyStringInputSchema
@@ -37,8 +37,9 @@ const applyRecoveryOutput = z.object({
 });
 
 /**
- * The tool that applies a module-defined recovery to the resources and effects of a character in
- * the campaign's character scope, as a command, which logs each change.
+ * The tool that applies a module-defined recovery to the resources and effects of a runtime
+ * subject, a character in the campaign's character scope or an encounter entity of the session, as
+ * a command, which logs each change.
  */
 @Injectable()
 export class RecoveryTools {
@@ -51,12 +52,12 @@ export class RecoveryTools {
     output: applyRecoveryOutput
   })
   applyRecovery(
-    { characterId, recoveryId, context, reasonCode }: z.output<typeof applyRecoveryInput>,
+    { subject, recoveryId, context, reasonCode }: z.output<typeof applyRecoveryInput>,
     session: SessionContext
   ): Promise<z.output<typeof applyRecoveryOutput>> {
     return this.commandBus.execute(
       new ApplyRecoveryCommand(session, {
-        subject: characterSubject(characterId),
+        subject,
         recoveryId,
         context,
         reasonCode

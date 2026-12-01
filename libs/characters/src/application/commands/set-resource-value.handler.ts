@@ -12,8 +12,9 @@ import { appendResourceStateChangedEvent } from './append-runtime-state-events';
 import { SetResourceValueCommand } from './set-resource-value.command';
 
 /**
- * Sets the subject's resource, which must be in the session's scope and defined by its module, to
- * the value, and logs the change, in one transaction; then publishes the state's events.
+ * Sets the subject's resource, which must be in the session's scope, still in play (a removed
+ * encounter entity is refused) and defined by its module, to the value, and logs the change, in one
+ * transaction; then publishes the state's events.
  */
 @CommandHandler(SetResourceValueCommand)
 export class SetResourceValueHandler implements ICommandHandler<SetResourceValueCommand> {
@@ -33,7 +34,7 @@ export class SetResourceValueHandler implements ICommandHandler<SetResourceValue
 
   private set({ session, request }: SetResourceValueCommand): ResourceMutationResult {
     const { state, result } = this.transactions.run(() => {
-      this.scope.require(session, request.subject);
+      this.scope.requireActive(session, request.subject);
 
       const reasonCode = ReasonCode.of(request.reasonCode);
 

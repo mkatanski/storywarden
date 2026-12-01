@@ -14,10 +14,11 @@ import { ApplyEffectCommand } from './apply-effect.command';
 import { appendEffectStateChangedEvent } from './append-runtime-state-events';
 
 /**
- * Applies the effect to the subject, which must be in the session's scope, under a new effect
- * state id, and logs the supersession, when the effect took an exclusive slot from another, and the
- * application, in one transaction; then publishes the state's events. Both entries take the most
- * restrictive visibility of the pair, so neither reveals the other.
+ * Applies the effect to the subject, which must be in the session's scope and still in play (a
+ * removed encounter entity is refused), under a new effect state id, and logs the supersession,
+ * when the effect took an exclusive slot from another, and the application, in one transaction;
+ * then publishes the state's events. Both entries take the most restrictive visibility of the
+ * pair, so neither reveals the other.
  */
 @CommandHandler(ApplyEffectCommand)
 export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
@@ -37,7 +38,7 @@ export class ApplyEffectHandler implements ICommandHandler<ApplyEffectCommand> {
 
   private applyEffect({ session, request }: ApplyEffectCommand): ApplyEffectResult {
     const { state, result } = this.transactions.run(() => {
-      this.scope.require(session, request.subject);
+      this.scope.requireActive(session, request.subject);
 
       const reasonCode = ReasonCode.of(request.reasonCode);
       const definition = RuntimeStateDefinitions.of(this.systems.get(session.system)).effect(

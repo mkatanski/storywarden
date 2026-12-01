@@ -45,11 +45,11 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
       powerRef: { kind: 'spell', id: 'bless' }
     }
   ],
-  ['get_character_runtime_state', { characterId: 'pc-1' }],
+  ['get_runtime_state', { subject: { kind: 'character', id: 'pc-1' } }],
   [
     'spend_resource',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       amount: 2,
       reasonCode: 'ability_used'
@@ -58,7 +58,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
   [
     'restore_resource',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       amount: 1,
       reasonCode: 'catch_breath'
@@ -67,7 +67,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
   [
     'set_resource_value',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       resourceId: 'stamina',
       value: 3,
       reasonCode: 'gm_adjustment'
@@ -76,7 +76,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
   [
     'apply_effect',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       effectId: 'watchful_focus',
       reasonCode: 'ability_used',
       state: { source: 'test' }
@@ -92,7 +92,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
   [
     'evaluate_effect_expiry',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       context: {
         kind: 'step_advanced',
         counter: 'round',
@@ -111,7 +111,7 @@ export const runtimeToolInputs: ReadonlyMap<string, Record<string, unknown>> = n
   [
     'apply_recovery',
     {
-      characterId: 'pc-1',
+      subject: { kind: 'character', id: 'pc-1' },
       recoveryId: 'breather',
       context: {
         elapsed: {

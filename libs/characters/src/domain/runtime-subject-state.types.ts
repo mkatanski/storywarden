@@ -38,19 +38,21 @@ export type RuntimeSubjectResourceStateRow = {
   updatedAt: string;
 };
 
-/** The parts of a character's sheet a resource's initial and maximum value can point into. */
+/**
+ * The parts of a character's sheet a resource's initial and maximum value can point into. An
+ * encounter entity's sheet has the same parts: its module state and its derived cache.
+ */
 export type CharacterSheetView = {
   moduleSheet: Record<string, unknown>;
   derivedCache: Record<string, unknown>;
 };
 
 /**
- * What bringing a character's resources in line with the pinned module and its sheet changed:
- * the resources it initialized, and the existing ones whose value it clamped, whose maximum
- * changed and whose visibility changed. `trigger` says what asked for it.
+ * What bringing a subject's resources in line with the pinned module and its sheet changed: the
+ * resources it initialized, and the existing ones whose value it clamped, whose maximum changed
+ * and whose visibility changed.
  */
-export type CharacterStateReconciliation = {
-  trigger: 'created' | 'imported' | 'reloaded' | 'startup' | 'runtime_collection_mutated';
+export type ResourceReconciliation = {
   initializedResources: string[];
   clampedResources: Array<{
     resourceId: string;
@@ -68,6 +70,11 @@ export type CharacterStateReconciliation = {
     toVisibility: Visibility;
   }>;
 };
+
+/** A character's reconciliation: what it changed, and `trigger`, what asked for it. */
+export type CharacterStateReconciliation = {
+  trigger: 'created' | 'imported' | 'reloaded' | 'startup' | 'runtime_collection_mutated';
+} & ResourceReconciliation;
 
 /** How long an applied effect still lasts. */
 export type RuntimeDuration =

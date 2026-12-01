@@ -105,7 +105,7 @@ the published events from `EventBus`:
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `openChecks(profiles, findSubject, diceSeeds?)` (`checks-fixture.ts`) | the check and dice handlers, a `FakeEventLog`, subjects a spec hands in, rolls that draw `diceSeeds` (`FixedDiceSeeds`)     |
 | `openCombat({ definitions? })` (`combat-fixture.ts`)                  | `CombatModule` on an in-memory database with a session and a turn; characters' expiry and recovery spied on                 |
-| `openCharacters(inputs)`, `openCharactersSpec(system)`                | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
+| `openCharacters(inputs)`, `openCharactersSpec(system, options?)`      | the characters handlers and every characters tool over given providers, or over a fresh database with `pc_1` in scope       |
 | `seedRuntimeState(options?)` (`seed-runtime-state.ts`)                | every characters provider over an in-memory database with two campaigns, resources and effects; feed it to `openCharacters` |
 | `openCampaigns(options?)` (`campaigns-fixture.ts`)                    | the campaigns handlers and the scene tools on a database in a data directory of its own, or on a connection a spec hands in |
 | `openNarrative(definitions?)` (`narrative-fixture.ts`)                | the narrative handlers and tools over an in-memory database with one session and a started turn                             |

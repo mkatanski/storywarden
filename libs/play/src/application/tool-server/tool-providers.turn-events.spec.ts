@@ -222,17 +222,18 @@ describe('the tools in a GM turn', () => {
     await call('unprepare_power', bless);
 
     // Resources, effects and recovery.
-    await call('get_character_runtime_state', { characterId: SCOUT });
-    const stamina = { characterId: SCOUT, resourceId: 'stamina' };
+    const scout = { kind: 'character', id: SCOUT };
+    await call('get_runtime_state', { subject: scout });
+    const stamina = { subject: scout, resourceId: 'stamina' };
     await call('spend_resource', { ...stamina, amount: 2, reasonCode: 'sprint' });
     await call('restore_resource', { ...stamina, amount: 1, reasonCode: 'catch_breath' });
     await call('set_resource_value', { ...stamina, value: 3, reasonCode: 'gm_adjustment' });
-    const focus = { characterId: SCOUT, effectId: 'watchful_focus', reasonCode: 'focus' };
+    const focus = { subject: scout, effectId: 'watchful_focus', reasonCode: 'focus' };
     const dropped = appliedEffect.parse(await call('apply_effect', focus));
     await call('remove_effect', { effectStateId: dropped.effectStateId, reasonCode: 'dropped' });
     const expiring = appliedEffect.parse(await call('apply_effect', focus));
     await call('evaluate_effect_expiry', {
-      characterId: SCOUT,
+      subject: scout,
       context: { kind: 'step_advanced', counter: 'round', amount: 1 }
     });
     await call('expire_effects', {
@@ -241,7 +242,7 @@ describe('the tools in a GM turn', () => {
       reasonCode: 'duration_elapsed'
     });
     await call('apply_recovery', {
-      characterId: SCOUT,
+      subject: scout,
       recoveryId: 'breather',
       context: { elapsed: { unit: 'minute', amount: 10 }, interrupted: false },
       reasonCode: 'short_rest'
@@ -378,6 +379,12 @@ describe('the tools in a GM turn', () => {
         sideKey: 'foes'
       })
     );
+    await call('spend_resource', {
+      subject: { kind: 'encounter_entity', id: wolf.id },
+      resourceId: 'stamina',
+      amount: 1,
+      reasonCode: 'bitten'
+    });
     await call('remove_encounter_entity', { entityId: wolf.id, reasonCode: 'fled' });
     await call('remove_combatant', { encounterId, combatantId: BANDIT });
     await call('end_combat', { encounterId });
@@ -411,6 +418,7 @@ describe('the tools in a GM turn', () => {
       'effects_expired',
       'encounter_entity_instantiated',
       'encounter_entity_removed',
+      'encounter_entity_resources_initialized',
       'narrative_consequence_recorded',
       'narrative_influence_recorded',
       'narrative_ref_registered',
@@ -474,9 +482,9 @@ describe('the read-only tools outside a turn', () => {
     await call('load_checkpoint', { checkpointId });
     await call('list_owned_items', { owner: cleric });
     await call('list_power_state', { owner: cleric });
-    await call('get_character_runtime_state', { characterId: SCOUT });
+    await call('get_runtime_state', { subject: { kind: 'character', id: SCOUT } });
     await call('evaluate_effect_expiry', {
-      characterId: SCOUT,
+      subject: { kind: 'character', id: SCOUT },
       context: { kind: 'step_advanced', counter: 'round', amount: 1 }
     });
     await call('list_narrative_state', {});

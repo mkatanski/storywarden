@@ -1511,13 +1511,30 @@
   },
   {
     "name": "apply_effect",
-    "description": "Apply a live runtime effect to a character.",
+    "description": "Apply a live runtime effect to a character or an encounter entity.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
         },
         "effectId": {
           "type": "string",
@@ -1536,7 +1553,7 @@
         }
       },
       "required": [
-        "characterId",
+        "subject",
         "effectId",
         "reasonCode"
       ],
@@ -1619,9 +1636,26 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
         },
         "recoveryId": {
           "anyOf": [
@@ -1672,7 +1706,7 @@
         }
       },
       "required": [
-        "characterId",
+        "subject",
         "recoveryId",
         "context",
         "reasonCode"
@@ -4699,9 +4733,26 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
         },
         "context": {
           "oneOf": [
@@ -4772,7 +4823,7 @@
         }
       },
       "required": [
-        "characterId",
+        "subject",
         "context"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#"
@@ -5998,194 +6049,6 @@
         "engine",
         "judgment",
         "tone"
-      ],
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "get_character_runtime_state",
-    "description": "Return live runtime resources and active effects for one character.",
-    "annotations": {
-      "readOnlyHint": true
-    },
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
-        }
-      },
-      "required": [
-        "characterId"
-      ],
-      "$schema": "http://json-schema.org/draft-07/schema#"
-    },
-    "outputSchema": {
-      "type": "object",
-      "properties": {
-        "subject": {
-          "type": "object",
-          "properties": {
-            "kind": {
-              "type": "string",
-              "enum": [
-                "character",
-                "encounter_entity"
-              ]
-            },
-            "id": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "kind",
-            "id"
-          ],
-          "additionalProperties": false
-        },
-        "resources": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "subject": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "character",
-                      "encounter_entity"
-                    ]
-                  },
-                  "id": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "kind",
-                  "id"
-                ],
-                "additionalProperties": false
-              },
-              "resourceId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "currentValue": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "maxValue": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "visibility": {
-                "type": "string",
-                "enum": [
-                  "public",
-                  "gm_hidden",
-                  "owner_audit",
-                  "reveal_later"
-                ]
-              }
-            },
-            "required": [
-              "subject",
-              "resourceId",
-              "currentValue",
-              "maxValue",
-              "visibility"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "effects": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1
-              },
-              "subject": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "character",
-                      "encounter_entity"
-                    ]
-                  },
-                  "id": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "kind",
-                  "id"
-                ],
-                "additionalProperties": false
-              },
-              "effectId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "active",
-                  "expired",
-                  "removed",
-                  "superseded"
-                ]
-              },
-              "visibility": {
-                "type": "string",
-                "enum": [
-                  "public",
-                  "gm_hidden",
-                  "owner_audit",
-                  "reveal_later"
-                ]
-              },
-              "exclusiveSlotKey": {
-                "type": "string",
-                "minLength": 1
-              },
-              "durationJson": {
-                "type": "string"
-              },
-              "stateJson": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "subject",
-              "effectId",
-              "status",
-              "visibility",
-              "durationJson",
-              "stateJson"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": [
-        "subject",
-        "resources",
-        "effects"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -7454,6 +7317,211 @@
       },
       "required": [
         "related"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "get_runtime_state",
+    "description": "Return live runtime resources and active effects for one character or encounter entity.",
+    "annotations": {
+      "readOnlyHint": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "subject"
+      ],
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "resources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "character",
+                      "encounter_entity"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "resourceId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "currentValue": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "maxValue": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "gm_hidden",
+                  "owner_audit",
+                  "reveal_later"
+                ]
+              }
+            },
+            "required": [
+              "subject",
+              "resourceId",
+              "currentValue",
+              "maxValue",
+              "visibility"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "subject": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "character",
+                      "encounter_entity"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "effectId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "expired",
+                  "removed",
+                  "superseded"
+                ]
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "gm_hidden",
+                  "owner_audit",
+                  "reveal_later"
+                ]
+              },
+              "exclusiveSlotKey": {
+                "type": "string",
+                "minLength": 1
+              },
+              "durationJson": {
+                "type": "string"
+              },
+              "stateJson": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "subject",
+              "effectId",
+              "status",
+              "visibility",
+              "durationJson",
+              "stateJson"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "subject",
+        "resources",
+        "effects"
       ],
       "$schema": "http://json-schema.org/draft-07/schema#",
       "additionalProperties": false
@@ -13999,13 +14067,30 @@
   },
   {
     "name": "restore_resource",
-    "description": "Restore a live runtime resource for a character.",
+    "description": "Restore a live runtime resource for a character or an encounter entity.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
         },
         "resourceId": {
           "type": "string",
@@ -14022,7 +14107,7 @@
         }
       },
       "required": [
-        "characterId",
+        "subject",
         "resourceId",
         "amount",
         "reasonCode"
@@ -15180,9 +15265,26 @@
     "inputSchema": {
       "type": "object",
       "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
         },
         "resourceId": {
           "type": "string",
@@ -15199,7 +15301,7 @@
         }
       },
       "required": [
-        "characterId",
+        "subject",
         "resourceId",
         "value",
         "reasonCode"
@@ -15670,13 +15772,30 @@
   },
   {
     "name": "spend_resource",
-    "description": "Spend a live runtime resource from a character.",
+    "description": "Spend a live runtime resource from a character or an encounter entity.",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "characterId": {
-          "type": "string",
-          "minLength": 1
+        "subject": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "character",
+                "encounter_entity"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false
         },
         "resourceId": {
           "type": "string",
@@ -15693,7 +15812,7 @@
         }
       },
       "required": [
-        "characterId",
+        "subject",
         "resourceId",
         "amount",
         "reasonCode"

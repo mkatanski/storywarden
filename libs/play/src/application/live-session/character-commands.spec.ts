@@ -400,7 +400,12 @@ describe('createLiveSession', () => {
     ]);
 
     restartScripted.queueRuns({
-      toolCalls: [{ name: 'get_character_runtime_state', arguments: { characterId } }],
+      toolCalls: [
+        {
+          name: 'get_runtime_state',
+          arguments: { subject: { kind: 'character', id: characterId } }
+        }
+      ],
       reply: 'startup reconciled'
     });
 
@@ -409,7 +414,7 @@ describe('createLiveSession', () => {
     });
     expect(restartScripted.toolCalls).toEqual([
       expect.objectContaining({
-        name: 'get_character_runtime_state',
+        name: 'get_runtime_state',
         result: expect.objectContaining({
           resources: [
             expect.objectContaining({

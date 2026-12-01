@@ -43,8 +43,8 @@ describe('the session a connection opens', () => {
     });
 
     await expect(
-      registry.execute('get_character_runtime_state', {
-        characterId
+      registry.execute('get_runtime_state', {
+        subject: { kind: 'character', id: characterId }
       })
     ).resolves.toMatchObject({
       subject: { kind: 'character', id: characterId },

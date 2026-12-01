@@ -41,7 +41,7 @@ const registrationOrder = [
   'unprepare_power',
   'instantiate_encounter_entity',
   'remove_encounter_entity',
-  'get_character_runtime_state',
+  'get_runtime_state',
   'spend_resource',
   'restore_resource',
   'set_resource_value',
@@ -96,7 +96,7 @@ const readOnlyTools = [
   'load_checkpoint',
   'list_owned_items',
   'list_power_state',
-  'get_character_runtime_state',
+  'get_runtime_state',
   'evaluate_effect_expiry',
   'list_narrative_state',
   'get_cadence_state'

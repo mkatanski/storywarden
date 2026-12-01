@@ -24,13 +24,14 @@ import {
  * A whole session played from MCP clients on the built server, with a turn in the TUI between two
  * chats, on one data directory. Only the models are scripted. The first chat's model creates a
  * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
- * a hidden check and a fight with a free damage roll. The player then plays one turn in the TUI,
+ * a hidden check and a fight with a free damage roll, which it spends from the skeleton's hit points
+ * when the attack hits and reads back. The player then plays one turn in the TUI,
  * whose GM advances the fight's round in its briefing, whose `/audit` lists every roll so far, the
  * public attack too, and whose `/explain-turn` explains the turn the MCP client played the check
  * in. A second chat, on a new server process, resumes the session from the story its stored turns
  * tell, plays a third turn and wraps the session up. Every event a tool that writes appended
- * carries its turn. The server draws every roll's seed, so no assertion depends on what the dice
- * show.
+ * carries its turn. The server draws every roll's seed, so no assertion fixes what the dice show:
+ * the assertions follow the attack's result and the damage it rolled.
  */
 
 afterEach(releaseStdioResources);
@@ -38,7 +39,8 @@ afterEach(releaseStdioResources);
 const OPENING =
   'Knee-deep water fills the collapsed temple. Ahead, a cracked door leans in its frame.';
 const LISTEN = 'You slip on the stones, but through the crack you hear something breathing.';
-const KICK = 'The door bursts inward. A skeleton turns, and your blade bites into its ribs.';
+const KICK_HIT = 'The door bursts inward. A skeleton turns, and your blade bites into its ribs.';
+const KICK_MISS = 'The door bursts inward. A skeleton turns, and your blade glances off its ribs.';
 const TUI_TURN = 'The skeleton rattles back, its jaw clacking at you.';
 const STRIKE = 'Your second blow scatters the skeleton across the flooded floor.';
 const WRAP_UP = 'The temple falls quiet. You rest by the door, the water stilled around you.';
@@ -62,6 +64,12 @@ const withId = z.looseObject({ id: z.string() });
  */
 const seededRoll = z.looseObject({ seed: z.number().int(), rollAlgorithm: z.literal(2) });
 const resolutionRolls = z.looseObject({ rolls: z.array(seededRoll) });
+/** A free roll's result, whose total the GM spends. */
+const rolledTotal = z.looseObject({ total: z.number().int() });
+/** An attack's result: it hits unless it fails. */
+const attackResult = z.looseObject({
+  classification: z.enum(['success', 'success_with_cost', 'failure'])
+});
 
 /** The event kinds that belong to no turn: the opening's and the wrap-up's entries (design 7.6). */
 const LIFECYCLE_ENTRIES = new Set([
@@ -72,17 +80,22 @@ const LIFECYCLE_ENTRIES = new Set([
   'session_wrap_up_completed'
 ]);
 
-/** One turn the client's model plays: begin it, run its mechanics, complete it. */
+/**
+ * One turn the client's model plays: begin it, run its mechanics, complete it with the narration,
+ * which may depend on what the mechanics showed.
+ */
 async function playTurn(
   client: Client,
   playerInput: string,
   mechanics: () => Promise<void>,
-  narration: string
+  narration: string | (() => string)
 ) {
   const begun = begunTurn.parse(await callTool(client, 'begin_turn', { playerInput }));
 
   await mechanics();
-  await callTool(client, 'complete_turn', { narration });
+  await callTool(client, 'complete_turn', {
+    narration: typeof narration === 'string' ? narration : narration()
+  });
 
   return begun;
 }
@@ -126,6 +139,7 @@ async function playFirstChat(client: Client) {
   let hiddenCheck: unknown;
   let attack: unknown;
   let damageRoll: unknown;
+  let skeletonHit = false;
   const listen = await playTurn(
     client,
     'I wade to the cracked door and listen.',
@@ -147,7 +161,7 @@ async function playFirstChat(client: Client) {
       ]);
       hiddenCheck = reply.structuredContent;
       await callTool(client, 'spend_resource', {
-        characterId,
+        subject: rowan,
         resourceId: 'hit_points',
         amount: 2,
         reasonCode: 'slipped_on_wet_stones'
@@ -192,9 +206,39 @@ async function playFirstChat(client: Client) {
         actor: { source: 'rolled' },
         targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
       });
+      // The GM rolls the damage with the attack, and the skeleton takes it only on a hit.
       damageRoll = await callTool(client, 'roll_dice', { notation: '1d8+3' });
+      skeletonHit = attackResult.parse(attack).classification !== 'failure';
+
+      // The skeleton starts at its stat block's 13 hit points; a hit takes off what the dice show,
+      // at most 11, and the state reads it back.
+      const skeletonSubject = { kind: 'encounter_entity', id: skeleton.id };
+      const damage = skeletonHit ? rolledTotal.parse(damageRoll).total : 0;
+
+      if (skeletonHit) {
+        await callTool(client, 'spend_resource', {
+          subject: skeletonSubject,
+          resourceId: 'hit_points',
+          amount: damage,
+          reasonCode: 'greatsword_hit'
+        });
+      }
+
+      await expect(
+        callTool(client, 'get_runtime_state', { subject: skeletonSubject })
+      ).resolves.toMatchObject({
+        subject: skeletonSubject,
+        resources: expect.arrayContaining([
+          expect.objectContaining({
+            resourceId: 'hit_points',
+            currentValue: 13 - damage,
+            maxValue: 13
+          })
+        ]),
+        effects: []
+      });
     },
-    KICK
+    () => (skeletonHit ? KICK_HIT : KICK_MISS)
   );
 
   return {
@@ -204,6 +248,7 @@ async function playFirstChat(client: Client) {
     hiddenCheck,
     attack,
     damageRoll,
+    skeletonHit,
     listenTurnId: listen.turnId,
     kickTurnId: kick.turnId
   };
@@ -429,9 +474,12 @@ describe('golden session', () => {
       ['player_input', 'kick'],
       ['progression_committed', 'kick'],
       ['encounter_entity_instantiated', 'kick'],
+      ['encounter_entity_resources_initialized', 'kick'],
       ['progression_committed', 'kick'],
       ['resolution_resolved', 'kick'],
       ['dice_rolled', 'kick'],
+      // The spend of the damage, which only a hit makes.
+      ...(played.skeletonHit ? [['resource_state_changed', 'kick']] : []),
       ['gm_response', 'kick'],
       // The TUI: its briefing, whose round change ran in an implicit turn, and one turn.
       ['session_opening_started', 'none'],

@@ -23,6 +23,7 @@ import { RuntimeSubjectStateDiscardedEvent } from './events/runtime-subject-stat
 import { ExclusiveSlotOccupiedError } from './exclusive-slot-occupied.error';
 import { InvalidEffectDurationError } from './invalid-effect-duration.error';
 import { ResourceStateNotFoundError } from './resource-state-not-found.error';
+import { evaluateEffectExpiry } from './runtime-subject-state/effect-expiry-evaluation';
 import type {
   CharacterSheetView,
   CharacterStateReconciliation,
@@ -59,8 +60,8 @@ function nowIso(): string {
  * The runtime state of one subject, a character or an encounter entity: the resources it holds and
  * the effects applied to it. It spends, restores and sets resources within their pools, applies
  * effects under their exclusive slots, removes and expires them, counts their durations down,
- * applies recoveries and reconciles a character's resources with its sheet, and it records each
- * change as an event in the order it happened. The
+ * applies recoveries, reconciles a character's resources with its sheet and starts a new encounter
+ * entity's, and it records each change as an event in the order it happened. The
  * repository writes what those events changed, in that order.
  */
 export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent> {
@@ -235,22 +236,7 @@ export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent>
    * changes nothing.
    */
   evaluateExpiry(context: ExpiryContext): EffectExpiryEvaluation {
-    const evaluation: EffectExpiryEvaluation = { expiringEffectIds: [], durationUpdates: [] };
-
-    for (const effect of this.activeEffects()) {
-      const countdown = effect.duration().countDown(context);
-
-      if (countdown.outcome === 'expired') {
-        evaluation.expiringEffectIds.push(effect.id);
-      } else if (countdown.outcome === 'counted_down') {
-        evaluation.durationUpdates.push({
-          effectStateId: effect.id,
-          duration: countdown.duration.toData()
-        });
-      }
-    }
-
-    return evaluation;
+    return evaluateEffectExpiry(this.activeEffects(), context);
   }
 
   /**
@@ -321,33 +307,24 @@ export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent>
     sheet: CharacterSheetView,
     trigger: CharacterStateReconciliation['trigger']
   ): CharacterStateReconciliation {
-    assertReconcilable(
-      definitions,
-      [...this.resources.keys()],
-      this.activeEffects().map((effect) => effect.effectId)
-    );
-
-    const { pools, reconciliation } = planReconciliation(
-      definitions.resources,
-      this.resources,
-      sheet,
-      trigger
-    );
-
-    for (const pool of pools) {
-      this.apply(
-        new ResourceReconciledEvent(
-          this.subject.toRef(),
-          pool.resourceId,
-          pool.currentValue,
-          pool.maxValue,
-          pool.visibility
-        )
-      );
-    }
+    const reconciliation = { trigger, ...this.reconcileResources(definitions, sheet).changes };
 
     this.apply(new CharacterStateReconciledEvent(this.subject.toRef().id, reconciliation));
     return reconciliation;
+  }
+
+  /**
+   * Starts the resources of an encounter entity the session just instantiated, by the
+   * reconciliation a character's resources go through, against the entity's module state and
+   * derived cache: its state holds none yet, so every resource the module defines starts at its
+   * initial value, at most its maximum, with the definition's visibility. Returns them, in
+   * definition order.
+   */
+  initializeResources(
+    definitions: { resources: ResourcesDocument; effects: EffectsDocument },
+    sheet: CharacterSheetView
+  ): SubjectResourceState[] {
+    return this.reconcileResources(definitions, sheet).pools;
   }
 
   /** Discards every resource and effect of the subject, which leaves play. */
@@ -401,6 +378,37 @@ export class RuntimeSubjectState extends AggregateRoot<RuntimeSubjectStateEvent>
 
   protected onEffectDurationChangedEvent(event: EffectDurationChangedEvent): void {
     this.replaceEffect(event.effectStateId, (effect) => effect.runningFor(event.duration));
+  }
+
+  /**
+   * Writes every defined resource as `planReconciliation` works it out, and hands back the plan;
+   * refuses a state that holds resources or active effects the module no longer defines.
+   */
+  private reconcileResources(
+    definitions: { resources: ResourcesDocument; effects: EffectsDocument },
+    sheet: CharacterSheetView
+  ): ReturnType<typeof planReconciliation> {
+    assertReconcilable(
+      definitions,
+      [...this.resources.keys()],
+      this.activeEffects().map((effect) => effect.effectId)
+    );
+
+    const plan = planReconciliation(definitions.resources, this.resources, sheet);
+
+    for (const pool of plan.pools) {
+      this.apply(
+        new ResourceReconciledEvent(
+          this.subject.toRef(),
+          pool.resourceId,
+          pool.currentValue,
+          pool.maxValue,
+          pool.visibility
+        )
+      );
+    }
+
+    return plan;
   }
 
   private changeResource(

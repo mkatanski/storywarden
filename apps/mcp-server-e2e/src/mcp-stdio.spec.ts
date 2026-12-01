@@ -73,7 +73,7 @@ async function startLiveSessionWithMcpClient(options: { cwd?: string } = {}) {
 
 async function readHitPoints(client: Client, characterId: string) {
   const state = runtimeStateEnvelopeSchema.parse(
-    await callTool(client, 'get_character_runtime_state', { characterId })
+    await callTool(client, 'get_runtime_state', { subject: { kind: 'character', id: characterId } })
   );
 
   return state.resources.find((resource) => resource.resourceId === 'hit_points');
@@ -96,7 +96,7 @@ describe('MCP server over stdio', () => {
         'submit_campaign_draft',
         'roll_dice',
         'list_characters',
-        'get_character_runtime_state',
+        'get_runtime_state',
         'spend_resource',
         'resolve_check',
         'remove_effect',
@@ -177,7 +177,7 @@ describe('MCP server over stdio', () => {
 
     const mutation = resourceMutationSchema.parse(
       await callTool(client, 'spend_resource', {
-        characterId,
+        subject: { kind: 'character', id: characterId },
         resourceId: 'hit_points',
         amount: 5,
         reasonCode: 'goblin_scimitar_hit'
@@ -215,7 +215,7 @@ describe('MCP server over stdio', () => {
     });
 
     await callTool(client, 'spend_resource', {
-      characterId,
+      subject: { kind: 'character', id: characterId },
       resourceId: 'hit_points',
       amount: 5,
       reasonCode: 'goblin_scimitar_hit'

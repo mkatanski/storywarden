@@ -93,14 +93,14 @@ describe('effect tools', () => {
 
     const first = appliedEffectSchema.parse(
       await registry.execute('apply_effect', {
-        characterId: 'pc_1',
+        subject: { kind: 'character', id: 'pc_1' },
         effectId: 'silver_guard',
         reasonCode: 'apply_visible'
       })
     );
     const second = appliedEffectSchema.parse(
       await registry.execute('apply_effect', {
-        characterId: 'pc_1',
+        subject: { kind: 'character', id: 'pc_1' },
         effectId: 'veil_guard',
         reasonCode: 'apply_hidden'
       })
@@ -256,7 +256,7 @@ describe('effect tools', () => {
 
     await expect(
       registry.execute('evaluate_effect_expiry', {
-        characterId: 'pc_1',
+        subject: { kind: 'character', id: 'pc_1' },
         context: { kind: 'step_advanced', counter: 'round', amount: 2 }
       })
     ).resolves.toEqual({ expiringEffectIds: ['fx_hidden'], durationUpdates: [] });
@@ -383,7 +383,11 @@ describe('effect tools', () => {
   it('rejects malformed effect input before dispatching it', async () => {
     const { registry, stubs } = await setupFake();
     const invalidCalls: Array<[string, Record<string, unknown>]> = [
-      ['apply_effect', { characterId: 'pc-1', effectId: 'haste', reasonCode: '   ' }],
+      [
+        'apply_effect',
+        { subject: { kind: 'character', id: 'pc-1' }, effectId: 'haste', reasonCode: '   ' }
+      ],
+      ['apply_effect', { characterId: 'pc-1', effectId: 'haste', reasonCode: 'apply' }],
       ['remove_effect', { effectStateId: 'fx-1' }],
       ['remove_effect', { reasonCode: 'remove' }],
       ['remove_effect', { effectStateId: 1.5, reasonCode: 'remove' }],
@@ -410,7 +414,10 @@ describe('effect tools', () => {
       ['expire_effects', { effectStateIds: ['fx-1'], durationUpdates: null, reasonCode: 'expire' }],
       [
         'evaluate_effect_expiry',
-        { characterId: 'pc-1', context: { kind: 'elapsed_time', unit: 'minute', amount: 0 } }
+        {
+          subject: { kind: 'character', id: 'pc-1' },
+          context: { kind: 'elapsed_time', unit: 'minute', amount: 0 }
+        }
       ]
     ];
 
@@ -460,19 +467,19 @@ describe('effect tools', () => {
     });
 
     await registry.execute('apply_effect', {
-      characterId: 'pc_1',
+      subject,
       effectId: 'brief_haste',
       reasonCode: 'apply',
       state: { stacks: 2 }
     });
     await registry.execute('apply_effect', {
-      characterId: 'pc_1',
+      subject,
       effectId: 'brief_haste',
       reasonCode: 'apply'
     });
     await registry.execute('remove_effect', { effectStateId: 7, reasonCode: 'dispel' });
     await registry.execute('evaluate_effect_expiry', {
-      characterId: 'pc_1',
+      subject,
       context: { kind: 'elapsed_time', unit: 'minute', amount: 1 }
     });
     await registry.execute('expire_effects', {
