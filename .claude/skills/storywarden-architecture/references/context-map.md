@@ -424,7 +424,8 @@ validation, the capability contract, and module authoring.
 `libs/shared/` (`scope:shared`): `/domain` is the shared kernel: visibility, runtime subject
 refs, pack-scoped refs, locales, the play context values and the domain bases `AggregateRoot`,
 `VersionedAggregateRoot`, `Entity` and `ValueObject`. `/util` holds errors, JSON schema and JSON
-pointer helpers and `promiseTry`. `/process` holds `runsAsProgram`, which every app's entry calls
+pointer helpers, the safe path segment pattern (`SAFE_PATH_SEGMENT_PATTERN`) and `promiseTry`.
+`/process` holds `runsAsProgram`, which every app's entry calls
 to tell that Node runs it as the program, through a symbolic link too; it reads the filesystem, so
 a domain may not import it. `/testing` holds `defined`, the typed `expect`, `notStubbed` and
 `runThroughLink`. Its folders are its entry points, not layers.

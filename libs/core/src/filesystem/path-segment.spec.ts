@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import { localeSchema } from '@storywarden/shared/domain';
-import { assertSafePathSegment, SAFE_PATH_SEGMENT_PATTERN } from './path-segment';
+import { assertSafePathSegment } from './path-segment';
 
 /** Whether `value` passes `assertSafePathSegment`. */
 function isSafePathSegment(value: string) {
@@ -29,13 +28,6 @@ describe('assertSafePathSegment', () => {
 });
 
 describe('the shared locale rule', () => {
-  it('has the shape of a safe path segment, at least two characters long', () => {
-    expect(z.toJSONSchema(localeSchema)).toMatchObject({
-      pattern: SAFE_PATH_SEGMENT_PATTERN.source,
-      minLength: 2
-    });
-  });
-
   it.each([
     'en',
     'pt-BR',

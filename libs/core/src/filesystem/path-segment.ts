@@ -1,11 +1,5 @@
 import path from 'node:path';
-
-/**
- * A single path segment: letters, digits, `.`, `_` and `-`, starting with a letter or a digit.
- * The shared kernel's locale rule (`localeSchema`) has the same shape, which
- * `path-segment.spec.ts` pins.
- */
-export const SAFE_PATH_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+import { SAFE_PATH_SEGMENT_PATTERN } from '@storywarden/shared/util';
 
 export function assertSafePathSegment(value: string, label: string) {
   if (
