@@ -208,7 +208,8 @@ The repo is therefore in this state:
   - auto-resolution
 - attach visibility metadata to mechanical decisions
 - draw every roll's seed in the engine, from `node:crypto`: no tool input takes
-  a seed, so the GM never picks what the dice show
+  a seed, so the GM never picks what the dice show; initiative scores and
+  damage amounts are still numbers the GM passes, not engine rolls (SW-159)
 - log every roll with its seed, its result and its turn: a resolution as
   `resolution_resolved`, and a free roll (`roll_dice`) as `dice_rolled`;
   `/audit` and `/explain-turn` list every roll, public ones too, so a reroll
