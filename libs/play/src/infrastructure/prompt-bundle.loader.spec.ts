@@ -95,4 +95,26 @@ describe('resolvePromptBundle', () => {
       })
     ).toThrow(/locale must be a single safe path segment/);
   });
+
+  it.each(['../outside', '..', 'en/x', '/en'])(
+    'rejects the default locale %j, which is no single safe path segment, before it reads a file',
+    (defaultLocale) => {
+      expect(() =>
+        resolvePromptBundle({
+          campaignDir: new URL(
+            '../../../campaigns/src/testing/fixtures/campaign-alpha/',
+            import.meta.url
+          ),
+          // A locale whose fragments the module lacks, so the default locale would be read.
+          locale: 'fr',
+          modulePromptsRoot: new URL(
+            '../../../../systems/example-fantasy/0.2.0/prompts/',
+            import.meta.url
+          ),
+          defaultLocale,
+          fragments: ['rules_rulings']
+        })
+      ).toThrow('defaultLocale must be a single safe path segment');
+    }
+  );
 });

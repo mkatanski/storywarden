@@ -11,11 +11,14 @@ function readIfPresent(filePath: string) {
 /**
  * Reads each fragment of `input` from the first of its three places that has it: the campaign's
  * override, the module's prompts in the locale, and the module's prompts in its default locale.
+ * Both locales name a folder, so each must be a single safe path segment; the policy and the
+ * module manifest check them with the shared locale rule first, and this guards the path itself.
  */
 export function resolvePromptBundle(input: PromptBundleRequest): PromptBundle {
   const campaignDir = fileURLToPath(input.campaignDir);
   const modulePromptsRoot = fileURLToPath(input.modulePromptsRoot);
   const locale = assertSafePathSegment(input.locale, 'locale');
+  const defaultLocale = assertSafePathSegment(input.defaultLocale, 'defaultLocale');
 
   const resolveFragment = (fragment: string) => {
     const fileName = `${fragment}.md`;
@@ -23,7 +26,7 @@ export function resolvePromptBundle(input: PromptBundleRequest): PromptBundle {
     return (
       readIfPresent(path.join(campaignDir, 'prompts', locale, fileName)) ??
       readIfPresent(path.join(modulePromptsRoot, locale, fileName)) ??
-      readIfPresent(path.join(modulePromptsRoot, input.defaultLocale, fileName))
+      readIfPresent(path.join(modulePromptsRoot, defaultLocale, fileName))
     );
   };
 
