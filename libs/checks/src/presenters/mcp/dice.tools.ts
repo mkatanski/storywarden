@@ -31,8 +31,9 @@ export class DiceTools {
     name: 'roll_dice',
     // The limits come from the domain, so the description and the refusal cannot drift apart.
     description:
-      'Roll dice in NdM notation with an optional flat modifier, such as 2d6+1. It takes ' +
-      `${DICE_LIMITS_TEXT}. Storywarden draws the seed and logs the roll.`,
+      'Roll dice in NdM notation with an optional flat modifier, such as 2d6+1; spaces around ' +
+      `the sign are allowed, as in 2d6 + 1. It takes ${DICE_LIMITS_TEXT}. Storywarden draws the ` +
+      'seed and logs the roll.',
     input: rollDiceInput,
     output: rollDiceOutput
   })

@@ -1854,6 +1854,9 @@ bus. The rules:
   `DICE_FACES_LIMIT`, `DICE_MODIFIER_LIMIT`), before a seed is drawn, so a refused roll logs
   nothing and no roll writes an unbounded event; `roll_dice`'s description states the limits
   from the same constants.
+  It reads spaces around the modifier's sign and around the whole notation, as the compendium
+  writes `1d6 + 2`, and checks the limits on the notation without them, which the roll keeps:
+  `roll_dice`'s result and its `dice_rolled` event say `1d6+2` however the GM wrote it.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
   explanations with the events that no explanation covers and the owner audit lists
   (`isInOwnerAudit`): every roll (`ROLL_EVENT_KINDS`), whatever its visibility, with its seed, so a
