@@ -60,11 +60,30 @@ describe('dice tools', () => {
     expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '1d20'));
   });
 
+  it("states the domain's limits of the notation in its description", async () => {
+    const { registry } = await setup();
+
+    expect(registry.tools.map((tool) => tool.description)).toEqual([
+      'Roll dice in NdM notation with an optional flat modifier, such as 2d6+1. It takes 1 to ' +
+        '100 dice, 2 to 1000 faces and a modifier from -1000 to +1000. Storywarden draws the ' +
+        'seed and logs the roll.'
+    ]);
+  });
+
   it('returns the refusal of notation it cannot roll unchanged', async () => {
     const { registry } = await setup();
 
     await expect(registry.execute('roll_dice', { notation: '2x6' })).rejects.toThrow(
       /^Unsupported dice notation: 2x6$/
     );
+  });
+
+  it('returns the refusal of notation outside the limits unchanged, and logs nothing', async () => {
+    const { registry, eventLog } = await setup();
+
+    await expect(registry.execute('roll_dice', { notation: '101d6' })).rejects.toThrow(
+      /^Dice notation 101d6 is out of limits: the number of dice is 101, not 1 to 100\. Use 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to \+1000\.$/
+    );
+    expect(eventLog.events).toEqual([]);
   });
 });

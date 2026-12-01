@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { DiceNotationOutOfLimitsError } from '../dice-notation-out-of-limits.error';
 import { UnsupportedDiceNotationError } from '../unsupported-dice-notation.error';
-import { DiceExpression } from './dice-expression';
+import {
+  DICE_COUNT_LIMIT,
+  DICE_FACES_LIMIT,
+  DICE_LIMITS_TEXT,
+  DICE_MODIFIER_LIMIT,
+  DiceExpression
+} from './dice-expression';
 
 describe('DiceExpression', () => {
   it('parses dice notation with an optional flat modifier', () => {
@@ -19,6 +26,54 @@ describe('DiceExpression', () => {
     }
 
     expect(() => DiceExpression.parse('d20')).toThrow(UnsupportedDiceNotationError);
+  });
+
+  it('takes 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000', () => {
+    expect(DICE_COUNT_LIMIT).toEqual({ min: 1, max: 100 });
+    expect(DICE_FACES_LIMIT).toEqual({ min: 2, max: 1000 });
+    expect(DICE_MODIFIER_LIMIT).toEqual({ min: -1000, max: 1000 });
+    expect(DICE_LIMITS_TEXT).toBe(
+      '1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000'
+    );
+  });
+
+  it.each([
+    ['1d2', 1, 2, 0],
+    ['100d1000', 100, 1000, 0],
+    ['1d6+1000', 1, 6, 1000],
+    ['1d6-1000', 1, 6, -1000]
+  ])('rolls %s, at a limit', (notation, count, faces, modifier) => {
+    const roll = DiceExpression.parse(notation).roll(7);
+
+    expect(roll.notation).toBe(notation);
+    expect(roll.rolls).toHaveLength(count);
+    expect(roll.rolls.every((die) => Number.isInteger(die) && die >= 1 && die <= faces)).toBe(true);
+    expect(roll.modifier).toBe(modifier);
+    expect(roll.total).toBe(roll.rolls.reduce((sum, die) => sum + die, modifier));
+  });
+
+  it.each([
+    ['0d6', 'the number of dice is 0, not 1 to 100'],
+    ['101d6', 'the number of dice is 101, not 1 to 100'],
+    ['1000000000d6', 'the number of dice is 1000000000, not 1 to 100'],
+    ['1d0', 'the number of faces is 0, not 2 to 1000'],
+    ['1d1', 'the number of faces is 1, not 2 to 1000'],
+    ['1d1001', 'the number of faces is 1001, not 2 to 1000'],
+    ['1d6+1001', 'the modifier is +1001, not -1000 to +1000'],
+    ['1d6-1001', 'the modifier is -1001, not -1000 to +1000'],
+    ['1d6+99999999999999999999', 'the modifier is +100000000000000000000, not -1000 to +1000']
+  ])('refuses %s, naming the limit it breaks and all three limits', (notation, broken) => {
+    expect(() => DiceExpression.parse(notation)).toThrow(DiceNotationOutOfLimitsError);
+    expect(() => DiceExpression.parse(notation)).toThrow(
+      `Dice notation ${notation} is out of limits: ${broken}. Use 1 to 100 dice, 2 to 1000 ` +
+        'faces and a modifier from -1000 to +1000.'
+    );
+  });
+
+  it('names the number of dice first when several numbers break their limits', () => {
+    expect(() => DiceExpression.parse('0d1+1001')).toThrow(
+      'Dice notation 0d1+1001 is out of limits: the number of dice is 0, not 1 to 100.'
+    );
   });
 
   it('rolls the same dice for the same seed', () => {
