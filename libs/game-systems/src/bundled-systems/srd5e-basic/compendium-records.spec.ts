@@ -1,8 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import YAML from 'yaml';
 import { z } from 'zod';
+import { defined } from '@storywarden/shared/testing';
+import { compileJsonSchema, formatJsonSchemaErrors } from '@storywarden/shared/util';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import {
   idsByKind,
+  moduleRoot,
   moduleUrl,
   recordData,
   recordSourceLocators,
@@ -306,6 +312,30 @@ describe('srd5e-basic module', () => {
         .sort() ?? [];
 
     expect(problems).toEqual([]);
+  });
+
+  it('refuses, by the creature schema, an attack action without an id and a skill keyed by its name', () => {
+    // The compendium loader validates each creature record's data with this schema.
+    const validate = compileJsonSchema(
+      YAML.parse(
+        fs.readFileSync(path.join(moduleRoot, 'compendium/schema/creature.schema.yaml'), 'utf8')
+      )
+    );
+    const errorsOf = (data: Record<string, unknown>) =>
+      validate(data) ? [] : formatJsonSchemaErrors(validate.errors).split('; ');
+    const goblin = defined(recordData('creature', 'goblin_warrior'), 'goblin_warrior');
+    const scimitar = { name: 'Scimitar', attackBonus: 4, summary: 'Melee weapon attack.' };
+
+    expect(errorsOf(goblin)).toEqual([]);
+    expect(errorsOf({ ...goblin, actions: [scimitar] })).toEqual([
+      '/actions/0 must have property id when property attackBonus is present'
+    ]);
+    expect(
+      errorsOf({ ...goblin, actions: [{ name: 'Multiattack', summary: 'Two attacks.' }] })
+    ).toEqual([]);
+    expect(errorsOf({ ...goblin, skills: { Stealth: 6 } })).toContain(
+      '/skills must match pattern "^[a-z][a-z_]*$"'
+    );
   });
 
   it('links poison-immune undead creatures to the Poisoned condition', () => {
