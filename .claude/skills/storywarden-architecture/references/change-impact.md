@@ -145,6 +145,7 @@ Includes any handler's append: its visibility or its turn.
 
 - `libs/campaigns/src/infrastructure/campaign-policy.loader.spec.ts` and
   `libs/campaigns/src/application/commands/policy-commands.spec.ts`
+- For the locale rule (`localeSchema`): `libs/shared/src/domain/locale.spec.ts`
 - `libs/play/src/presenters/mcp/host-owner.tools.spec.ts` (the owner's policy tools over MCP)
 - `libs/play/src/infrastructure/prompt-bundle.loader.spec.ts`
 - `libs/play/src/application/live-session/gm/gm-input.spec.ts`

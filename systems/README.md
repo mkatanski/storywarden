@@ -98,6 +98,8 @@ Example:
 - `prompts/en/gm_contract.md`
 - `prompts/pl/gm_contract.md`
 
+A locale names a folder under `prompts/`, so `defaultLocale` and each of `supportedLocales` are at least two letters, digits, `.`, `_` and `-`, starting with a letter or a digit (`en`, `pt-BR`). Module loading, and so `npm run module:check`, rejects any other. A campaign policy's `engine.locale` follows the same rule, and may name a locale the module does not list; its prompts then come from the module's default locale.
+
 ## What The Core App Owns
 
 The core app owns:

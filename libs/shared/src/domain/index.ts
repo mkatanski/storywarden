@@ -2,6 +2,7 @@
 // language, and the domain base classes.
 export { AggregateRoot } from './aggregate-root';
 export { Entity } from './entity';
+export { localeSchema } from './locale';
 export type { PackScopedRef } from './pack-scoped-ref';
 export { packScopedRefSchema } from './pack-scoped-ref';
 export type {

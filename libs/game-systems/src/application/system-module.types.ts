@@ -4,6 +4,7 @@ import type {
   EffectsDocument,
   ResourcesDocument
 } from '@storywarden/characters';
+import { localeSchema } from '@storywarden/shared/domain';
 import { safeJsonPointerPathSchema } from '@storywarden/shared/util';
 import { capabilityDeclarationSchema } from '../domain/capability.types';
 import type { CombatDefinitionsDocument } from '@storywarden/combat';
@@ -130,8 +131,8 @@ export const moduleManifestSchema = z
     version: z.string().min(1),
     displayName: z.string().min(1),
     engineVersion: z.number().int().min(1),
-    defaultLocale: z.string().min(2),
-    supportedLocales: z.array(z.string().min(2)).min(1),
+    defaultLocale: localeSchema,
+    supportedLocales: z.array(localeSchema).min(1),
     schema: z
       .object({
         character: z.string().min(1),

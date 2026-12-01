@@ -227,6 +227,7 @@ needs an encounter row writes it with `seedEncounter`.
 | `visibility.ts`                                                                    | `Visibility` and `mostRestrictiveVisibility`                           |
 | `runtime-subject.ts`                                                               | `RuntimeSubjectRef` and its schema                                     |
 | `pack-scoped-ref.ts`                                                               | `PackScopedRef` and `packScopedRefSchema`                              |
+| `locale.ts`                                                                        | `localeSchema`, the rule every locale follows                          |
 | `play-context.ts`                                                                  | `SystemModulePin`, `CampaignContext`, `SessionContext`, `TurnMetadata` |
 | `aggregate-root.ts`, `versioned-aggregate-root.ts`, `entity.ts`, `value-object.ts` | the domain bases (7.3, 7.7)                                            |
 
