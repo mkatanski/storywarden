@@ -35,6 +35,7 @@ export type {
   CompiledCharacterDerivedState,
   DerivedRuntimeCollectionItemView,
   DerivedRuntimeCollectionsView,
+  EncounterEntityDerivedCacheInput,
   OwnedCollectionRulesInput,
   ProviderAdvancementTrackView,
   ProviderAdvancementView,

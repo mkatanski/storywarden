@@ -13,6 +13,7 @@ import { NewCharacters } from '../application/characters/new-characters';
 import { RuntimeCollectionSeeder } from '../application/characters/runtime-collection-seeder';
 import { CharacterScope } from '../application/characters/character-scope';
 import { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
+import { EncounterEntityDerivedCaches } from '../application/encounter-entities/encounter-entity-derived-caches';
 import { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
 import { AdvancementGrantedPowers } from '../application/owned-collections/advancement-granted-powers';
 import { CharacterCollectionRules } from '../application/owned-collections/character-collection-rules';
@@ -127,7 +128,11 @@ export function createCharacterProviders(inputs: CharacterProviderInputs) {
     ownedCollections,
     compendiumBlueprints: new CompendiumBlueprints(inputs.rules, systems),
     combatantRemoval: inputs.combatantRemoval,
-    subjectSheets: new RuntimeSubjectSheets(characterScope, encounterEntityScope),
+    subjectSheets: new RuntimeSubjectSheets(
+      characterScope,
+      encounterEntityScope,
+      new EncounterEntityDerivedCaches(advancementDerivedStateService, rulesLookups)
+    ),
     creationConfigs: new FileSystemCharacterCreationConfigs(systems),
     schemas,
     sheetFiles,
