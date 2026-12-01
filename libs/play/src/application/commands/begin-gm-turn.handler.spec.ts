@@ -41,20 +41,27 @@ describe('BeginGmTurnHandler', () => {
     expect(scripted.inputs).toEqual([]);
   });
 
-  it('keeps the last exchange in the brief however many tool events came after it', async () => {
+  it('keeps the last exchanges in the brief, cut to 4 lines, however many tool events came between them', async () => {
     const context = await openLiveSessionContext({ request: { gm: 'external' } });
     const { commandBus, session } = context;
-    await commandBus.execute(new BeginGmTurnCommand(session, 'I knock on the gate.'));
-    await rollDiceThroughTools(context, 9);
-    await commandBus.execute(new CompleteGmTurnCommand(session, 'A hatch slides open.'));
-    await rollDiceThroughTools(context, 9);
+    const exchanges = [
+      { input: 'I knock on the gate.', narration: 'A hatch slides open.' },
+      { input: 'I show the seal.', narration: 'The gate creaks open.' }
+    ];
+    for (const { input, narration } of exchanges) {
+      await commandBus.execute(new BeginGmTurnCommand(session, input));
+      await rollDiceThroughTools(context, 9);
+      await commandBus.execute(new CompleteGmTurnCommand(session, narration));
+      await rollDiceThroughTools(context, 9);
+    }
 
     const { brief } = await commandBus.execute(new BeginGmTurnCommand(session, 'I step through.'));
 
-    // The context packet keeps the last 4 lines of the recent dialogue.
+    // The context packet keeps the last 4 of the recent dialogue's 5 lines.
     expect(brief.contextPacket.recentDialogue).toEqual([
-      'Player: I knock on the gate.',
       'GM: A hatch slides open.',
+      'Player: I show the seal.',
+      'GM: The gate creaks open.',
       'Player: I step through.'
     ]);
   });

@@ -18,7 +18,7 @@ import {
 } from './get-runtime-resources.query';
 
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
-const CHECKPOINT_LABEL_EVENT_LIMIT = 20;
+const CHECKPOINT_LABEL_LIMIT = 20;
 
 /** What the GM context queries read the session's sections through. */
 export type GmContextSectionsDeps = {
@@ -74,7 +74,7 @@ export async function readGmContextSections(
     party,
     cadence,
     narrative,
-    checkpointLabels: listCheckpointLabels(eventLog, sessionId, CHECKPOINT_LABEL_EVENT_LIMIT),
+    checkpointLabels: listCheckpointLabels(eventLog, sessionId, CHECKPOINT_LABEL_LIMIT),
     dialogue: listRecentDialogue(eventLog, sessionId)
   };
 }
