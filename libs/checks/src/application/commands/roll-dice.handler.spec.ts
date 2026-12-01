@@ -64,4 +64,16 @@ describe('RollDiceHandler', () => {
     );
     expect(eventLog.events).toEqual([]);
   });
+
+  it('refuses notation outside the limits before it draws a seed, and logs nothing', async () => {
+    // No seed to draw: drawing one would fail with another message.
+    const { commandBus, eventLog } = await openDice([]);
+
+    for (const notation of ['0d6', '101d6', '1d1', '1d1001', '1d6+1001', '1000000000d6']) {
+      await expect(
+        commandBus.execute(new RollDiceCommand(checksSession, notation))
+      ).rejects.toThrow(`Dice notation ${notation} is out of limits: `);
+    }
+    expect(eventLog.events).toEqual([]);
+  });
 });
