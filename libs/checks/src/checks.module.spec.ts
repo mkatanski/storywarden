@@ -128,10 +128,11 @@ describe('ChecksModule', () => {
     expect(result).toMatchObject({
       kind: 'check',
       profileId: 'stealth',
-      rolls: [{ notation: '1d20', seed: expect.any(Number) }],
+      rolls: [{ notation: '1d20', seed: expect.any(Number), rollAlgorithm: 2 }],
       modifiers: [{ label: 'Stealth total', value: 5, source: 'derived_cache' }]
     });
-    // A public check is logged public, with its seed, and the owner audit lists it as every roll.
+    // A public check is logged public, with its seed and the version of the algorithm that rolled
+    // it, and the owner audit lists it as every roll.
     expect(
       moduleRef
         .get<EventLogRepository>(EventLogRepository)
@@ -178,12 +179,14 @@ describe('ChecksModule', () => {
       .execute('roll_dice', { notation: '1d20' });
 
     expect(roll).toMatchObject({ notation: '1d20', seed: expect.any(Number), modifier: 0 });
+    expect(roll).not.toHaveProperty('rollAlgorithm');
+    // The stored roll keeps the version of the algorithm that rolled it; the GM's result does not.
     expect(
       moduleRef
         .get<EventLogRepository>(EventLogRepository)
         .listOwnerAudit(sessionId)
         .map((event) => [event.kind, event.payload, event.visibility])
-    ).toEqual([['dice_rolled', roll, 'owner_audit']]);
+    ).toEqual([['dice_rolled', { ...roll, rollAlgorithm: 2 }, 'owner_audit']]);
   });
 
   it('exports the check tools', async () => {

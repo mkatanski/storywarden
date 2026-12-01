@@ -38,6 +38,7 @@ export function resolveRolledTotal(
     const roll: CheckRoll = {
       notation: '1d20',
       seed,
+      rollAlgorithm: rolled.rollAlgorithm,
       rolls: [naturalD20],
       kept: [naturalD20],
       modifier,
@@ -62,6 +63,7 @@ export function resolveRolledTotal(
   const roll: CheckRoll = {
     notation: '2d20',
     seed,
+    rollAlgorithm: rolled.rollAlgorithm,
     rolls: rolled.rolls,
     kept: [keptValue],
     dropped,

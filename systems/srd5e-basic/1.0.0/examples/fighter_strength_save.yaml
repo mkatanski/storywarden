@@ -80,7 +80,7 @@ expect:
     ability: strength
   sourceOfResolution: rolled
   classification: success
-  total: 24
+  total: 18
   modifiers:
     - label: Saving throw total
       value: 5

@@ -122,6 +122,27 @@ function clericSheet(
   });
 }
 
+/**
+ * Elian at level 3 with the Life Domain, as a player advanced the Cleric, with only Guiding Bolt
+ * prepared: none of the spells the Life Domain always has prepared.
+ */
+function lifeDomainClericSheet() {
+  const sheet = clericSheet();
+
+  return {
+    ...sheet,
+    identity: { ...sheet.identity, subclassName: 'Life Domain' },
+    mechanics: {
+      ...sheet.mechanics,
+      level: 3,
+      advancement: {
+        tracks: [{ ...classTrack, rank: 3, selections: [{ kind: 'subclass', id: 'life_domain' }] }]
+      },
+      preparedSpells: ['guiding_bolt']
+    }
+  };
+}
+
 /** Rowan, a level 1 Human Fighter with Chain Mail and a Greatsword. */
 const fighterSheet = (options: { pastTheClassTable?: boolean } = {}) =>
   levelOneSheet({
@@ -171,7 +192,7 @@ function storeCharacter(
   drizzle: ReturnType<typeof drizzleDatabaseOn>,
   stored: {
     id: string;
-    moduleSheet: ReturnType<typeof levelOneSheet>;
+    moduleSheet: ReturnType<typeof levelOneSheet> | ReturnType<typeof lifeDomainClericSheet>;
     providerVersion: string;
     derivedCache: Record<string, unknown>;
   }
@@ -291,7 +312,7 @@ describe('session startup', () => {
     expect(results.map((result) => resolution.parse(result).total)).toEqual([5, 0]);
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
-    ).toBe('4');
+    ).toBe('5');
     expect(new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache).toMatchObject({
       checks: { wisdom: { total: 3 } },
       saves: { wisdom: { total: 5 } },
@@ -332,10 +353,36 @@ describe('session startup', () => {
     expect(results.map((result) => resolution.parse(result).total)).toEqual([4]);
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
-    ).toBe('4');
+    ).toBe('5');
     const derivedCache = new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache;
     expect(derivedCache).toMatchObject({ attacks: { mace: { hitBonus: 4 } } });
     expect(derivedCache).not.toHaveProperty('attacks.default');
+    await session.close();
+  });
+  it('compiles again a level 3 Life Domain Cleric that version 4 compiled, so it has the domain spells prepared', async () => {
+    const dataDir = await createTempDir();
+    const drizzle = await seedCampaign(dataDir);
+
+    // Version 4 listed only what the Cleric's collection prepares.
+    storeCharacter(drizzle, {
+      id: characterId,
+      moduleSheet: lifeDomainClericSheet(),
+      providerVersion: '4',
+      derivedCache: { displayName: 'Elian', spellcasting: { preparedSpells: ['guiding_bolt'] } }
+    });
+    const session = await createLiveSession(
+      { OPENAI_API_KEY: 'test-key', STORYWARDEN_DATA_DIR: dataDir },
+      { ...testAppPaths, campaignId, agentRuntime: createScriptedAgentRuntime().runtime }
+    );
+
+    expect(
+      new DrizzleCharacterDerivedStateRepository(drizzle).get(characterId)?.document.providerVersion
+    ).toBe('5');
+    expect(new DrizzleCharacterRepository(drizzle).get(characterId)?.derivedCache).toMatchObject({
+      spellcasting: {
+        preparedSpells: ['guiding_bolt', 'aid', 'bless', 'cure_wounds', 'lesser_restoration']
+      }
+    });
     await session.close();
   });
   it('opens the session when a character cannot be compiled again, keeping its stored state and logging why', async () => {
@@ -370,7 +417,7 @@ describe('session startup', () => {
     );
 
     // The Fighter is compiled again; the Cleric keeps what version 2 stored.
-    expect(derivedStates.get(fighterId)?.document.providerVersion).toBe('4');
+    expect(derivedStates.get(fighterId)?.document.providerVersion).toBe('5');
     expect(characters.get(fighterId)?.derivedCache).toMatchObject({
       attacks: { greatsword: { hitBonus: 5 } }
     });
@@ -389,7 +436,7 @@ describe('session startup', () => {
           characterId,
           characterName: 'Elian',
           providerId: 'srd5e_v1',
-          providerVersion: '4',
+          providerVersion: '5',
           error: pastTheClericTable,
           kept: ['derived_state', 'runtime_state']
         }
@@ -416,7 +463,7 @@ describe('session startup', () => {
         removedPreparedPowers: []
       }
     });
-    expect(derivedStates.get(characterId)?.document.providerVersion).toBe('4');
+    expect(derivedStates.get(characterId)?.document.providerVersion).toBe('5');
     expect(characters.get(characterId)?.derivedCache).toMatchObject({
       attacks: { mace: { hitBonus: 4 } }
     });
@@ -471,10 +518,10 @@ describe('session startup', () => {
     await dropStrayTrack(exported.value.filePath);
     await session.characters.reloadFirst();
 
-    // Compiled as version 4, the Fighter has two uses at most, and the spent one stays spent.
+    // Compiled as version 5, the Fighter has two uses at most, and the spent one stays spent.
     expect(
       new DrizzleCharacterDerivedStateRepository(drizzle).get(fighterId)?.document.providerVersion
-    ).toBe('4');
+    ).toBe('5');
     expect(secondWind()).toEqual({ currentValue: 1, maxValue: 2 });
     await session.close();
   });

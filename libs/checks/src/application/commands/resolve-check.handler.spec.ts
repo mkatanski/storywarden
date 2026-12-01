@@ -44,14 +44,15 @@ describe('ResolveCheckHandler', () => {
       .get(ResolveCheckHandler)
       .execute(new ResolveCheckCommand(checksSession, checkRequest({ source: 'rolled' })));
 
-    // The roll draws the fixture's seed, 7, a natural 13 on a d20; the log keeps it with the roll.
+    // The roll draws the fixture's seed, 7, a natural 6 on a d20. It keeps the seed and the
+    // version of the algorithm that rolled it, and the log keeps both with the roll.
     expect(result).toMatchObject({
       kind: 'check',
       profileId: 'stealth',
-      classification: 'success',
-      rolls: [{ notation: '1d20', seed: 7, rolls: [13], naturalD20: 13 }],
+      classification: 'failure',
+      rolls: [{ notation: '1d20', seed: 7, rollAlgorithm: 2, rolls: [6], naturalD20: 6 }],
       modifiers: [{ label: 'Stealth', value: 5, source: 'derived_cache' }],
-      total: 18
+      total: 11
     });
     expect(eventLog.events).toEqual([
       {

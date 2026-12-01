@@ -25,9 +25,9 @@ import {
   abilitiesFromSheet,
   classNameFromSheet,
   equippedState,
-  preparedSpellIds,
   speciesFromSheet
 } from './sheet-readers';
+import { preparedSpellsOf } from './spell-preparation';
 
 /**
  * The version of what the provider compiles. Session startup compiles a character's derived state
@@ -37,9 +37,11 @@ import {
  * weapon and the fixed feature resource keys with the class table's `featureUses`, and reads every
  * number from the module's compendium. Version 4 reads the equipped items and prepared spells from
  * the character's owned collection alone, where version 3 read the sheet's when nothing was
- * equipped or prepared.
+ * equipped or prepared. Version 5 adds to the prepared spells the ones the character's class and
+ * subclass features always have prepared at its level, which version 4 left out when the
+ * collection did not prepare them.
  */
-const PROVIDER_VERSION = '4';
+const PROVIDER_VERSION = '5';
 
 export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
   id: 'srd5e_v1',
@@ -127,10 +129,7 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
         }),
         spellcasting: {
           ...spellcasting({ characterClass, abilities, proficiencyBonus }),
-          preparedSpells: preparedSpellIds({
-            moduleSheet,
-            runtimeCollections: input.runtimeCollections
-          })
+          preparedSpells: preparedSpellsOf(input)
         },
         access: {
           grantedFeatures: grantedAccess.map((ref) => ({ kind: ref.kind, id: ref.id }))

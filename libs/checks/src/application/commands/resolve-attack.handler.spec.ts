@@ -50,7 +50,7 @@ describe('ResolveAttackHandler', () => {
     expect(result).toMatchObject({
       kind: 'attack',
       opponentSubject,
-      total: 18,
+      total: 11,
       target: { kind: 'armor_class', value: 14, visibility: 'public' }
     });
     expect(eventLog.events).toEqual([

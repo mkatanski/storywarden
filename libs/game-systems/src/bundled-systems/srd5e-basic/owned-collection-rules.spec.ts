@@ -137,30 +137,64 @@ async function openSrd5eCharacters() {
 
 const spell = (id: string): PackScopedRef => ({ kind: 'spell', id });
 
-/**
- * Exports the starter Cleric's sheet and edits it to level 1, without a subclass, with Bless
- * prepared and `armor` equipped on the sheet, as a player edits the YAML before a reload.
- */
-async function editToLevelOne(
+type ExportedSheet = {
+  identity: Record<string, unknown>;
+  mechanics: Record<string, unknown> & { equipped: Record<string, unknown> };
+};
+
+/** Exports the character's sheet and applies `edit` to it, as a player edits the YAML before a reload. */
+async function editSheet(
   fixture: Awaited<ReturnType<typeof openSrd5eCharacters>>,
   characterId: string,
-  armor = 'chain_shirt'
+  edit: (sheet: ExportedSheet) => void
 ) {
   const { filePath } = await fixture.commandBus.execute(
     new ExportCharacterCommand(fixture.campaign, null, characterId, 'gm')
   );
-  const sheet = YAML.parse(readFileSync(filePath, 'utf8')) as {
-    identity: Record<string, unknown>;
-    mechanics: Record<string, unknown> & { equipped: Record<string, unknown> };
-  };
-  delete sheet.identity.subclassName;
-  sheet.mechanics.level = 1;
-  sheet.mechanics.advancement = {
-    tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
-  };
-  sheet.mechanics.preparedSpells = ['bless'];
-  sheet.mechanics.equipped.armor = armor;
+  const sheet = YAML.parse(readFileSync(filePath, 'utf8')) as ExportedSheet;
+  edit(sheet);
   writeFileSync(filePath, YAML.stringify(sheet), 'utf8');
+}
+
+/**
+ * Edits the starter Cleric's sheet to level 1, without a subclass, with Bless prepared and `armor`
+ * equipped on the sheet.
+ */
+function editToLevelOne(
+  fixture: Awaited<ReturnType<typeof openSrd5eCharacters>>,
+  characterId: string,
+  armor = 'chain_shirt'
+) {
+  return editSheet(fixture, characterId, (sheet) => {
+    delete sheet.identity.subclassName;
+    sheet.mechanics.level = 1;
+    sheet.mechanics.advancement = {
+      tracks: [{ trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] }]
+    };
+    sheet.mechanics.preparedSpells = ['bless'];
+    sheet.mechanics.equipped.armor = armor;
+  });
+}
+
+/** Edits a Cleric's sheet to level 3, with the Life Domain, as a player advances the Cleric. */
+function editToLevelThree(
+  fixture: Awaited<ReturnType<typeof openSrd5eCharacters>>,
+  characterId: string
+) {
+  return editSheet(fixture, characterId, (sheet) => {
+    sheet.identity.subclassName = 'Life Domain';
+    sheet.mechanics.level = 3;
+    sheet.mechanics.advancement = {
+      tracks: [
+        {
+          trackId: 'class_progression',
+          rank: 3,
+          selections: [{ kind: 'subclass', id: 'life_domain' }],
+          breakpointIds: []
+        }
+      ]
+    };
+  });
 }
 
 describe('srd5e-basic owned items and prepared powers', () => {
@@ -210,7 +244,8 @@ describe('srd5e-basic owned items and prepared powers', () => {
 
     expect((await powerState(cleric)).preparationRules).toEqual([
       'A level 3 Cleric prepares spells of the Cleric spell list: cantrips, and spells of a level it has spell slots for (it has spell slots up to level 2).',
-      'It prepares 6 spells of level 1 or higher, and 2 are prepared (guiding_bolt, shield_of_faith). Cantrips, and the spells it always has prepared (aid, bless, cure_wounds, lesser_restoration), do not count.'
+      'It prepares 6 spells of level 1 or higher, and 2 are prepared (guiding_bolt, shield_of_faith). Cantrips, and the spells it always has prepared, do not count.',
+      'The spells it always has prepared (aid, bless, cure_wounds, lesser_restoration) stay prepared whether or not they are listed as prepared: they need no preparing, and unpreparing one leaves it prepared.'
     ]);
 
     for (const id of ['bane', 'command', 'healing_word', 'hold_person']) {
@@ -274,7 +309,7 @@ describe('srd5e-basic owned items and prepared powers', () => {
     expect(derivedCache?.attacks).toEqual({});
   });
 
-  it('compiles a starter Cleric who unprepares every spell with no prepared spell', async () => {
+  it('compiles a starter Cleric who unprepares every spell with only the Life Domain spells prepared', async () => {
     const fixture = await openSrd5eCharacters();
     const { commandBus, session, importTemplate, preparedIds } = fixture;
     const characters = fixture.moduleRef.get(CharacterRepository);
@@ -289,10 +324,51 @@ describe('srd5e-basic owned items and prepared powers', () => {
       );
     }
 
-    // The sheet still names the six spells, which only seeded the Cleric's prepared spells.
+    // The sheet still names the six spells, which only seeded the Cleric's prepared spells. A
+    // level 3 Life Domain Cleric always has the four domain spells prepared, so they stay.
     expect(await preparedIds(cleric)).toEqual([]);
     expect(characters.get(cleric.id)?.derivedCache).toMatchObject({
-      spellcasting: { preparedSpells: [] }
+      spellcasting: { preparedSpells: ['aid', 'bless', 'cure_wounds', 'lesser_restoration'] }
+    });
+  });
+
+  it('gives a Cleric who reaches level 3 with the Life Domain its domain spells, though none is prepared', async () => {
+    const fixture = await openSrd5eCharacters();
+    const { commandBus, campaign, session, importTemplate, preparedIds } = fixture;
+    const characters = fixture.moduleRef.get(CharacterRepository);
+    const cleric = await importTemplate('briarbridge-cleric');
+    const derivedCache = () => characters.get(cleric.id)?.derivedCache;
+
+    // At level 1 the reload unprepares Aid and Lesser Restoration, and the player unprepares Bless
+    // and Cure Wounds: a level 1 Cleric has no spell always prepared.
+    await editToLevelOne(fixture, cleric.id);
+    await commandBus.execute(new ReloadCharacterCommand(campaign, session, cleric.id, 'player'));
+    for (const id of ['bless', 'cure_wounds']) {
+      await commandBus.execute(
+        new UnpreparePowerCommand(session, { owner: cleric, powerRef: spell(id) })
+      );
+    }
+    expect(await preparedIds(cleric)).toEqual(['guiding_bolt', 'shield_of_faith']);
+    expect(derivedCache()).toMatchObject({
+      spellcasting: { preparedSpells: ['guiding_bolt', 'shield_of_faith'] }
+    });
+
+    // The player advances the Cleric to level 3 and takes the Life Domain.
+    await editToLevelThree(fixture, cleric.id);
+    await commandBus.execute(new ReloadCharacterCommand(campaign, session, cleric.id, 'player'));
+
+    expect(await preparedIds(cleric)).toEqual(['guiding_bolt', 'shield_of_faith']);
+    expect(derivedCache()).toMatchObject({
+      spellcasting: {
+        preparedSpells: [
+          'guiding_bolt',
+          'shield_of_faith',
+          'aid',
+          'bless',
+          'cure_wounds',
+          'lesser_restoration'
+        ]
+      }
     });
   });
 
