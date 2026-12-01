@@ -107,6 +107,10 @@ Includes `CombatModule` and `ChecksModule`.
   `libs/combat/src/infrastructure/persistence/` and `apps/mcp-server-e2e/src/golden-session.spec.ts`
 - For `CombatantRemover`: `libs/play/src/context-ports.module.spec.ts`, which drives an entity's
   removal through characters and combat
+- For `ProgressionSideEffects`, effect expiry or `RuntimeSubjectScope.listActive`:
+  `libs/combat/src/application/commands/progression-side-effects.spec.ts` and
+  `libs/play/src/application/tool-server/tool-registries.effect-expiry.spec.ts`, whose characters'
+  and encounter entities' effects count down as time and rounds pass on `reference-adventure`
 
 ## Narrative state
 

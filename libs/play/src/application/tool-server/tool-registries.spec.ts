@@ -8,7 +8,6 @@ import {
   SaveCheckpointCommand,
   SessionRepository
 } from '@storywarden/campaigns';
-import { CharacterRepository, RuntimeSubjectEffectRepository } from '@storywarden/characters';
 import {
   closeSessionFixtures,
   createSessionFixture,
@@ -34,51 +33,6 @@ describe('ToolRegistries', () => {
       registry.bind(session).execute('save_checkpoint', { label: 'camp' })
     ).resolves.toEqual({ checkpointId: expect.any(String) });
     expect(dispatch).toHaveBeenCalledWith(new SaveCheckpointCommand(session, 'camp'));
-  });
-
-  it('expires elapsed-time effects only on scoped characters when time advances', async () => {
-    // reference-adventure@0.1.0 defines signal_mark, an effect that lasts 30 elapsed minutes.
-    const fixture = await createSessionFixture('reference-adventure', '0.1.0');
-    const { app, campaignId, turn } = fixture;
-    const characters = app.get<CharacterRepository>(CharacterRepository);
-    const effects = app.get<RuntimeSubjectEffectRepository>(RuntimeSubjectEffectRepository);
-    const seedMarkedCharacter = (id: string, systemModuleVersion: string) => {
-      characters.upsert({
-        id,
-        campaignId,
-        systemModuleId: 'reference-adventure',
-        systemModuleVersion,
-        kind: 'player',
-        sheetVersion: 1,
-        moduleSheet: {}
-      });
-      // Stored directly: the old pin's character is out of the campaign's scope for the commands.
-      effects.create({
-        id: `signal_mark_${id}`,
-        subject: { kind: 'character', id },
-        effectId: 'signal_mark',
-        status: 'active',
-        visibility: 'owner_audit',
-        durationJson: JSON.stringify({ kind: 'elapsed_time', unit: 'minute', remaining: 30 }),
-        stateJson: JSON.stringify({}),
-        appliedAt: '2026-04-19T10:00:00.000Z'
-      });
-    };
-    const activeEffectCount = (id: string) =>
-      effects.listActiveBySubject({ kind: 'character', id }).length;
-
-    seedMarkedCharacter('pc-current', '0.1.0');
-    seedMarkedCharacter('pc-old', '0.0.9');
-
-    const registry = app
-      .get(ToolRegistries)
-      .create({ turnContextAvailable: true })
-      .bind(fixtureSession(fixture, () => ({ turnId: turn.id, policyVersionId: 1 })));
-
-    await registry.execute('advance_time', { unit: 'minute', amount: 30 });
-
-    expect(activeEffectCount('pc-current')).toBe(0);
-    expect(activeEffectCount('pc-old')).toBe(1);
   });
 
   it('serves two sessions on two pins at once, each call reading and writing only its own session', async () => {

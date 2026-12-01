@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
 import { CharacterScope } from './characters/character-scope';
 import { EncounterEntityScope } from './encounter-entities/encounter-entity-scope';
+import { characterSubject } from './runtime-subjects';
 
 /**
  * The scope check of a runtime subject a tool names: a character must be in the campaign's
@@ -9,7 +10,7 @@ import { EncounterEntityScope } from './encounter-entities/encounter-entity-scop
  * and recovery handlers and combat's combatants and resting characters go through it; checks find
  * their subjects through `RuntimeSubjectSheets`, which applies the same scope. A write that brings
  * a subject into play asks `requireActive` instead of `require`, which also refuses an entity the
- * session removed.
+ * session removed. `listActive` lists every subject `requireActive` accepts.
  */
 @Injectable()
 export class RuntimeSubjectScope {
@@ -56,5 +57,21 @@ export class RuntimeSubjectScope {
     }
 
     return subject;
+  }
+
+  /**
+   * Every subject that takes part in the session's play: the characters in the campaign's
+   * character scope, oldest first, then the session's active encounter entities, oldest first,
+   * whether or not they are in combat. These are the subjects whose effects count down as time
+   * passes (combat's `ProgressionSideEffects`). A removed entity is left out: its runtime state was
+   * discarded with it.
+   */
+  listActive(session: SessionContext): RuntimeSubjectRef[] {
+    return [
+      ...this.characters.list(session).map(({ id }) => characterSubject(id)),
+      ...this.entities
+        .listActive(session)
+        .map(({ id }): RuntimeSubjectRef => ({ kind: 'encounter_entity', id }))
+    ];
   }
 }

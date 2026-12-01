@@ -1780,6 +1780,12 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   and `RecoveryStateService`, which a domain may not inject. Not in a saga: sagas are asynchronous
   and cannot share the transaction. Characters' changes made this way publish nothing, because
   combat's transaction is still open; combat's own events record the progression that caused them.
+  Time passing counts down the effects of every subject characters' `RuntimeSubjectScope.listActive`
+  names: the campaign's characters in scope, then the session's active encounter entities, in
+  combat or not, since an entity belongs to the session, not to combat (2.2). A removed entity is
+  skipped; its runtime state was discarded with it. A round counts down the effects of its
+  encounter's combatants, characters and entities alike. A completed rest's recoveries reach only
+  its resting characters: `start_rest` takes only character subjects.
 - **One flow per change:** the fourteen command handlers run their change through `CombatChanges`:
   the definitions, then, in one synchronous `TransactionRunner.run`, load, the aggregate's method,
   save, the side effects, the `progression_committed` audit entry and the snapshot, then the

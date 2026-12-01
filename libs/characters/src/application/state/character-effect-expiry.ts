@@ -22,9 +22,9 @@ export type EffectExpiry = { result: ExpireEffectsResult; states: RuntimeSubject
 
 /**
  * Effect expiry against the effect definitions of the campaign's pinned module. Combat calls it
- * inside its own transaction as time or rounds pass, and there only characters' effects count down
- * and expire: an encounter entity's effects stay until it is removed. The expire command runs the
- * same expiry and commits its events.
+ * inside its own transaction as time or rounds pass, and there the effects of characters and of
+ * encounter entities count down and expire alike. The expire command runs the same expiry and
+ * commits its events.
  */
 @Injectable()
 export class CharacterEffectExpiry {
@@ -34,12 +34,8 @@ export class CharacterEffectExpiry {
     private readonly systems: CharactersSystemSource
   ) {}
 
-  /** The character's expiring effects and duration updates; nothing for any other subject. */
+  /** The expiring effects and duration updates of a character or an encounter entity. */
   evaluateEffectExpiry({ subject, context }: EvaluateEffectExpiryInput): EffectExpiryEvaluation {
-    if (subject.kind !== 'character') {
-      return { expiringEffectIds: [], durationUpdates: [] };
-    }
-
     const expiryContext = ExpiryContext.parse(context);
 
     return this.states.load(subject).evaluateExpiry(expiryContext);
