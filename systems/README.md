@@ -32,7 +32,7 @@ They may contain:
 
 - manifest metadata in `module.yaml`
 - schema files
-- optional `capabilities.families` declarations for the approved capability families; a module with `advancement_derived_actor_state` names a built-in provider in `capabilities.advancementDerivedActorState.provider`, which reads the module's own compendium records to compile a character's derived state and refuses a sheet that names a record the compendium lacks; the provider may also set the system's rules for a character's owned items and prepared powers (`srd5e-basic/1.0.0/README.md` lists what `srd5e_v1` reads and the rules it sets)
+- optional `capabilities.families` declarations for the approved capability families; a module with `advancement_derived_actor_state` names a built-in provider in `capabilities.advancementDerivedActorState.provider`, which reads the module's own compendium records to compile a character's derived state and refuses a sheet that names a record the compendium lacks; the provider may also set the system's rules for a character's owned items and prepared powers, and compute an encounter entity's derived cache from its module state, its compendium record's data (`srd5e-basic/1.0.0/README.md` lists what `srd5e_v1` reads, the rules it sets and what it computes for a creature)
 - optional starter templates in `templates/characters/` for character imports
 - optional `resolution/` (check profiles, see "Resolution Profiles" below), `cadence/` (combat and time), and `narrative/` definitions
 - rule files

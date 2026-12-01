@@ -24,6 +24,7 @@ export { DerivedStateCompiler } from '../application/characters/derived-state-co
 export { NewCharacters } from '../application/characters/new-characters';
 export { CreationStepHasNoOptionsError } from '../domain/creation-step-has-no-options.error';
 export { CompendiumBlueprints } from '../application/encounter-entities/compendium-blueprints';
+export { EncounterEntityDerivedCaches } from '../application/encounter-entities/encounter-entity-derived-caches';
 export { EncounterEntityScope } from '../application/encounter-entities/encounter-entity-scope';
 export { OwnedCollections } from '../application/owned-collections/owned-collections';
 export { derivedOutputDocumentSchema } from '../domain/advancement.types';

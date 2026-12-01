@@ -164,6 +164,24 @@ export function compileStarterDerivedCache(fileName: string) {
   };
 }
 
+/**
+ * The derived cache the `srd5e_v1` provider computes, with `srd5e-basic`'s compendium, for an
+ * encounter entity instantiated from the module's creature record `id`, whose data is the entity's
+ * module state.
+ */
+export function creatureDerivedCache(id: string) {
+  const encounterEntityDerivedCache = defined(
+    builtInAdvancementProviders.srd5e_v1?.encounterEntityDerivedCache,
+    'srd5e_v1 encounter entity derived cache'
+  );
+
+  return encounterEntityDerivedCache({
+    blueprintRef: { kind: 'creature', id },
+    moduleState: defined(recordData('creature', id), `creature ${id}`),
+    lookup: srd5eBasicLookup()
+  });
+}
+
 export function pointerTerms(
   profile: NonNullable<ReturnType<typeof loadSystemModule>['resolution']>['profiles'][number]
 ) {

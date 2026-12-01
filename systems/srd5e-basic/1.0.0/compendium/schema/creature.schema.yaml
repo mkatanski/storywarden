@@ -80,6 +80,8 @@ properties:
     additionalProperties: false
   skills:
     type: object
+    propertyNames:
+      pattern: '^[a-z][a-z_]*$'
     additionalProperties:
       type: integer
   vulnerabilities:
@@ -142,7 +144,13 @@ properties:
       required:
         - name
         - summary
+      dependencies:
+        attackBonus:
+          - id
       properties:
+        id:
+          type: string
+          pattern: '^[a-z][a-z_]*$'
         name:
           type: string
           minLength: 1

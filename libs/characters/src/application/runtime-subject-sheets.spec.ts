@@ -1,9 +1,19 @@
 import { describe, it } from 'vitest';
+import { z } from 'zod';
 import { expect } from '@storywarden/shared/testing';
+import { AdvancementDerivedStateService } from './advancement/advancement-derived-state.service';
+import { withLookupCheck } from './advancement/provider-registry';
 import { CharacterScope } from './characters/character-scope';
 import { CharacterRepository } from './ports/character.repository';
+import type { CharacterDerivedStateRecord } from '../domain/advancement.types';
 import type { EncounterEntity } from '../domain/encounter-entity';
+import { EncounterEntityDerivedCaches } from './encounter-entities/encounter-entity-derived-caches';
 import { EncounterEntityScope } from './encounter-entities/encounter-entity-scope';
+import type {
+  CompiledCharacterDerivedState,
+  RegisteredAdvancementDerivedStateProvider
+} from './ports/advancement-providers.port';
+import { CharacterDerivedStateRepository } from './ports/character-derived-state.repository';
 import { EncounterEntityRepository } from './ports/encounter-entity.repository';
 import { SessionEncounters, type StartedEncounter } from './ports/session-encounters.port';
 import type {
@@ -13,6 +23,12 @@ import type {
 } from '../domain/character.types';
 import type { InstantiatedEncounterEntity } from '../domain/encounter-entity.types';
 import { charactersCampaign, charactersSession } from '../testing/characters-contexts';
+import {
+  charactersSystem,
+  StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
+  StaticCharactersSystemSource
+} from '../testing/characters-systems';
 import { RuntimeSubjectSheets } from './runtime-subject-sheets';
 
 const hero: StoredRuntimeCharacter = {
@@ -119,23 +135,79 @@ class NoEncounters extends SessionEncounters {
   }
 }
 
+/** The sheets read no character's derived state; a character's cache is on the character. */
+class NoDerivedStates extends CharacterDerivedStateRepository {
+  override upsert(): void {
+    throw new Error('The sheets store nothing.');
+  }
+
+  override get(): CharacterDerivedStateRecord | null {
+    throw new Error("The sheets read no character's derived state.");
+  }
+}
+
+/** A provider that gives a creature its module state's hit points as its maximum. */
+const hitPointsProvider = withLookupCheck({
+  id: 'hit_points_provider',
+  version: '1',
+  lookupSchema: z.object({}),
+  compile(): CompiledCharacterDerivedState {
+    throw new Error('The sheets compile no character.');
+  },
+  encounterEntityDerivedCache: ({ moduleState }) => ({ defense: { hitPointsMax: moduleState.hp } })
+});
+
+/** The sheets of a campaign whose module (`example-fantasy@0.2.0`) names `provider`, or none. */
+function sheetsOver(provider?: RegisteredAdvancementDerivedStateProvider) {
+  const system = charactersSystem(
+    provider
+      ? {
+          advancementDerivedActorState: {
+            provider: provider.id,
+            configPath: 'capabilities/advancement-derived-state.yaml',
+            config: { canonicalAdvancementPath: '/mechanics/advancement' }
+          }
+        }
+      : {}
+  );
+
+  return new RuntimeSubjectSheets(
+    new CharacterScope(new HeroRepository()),
+    new EncounterEntityScope(new WolfRepository(), new NoEncounters()),
+    new EncounterEntityDerivedCaches(
+      new AdvancementDerivedStateService(
+        new NoDerivedStates(),
+        new StaticAdvancementProviders(provider ? { [provider.id]: provider } : {}),
+        new StaticCharactersSystemSource(system)
+      ),
+      new StaticCharacterRulesLookups({ advancementDerivedStateLookup: {} })
+    )
+  );
+}
+
 const session = charactersSession(charactersCampaign(hero.campaignId), 'session-1');
 
 describe('RuntimeSubjectSheets', () => {
-  const sheets = new RuntimeSubjectSheets(
-    new CharacterScope(new HeroRepository()),
-    new EncounterEntityScope(new WolfRepository(), new NoEncounters())
-  );
+  const sheets = sheetsOver();
 
   it('finds a scoped character by id', () => {
     expect(sheets.find(session, { kind: 'character', id: 'pc_1' })).toBe(hero);
     expect(sheets.find(session, { kind: 'character', id: 'pc_other' })).toBeNull();
   });
 
-  it('reads an active encounter entity with its module state as the sheet', () => {
+  it('reads an active encounter entity with its module state as the sheet, and no derived cache in a module without a provider', () => {
     expect(sheets.find(session, { kind: 'encounter_entity', id: 'wolf_1' })).toEqual({
       moduleSheet: { hp: 11 },
       derivedCache: {}
+    });
+  });
+
+  it("gives an active encounter entity the derived cache its module's provider computes", () => {
+    const withProvider = sheetsOver(hitPointsProvider);
+
+    expect(withProvider.find(session, { kind: 'encounter_entity', id: 'wolf_1' })).toEqual({
+      moduleSheet: { hp: 11 },
+      derivedCache: { defense: { hitPointsMax: 11 } }
     });
   });
 

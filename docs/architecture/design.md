@@ -466,6 +466,19 @@ Only `game-systems` imports a plugin, in one file:
   prepared spells: only its class's list, of a level it has spell slots for, and as many spells of
   level 1 or higher as its class table's `preparedSpells` (4, 5 and 6 at levels 1 to 3), not
   counting cantrips and the spells a feature always has prepared.
+- A provider may also compute an encounter entity's derived cache: its optional
+  `encounterEntityDerivedCache(input)` reads the entity's blueprint ref, its module state (the data
+  of the compendium record it was instantiated from) and the lookup, and returns the cache at the
+  paths a character's cache uses, so resolution profiles read an entity as they read a character.
+  `AdvancementDerivedStateService` reads it from the provider the module names, and characters'
+  `EncounterEntityDerivedCaches` serves it for an entity, which `RuntimeSubjectSheets` gives the
+  checks; a module whose provider computes none leaves every entity an empty cache. An entity's
+  module state never changes after it is instantiated, so the cache is computed each time it is
+  read and never stored: no column, and no stale cache when the provider changes. A provider that
+  fails names the entity (`EncounterEntityDerivedCacheError`). The `srd5e_v1` provider computes
+  a creature's from its record (`creature-derived-cache.ts`): Armor Class and average hit points,
+  each ability's modifier and save, each skill's bonus or else its ability's modifier, and the hit
+  bonus of each attack action by its id; an entity of another blueprint kind gets an empty cache.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`

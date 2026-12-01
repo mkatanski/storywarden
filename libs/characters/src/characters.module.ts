@@ -51,6 +51,7 @@ import { GetPowerStateHandler } from './application/queries/get-power-state.hand
 import { ListCharacterTemplatesHandler } from './application/queries/list-character-templates.handler';
 import { ListCharactersHandler } from './application/queries/list-characters.handler';
 import { ListOwnedItemsHandler } from './application/queries/list-owned-items.handler';
+import { EncounterEntityDerivedCaches } from './application/encounter-entities/encounter-entity-derived-caches';
 import { EncounterEntityScope } from './application/encounter-entities/encounter-entity-scope';
 import { RuntimeSubjectScope } from './application/runtime-subject-scope';
 import { RuntimeSubjectSheets } from './application/runtime-subject-sheets';
@@ -129,6 +130,7 @@ import { RuntimeStateTools } from './presenters/mcp/runtime-state.tools';
     OwnedCollections,
     CompendiumBlueprints,
     EncounterEntityScope,
+    EncounterEntityDerivedCaches,
     RuntimeSubjectScope,
     RuntimeSubjectSheets,
     DerivedStateCompiler,

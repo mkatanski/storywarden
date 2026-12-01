@@ -64,7 +64,7 @@ profiles:
     parameters:
       - name: weapon
         kind: id
-        description: the item id of one of the actor's equipped weapons
+        description: the item id of one of the actor's equipped weapons, or for a creature the id of one of its attack actions
     modifier:
       terms:
         - label: Weapon attack hit bonus

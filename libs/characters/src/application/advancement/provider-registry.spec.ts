@@ -87,6 +87,23 @@ describe('advancement-derived-state provider contract', () => {
     expect(() => rulesOf({ ...rulesInput, lookup: {} })).toThrow(InvalidAdvancementLookupError);
     expect(withLookupCheck(scaleProvider)).not.toHaveProperty('ownedCollectionRules');
   });
+
+  it("checks the lookup of a provider's derived cache for encounter entities, and registers none for a provider without one", () => {
+    const registered = withLookupCheck({
+      ...scaleProvider,
+      encounterEntityDerivedCache: ({ lookup }) => ({
+        progression: { proficiencyBonus: lookup.proficiencyBonus }
+      })
+    });
+    const cacheOf = defined(registered.encounterEntityDerivedCache, 'registered entity cache');
+    const entityInput = { blueprintRef: { kind: 'creature', id: 'wolf' }, moduleState: {} };
+
+    expect(cacheOf({ ...entityInput, lookup: { proficiencyBonus: 2 } })).toEqual({
+      progression: { proficiencyBonus: 2 }
+    });
+    expect(() => cacheOf({ ...entityInput, lookup: {} })).toThrow(InvalidAdvancementLookupError);
+    expect(withLookupCheck(scaleProvider)).not.toHaveProperty('encounterEntityDerivedCache');
+  });
 });
 
 describe('advancement-derived-state provider registry', () => {
