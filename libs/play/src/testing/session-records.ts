@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { TurnMetadata } from '@storywarden/shared/domain';
+import { GmToolRegistries } from '../application/tool-server/gm-tool-registries';
+import type { LiveSessionContext } from './live-session-context';
 import type { PlayStorage } from './play-storage';
 
 const turnRows = z.array(
@@ -39,4 +41,19 @@ export function queueInfluence(storage: PlayStorage, turn: TurnMetadata) {
     visibility: 'public',
     summary: 'The omen steers the party.'
   });
+}
+
+/**
+ * Rolls `1d20` `times` times through the GM's tools of the opened session, as a busy GM does:
+ * each roll logs an event, in the turn in progress or, outside one, in an implicit turn.
+ */
+export async function rollDiceThroughTools(
+  { app, session }: Pick<LiveSessionContext, 'app' | 'session'>,
+  times: number
+): Promise<void> {
+  const tools = app.get(GmToolRegistries).forSession(session);
+
+  for (let roll = 0; roll < times; roll += 1) {
+    await tools.execute('roll_dice', { notation: '1d20' });
+  }
 }

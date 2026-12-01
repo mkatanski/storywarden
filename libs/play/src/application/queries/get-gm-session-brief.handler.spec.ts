@@ -4,7 +4,7 @@ import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
-import { sessionEvents } from '../../testing/session-records';
+import { rollDiceThroughTools, sessionEvents } from '../../testing/session-records';
 import { BeginGmTurnCommand } from '../commands/begin-gm-turn.command';
 import { CompleteGmTurnCommand } from '../commands/complete-gm-turn.command';
 import { GetGmSessionBriefQuery } from './get-gm-session-brief.query';
@@ -46,5 +46,18 @@ describe('GetGmSessionBriefHandler', () => {
       recentDialogue: ['Player: I wave at the ferryman.', 'GM: He waves back.']
     });
     expect(sessionEvents(storage, session.sessionId)).toEqual(events);
+  });
+
+  it('holds the last exchange however many tool events came after it', async () => {
+    const context = await openLiveSessionContext({ request: { gm: 'external' } });
+    const { commandBus, queryBus, session } = context;
+    await commandBus.execute(new BeginGmTurnCommand(session, 'I wave at the ferryman.'));
+    await rollDiceThroughTools(context, 9);
+    await commandBus.execute(new CompleteGmTurnCommand(session, 'He waves back.'));
+    await rollDiceThroughTools(context, 9);
+
+    const brief = await queryBus.execute(new GetGmSessionBriefQuery(session));
+
+    expect(brief.recentDialogue).toEqual(['Player: I wave at the ferryman.', 'GM: He waves back.']);
   });
 });

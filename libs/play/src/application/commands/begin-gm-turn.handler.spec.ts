@@ -5,11 +5,12 @@ import {
   closeLiveSessionContexts,
   openLiveSessionContext
 } from '../../testing/live-session-context';
-import { queueInfluence, sessionEvents } from '../../testing/session-records';
+import { queueInfluence, rollDiceThroughTools, sessionEvents } from '../../testing/session-records';
 import { GetTurnContextHandler } from '../queries/get-turn-context.handler';
 import { EndSessionCommand } from '@storywarden/campaigns';
 import { BeginGmTurnCommand } from './begin-gm-turn.command';
 import { BeginSessionOpeningCommand } from './begin-session-opening.command';
+import { CompleteGmTurnCommand } from './complete-gm-turn.command';
 import { OpenImplicitTurnCommand } from './open-implicit-turn.command';
 
 afterEach(closeLiveSessionContexts);
@@ -38,6 +39,24 @@ describe('BeginGmTurnHandler', () => {
     expect(brief.contextPacket.recentDialogue).toEqual(['Player: I read the omen.']);
     // Beginning a turn runs no GM: the caller narrates from the brief.
     expect(scripted.inputs).toEqual([]);
+  });
+
+  it('keeps the last exchange in the brief however many tool events came after it', async () => {
+    const context = await openLiveSessionContext({ request: { gm: 'external' } });
+    const { commandBus, session } = context;
+    await commandBus.execute(new BeginGmTurnCommand(session, 'I knock on the gate.'));
+    await rollDiceThroughTools(context, 9);
+    await commandBus.execute(new CompleteGmTurnCommand(session, 'A hatch slides open.'));
+    await rollDiceThroughTools(context, 9);
+
+    const { brief } = await commandBus.execute(new BeginGmTurnCommand(session, 'I step through.'));
+
+    // The context packet keeps the last 4 lines of the recent dialogue.
+    expect(brief.contextPacket.recentDialogue).toEqual([
+      'Player: I knock on the gate.',
+      'GM: A hatch slides open.',
+      'Player: I step through.'
+    ]);
   });
 
   it('refuses while a begun turn is in progress, and writes nothing', async () => {
