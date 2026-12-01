@@ -47,7 +47,7 @@ You can have several campaigns. To go back to one, ask Claude to continue it by 
 
 Claude starts each session with an opening: where you are and what is going on. Then tell it what your character does, in plain words: "I sneak up to the door and listen", "I ask the innkeeper about the missing caravan", "I attack the goblin with my longsword".
 
-You do not have to ask for dice rolls or rules. For each of your messages Claude starts a turn in Storywarden, lets Storywarden roll the dice and apply the rules, and saves what happened before it answers you. All of that happens on its own. You see it as small Storywarden blocks in the chat, one for each thing Claude asked Storywarden to do. Claude never picks what the dice show: Storywarden draws every roll itself.
+You do not have to ask for dice rolls or rules. For each of your messages Claude starts a turn in Storywarden, lets Storywarden roll the dice and apply the rules, and saves what happened before it answers you. All of that happens on its own. You see it as small Storywarden blocks in the chat, one for each thing Claude asked Storywarden to do. Claude never picks what the dice show for a check, a save, an attack or a free roll: Storywarden rolls them itself. Initiative scores and damage amounts are still numbers Claude gives.
 
 Some things you can ask for at any time:
 

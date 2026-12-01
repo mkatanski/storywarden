@@ -14,9 +14,9 @@ Every change goes through a tool, is saved in a local SQLite database with the t
 ## Features
 
 - **Two ways to play.** In the terminal app, Storywarden runs the game master on the OpenAI API or the Claude API, with your own API key. In Claude Desktop, Claude is the game master and Storywarden is an extension that gives it the tools.
-- **Mechanics in code, not in the model.** Checks, saves, attacks and contests, with rolled, hidden, passive and automatic results; resources, effects and recovery; combat, initiative, time, travel and rest. The engine rolls every die: the model never chooses what the dice show.
+- **Mechanics in code, not in the model.** Checks, saves, attacks and contests, with rolled, hidden, passive and automatic results; resources, effects and recovery; combat, initiative, time, travel and rest. The engine rolls the dice of every check, save, attack, contest and free roll, so the model cannot choose those results.
 - **A story that lasts.** Campaigns, characters, scenes, checkpoints, people, places, relationships, consequences and open threads are stored, and each session starts from the recap of the one before.
-- **An audit for the owner.** Every roll is recorded with its turn, and the owner's audit shows them all, so a roll made again until it passes is plain to see. Hidden rolls stay hidden from the players in the terminal app.
+- **An audit for the owner.** Every roll is recorded with its turn, and the owner's audit shows them all, so a check made again until it passes is plain to see. Hidden rolls stay hidden from the players in the terminal app.
 - **Table policy.** Each campaign has a play mode (solo, kids or mixed) and a versioned policy file with its tone and kid safety level.
 - **Game systems as data.** Rules, character options, items and monsters come from versioned system modules, and a campaign pins one exact version. Three modules ship, among them a first, narrow fantasy module compatible with fifth edition, built on the SRD 5.2.1.
 - **Local data.** One data folder per user can hold every campaign, for the terminal app and Claude Desktop alike. Storywarden runs no online service of its own.

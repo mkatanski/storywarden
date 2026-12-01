@@ -69,17 +69,21 @@ Done:
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `srd5e-basic`, a focused,
   SRD-backed 5e slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters); its `srd5e_v1` provider
-  reads its numbers from the module's compendium (Armor Class, hit points, the attack bonus of
-  each weapon, saves and skills with proficiency, spell slots) and enforces the slice's rules for
-  equipped armour and shields and the Cleric's prepared spells; creatures have no derived values
-  yet (SW-160)
+  computes a character's numbers from the module's compendium (Armor Class, hit points, the
+  attack bonus of each weapon, saves and skills with proficiency, spell slots) and enforces the
+  slice's rules for equipped armor and shields and the Cleric's prepared spells
 - ending a campaign's open session without its wrap-up, when its opening keeps failing: from the
-  TUI (`/campaign end-session`) and from an MCP client (`end_session_without_wrap_up`)
+  TUI (`/campaign end-session <campaign-id>` when no session is live) and from an MCP client
+  (`end_session_without_wrap_up`)
 
 Not done:
 
 - 5e content beyond that slice: more classes, species, spells, monsters, items and progression
 - a manual live-play proof of the `srd5e-basic` slice through the GM runtime
+- derived values for creatures (encounter entities), so attacks and spell saves against a
+  monster cannot read its Armor Class or saves yet (SW-160)
+- initiative scores and damage amounts rolled by the engine: the GM still passes them as numbers
+  (SW-159)
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
   they are the TUI's only runtimes
 - a live session played from Claude Desktop, through the extension: the owner's checklist in
@@ -113,8 +117,8 @@ whole session from an MCP client are built so far. New work should move towards 
   turn, the session opening and wrap-up, campaign drafts) are being split into operations that an
   external GM can drive: a brief, then a command that records the result.
 - **API-key runtimes (done).** The Codex subprocess is gone. The TUI's GM runs on an OpenAI or
-  Anthropic API key, chosen by the player with `STORYWARDEN_PROVIDER` (no default), with its tools in
-  process. Each runtime keeps its session's conversation history itself
+  Anthropic API key, chosen by the player with `STORYWARDEN_PROVIDER` (no default), with its tools
+  in process. Each runtime keeps its session's conversation history itself
   (`libs/core/src/ai-providers/adapters/openai/` and `adapters/claude/`). Only the TUI's
   bundle carries the provider SDKs; the MCP server runs no GM and binds none.
 - **Simple install.** Non-technical players should install the MCP server in Claude Desktop with

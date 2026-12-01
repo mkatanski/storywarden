@@ -109,7 +109,7 @@ The TUI takes over the terminal with an alternate screen buffer and handles the 
 
 Some rolls are secret, as at a real table: whether you notice an ambush, or how hard a lock is. In the TUI they stay secret: the GM sees what its tools return, and you see only its narration.
 
-Storywarden rolls every die itself, so the GM never picks a result, and it records every roll with its turn. As the campaign's owner you can look at them on purpose: `/audit` lists every roll of the open session, secret or not, with the seed it was rolled from, and its other hidden mechanics, each with the id of its turn, and `/explain-turn <turn-id>` (or `/explain-turn latest`) explains one turn, with the policy version it ran under.
+Storywarden rolls the dice of every check, save, attack and free roll itself, so the GM never picks those results, and it records every roll with its turn. Initiative scores and damage amounts are still numbers the GM gives. As the campaign's owner you can look at them on purpose: `/audit` lists every roll of the open session, secret or not, with the seed it was rolled from, and its other hidden mechanics, each with the id of its turn, and `/explain-turn <turn-id>` (or `/explain-turn latest`) explains one turn, with the policy version it ran under.
 
 ## Where Your Data Lives
 
