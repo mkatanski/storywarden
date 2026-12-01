@@ -22,6 +22,7 @@ type SheetInput = {
   abilities?: Record<string, number>;
   equipped?: { armor?: string | null; shield?: string | null; weapons?: string[] };
   skillProficiencies?: Record<string, string[]>;
+  preparedSpells?: string[];
 };
 
 const fighterAbilities = {
@@ -65,7 +66,8 @@ function sheet(input: SheetInput): Record<string, unknown> {
       },
       abilities: input.abilities ?? fighterAbilities,
       equipped: { armor: null, shield: null, weapons: [], ...input.equipped },
-      ...(input.skillProficiencies ? { skillProficiencies: input.skillProficiencies } : {})
+      ...(input.skillProficiencies ? { skillProficiencies: input.skillProficiencies } : {}),
+      preparedSpells: input.preparedSpells ?? []
     }
   };
 }
@@ -246,7 +248,7 @@ describe('srd5eV1Provider', () => {
     });
   });
 
-  it("reads the equipped items from the character's owned items when it has any equipped", () => {
+  it("reads the equipped items from the character's owned items, not the sheet", () => {
     const owned = (id: string, assignmentKey: string) => ({
       itemRef: { kind: 'item', id },
       location: 'equipped',
@@ -272,6 +274,63 @@ describe('srd5eV1Provider', () => {
       attacks: { longbow: { hitBonus: 3 }, rapier: { hitBonus: 5 } }
     });
     expect(Object.keys(compiled.derivedCacheView.attacks as object)).toEqual(['longbow', 'rapier']);
+  });
+
+  it('gives a character with nothing equipped no armor, shield or weapon, whatever its sheet names', () => {
+    // The starter Fighter's sheet names Chain Mail and a Greatsword.
+    const fighter = sheet({
+      className: 'Fighter',
+      equipped: { armor: 'chain_mail', shield: 'shield', weapons: ['greatsword'] }
+    });
+    const carried = (id: string) => ({ itemRef: { kind: 'item', id }, location: 'carried' });
+
+    for (const ownedItems of [
+      [],
+      [carried('chain_mail'), carried('shield'), carried('greatsword')]
+    ]) {
+      const { derivedCacheView } = compile(fighter, {
+        runtimeCollections: { ownedItems, preparedPowerRefs: [] }
+      });
+
+      // 10 and Dexterity 13 (+1), with no armor and no shield.
+      expect(derivedCacheView).toMatchObject({ defense: { armorClass: 11 } });
+      expect(derivedCacheView.attacks).toEqual({});
+    }
+  });
+
+  it("prepares only the spells of the character's collection, and none when it has none prepared", () => {
+    const cleric = sheet({
+      className: 'Cleric',
+      abilities: clericAbilities,
+      preparedSpells: ['bless', 'cure_wounds', 'guiding_bolt']
+    });
+    const preparedSpells = (preparedPowerRefs: Array<{ kind: string; id: string }>) =>
+      compile(cleric, { runtimeCollections: { ownedItems: [], preparedPowerRefs } })
+        .derivedCacheView.spellcasting;
+
+    expect(preparedSpells([])).toMatchObject({ preparedSpells: [] });
+    expect(
+      preparedSpells([
+        { kind: 'spell', id: 'bane' },
+        { kind: 'feat', id: 'magic_initiate' }
+      ])
+    ).toMatchObject({ preparedSpells: ['bane'] });
+  });
+
+  it("reads the sheet's equipment and prepared spells when no collection is passed, as a new character's first compile does", () => {
+    expect(
+      derived({
+        className: 'Cleric',
+        abilities: clericAbilities,
+        equipped: { armor: 'chain_shirt', shield: 'shield', weapons: ['mace'] },
+        preparedSpells: ['bless', 'cure_wounds']
+      })
+    ).toMatchObject({
+      // Chain Shirt 13, Dexterity 8 (-1), and the Shield's 2.
+      defense: { armorClass: 14 },
+      attacks: { mace: { hitBonus: 4 } },
+      spellcasting: { preparedSpells: ['bless', 'cure_wounds'] }
+    });
   });
 
   it("adds the proficiency bonus to a saving throw of the class's and a skill of the sheet's only", () => {
@@ -358,12 +417,13 @@ describe('srd5eV1Provider', () => {
     );
   });
 
-  it('compiles as version 3, so startup compiles again the state an earlier version stored', () => {
-    // Version 2 wrote one `attacks.default` bonus; version 3 writes one per equipped weapon.
+  it('compiles as version 4, so startup compiles again the state an earlier version stored', () => {
+    // Version 2 wrote one `attacks.default` bonus; version 3 writes one per equipped weapon, and
+    // version 4 reads the weapons from the owned collection alone when one is passed.
     const compiled = compile(sheet({ className: 'Fighter', equipped: { weapons: ['mace'] } }));
 
-    expect(srd5eV1Provider.version).toBe('3');
-    expect(compiled.document.providerVersion).toBe('3');
+    expect(srd5eV1Provider.version).toBe('4');
+    expect(compiled.document.providerVersion).toBe('4');
     expect(compiled.derivedCacheView).toMatchObject({ attacks: { mace: { hitBonus: 5 } } });
     expect(compiled.derivedCacheView).not.toHaveProperty('attacks.default');
   });
