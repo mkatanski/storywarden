@@ -10,8 +10,8 @@ import type { EncounterEntity } from '../domain/encounter-entity';
 import { EncounterEntityDerivedCaches } from './encounter-entities/encounter-entity-derived-caches';
 import { EncounterEntityScope } from './encounter-entities/encounter-entity-scope';
 import type {
-  AdvancementDerivedStateProviderRegistry,
-  CompiledCharacterDerivedState
+  CompiledCharacterDerivedState,
+  RegisteredAdvancementDerivedStateProvider
 } from './ports/advancement-providers.port';
 import { CharacterDerivedStateRepository } from './ports/character-derived-state.repository';
 import { EncounterEntityRepository } from './ports/encounter-entity.repository';
@@ -153,17 +153,13 @@ const hitPointsProvider = withLookupCheck({
   encounterEntityDerivedCache: ({ moduleState }) => ({ defense: { hitPointsMax: moduleState.hp } })
 });
 
-/**
- * The sheets of `session-1`, whose campaign's module (`example-fantasy@0.2.0`) names the provider
- * of `providers` given, or none.
- */
-function sheetsOver(providers: AdvancementDerivedStateProviderRegistry = {}) {
-  const [providerId] = Object.keys(providers);
+/** The sheets of a campaign whose module (`example-fantasy@0.2.0`) names `provider`, or none. */
+function sheetsOver(provider?: RegisteredAdvancementDerivedStateProvider) {
   const system = charactersSystem(
-    providerId
+    provider
       ? {
           advancementDerivedActorState: {
-            provider: providerId,
+            provider: provider.id,
             configPath: 'capabilities/advancement-derived-state.yaml',
             config: { canonicalAdvancementPath: '/mechanics/advancement' }
           }
@@ -177,7 +173,7 @@ function sheetsOver(providers: AdvancementDerivedStateProviderRegistry = {}) {
     new EncounterEntityDerivedCaches(
       new AdvancementDerivedStateService(
         new NoDerivedStates(),
-        new StaticAdvancementProviders(providers),
+        new StaticAdvancementProviders(provider ? { [provider.id]: provider } : {}),
         new StaticCharactersSystemSource(system)
       ),
       new StaticCharacterRulesLookups({ advancementDerivedStateLookup: {} })
@@ -203,7 +199,7 @@ describe('RuntimeSubjectSheets', () => {
   });
 
   it("gives an active encounter entity the derived cache its module's provider computes", () => {
-    const withProvider = sheetsOver({ [hitPointsProvider.id]: hitPointsProvider });
+    const withProvider = sheetsOver(hitPointsProvider);
 
     expect(withProvider.find(session, { kind: 'encounter_entity', id: 'wolf_1' })).toEqual({
       moduleSheet: { hp: 11 },
