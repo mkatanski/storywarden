@@ -1,9 +1,13 @@
 import { getPointer } from '@storywarden/shared/util';
 import type { PackScopedRef } from '@storywarden/shared/domain';
-import { advancementStateSchema, type OwnedCollectionRulesInput } from '@storywarden/characters';
+import {
+  advancementStateSchema,
+  type AdvancementDerivedStateCompileInput,
+  type OwnedCollectionRulesInput
+} from '@storywarden/characters';
 import { classLevelOf, sumTrackRanks } from './derived-values';
 import type { Srd5eLookup } from './lookup';
-import { classNameFromSheet } from './sheet-readers';
+import { classNameFromSheet, preparedSpellIds } from './sheet-readers';
 
 /**
  * What a character's class lets it prepare at its level, read once from its sheet and the
@@ -91,6 +95,20 @@ export function spellPreparationOf(
   };
 }
 
+/**
+ * The spells the derived cache lists as prepared: the ones the character prepared
+ * (`preparedSpellIds`), then the ones its class and subclass features always have prepared at its
+ * level that those lack, each once. A spell a feature always has prepared stays prepared when it
+ * was unprepared, or never prepared, as when the character reached the feature's level.
+ */
+export function preparedSpellsOf(
+  input: AdvancementDerivedStateCompileInput<Srd5eLookup>
+): string[] {
+  const alwaysPrepared = spellPreparationOf(input)?.alwaysPrepared ?? [];
+
+  return [...new Set([...preparedSpellIds(input), ...alwaysPrepared])];
+}
+
 /** Whether `ref` counts against the limit: a spell of the class's list of level 1 or higher. */
 function counts(preparation: SpellPreparation, ref: PackScopedRef): boolean {
   return (
@@ -154,7 +172,10 @@ export function refusePreparation(
     : `${described(preparation)} prepares ${String(preparation.limit)} spells of level 1 or higher, and ${preparedCount(counted.length)} (${counted.map((ref) => ref.id).join(', ')}); unprepare one first`;
 }
 
-/** The class's preparation rules for the character, in words, with what `prepared` counts now. */
+/**
+ * The class's preparation rules for the character, in words, with what `prepared` counts now, and
+ * the spells its features always have prepared, which stay prepared whatever `prepared` holds.
+ */
 export function describePreparation(
   preparation: SpellPreparation,
   prepared: readonly PackScopedRef[]
@@ -166,10 +187,7 @@ export function describePreparation(
   }
 
   const counted = prepared.filter((ref) => counts(preparation, ref)).map((ref) => ref.id);
-  const exempt =
-    alwaysPrepared.length > 0
-      ? `, and the spells it always has prepared (${alwaysPrepared.join(', ')}),`
-      : '';
+  const exempt = alwaysPrepared.length > 0 ? ', and the spells it always has prepared,' : '';
 
   return [
     `A level ${String(preparation.level)} ${className} prepares spells of the ${className} spell list: cantrips, and spells of a level it has spell slots for (it has ${slotLevels(preparation)}).`,
@@ -177,6 +195,11 @@ export function describePreparation(
       ? []
       : [
           `It prepares ${String(limit)} spells of level 1 or higher, and ${preparedCount(counted.length)}${counted.length > 0 ? ` (${counted.join(', ')})` : ''}. Cantrips${exempt} do not count.`
+        ]),
+    ...(alwaysPrepared.length === 0
+      ? []
+      : [
+          `The spells it always has prepared (${alwaysPrepared.join(', ')}) stay prepared whether or not they are listed as prepared: they need no preparing, and unpreparing one leaves it prepared.`
         ])
   ];
 }

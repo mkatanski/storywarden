@@ -206,8 +206,13 @@ prepared spells, from its sheet and these records:
   Cleric table. Cantrips do not count, and neither do the Life Domain spells
   (Aid, Bless, Cure Wounds, Lesser Restoration), which a Life Domain Cleric
   always has prepared from level 3.
+- The spells a feature always has prepared stay prepared. From the level the
+  feature comes at, the derived state lists the character's prepared spells in
+  their order, then each of these spells they lack: a Cleric who reaches level 3
+  has them without preparing them, and one who unprepares one keeps it.
 
-`list_power_state` states these limits for the character, `prepare_power` and
+`list_power_state` states these limits and the spells the character always has
+prepared, `prepare_power` and
 `set_owned_item_location` refuse a change they forbid with an error that names
 the rule, and moving an item to carried is always allowed. A sheet reload
 brings the character's collection in line with the reloaded sheet: it walks
@@ -219,7 +224,8 @@ result names what it changed and why (`reload_character_yaml`,
 The derived state is then compiled from the reconciled items and spells: Armor
 Class, attacks and prepared spells read the character's owned items and
 prepared spells alone, so a character with nothing equipped has no armor,
-shield or weapon attack, and one with nothing prepared has no prepared spell.
+shield or weapon attack, and one with nothing prepared has no prepared spell
+but the ones a feature always has prepared.
 The sheet's `equipped` and `preparedSpells` seed a new character. A sheet
 reload does not apply edits to them: it only moves back to carried, or
 unprepares, what the reloaded sheet's rules refuse.

@@ -364,7 +364,8 @@ items and prepared spells: one suit of armor and one shield equipped at a time,
 and a Cleric prepares only Cleric spells of a level it has spell slots for, and
 as many spells of level 1 or higher as its class table allows (4, 5 and 6 at
 levels 1, 2 and 3), not counting cantrips or the Life Domain spells it always
-has prepared. `list_power_state` states those limits, `prepare_power` and
+has prepared, which stay among its prepared spells even when it unprepares them
+or never prepared them. `list_power_state` states those limits, `prepare_power` and
 `set_owned_item_location` refuse what they forbid, and a sheet reload unprepares
 the spells and moves back to carried the items they no longer allow, which the
 reload's result (`reload_character_yaml`, `reload_first_character`,

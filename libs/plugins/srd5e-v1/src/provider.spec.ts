@@ -333,6 +333,70 @@ describe('srd5eV1Provider', () => {
     });
   });
 
+  it('keeps the spells a level 3 Life Domain Cleric always has prepared, each once, after the ones its collection prepares', () => {
+    const lifeDomainCleric = sheet({
+      className: 'Cleric',
+      subclass: 'life_domain',
+      abilities: clericAbilities
+    });
+    const preparedSpells = (ids: string[]) =>
+      compile(lifeDomainCleric, {
+        runtimeCollections: {
+          ownedItems: [],
+          preparedPowerRefs: ids.map((id) => ({ kind: 'spell', id }))
+        }
+      }).derivedCacheView.spellcasting;
+
+    // Bless was unprepared, and stays prepared.
+    expect(
+      preparedSpells(['aid', 'cure_wounds', 'guiding_bolt', 'lesser_restoration'])
+    ).toMatchObject({
+      preparedSpells: ['aid', 'cure_wounds', 'guiding_bolt', 'lesser_restoration', 'bless']
+    });
+    // None was ever prepared, as for a Cleric who reached level 3 through advancement.
+    expect(preparedSpells([])).toMatchObject({
+      preparedSpells: ['aid', 'bless', 'cure_wounds', 'lesser_restoration']
+    });
+    // All four prepared: each once, in the collection's order.
+    expect(
+      preparedSpells(['aid', 'bane', 'bless', 'cure_wounds', 'lesser_restoration'])
+    ).toMatchObject({
+      preparedSpells: ['aid', 'bane', 'bless', 'cure_wounds', 'lesser_restoration']
+    });
+  });
+
+  it('gives a level 1 or 2 Cleric, and a level 3 Cleric without the Life Domain, only the spells its collection prepares', () => {
+    const runtimeCollections = {
+      ownedItems: [],
+      preparedPowerRefs: [{ kind: 'spell', id: 'bane' }]
+    };
+
+    for (const input of [
+      { level: 1, subclass: 'life_domain' },
+      { level: 2, subclass: 'life_domain' },
+      { level: 3 }
+    ]) {
+      const cleric = sheet({ className: 'Cleric', abilities: clericAbilities, ...input });
+
+      expect(compile(cleric, { runtimeCollections }).derivedCacheView.spellcasting).toMatchObject({
+        preparedSpells: ['bane']
+      });
+    }
+  });
+
+  it("adds the Life Domain spells to the sheet's prepared spells when no collection is passed", () => {
+    expect(
+      derived({
+        className: 'Cleric',
+        subclass: 'life_domain',
+        abilities: clericAbilities,
+        preparedSpells: ['bless', 'guiding_bolt']
+      }).spellcasting
+    ).toMatchObject({
+      preparedSpells: ['bless', 'guiding_bolt', 'aid', 'cure_wounds', 'lesser_restoration']
+    });
+  });
+
   it("adds the proficiency bonus to a saving throw of the class's and a skill of the sheet's only", () => {
     const fighter = derived({
       className: 'Fighter',
@@ -417,13 +481,14 @@ describe('srd5eV1Provider', () => {
     );
   });
 
-  it('compiles as version 4, so startup compiles again the state an earlier version stored', () => {
-    // Version 2 wrote one `attacks.default` bonus; version 3 writes one per equipped weapon, and
-    // version 4 reads the weapons from the owned collection alone when one is passed.
+  it('compiles as version 5, so startup compiles again the state an earlier version stored', () => {
+    // Version 2 wrote one `attacks.default` bonus; version 3 writes one per equipped weapon,
+    // version 4 reads the weapons from the owned collection alone when one is passed, and version
+    // 5 adds the spells a feature always has prepared to the prepared spells.
     const compiled = compile(sheet({ className: 'Fighter', equipped: { weapons: ['mace'] } }));
 
-    expect(srd5eV1Provider.version).toBe('4');
-    expect(compiled.document.providerVersion).toBe('4');
+    expect(srd5eV1Provider.version).toBe('5');
+    expect(compiled.document.providerVersion).toBe('5');
     expect(compiled.derivedCacheView).toMatchObject({ attacks: { mace: { hitBonus: 5 } } });
     expect(compiled.derivedCacheView).not.toHaveProperty('attacks.default');
   });
