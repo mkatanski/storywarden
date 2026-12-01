@@ -3,7 +3,7 @@ import { CommandBus } from '@nestjs/cqrs';
 import * as z from 'zod';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { RollDiceCommand } from '../../application/commands/roll-dice.command';
-import { DICE_LIMITS_TEXT } from '../../domain/value-objects/dice-expression';
+import { DICE_LIMITS_TEXT, type DiceRoll } from '../../domain/value-objects/dice-expression';
 import { Tool } from '@storywarden/core/mcp';
 
 const rollDiceInput = z.object({
@@ -17,6 +17,20 @@ const rollDiceOutput = z.object({
   modifier: z.number().int(),
   total: z.number().int()
 });
+
+/**
+ * What the GM sees of a roll. The version of the algorithm that rolled it stays in the stored
+ * roll, which the owner audit lists.
+ */
+function shownRoll({
+  notation,
+  seed,
+  rolls,
+  modifier,
+  total
+}: DiceRoll): z.output<typeof rollDiceOutput> {
+  return { notation, seed, rolls, modifier, total };
+}
 
 /**
  * The dice tools. A roll takes no seed: its command draws one from the engine's seed source and
@@ -37,10 +51,10 @@ export class DiceTools {
     input: rollDiceInput,
     output: rollDiceOutput
   })
-  rollDice(
+  async rollDice(
     { notation }: z.output<typeof rollDiceInput>,
     session: SessionContext
   ): Promise<z.output<typeof rollDiceOutput>> {
-    return this.commandBus.execute(new RollDiceCommand(session, notation));
+    return shownRoll(await this.commandBus.execute(new RollDiceCommand(session, notation)));
   }
 }

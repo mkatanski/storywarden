@@ -34,28 +34,27 @@ describe('dice tools', () => {
   it("dispatches the roll with the notation and the call's session, and returns it with its seed", async () => {
     const { registry, moduleRef, eventLog } = await setup();
     const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
+    const roll = { notation: '2d6+1', seed: 42, rolls: [4, 6], modifier: 1, total: 11 };
 
-    await expect(registry.execute('roll_dice', { notation: '2d6+1' })).resolves.toEqual({
-      notation: '2d6+1',
-      seed: 42,
-      rolls: [3, 5],
-      modifier: 1,
-      total: 9
-    });
+    await expect(registry.execute('roll_dice', { notation: '2d6+1' })).resolves.toEqual(roll);
     expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '2d6+1'));
-    expect(eventLog.events.map((event) => event.kind)).toEqual(['dice_rolled']);
+    // The stored roll keeps the version of the algorithm that rolled it, which the result leaves
+    // out: the owner audit lists it, and the tool's output schema stays as it was.
+    expect(eventLog.events.map((event) => [event.kind, event.payload])).toEqual([
+      ['dice_rolled', { ...roll, rollAlgorithm: 2 }]
+    ]);
   });
 
   it('rolls 1d6 + 2 as the compendium writes it, and returns and logs it as 1d6+2', async () => {
     const { registry, moduleRef, eventLog } = await setup();
     const execute = vi.spyOn(moduleRef.get(RollDiceHandler), 'execute');
 
-    const roll = { notation: '1d6+2', seed: 42, rolls: [3], modifier: 2, total: 5 };
+    const roll = { notation: '1d6+2', seed: 42, rolls: [4], modifier: 2, total: 6 };
 
     await expect(registry.execute('roll_dice', { notation: '1d6 + 2' })).resolves.toEqual(roll);
     expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '1d6 + 2'));
     expect(eventLog.events.map((event) => [event.kind, event.payload])).toEqual([
-      ['dice_rolled', roll]
+      ['dice_rolled', { ...roll, rollAlgorithm: 2 }]
     ]);
   });
 
@@ -66,9 +65,9 @@ describe('dice tools', () => {
     await expect(registry.execute('roll_dice', { notation: '1d20', seed: 7 })).resolves.toEqual({
       notation: '1d20',
       seed: 42,
-      rolls: [8],
+      rolls: [6],
       modifier: 0,
-      total: 8
+      total: 6
     });
     expect(execute).toHaveBeenCalledWith(new RollDiceCommand(session, '1d20'));
   });

@@ -87,7 +87,7 @@ const opponent = {
 /**
  * The four resolutions of `checksSession`, each dispatched as its command through the command bus,
  * over `profiles` and the subjects `findSubject` hands out, with rolls that draw `diceSeeds` in
- * order (by default 7, a natural 13 on a d20).
+ * order (by default 7, a natural 6 on a d20, and 6 and 5 on two).
  */
 async function createResolver(
   profiles: CheckProfile[],
@@ -249,7 +249,7 @@ describe('the check commands', () => {
       sourceOfResolution: 'rolled',
       rollVisibility: 'public',
       classification: 'success_with_cost',
-      total: 18,
+      total: 11,
       target: {
         kind: 'dc',
         value: 8,
@@ -356,7 +356,7 @@ describe('the check commands', () => {
     expect(result).toMatchObject({
       kind: 'attack',
       classification: 'failure',
-      total: 18,
+      total: 11,
       target: {
         kind: 'dc',
         value: 19,
@@ -407,7 +407,7 @@ describe('the check commands', () => {
         },
         target: {
           kind: 'dc',
-          value: 18,
+          value: 11,
           visibility: 'public'
         }
       })
@@ -415,14 +415,14 @@ describe('the check commands', () => {
       sourceOfResolution: 'rolled',
       appliedRollMode: 'advantage',
       classification: 'success',
-      total: 18,
+      total: 11,
       rolls: [
         {
           notation: '2d20',
-          rolls: [13, 12],
-          kept: [13],
-          dropped: [12],
-          naturalD20: 13
+          rolls: [6, 5],
+          kept: [6],
+          dropped: [5],
+          naturalD20: 6
         }
       ]
     });
@@ -440,7 +440,7 @@ describe('the check commands', () => {
         },
         target: {
           kind: 'dc',
-          value: 18,
+          value: 11,
           visibility: 'public'
         }
       })
@@ -448,14 +448,14 @@ describe('the check commands', () => {
       sourceOfResolution: 'rolled',
       appliedRollMode: 'disadvantage',
       classification: 'failure',
-      total: 17,
+      total: 10,
       rolls: [
         {
           notation: '2d20',
-          rolls: [13, 12],
-          kept: [12],
-          dropped: [13],
-          naturalD20: 12
+          rolls: [6, 5],
+          kept: [5],
+          dropped: [6],
+          naturalD20: 5
         }
       ]
     });
@@ -473,7 +473,7 @@ describe('the check commands', () => {
         },
         target: {
           kind: 'dc',
-          value: 18,
+          value: 11,
           visibility: 'public'
         }
       })
@@ -481,12 +481,12 @@ describe('the check commands', () => {
       sourceOfResolution: 'rolled',
       appliedRollMode: 'normal',
       classification: 'success',
-      total: 18,
+      total: 11,
       rolls: [
         {
           notation: '1d20',
-          rolls: [13],
-          kept: [13]
+          rolls: [6],
+          kept: [6]
         }
       ]
     });
@@ -601,19 +601,19 @@ describe('the check commands', () => {
       sourceOfResolution: 'passive',
       rollVisibility: 'hidden',
       reasonCode: 'passive_watch',
-      classification: 'failure',
+      classification: 'success',
       total: 14,
       target: {
         kind: 'opposed_total',
         participant: 'opponent',
-        value: 15,
+        value: 8,
         visibility: 'hidden'
       },
       rolls: [
         {
           notation: '1d20',
-          rolls: [13],
-          kept: [13]
+          rolls: [6],
+          kept: [6]
         }
       ]
     });
@@ -793,7 +793,8 @@ describe('the check commands', () => {
   });
 
   it('rejects success_with_cost when the roll fails', async () => {
-    const service = await createService([19]);
+    // Seed 4 rolls a natural 1: 6 against DC 10.
+    const service = await createService([4]);
 
     await expect(
       service.resolveCheck({
@@ -811,7 +812,8 @@ describe('the check commands', () => {
   });
 
   it('records nat_1 and nat_20 flags on rolled outcomes', async () => {
-    const service = await createService([19, 21]);
+    // Seed 4 rolls a natural 1, seed 18 a natural 20.
+    const service = await createService([4, 18]);
 
     expect(
       (
