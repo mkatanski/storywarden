@@ -128,6 +128,12 @@ Includes any handler's append: its visibility or its turn.
 
 - `libs/audit/src/infrastructure/persistence/drizzle-event-log.repository.spec.ts` and
   `libs/audit/src/audit.module.spec.ts`
+- For what the event log refuses (a turn or a session that has ended, `settlesFailedTurn`):
+  `libs/audit/src/domain/turn-writes.spec.ts`,
+  `drizzle-event-log.repository.concurrency.spec.ts` (another process ends the turn or the session
+  while an append waits), and
+  `libs/play/src/application/tool-server/gm-tool-registries.ended-turn.spec.ts` (a live session's
+  next tool call after another process abandoned its turn or ended its session)
 - `libs/audit/src/domain/owner-audit.spec.ts` and `libs/audit/src/application/**/*.spec.ts`
 - `libs/play/src/application/live-session/*.spec.ts`
 - `libs/play/src/application/tool-server/tool-providers.turn-events.spec.ts` (every tool's events

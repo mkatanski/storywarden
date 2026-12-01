@@ -374,7 +374,11 @@ application context (`LiveSessionRuntimes.closeAbandonedProgressOnce`): audit's
 a GM response discard their pending influences, and play logs `session_opening_abandoned` or
 `session_wrap_up_abandoned` for a step the log leaves begun, which keeps the session open. A later
 open in the same context closes nothing, so it never ends what a live session of that context has
-in progress (design doc 7.6).
+in progress (design doc 7.6). The event log refuses any other event into a turn that is not in
+progress, or whose session ended (`TurnEndedError`, and the handler's transaction rolls back);
+only `turn_abandoned` and the drain's `narrative_influence_recorded` pass `settlesFailedTurn`,
+which lets them into a failed turn. A new write that closes what an earlier process left passes it
+too; no other write does.
 
 The campaign studio's brief and submission, `GetCampaignDraftBriefQuery` and
 `SubmitCampaignDraftCommand`, are play's too; `DraftCampaignCommand` composes them with the draft
