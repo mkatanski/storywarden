@@ -11,3 +11,5 @@ export { sqliteError } from './sqlite-errors';
 export type { TracedDatabase } from './traced-databases';
 export { openTracedDatabase } from './traced-databases';
 export { PassThroughTransactionRunner, transactionRunnerOn } from './transaction-runners';
+export type { HeldWrite, WriteLockHolder } from './write-lock-holder';
+export { holdWriteLock } from './write-lock-holder';
