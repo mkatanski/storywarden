@@ -234,6 +234,9 @@ The repo is therefore in this state:
   - until-recovery
   - indefinite
 - evaluate expiry from explicit progression contexts
+- count effects down and expire them as time passes, on the campaign's
+  characters and the session's active encounter entities, in or out of combat,
+  and as an encounter's rounds advance, on its combatants
 - apply module-defined recoveries to resource/effect state
 
 ### Combat And Time
