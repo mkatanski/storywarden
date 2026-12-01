@@ -33,6 +33,15 @@ describe('RollDiceHandler', () => {
     expect(published).toEqual([]);
   });
 
+  it('rolls notation written with spaces, as the compendium writes it, and logs it without them', async () => {
+    const { commandBus, eventLog } = await openDice([42]);
+
+    const roll = await commandBus.execute(new RollDiceCommand(checksSession, ' 1d6 + 2 '));
+
+    expect(roll).toEqual({ notation: '1d6+2', seed: 42, rolls: [3], modifier: 2, total: 5 });
+    expect(eventLog.events.map((event) => event.payload)).toEqual([roll]);
+  });
+
   it('draws a seed for each roll, so a reroll is a new roll with an entry of its own', async () => {
     const { commandBus, eventLog } = await openDice([42, 7]);
 
@@ -62,6 +71,18 @@ describe('RollDiceHandler', () => {
     await expect(commandBus.execute(new RollDiceCommand(checksSession, 'd20'))).rejects.toThrow(
       /^Unsupported dice notation: d20$/
     );
+    expect(eventLog.events).toEqual([]);
+  });
+
+  it('refuses notation outside the limits before it draws a seed, and logs nothing', async () => {
+    // No seed to draw: drawing one would fail with another message.
+    const { commandBus, eventLog } = await openDice([]);
+
+    for (const notation of ['0d6', '101d6', '1d1', '1d1001', '1d6+1001', '1000000000d6']) {
+      await expect(
+        commandBus.execute(new RollDiceCommand(checksSession, notation))
+      ).rejects.toThrow(`Dice notation ${notation} is out of limits: `);
+    }
     expect(eventLog.events).toEqual([]);
   });
 });

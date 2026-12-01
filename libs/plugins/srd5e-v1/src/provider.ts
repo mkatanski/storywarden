@@ -30,13 +30,15 @@ import {
 
 /**
  * The version of what the provider compiles. Session startup compiles a character's derived state
- * again when the stored one names another version, so a change to the derived cache's shape bumps
- * it: version 2 replaced the `checks.default` and `saves.default` zeroes with totals per ability
- * and skill, and version 3 replaced `attacks.default` with an attack bonus per equipped weapon and
- * the fixed feature resource keys with the class table's `featureUses`, and reads every number from
- * the module's compendium.
+ * again when the stored one names another version, so a change to the derived cache's shape or
+ * numbers bumps it: version 2 replaced the `checks.default` and `saves.default` zeroes with totals
+ * per ability and skill, and version 3 replaced `attacks.default` with an attack bonus per equipped
+ * weapon and the fixed feature resource keys with the class table's `featureUses`, and reads every
+ * number from the module's compendium. Version 4 reads the equipped items and prepared spells from
+ * the character's owned collection alone, where version 3 read the sheet's when nothing was
+ * equipped or prepared.
  */
-const PROVIDER_VERSION = '3';
+const PROVIDER_VERSION = '4';
 
 export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
   id: 'srd5e_v1',
