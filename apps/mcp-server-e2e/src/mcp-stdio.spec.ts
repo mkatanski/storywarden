@@ -1,6 +1,7 @@
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
+import { storedDiceRoll, storedResolution } from '@storywarden/checks/testing';
 import { defined, expect } from '@storywarden/shared/testing';
 import {
   callTool,
@@ -129,13 +130,14 @@ describe('MCP server over stdio', () => {
       total: roll.rolls.reduce((sum, die) => sum + die, 1)
     });
     expect(roll.rolls.every((die) => die >= 1 && die <= 6)).toBe(true);
-    // The roll writes, so outside a turn it opened one, and the owner audits it with its seed.
+    // The roll writes, so outside a turn it opened one, and the owner audits it with its seed and
+    // the version of the algorithm that rolled it, which the client's result leaves out.
     const turnId = defined(
       session.listEvents().find((event) => event.kind === 'implicit_turn_opened')?.turnId,
       'the implicit turn'
     );
     await expect(readOwnerAudit(session)).resolves.toEqual([
-      { kind: 'dice_rolled', turnId, payload: roll, visibility: 'owner_audit' },
+      { kind: 'dice_rolled', turnId, payload: storedDiceRoll(roll), visibility: 'owner_audit' },
       {
         kind: 'implicit_turn_opened',
         turnId,
@@ -225,7 +227,12 @@ describe('MCP server over stdio', () => {
       'the implicit turn'
     );
     await expect(readOwnerAudit(session)).resolves.toEqual([
-      { kind: 'resolution_resolved', turnId, payload: check, visibility: 'gm_hidden' },
+      {
+        kind: 'resolution_resolved',
+        turnId,
+        payload: storedResolution(check),
+        visibility: 'gm_hidden'
+      },
       {
         kind: 'implicit_turn_opened',
         turnId,

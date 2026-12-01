@@ -20,6 +20,7 @@ const opponentSubject = { kind: 'encounter_entity' as const, id: 'wolf_1' };
 const roll = {
   notation: '1d20' as const,
   seed: 7,
+  rollAlgorithm: 2 as const,
   rolls: [14],
   kept: [14],
   modifier: 3,
@@ -163,6 +164,72 @@ describe('check tools', () => {
         opponent: { source: 'passive', reasonCode: 'prone' }
       })
     );
+  });
+
+  it('returns each result without the algorithm versions of its rolls, which the stored result keeps', async () => {
+    const { registry, handlers } = await setup();
+    const advantage = {
+      notation: '2d20' as const,
+      seed: 9,
+      rollAlgorithm: 2 as const,
+      rolls: [4, 16],
+      kept: [16],
+      dropped: [4],
+      modifier: 3,
+      total: 19,
+      naturalD20: 16
+    };
+    const target = { kind: 'dc' as const, value: 12, visibility: 'public' as const };
+    handlers.resolveCheck.mockResolvedValue({
+      ...baseResult,
+      kind: 'check',
+      profileId: 'stealth',
+      appliedRollMode: 'advantage',
+      rolls: [advantage],
+      total: 19,
+      target
+    });
+    const request = { profileId: 'stealth', actorSubject, actor: { source: 'rolled' }, target };
+
+    await expect(registry.execute('resolve_check', request)).resolves.toStrictEqual({
+      ...baseResult,
+      kind: 'check',
+      profileId: 'stealth',
+      appliedRollMode: 'advantage',
+      rolls: [
+        {
+          notation: '2d20',
+          seed: 9,
+          rolls: [4, 16],
+          kept: [16],
+          dropped: [4],
+          modifier: 3,
+          total: 19,
+          naturalD20: 16
+        }
+      ],
+      total: 19,
+      target
+    });
+    await expect(
+      registry.execute('resolve_save', { ...request, profileId: 'dex-save' })
+    ).resolves.toStrictEqual({
+      ...baseResult,
+      kind: 'save',
+      profileId: 'dex-save',
+      rolls: [
+        {
+          notation: '1d20',
+          seed: 7,
+          rolls: [14],
+          kept: [14],
+          modifier: 3,
+          total: 17,
+          naturalD20: 14
+        }
+      ],
+      target: { kind: 'dc', value: 13, visibility: 'public' }
+    });
   });
 
   it('takes no seed from a participant: one in the input is dropped before dispatch', async () => {

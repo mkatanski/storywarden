@@ -93,7 +93,7 @@ function subjectSheetsOf(findSubject: FindSubjectSheet): RuntimeSubjectSheets {
  * The checks handlers on the buses of `CqrsModule`, for `checksSession`, whose campaign is pinned
  * to a module whose resolution profiles are `profiles`, with the subjects `findSubject` hands out,
  * a fake event log, and rolls that draw `diceSeeds` in order (`FixedDiceSeeds`; by default every
- * roll draws 7, a natural 13 on a d20). The module is initialized, so the buses know the handlers;
+ * roll draws 7, a natural 6 on a d20). The module is initialized, so the buses know the handlers;
  * `closeChecks` closes it.
  */
 export async function openChecks(

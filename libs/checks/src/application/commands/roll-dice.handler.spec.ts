@@ -13,14 +13,21 @@ function openDice(diceSeeds: readonly number[]) {
 }
 
 describe('RollDiceHandler', () => {
-  it("rolls from the seed it draws and logs the roll, seed included, in the session's turn", async () => {
+  it("rolls from the seed it draws and logs the roll, seed and algorithm included, in the session's turn", async () => {
     const { moduleRef, eventLog, published } = await openDice([42]);
 
     const roll = await moduleRef
       .get(RollDiceHandler)
       .execute(new RollDiceCommand(checksSession, '2d6+1'));
 
-    expect(roll).toEqual({ notation: '2d6+1', seed: 42, rolls: [3, 5], modifier: 1, total: 9 });
+    expect(roll).toEqual({
+      notation: '2d6+1',
+      seed: 42,
+      rollAlgorithm: 2,
+      rolls: [4, 6],
+      modifier: 1,
+      total: 11
+    });
     expect(eventLog.events).toEqual([
       {
         sessionId: 'session-1',
@@ -38,19 +45,26 @@ describe('RollDiceHandler', () => {
 
     const roll = await commandBus.execute(new RollDiceCommand(checksSession, ' 1d6 + 2 '));
 
-    expect(roll).toEqual({ notation: '1d6+2', seed: 42, rolls: [3], modifier: 2, total: 5 });
+    expect(roll).toEqual({
+      notation: '1d6+2',
+      seed: 42,
+      rollAlgorithm: 2,
+      rolls: [4],
+      modifier: 2,
+      total: 6
+    });
     expect(eventLog.events.map((event) => event.payload)).toEqual([roll]);
   });
 
   it('draws a seed for each roll, so a reroll is a new roll with an entry of its own', async () => {
-    const { commandBus, eventLog } = await openDice([42, 7]);
+    const { commandBus, eventLog } = await openDice([42, 11]);
 
     const first = await commandBus.execute(new RollDiceCommand(checksSession, '1d20'));
     const second = await commandBus.execute(new RollDiceCommand(checksSession, '1d20'));
 
     expect([first, second]).toEqual([
-      { notation: '1d20', seed: 42, rolls: [8], modifier: 0, total: 8 },
-      { notation: '1d20', seed: 7, rolls: [13], modifier: 0, total: 13 }
+      { notation: '1d20', seed: 42, rollAlgorithm: 2, rolls: [6], modifier: 0, total: 6 },
+      { notation: '1d20', seed: 11, rollAlgorithm: 2, rolls: [9], modifier: 0, total: 9 }
     ]);
     expect(eventLog.events.map((event) => event.payload)).toEqual([first, second]);
   });

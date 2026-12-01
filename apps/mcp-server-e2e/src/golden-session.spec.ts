@@ -2,6 +2,7 @@ import path from 'node:path';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
+import { storedDiceRoll, storedResolution } from '@storywarden/checks/testing';
 import { defined, expect } from '@storywarden/shared/testing';
 import {
   createScriptedAgentRuntime,
@@ -55,8 +56,11 @@ const begunTurn = z.object({
   contextPacket: z.looseObject({ scene: z.looseObject({}) })
 });
 const withId = z.looseObject({ id: z.string() });
-/** A roll as the event log keeps it: with the seed the server drew. */
-const seededRoll = z.looseObject({ seed: z.number().int() });
+/**
+ * A roll as the event log keeps it: with the seed the server drew and the version of the algorithm
+ * that rolled it, which together reproduce its dice.
+ */
+const seededRoll = z.looseObject({ seed: z.number().int(), rollAlgorithm: z.literal(2) });
 const resolutionRolls = z.looseObject({ rolls: z.array(seededRoll) });
 
 /** The event kinds that belong to no turn: the opening's and the wrap-up's entries (design 7.6). */
@@ -325,7 +329,7 @@ async function continueInTui(dataDir: string, played: FirstChat) {
         audit: [
           expect.objectContaining({
             kind: 'resolution_resolved',
-            payload: played.hiddenCheck,
+            payload: storedResolution(played.hiddenCheck),
             visibility: 'gm_hidden'
           })
         ]
@@ -345,19 +349,19 @@ async function continueInTui(dataDir: string, played: FirstChat) {
       {
         kind: 'dice_rolled',
         turnId: played.kickTurnId,
-        payload: played.damageRoll,
+        payload: storedDiceRoll(played.damageRoll),
         visibility: 'owner_audit'
       },
       {
         kind: 'resolution_resolved',
         turnId: played.kickTurnId,
-        payload: played.attack,
+        payload: storedResolution(played.attack),
         visibility: 'public'
       },
       {
         kind: 'resolution_resolved',
         turnId: played.listenTurnId,
-        payload: played.hiddenCheck,
+        payload: storedResolution(played.hiddenCheck),
         visibility: 'gm_hidden'
       },
       {
@@ -480,8 +484,9 @@ describe('golden session', () => {
         })
       ])
     );
-    // Every roll is in the log with the seed the server drew: three resolutions and the damage roll,
-    // which the log keeps as the client got it.
+    // Every roll is in the log with the seed the server drew and the version of the algorithm that
+    // rolled it: three resolutions and the damage roll, which the log keeps as the client got it
+    // with that version added.
     const rolls = events.flatMap((event) =>
       event.kind === 'resolution_resolved'
         ? resolutionRolls.parse(event.payload).rolls
@@ -491,7 +496,7 @@ describe('golden session', () => {
     );
     expect(rolls).toHaveLength(4);
     expect(events.find((event) => event.kind === 'dice_rolled')?.payload).toEqual(
-      played.damageRoll
+      storedDiceRoll(played.damageRoll)
     );
     // Every turn ended: the implicit ones with the step that followed them.
     expect(turns.map((turn) => [labels.get(turn.id), turn.status])).toEqual([

@@ -6,12 +6,12 @@ import { DiceSeeds } from '../ports/dice-seeds.port';
 import { RollDiceCommand } from './roll-dice.command';
 
 /**
- * Rolls the notation from a seed it draws from `DiceSeeds`, and logs the roll, seed included, as
- * `dice_rolled` in the turn in progress when there is one. A free roll has no visibility of its
- * own: the GM decides what of it the story shows, so its entry is `owner_audit`, and the owner
- * audit lists it, as every roll, so a reroll shows in `/audit`. Notation that does not parse draws
- * no seed and logs nothing. The one write is the audit append, so it needs no transaction; the
- * turn is read only at the append.
+ * Rolls the notation from a seed it draws from `DiceSeeds`, and logs the roll as `dice_rolled`,
+ * with the seed and its `rollAlgorithm`, which together reproduce its dice, in the turn in progress
+ * when there is one. A free roll has no visibility of its own: the GM decides what of it the story
+ * shows, so its entry is `owner_audit`, and the owner audit lists it, as every roll, so a reroll
+ * shows in `/audit`. Notation that does not parse draws no seed and logs nothing. The one write is
+ * the audit append, so it needs no transaction; the turn is read only at the append.
  */
 @CommandHandler(RollDiceCommand)
 export class RollDiceHandler implements ICommandHandler<RollDiceCommand> {

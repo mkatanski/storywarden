@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { EventLogRepository, TurnRepository } from '@storywarden/audit';
 import { CampaignRepository, SessionRepository } from '@storywarden/campaigns';
 import { CharacterDerivedStateRepository, CharacterRepository } from '@storywarden/characters';
+import { storedDiceRoll } from '@storywarden/checks/testing';
 import { GameDatabase } from '@storywarden/core/database';
 import type { TurnMetadata } from '@storywarden/shared/domain';
 import { expect } from '@storywarden/shared/testing';
@@ -433,10 +434,11 @@ describe('the tools in a GM turn', () => {
         .filter((event) => event.turnId !== turn.id || event.policyVersionId !== 1)
         .map((event) => `${event.kind} (event ${String(event.eventId)})`)
     ).toEqual([]);
-    // A free roll is logged as the GM got it, with the seed the engine drew.
+    // A free roll is logged as the GM got it, with the seed the engine drew, and with the version
+    // of the algorithm that rolled it.
     expect(
       eventsInTurn.filter((event) => event.kind === 'dice_rolled').map((event) => event.payload)
-    ).toEqual([roll]);
+    ).toEqual([storedDiceRoll(roll)]);
     expect(roll).toMatchObject({ notation: '1d20', seed: expect.any(Number) });
   });
 });

@@ -1,15 +1,18 @@
 import { ValueObject } from '@storywarden/shared/domain';
 import { DiceNotationOutOfLimitsError } from '../dice-notation-out-of-limits.error';
-import { createSeededRandom } from '../seeded-random';
+import { CURRENT_ROLL_ALGORITHM, type RollAlgorithm } from '../roll-algorithm';
+import { seededDice } from '../seeded-random';
 import { UnsupportedDiceNotationError } from '../unsupported-dice-notation.error';
 
 /**
- * What one roll of a dice expression shows: the seed it was rolled from, each die, the flat
- * modifier and their sum.
+ * What one roll of a dice expression shows: each die, the flat modifier and their sum, with the
+ * seed it was rolled from and the version of the algorithm that rolled it, which together roll the
+ * same dice again.
  */
 export type DiceRoll = {
   notation: string;
   seed: number;
+  rollAlgorithm: RollAlgorithm;
   rolls: number[];
   modifier: number;
   total: number;
@@ -80,8 +83,8 @@ type DiceExpressionValue = {
 
 /**
  * Dice in `<count>d<faces>` notation with an optional flat modifier (`2d6+1`, or `2d6 + 1`), within
- * the limits above, rolled from a seed: the same seed always shows the same dice. It keeps the
- * notation without spaces, so a roll reads the same however it was written.
+ * the limits above, rolled from a seed: the same seed and roll algorithm always show the same dice.
+ * It keeps the notation without spaces, so a roll reads the same however it was written.
  */
 export class DiceExpression extends ValueObject<DiceExpressionValue> {
   /** One twenty-sided die, as a normal check rolls it. */
@@ -127,15 +130,20 @@ export class DiceExpression extends ValueObject<DiceExpressionValue> {
     return this.value.notation;
   }
 
-  /** Rolls every die from `seed`, in order, and adds the modifier. */
-  roll(seed: number): DiceRoll {
+  /**
+   * Rolls every die from `seed` with `algorithm`, in order, and adds the modifier. The roll keeps
+   * the seed and the algorithm's version. Every new roll uses the current algorithm; an older one
+   * only reproduces a stored roll.
+   */
+  roll(seed: number, algorithm: RollAlgorithm = CURRENT_ROLL_ALGORITHM): DiceRoll {
     const { notation, count, faces, modifier } = this.value;
-    const random = createSeededRandom(seed);
-    const rolls = Array.from({ length: count }, () => Math.floor(random() * faces) + 1);
+    const dice = seededDice(seed, algorithm);
+    const rolls = Array.from({ length: count }, () => dice(faces));
 
     return {
       notation,
       seed,
+      rollAlgorithm: algorithm,
       rolls,
       modifier,
       total: rolls.reduce((sum, roll) => sum + roll, 0) + modifier

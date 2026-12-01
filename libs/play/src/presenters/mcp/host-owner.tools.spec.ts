@@ -4,6 +4,7 @@ import { afterEach, describe, it } from 'vitest';
 import { YAMLParseError } from 'yaml';
 import { z } from 'zod';
 import { EndSessionCommand } from '@storywarden/campaigns';
+import { storedDiceRoll, storedResolution } from '@storywarden/checks/testing';
 import type { SessionToolRegistry } from '@storywarden/core/mcp';
 import { defined, expect } from '@storywarden/shared/testing';
 import {
@@ -105,12 +106,12 @@ describe('HostOwnerTools', () => {
     const result = await tools.execute('get_owner_audit', {});
     const turnId = defined(audit.parse(result).entries[0]?.turnId, 'the implicit turn');
 
-    // The audit reveals the hidden roll, with the turn the check ran in: the implicit turn its
-    // call opened.
+    // The audit reveals the hidden roll, with the version of the algorithm that rolled it and the
+    // turn the check ran in: the implicit turn its call opened.
     const expected = [
       expect.objectContaining({
         kind: 'resolution_resolved',
-        payload: check,
+        payload: storedResolution(check),
         visibility: 'gm_hidden',
         turnId
       }),
@@ -155,10 +156,10 @@ describe('HostOwnerTools', () => {
     const turnId = defined(audit.parse(result).entries[0]?.turnId, 'the implicit turn');
 
     const expected = [
-      expect.objectContaining({ kind: 'dice_rolled', payload: roll, turnId }),
+      expect.objectContaining({ kind: 'dice_rolled', payload: storedDiceRoll(roll), turnId }),
       expect.objectContaining({
         kind: 'resolution_resolved',
-        payload: check,
+        payload: storedResolution(check),
         visibility: 'public',
         turnId
       }),

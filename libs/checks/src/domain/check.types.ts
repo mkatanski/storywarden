@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { safeJsonPointerPathSchema } from '@storywarden/shared/util';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { profileParameterIssues, profileParameterSchema } from './profile-parameters';
+import type { RollAlgorithm } from './roll-algorithm';
 
 const numericPointerTermSchema = z
   .object({
@@ -176,7 +177,8 @@ export type ContestParticipantRequest = Exclude<ParticipantRequest, { source: 'a
 
 /**
  * Draws the seed of the next roll. The engine's seed source stands behind it, never a request; a
- * roll keeps the seed it drew, which replays it.
+ * roll keeps the seed it drew and the version of the algorithm that rolled it, which together
+ * roll the same dice again.
  */
 export type DrawSeed = () => number;
 
@@ -189,9 +191,15 @@ export type CheckSpecialFlag = 'nat_1' | 'nat_20';
 
 export type AppliedRollMode = 'normal' | 'advantage' | 'disadvantage';
 
+/**
+ * One roll of a resolution: its d20, or two with advantage or disadvantage. It keeps its seed and
+ * the version of the algorithm that rolled it (`rollAlgorithm`), which together roll the same dice
+ * again.
+ */
 export type CheckRoll = {
   notation: '1d20' | '2d20';
   seed: number;
+  rollAlgorithm: RollAlgorithm;
   rolls: number[];
   kept: number[];
   dropped?: number[];

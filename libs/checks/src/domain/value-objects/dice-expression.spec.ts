@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DiceNotationOutOfLimitsError } from '../dice-notation-out-of-limits.error';
+import { ROLL_ALGORITHM } from '../roll-algorithm';
 import { UnsupportedDiceNotationError } from '../unsupported-dice-notation.error';
 import {
   DICE_COUNT_LIMIT,
@@ -145,27 +146,65 @@ describe('DiceExpression', () => {
     expect(DiceExpression.parse('2d6+1').roll(42)).toEqual(DiceExpression.parse('2d6+1').roll(42));
   });
 
-  it('rolls the seeded dice in order, adds the modifier, and keeps the seed', () => {
+  it('rolls the seeded dice in order, adds the modifier, and keeps the seed and the algorithm', () => {
     expect(DiceExpression.d20.roll(7)).toEqual({
       notation: '1d20',
       seed: 7,
-      rolls: [13],
+      rollAlgorithm: 2,
+      rolls: [6],
       modifier: 0,
-      total: 13
+      total: 6
     });
     expect(DiceExpression.twoD20.roll(7)).toEqual({
       notation: '2d20',
       seed: 7,
-      rolls: [13, 12],
+      rollAlgorithm: 2,
+      rolls: [6, 5],
       modifier: 0,
-      total: 25
+      total: 11
     });
     expect(DiceExpression.parse('2d20-3').roll(7)).toEqual({
       notation: '2d20-3',
       seed: 7,
-      rolls: [13, 12],
+      rollAlgorithm: 2,
+      rolls: [6, 5],
       modifier: -3,
+      total: 8
+    });
+  });
+
+  it('rolls every new roll with version 2, splitmix32', () => {
+    expect(DiceExpression.parse('3d6').roll(7)).toEqual(
+      DiceExpression.parse('3d6').roll(7, ROLL_ALGORITHM.splitmix32)
+    );
+    expect(DiceExpression.parse('3d6').roll(7).rollAlgorithm).toBe(ROLL_ALGORITHM.splitmix32);
+  });
+
+  it('reproduces a roll stored before version 2 from its seed and version 1', () => {
+    // What seed 7 rolled before version 2, which a stored roll without `rollAlgorithm` shows.
+    expect(DiceExpression.d20.roll(7, ROLL_ALGORITHM.sine)).toEqual({
+      notation: '1d20',
+      seed: 7,
+      rollAlgorithm: 1,
+      rolls: [13],
+      modifier: 0,
+      total: 13
+    });
+    expect(DiceExpression.parse('2d20-3').roll(7, ROLL_ALGORITHM.sine)).toMatchObject({
+      rolls: [13, 12],
       total: 22
     });
+    expect(DiceExpression.parse('2d6+1').roll(42, ROLL_ALGORITHM.sine)).toMatchObject({
+      rolls: [3, 5],
+      total: 9
+    });
+  });
+
+  it('mixes the seed, so the second die of a seed is not the first die of the next', () => {
+    expect(DiceExpression.twoD20.roll(7).rolls).toEqual([6, 5]);
+    expect(DiceExpression.d20.roll(8).rolls).toEqual([3]);
+    // Version 1 counted up from the seed: seed 7 rolled 13 and 12, and seed 8 rolled 12.
+    expect(DiceExpression.twoD20.roll(7, ROLL_ALGORITHM.sine).rolls).toEqual([13, 12]);
+    expect(DiceExpression.d20.roll(8, ROLL_ALGORITHM.sine).rolls).toEqual([12]);
   });
 });

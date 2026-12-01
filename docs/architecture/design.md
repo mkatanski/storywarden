@@ -1866,12 +1866,18 @@ bus. The rules:
 - **The engine draws every roll, and logs it with its seed.** No tool input takes a seed. The
   resolution handlers and `RollDiceHandler` draw each roll's seed from checks' port `DiceSeeds`,
   which `ChecksModule` binds to `CryptoDiceSeeds` (`randomInt` from `node:crypto`), and the domain
-  rolls from it (`DiceExpression.roll(seed)`), so a stored seed replays the same dice.
-  `resolution_resolved` carries each roll with its seed, with the visibility of its roll and
-  target. A free roll (`roll_dice`) appends `dice_rolled` (the notation, the seed, the dice and the
-  total) as `owner_audit`: it has no visibility of its own, as the GM decides what of it the story
-  shows. Both carry the turn, so `roll_dice` writes, and an external GM's call of it outside a turn
-  opens an implicit turn. Audit names the two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
+  rolls from it (`DiceExpression.roll(seed)`). A roll keeps its seed and the version of the
+  algorithm that rolled it (`rollAlgorithm`, `domain/roll-algorithm.ts`), and the two replay the
+  same dice. Every new roll uses version 2, splitmix32 from a mixed seed with each face drawn
+  without bias (`domain/seeded-random.ts`). Version 1, the fraction of 10000 × sin(n), favoured the
+  lowest and the highest face; it stays only to reproduce the rolls stored with it, which carry no
+  `rollAlgorithm`. `resolution_resolved` carries each roll with its seed and algorithm, with the
+  visibility of its roll and target. A free roll (`roll_dice`) appends `dice_rolled` (the notation,
+  the seed, the algorithm, the dice and the total) as `owner_audit`: it has no visibility of its
+  own, as the GM decides what of it the story shows. The tools' results leave the algorithm out,
+  and the owner audit lists the stored rolls in full. Both events carry the turn, so `roll_dice`
+  writes, and an external GM's call of it outside a turn opens an implicit turn. Audit names the
+  two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
   `domain/roll-events.ts`), which checks appends, because the owner audit lists every roll (next
   rule). Specs fix the seeds by overriding the port (`FixedDiceSeeds`); no option, flag or
   environment variable of an app does. `DiceExpression.parse` refuses notation outside its
@@ -2194,6 +2200,7 @@ libs/checks/src/
     value-objects/  dice-expression.ts, modifier.ts, check-outcome.ts, check-visibility.ts,
                     profile-arguments.ts
     check-resolution.ts, participant-resolution.ts, rolled-total.ts   stateless domain rules
+    roll-algorithm.ts, seeded-random.ts   the roll algorithms by version, the dice each rolls
     profile-parameters.ts                 a profile's parameters and the placeholders of its paths
     check-profile-not-found.error.ts, invalid-check-request.error.ts, ...
     check.types.ts                         the request and result data
