@@ -39,7 +39,10 @@ Done:
   rolls, through the module's resolution profiles, whose parameters (an ability, a skill, a
   weapon) the resolve tools take as `profileArguments`; the engine draws every roll's seed, and
   every roll is logged and listed in `/audit` and `/explain-turn`
-- resources, effects, recovery, combat, initiative, time, travel and rest
+- resources, effects, recovery, combat, initiative, time, travel and rest, for characters and
+  encounter entities alike: the runtime-state, effect and recovery tools take a `subject`,
+  instantiating a creature starts its resources from the module's definitions, and its effects
+  count down with rounds and time
 - narrative refs, relationships, consequences, threads and narrative influence audit
 - module validation for authors (`npm run module:check`) and the module example harness
 - the MCP server's host mode: started with no required argument, it gives an MCP client's model
@@ -82,6 +85,9 @@ Not done:
 
 - 5e content beyond that slice: more classes, species, spells, monsters, items and progression
 - a manual live-play proof of the `srd5e-basic` slice through the GM runtime
+- telling the GM to track a creature's state with those tools: neither the GM protocol, the
+  GM contract nor the modules' prompts say so, and the GM's brief shows no creature state
+  (SW-183)
 - initiative scores and damage amounts rolled by the engine: the GM still passes them as numbers
   (SW-159)
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and
