@@ -210,6 +210,10 @@ The repo is therefore in this state:
 - draw every roll's seed in the engine, from `node:crypto`: no tool input takes
   a seed, so the GM never picks what the dice show; initiative scores and
   damage amounts are still numbers the GM passes, not engine rolls (SW-159)
+- roll every face of a die with the same chance, from a seed the generator
+  mixes first, and keep with each roll the version of the algorithm that rolled
+  it (`rollAlgorithm`), so its seed replays its dice; a roll stored without it
+  was rolled by version 1, which favoured the lowest and the highest face
 - log every roll with its seed, its result and its turn: a resolution as
   `resolution_resolved`, and a free roll (`roll_dice`) as `dice_rolled`;
   `/audit` and `/explain-turn` list every roll, public ones too, so a reroll

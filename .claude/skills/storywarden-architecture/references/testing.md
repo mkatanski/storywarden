@@ -126,9 +126,12 @@ module.
 
 Dice: no tool input takes a seed, so a spec never fixes a roll through a tool's input. It fixes
 the seeds where the engine draws them, checks' port `DiceSeeds`: `openChecks`'s `diceSeeds` (7 by
-default, a natural 13 on a d20), or `overrideProvider(DiceSeeds).useValue(new FixedDiceSeeds([...]))`
+default, a natural 6 on a d20), or `overrideProvider(DiceSeeds).useValue(new FixedDiceSeeds([...]))`
 on a testing module, as `inMemoryPlayContexts` does. Any other context, the apps and the built MCP
 server draw random seeds, so their specs and the e2e specs assert only what holds for any roll.
+A stored roll (`resolution_resolved`, `dice_rolled`) is what the tool returned plus each roll's
+`rollAlgorithm`, which the tools leave out: a spec that compares the two turns the tool's result
+into the stored payload with `storedResolution` or `storedDiceRoll` (`@storywarden/checks/testing`).
 
 ## Play's application contexts
 
