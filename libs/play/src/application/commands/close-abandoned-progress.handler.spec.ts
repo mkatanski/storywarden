@@ -173,10 +173,16 @@ describe('CloseAbandonedProgressHandler', () => {
 
     await reopen(first);
 
+    // The failed turn takes no GM response: the event log refuses it, and nothing is logged.
     await expect(
       first.commandBus.execute(new CompleteGmTurnCommand(first.session, 'Hello.'))
-    ).rejects.toThrow(`Cannot update turn ${turn.turnId} because it is not in_progress`);
+    ).rejects.toThrow(`Turn ${turn.turnId} has already failed`);
     expect(first.storage.turns.get(turn.turnId)?.status).toBe('failed');
+    expect(
+      sessionEvents(first.storage, first.session.sessionId).filter(
+        ({ kind }) => kind === 'gm_response'
+      )
+    ).toEqual([]);
     expect(first.session.turn).toBeUndefined();
     await expect(
       first.commandBus.execute(new BeginGmTurnCommand(first.session, 'Hi again.'))

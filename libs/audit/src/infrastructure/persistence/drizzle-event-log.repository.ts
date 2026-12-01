@@ -5,15 +5,19 @@ import {
   DrizzleDatabase,
   eventLog,
   parseJsonColumn,
+  runInTransaction,
   runStatement,
   selectExists,
   selectRow,
   selectRows,
+  sessions,
   turns,
   type DrizzleDb
 } from '@storywarden/core/database';
 import type { AppendEventOptions, AuditEventEntry } from '../../domain/audit.types';
 import { ROLL_EVENT_KINDS } from '../../domain/roll-events';
+import { assertTurnTakesWrites } from '../../domain/turn-writes';
+import { turnStatusSchema } from '../../domain/turn.types';
 import { visibilitySchema, type TurnMetadata } from '@storywarden/shared/domain';
 import {
   EventLogRepository,
@@ -26,7 +30,9 @@ const turnMetadataRow = {
   row: z.object({
     id: z.string(),
     sessionId: z.string(),
-    policyVersionId: z.number().int()
+    policyVersionId: z.number().int(),
+    status: turnStatusSchema,
+    sessionStatus: z.enum(['open', 'closed'])
   })
 };
 
@@ -95,24 +101,38 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     sessionId: string,
     kind: string,
     payload: unknown,
-    { visibility, turn }: AppendEventOptions
+    { visibility, turn, settlesFailedTurn = false }: AppendEventOptions
   ): number {
-    if (turn) {
-      this.checkTurn(sessionId, turn);
+    const insert = (): number => {
+      const result = runStatement(
+        this.db.insert(eventLog).values({
+          sessionId,
+          kind,
+          payloadJson: JSON.stringify(payload),
+          visibility,
+          turnId: turn?.turnId ?? null,
+          policyVersionId: turn?.policyVersionId ?? null
+        })
+      );
+
+      return Number(result.lastInsertRowid);
+    };
+
+    if (!turn) {
+      return insert();
     }
 
-    const result = runStatement(
-      this.db.insert(eventLog).values({
-        sessionId,
-        kind,
-        payloadJson: JSON.stringify(payload),
-        visibility,
-        turnId: turn?.turnId ?? null,
-        policyVersionId: turn?.policyVersionId ?? null
-      })
-    );
+    // The check and the insert run in one transaction, a savepoint inside a handler's, so another
+    // process cannot end the turn or its session between them.
+    return runInTransaction(this.db, () => {
+      this.checkTurnTakesWrite(sessionId, turn, settlesFailedTurn);
 
-    return Number(result.lastInsertRowid);
+      return insert();
+    });
+  }
+
+  override checkTurn(sessionId: string, turn: TurnMetadata): void {
+    this.checkTurnTakesWrite(sessionId, turn, false);
   }
 
   override listRecent(sessionId: string, limit = 20): AuditEventEntry[] {
@@ -205,16 +225,27 @@ export class DrizzleEventLogRepository extends EventLogRepository {
     return row ? toAuditEventEntry(row) : null;
   }
 
-  /** Checks that the turn is a turn of the session, under the policy version it started with. */
-  private checkTurn(sessionId: string, turn: TurnMetadata): void {
+  /**
+   * Checks that the turn is a turn of the session, under the policy version it started with, and
+   * that it takes the write (`assertTurnTakesWrites`). The read of `sessions` only checks its
+   * status; the event log never writes it.
+   */
+  private checkTurnTakesWrite(
+    sessionId: string,
+    turn: TurnMetadata,
+    settlesFailedTurn: boolean
+  ): void {
     const stored = selectRow(
       this.db
         .select({
           id: turns.id,
           sessionId: turns.sessionId,
-          policyVersionId: turns.policyVersionId
+          policyVersionId: turns.policyVersionId,
+          status: turns.status,
+          sessionStatus: sessions.status
         })
         .from(turns)
+        .innerJoin(sessions, eq(sessions.id, turns.sessionId))
         .where(eq(turns.id, turn.turnId)),
       turnMetadataRow
     );
@@ -232,5 +263,15 @@ export class DrizzleEventLogRepository extends EventLogRepository {
         `Cannot append event with policy version ${turn.policyVersionId} for turn ${turn.turnId}`
       );
     }
+
+    assertTurnTakesWrites(
+      {
+        turnId: stored.id,
+        status: stored.status,
+        sessionId: stored.sessionId,
+        sessionStatus: stored.sessionStatus
+      },
+      settlesFailedTurn
+    );
   }
 }

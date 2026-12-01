@@ -163,6 +163,35 @@ describe('the turn commands', () => {
     );
   });
 
+  it('abandon the turns of a session that has ended', async () => {
+    const { commandBus, session, db, turns, eventLog } = await openAudit();
+    const turn = await commandBus.execute(new StartTurnCommand(session, 1));
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(session.sessionId);
+
+    await expect(commandBus.execute(new AbandonTurnsInProgressCommand(session))).resolves.toEqual([
+      { id: turn.id, gmResponseEventId: null }
+    ]);
+
+    expect(turns.get(turn.id)?.status).toBe('failed');
+    expect(eventLog.listRecent(session.sessionId)).toEqual([
+      expect.objectContaining({ kind: TURN_ABANDONED, turnId: turn.id })
+    ]);
+  });
+
+  it('leave an abandoned turn taking no event but its turn_abandoned entry', async () => {
+    const fixture = await openAudit();
+    const { commandBus, session, eventLog } = fixture;
+    const turn = await commandBus.execute(new StartTurnCommand(session, 1));
+    await commandBus.execute(new AbandonTurnsInProgressCommand(session));
+
+    expect(() => appendInTurn(fixture, 'gm_roll', turn.id)).toThrow(
+      `Turn ${turn.id} has already failed`
+    );
+    expect(eventLog.listRecent(session.sessionId).map(({ kind }) => kind)).toEqual([
+      TURN_ABANDONED
+    ]);
+  });
+
   it('abandon nothing, and log nothing, when no turn is in progress', async () => {
     const { commandBus, session, eventLog } = await openAudit();
     const turn = await commandBus.execute(new StartTurnCommand(session, 1));

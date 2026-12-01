@@ -83,8 +83,9 @@ export abstract class EventLogRepository {
     sessionId: string,
     kind: string,
     payload: unknown,
-    options: AppendEventOptions // { visibility: Visibility; turn: TurnMetadata | undefined }
+    options: AppendEventOptions // { visibility; turn: TurnMetadata | undefined; settlesFailedTurn? }
   ): number;
+  abstract checkTurn(sessionId: string, turn: TurnMetadata): void;
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
   abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];

@@ -9,6 +9,15 @@ import type { TurnMetadata, Visibility } from '@storywarden/shared/domain';
 export type AppendEventOptions = {
   readonly visibility: Visibility;
   readonly turn: TurnMetadata | undefined;
+  /**
+   * The event settles a turn that failed, so the event log takes it in a failed turn, and in a
+   * session that has ended, as well as in a turn in progress; never in a completed turn. Only the
+   * writes that close what an earlier process left ask for it: the `turn_abandoned` entry of a turn
+   * abandoned when its session opens again, and the `narrative_influence_recorded` entries that the
+   * drain finalizes for a turn that failed after its GM response. Every other event with a turn
+   * leaves it out, and lands only in a turn in progress of a session that is open.
+   */
+  readonly settlesFailedTurn?: boolean;
 };
 
 export type AuditEventEntry = {
