@@ -190,6 +190,15 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
 - `libs/core/src/mcp/tool-registry.spec.ts`, `tool.decorator.spec.ts` and `tool-contract.spec.ts`
 - `libs/core/src/ai-providers/adapters/{openai,claude}/*.spec.ts`, which send the tools' schemas
   to the APIs
+- For an update of `zod`: the SDK turns the tools' schemas into JSON Schema with zod's own
+  `toJSONSchema`, so a zod minor release can change the `tools/list` snapshot (zod 4.5 writes a
+  nullable output field as `"type": [X, "null"]` instead of an `anyOf`); read zod's release notes
+  first, then regenerate the snapshot and explain its diff. The specs that pin zod's messages:
+  `libs/characters/src/infrastructure/persistence/drizzle-*.repository.spec.ts`,
+  `libs/rules/src/infrastructure/persistence/drizzle-rules.repository.spec.ts`,
+  `libs/combat/src/domain/progression-record.types.spec.ts`,
+  `libs/game-systems/src/infrastructure/system-module.loader.manifest.spec.ts` and
+  `libs/core/src/mcp/parse-error-message.spec.ts`
 - design doc section 6
 
 ## The AI runtime port, its config or an adapter
@@ -333,6 +342,15 @@ fails the build until that text is added.
   started as Claude Desktop starts it), on Node 24.15.0 too for a change to what the server runs,
   and `node-runtime.spec.ts` for the entry
 - `tools/build/third-party-notices.spec.ts` (`npx nx test storywarden`) for the notices
+- For an update of `@anthropic-ai/mcpb`: the root `package.json`'s `overrides` lifts `tmp` under
+  `external-editor` to `^0.2.7`, a fixed release (SW-153). mcpb 2.1.2 brings `external-editor`
+  through `@inquirer/prompts` for `mcpb init`'s editor prompt, and `external-editor` 3.1.0 asks
+  for `tmp` `^0.0.33`.
+  Drop the entry when mcpb stops bringing `external-editor` or brings a fixed `tmp`.
+  `pack-extension` tests the override, since `mcpb pack` loads `@inquirer/prompts` when it
+  starts. When the hoisted copy already satisfies an override, `npm install` keeps a nested copy
+  locked before it, which the override excludes; `npm install --prefer-dedupe` removed it in
+  SW-153 without moving any other package, but compare the lockfile after it
 - `docs/claude-desktop-extension.md` ("The Extension"), the player guide
   `docs/playing-in-claude-desktop.md` for anything a player sees (installing, the settings, the
   data folder), the manual proof in `docs/current-state.md`, and `docs/distribution-notes.md`
