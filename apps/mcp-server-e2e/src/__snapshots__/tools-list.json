@@ -14194,7 +14194,7 @@
   },
   {
     "name": "roll_dice",
-    "description": "Roll dice in NdM notation with an optional flat modifier, such as 2d6+1. Storywarden draws the seed and logs the roll.",
+    "description": "Roll dice in NdM notation with an optional flat modifier, such as 2d6+1; spaces around the sign are allowed, as in 2d6 + 1. It takes 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000. Storywarden draws the seed and logs the roll.",
     "inputSchema": {
       "type": "object",
       "properties": {

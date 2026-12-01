@@ -163,6 +163,50 @@ describe('ContextPortsModule', () => {
     expect(storage.characters.encounterEntities.get(wolf.id)).toMatchObject({ status: 'removed' });
   });
 
+  it('refuses to bring a removed encounter entity back into combat, and keeps changing the combat it left', async () => {
+    const { commandBus, storage, session, turn, wolf, subject, inCombat, records, combatantIds } =
+      await openSessionWithWolfInCombat();
+    const removed = `Encounter entity was removed: ${wolf.id}.`;
+
+    await commandBus.execute(
+      new RemoveEncounterEntityCommand(
+        { ...session, turn },
+        { entityId: wolf.id, reasonCode: 'fled' }
+      )
+    );
+    const recordsBefore = records();
+    const eventsBefore = storage.eventLog.listRecent(session.sessionId, 50);
+
+    await expect(
+      inCombat({
+        kind: 'add_combatant',
+        encounterId: 'enc_1',
+        combatantId: 'wolf_again',
+        displayName: 'Wolf',
+        subject
+      })
+    ).rejects.toThrow(removed);
+    await expect(
+      inCombat({
+        kind: 'start_combat',
+        encounterId: 'enc_2',
+        counterKey: 'round',
+        combatants: [{ combatantId: wolf.id, displayName: 'Wolf', subject }],
+        initiativeOrder: [{ combatantId: wolf.id, rank: 1 }],
+        activeCombatantId: wolf.id
+      })
+    ).rejects.toThrow(removed);
+    expect(records()).toEqual(recordsBefore);
+    expect(storage.eventLog.listRecent(session.sessionId, 50)).toEqual(eventsBefore);
+    expect(combatantIds('enc_1')).toEqual([]);
+    expect(combatantIds('enc_2')).toEqual([]);
+
+    // The records of `enc_1` still name the wolf; replaying them checks no subject.
+    await expect(inCombat({ kind: 'end_combat', encounterId: 'enc_1' })).resolves.toMatchObject({
+      ok: true
+    });
+  });
+
   it('refuses to remove an encounter entity that is still in combat outside a turn, and writes nothing', async () => {
     const { commandBus, storage, session, wolf, subject, records, combatantIds } =
       await openSessionWithWolfInCombat();
