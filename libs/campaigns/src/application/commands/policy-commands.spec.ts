@@ -37,6 +37,11 @@ tone:
 
 const system = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
 
+/** What a locale may hold, as the shared locale rule describes it. */
+const LOCALE_RULE =
+  'a locale such as en or pt-BR, of at least 2 letters, digits, dots, underscores and hyphens, ' +
+  'starting with a letter or a digit';
+
 /**
  * The campaigns context with one campaign whose first policy version is active and written as a
  * file, and a session of it.
@@ -238,6 +243,75 @@ describe('the policy commands and queries', () => {
     expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
     await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);
     expect(eventLog.listOwnerAudit('session-1')).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('refuse a draft whose locale is no single safe path segment, and write and publish nothing', async () => {
+    const { commandBus, policyVersions, eventLog, published, session, campaignId, campaignDir } =
+      await openPolicyCampaign();
+    const draft = (pathExpression: string, rawValue: string) =>
+      commandBus.execute(new DraftPolicyVersionCommand(session, pathExpression, rawValue, 'none'));
+
+    await expect(draft('engine.locale', '../x')).rejects.toMatchObject({
+      name: 'InvalidPolicyChangeError',
+      message: `Invalid policy value for engine.locale; value is ${LOCALE_RULE}`,
+      cause: expect.any(z.ZodError)
+    });
+    await expect(
+      draft('engine', '{ locale: "..", showDcs: false, allowHiddenRolls: true }')
+    ).rejects.toThrow(
+      `Invalid policy value for engine; value is an object with locale (${LOCALE_RULE})`
+    );
+
+    expect(policyVersions.listByCampaign(campaignId).map((row) => row.version)).toEqual([1]);
+    await expect(fs.readdir(path.join(campaignDir, 'policy'))).resolves.toEqual(['policy.v1.yaml']);
+    expect(eventLog.listOwnerAudit('session-1')).toEqual([]);
+    expect(published).toEqual([]);
+
+    // A safe locale the pinned module does not list is a valid draft: prompts fall back to the
+    // module's default locale.
+    await expect(draft('engine.locale', 'x-pirate')).resolves.toMatchObject({
+      version: 2,
+      engine: { locale: 'x-pirate' }
+    });
+  });
+
+  it('refuse to activate a version whose file holds an unsafe locale, naming the file and the field, and change nothing', async () => {
+    const {
+      commandBus,
+      campaigns,
+      policyVersions,
+      eventLog,
+      published,
+      session,
+      campaignId,
+      campaignDir
+    } = await openPolicyCampaign();
+    await commandBus.execute(new DraftPolicyVersionCommand(session, 'engine.locale', 'pl', 'none'));
+    published.length = 0;
+    const auditBefore = eventLog.listOwnerAudit('session-1');
+    // The owner edits the draft's file by hand.
+    const draftFile = path.join(campaignDir, 'policy', 'policy.v2.yaml');
+    await fs.writeFile(
+      draftFile,
+      POLICY_V1.replace('version: 1', 'version: 2').replace('locale: en', 'locale: ../outside'),
+      'utf8'
+    );
+
+    await expect(
+      commandBus.execute(new ActivatePolicyVersionCommand(session, 2, 'none'))
+    ).rejects.toMatchObject({
+      message:
+        `Invalid policy file ${draftFile}: engine.locale: must be ${LOCALE_RULE}. Fix the file, ` +
+        'then try again.',
+      cause: expect.any(z.ZodError)
+    });
+    expect(campaigns.get(campaignId)).toMatchObject({ activePolicyVersion: 1, locale: 'en' });
+    expect(policyVersions.listByCampaign(campaignId)).toEqual([
+      expect.objectContaining({ version: 1, status: 'active' }),
+      expect.objectContaining({ version: 2, status: 'draft' })
+    ]);
+    expect(eventLog.listOwnerAudit('session-1')).toEqual(auditBefore);
     expect(published).toEqual([]);
   });
 

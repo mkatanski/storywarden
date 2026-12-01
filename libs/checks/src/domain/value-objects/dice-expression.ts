@@ -40,24 +40,36 @@ export const DICE_LIMITS_TEXT =
   `${signed(DICE_MODIFIER_LIMIT.min)} to ${signed(DICE_MODIFIER_LIMIT.max)}`;
 
 /**
- * Refuses `value`, which `name` calls one number of `notation`, when it is outside `limit`;
- * `write` writes the value and the limit's ends as the refusal shows them.
+ * The number `written` reads as, one number of `notation` as it is written, or a refusal when it is
+ * outside `limit`. The refusal calls the number `name` and shows it as written, so a huge one keeps
+ * its digits; `write` writes the limit's ends.
  */
-function requireWithin(
+function readWithin(
   notation: string,
   name: string,
-  value: number,
+  written: string,
   limit: DiceLimit,
-  write: (value: number) => string
-): void {
+  write: (value: number) => string = String
+): number {
+  const value = Number(written);
+
   if (value < limit.min || value > limit.max) {
     throw new DiceNotationOutOfLimitsError(
       notation,
-      `${name} is ${write(value)}, not ${write(limit.min)} to ${write(limit.max)}`,
+      `${name} is ${written}, not ${write(limit.min)} to ${write(limit.max)}`,
       DICE_LIMITS_TEXT
     );
   }
+
+  return value;
 }
+
+/**
+ * Dice notation: the number of dice, `d`, the number of faces, and an optional modifier, its sign
+ * and digits. Spaces (any whitespace) may stand around the sign and around the whole notation, as
+ * the compendium writes `1d6 + 2`, and nowhere else.
+ */
+const DICE_NOTATION = /^\s*(\d+)d(\d+)(?:\s*([+-])\s*(\d+))?\s*$/;
 
 type DiceExpressionValue = {
   notation: string;
@@ -67,8 +79,9 @@ type DiceExpressionValue = {
 };
 
 /**
- * Dice in `<count>d<faces>` notation with an optional flat modifier (`2d6+1`), within the limits
- * above, rolled from a seed: the same seed always shows the same dice.
+ * Dice in `<count>d<faces>` notation with an optional flat modifier (`2d6+1`, or `2d6 + 1`), within
+ * the limits above, rolled from a seed: the same seed always shows the same dice. It keeps the
+ * notation without spaces, so a roll reads the same however it was written.
  */
 export class DiceExpression extends ValueObject<DiceExpressionValue> {
   /** One twenty-sided die, as a normal check rolls it. */
@@ -81,28 +94,31 @@ export class DiceExpression extends ValueObject<DiceExpressionValue> {
   }
 
   /**
-   * The dice of `notation`, or `UnsupportedDiceNotationError` when it does not read as dice
-   * notation, and `DiceNotationOutOfLimitsError` when it reads but a number is outside its limit:
-   * the number of dice is checked first, then the faces, then the modifier.
+   * The dice of `written`, or `UnsupportedDiceNotationError`, which names it as written, when it
+   * does not read as dice notation, and `DiceNotationOutOfLimitsError`, which names it without
+   * spaces, when it reads but a number is outside its limit: the number of dice is checked first,
+   * then the faces, then the modifier.
    */
-  static parse(notation: string): DiceExpression {
-    const match = /^(\d+)d(\d+)([+-]\d+)?$/.exec(notation);
+  static parse(written: string): DiceExpression {
+    const match = DICE_NOTATION.exec(written);
 
     if (!match) {
-      throw new UnsupportedDiceNotationError(notation);
+      throw new UnsupportedDiceNotationError(written);
     }
 
-    const [, countRaw, facesRaw] = match;
-    // The modifier group is optional, so it is undefined for notation such as "2d6".
-    const modifierRaw = match.at(3);
-    const count = Number(countRaw);
-    const faces = Number(facesRaw);
-    const modifier = Number(modifierRaw ?? 0);
+    const [, countDigits, facesDigits] = match;
+    // The modifier is optional, so its sign and digits are undefined for notation such as "2d6".
+    const sign = match.at(3);
+    const modifierWritten = sign === undefined ? undefined : sign + match[4];
+    const notation = `${countDigits}d${facesDigits}${modifierWritten ?? ''}`;
 
     // The pattern reads only the shape of the notation; the limits hold the numbers it read.
-    requireWithin(notation, 'the number of dice', count, DICE_COUNT_LIMIT, String);
-    requireWithin(notation, 'the number of faces', faces, DICE_FACES_LIMIT, String);
-    requireWithin(notation, 'the modifier', modifier, DICE_MODIFIER_LIMIT, signed);
+    const count = readWithin(notation, 'the number of dice', countDigits, DICE_COUNT_LIMIT);
+    const faces = readWithin(notation, 'the number of faces', facesDigits, DICE_FACES_LIMIT);
+    const modifier =
+      modifierWritten === undefined
+        ? 0
+        : readWithin(notation, 'the modifier', modifierWritten, DICE_MODIFIER_LIMIT, signed);
 
     return new DiceExpression({ notation, count, faces, modifier });
   }

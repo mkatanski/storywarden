@@ -1442,23 +1442,15 @@
                   "minLength": 1
                 },
                 "currentStepId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "nextPrompt": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "options": {
@@ -1935,13 +1927,9 @@
               "additionalProperties": {}
             },
             "locale": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             }
           },
@@ -2002,13 +1990,9 @@
                   "additionalProperties": {}
                 },
                 "locale": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 }
               },
@@ -2026,13 +2010,9 @@
           ]
         },
         "message": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         }
       },
@@ -5336,13 +5316,9 @@
                             ]
                           },
                           "turnId": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "policyVersionId": {
@@ -5358,13 +5334,9 @@
                             ]
                           },
                           "createdAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           }
                         },
@@ -5913,7 +5885,9 @@
           "properties": {
             "locale": {
               "type": "string",
-              "minLength": 2
+              "minLength": 2,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+              "description": "a locale such as en or pt-BR, of at least 2 letters, digits, dots, underscores and hyphens, starting with a letter or a digit"
             },
             "showDcs": {
               "type": "boolean"
@@ -6713,13 +6687,9 @@
                     ]
                   },
                   "turnId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   },
                   "policyVersionId": {
@@ -6735,13 +6705,9 @@
                     ]
                   },
                   "createdAt": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
+                    "type": [
+                      "string",
+                      "null"
                     ]
                   }
                 },
@@ -6859,23 +6825,15 @@
                   "minLength": 1
                 },
                 "currentStepId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "nextPrompt": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "string",
+                    "null"
                   ]
                 },
                 "options": {
@@ -8595,13 +8553,9 @@
                 ]
               },
               "strengthValue": {
-                "anyOf": [
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "null"
-                  }
+                "type": [
+                  "number",
+                  "null"
                 ]
               },
               "rankKey": {
@@ -9574,13 +9528,9 @@
               "minLength": 1
             },
             "locale": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             }
           },
@@ -9846,13 +9796,9 @@
                   ]
                 },
                 "strengthValue": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "number",
+                    "null"
                   ]
                 },
                 "rankKey": {
@@ -13221,13 +13167,9 @@
                   ]
                 },
                 "strengthValue": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
+                  "type": [
+                    "number",
+                    "null"
                   ]
                 },
                 "rankKey": {
@@ -14192,7 +14134,7 @@
   },
   {
     "name": "roll_dice",
-    "description": "Roll dice in NdM notation with an optional flat modifier, such as 2d6+1. It takes 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000. Storywarden draws the seed and logs the roll.",
+    "description": "Roll dice in NdM notation with an optional flat modifier, such as 2d6+1; spaces around the sign are allowed, as in 2d6 + 1. It takes 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000. Storywarden draws the seed and logs the roll.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -15880,23 +15822,15 @@
               "minLength": 1
             },
             "currentStepId": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "nextPrompt": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
+              "type": [
+                "string",
+                "null"
               ]
             },
             "options": {
@@ -17536,13 +17470,9 @@
           ]
         },
         "strengthValue": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "number",
+            "null"
           ]
         },
         "rankKey": {

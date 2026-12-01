@@ -18,8 +18,44 @@ describe('DiceExpression', () => {
     expect(DiceExpression.parse('3d8-2').equals(DiceExpression.parse('3d8+2'))).toBe(false);
   });
 
-  it('refuses any other notation, naming it', () => {
-    for (const notation of ['d20', '2d', '1d20+', '1d20 + 2', '2x6', '']) {
+  it.each([
+    ['1d6 + 2', '1d6+2'],
+    ['1d6 +2', '1d6+2'],
+    ['1d6+ 2', '1d6+2'],
+    ['2d8  -  1', '2d8-1'],
+    [' 1d6+2', '1d6+2'],
+    ['1d6+2  ', '1d6+2'],
+    [' 1d20 ', '1d20'],
+    ['\t1d6\t+\t2\n', '1d6+2']
+  ])(
+    'reads %j, with spaces around the sign or the notation, as %s, written without them',
+    (written, notation) => {
+      const dice = DiceExpression.parse(written);
+
+      expect(dice.notation).toBe(notation);
+      expect(dice.equals(DiceExpression.parse(notation))).toBe(true);
+      expect(dice.roll(7)).toEqual(DiceExpression.parse(notation).roll(7));
+    }
+  );
+
+  it('refuses any other notation, naming it as written', () => {
+    for (const notation of [
+      'd20',
+      '2d',
+      '1d20+',
+      '1d20 +',
+      '1 d20',
+      '1d 20',
+      '1 0d6',
+      '1d2 0',
+      '1d6 + + 2',
+      '1d6 + 2 0',
+      '1D20',
+      '1d6+1d4',
+      '2x6',
+      '',
+      ' '
+    ]) {
       expect(() => DiceExpression.parse(notation)).toThrow(
         `Unsupported dice notation: ${notation}`
       );
@@ -61,13 +97,42 @@ describe('DiceExpression', () => {
     ['1d1001', 'the number of faces is 1001, not 2 to 1000'],
     ['1d6+1001', 'the modifier is +1001, not -1000 to +1000'],
     ['1d6-1001', 'the modifier is -1001, not -1000 to +1000'],
-    ['1d6+99999999999999999999', 'the modifier is +100000000000000000000, not -1000 to +1000']
+    ['1d6+99999999999999999999', 'the modifier is +99999999999999999999, not -1000 to +1000'],
+    [
+      '1000000000000000000000000d6',
+      'the number of dice is 1000000000000000000000000, not 1 to 100'
+    ],
+    [
+      '1d1000000000000000000000000',
+      'the number of faces is 1000000000000000000000000, not 2 to 1000'
+    ],
+    [
+      '1d6-1000000000000000000000000',
+      'the modifier is -1000000000000000000000000, not -1000 to +1000'
+    ],
+    ['000d6', 'the number of dice is 000, not 1 to 100']
   ])('refuses %s, naming the limit it breaks and all three limits', (notation, broken) => {
     expect(() => DiceExpression.parse(notation)).toThrow(DiceNotationOutOfLimitsError);
     expect(() => DiceExpression.parse(notation)).toThrow(
       `Dice notation ${notation} is out of limits: ${broken}. Use 1 to 100 dice, 2 to 1000 ` +
         'faces and a modifier from -1000 to +1000.'
     );
+  });
+
+  it('checks the limits on the notation without spaces, and names it so in the refusal', () => {
+    expect(DiceExpression.parse(' 100d1000 - 1000 ').notation).toBe('100d1000-1000');
+
+    for (const [written, broken] of [
+      ['101d6 + 2', 'the number of dice is 101, not 1 to 100'],
+      ['1d6 + 1001', 'the modifier is +1001, not -1000 to +1000'],
+      [' 1d6 - 1001 ', 'the modifier is -1001, not -1000 to +1000']
+    ]) {
+      expect(() => DiceExpression.parse(written)).toThrow(DiceNotationOutOfLimitsError);
+      expect(() => DiceExpression.parse(written)).toThrow(
+        `Dice notation ${written.replaceAll(' ', '')} is out of limits: ${broken}. Use 1 to ` +
+          '100 dice, 2 to 1000 faces and a modifier from -1000 to +1000.'
+      );
+    }
   });
 
   it('names the number of dice first when several numbers break their limits', () => {

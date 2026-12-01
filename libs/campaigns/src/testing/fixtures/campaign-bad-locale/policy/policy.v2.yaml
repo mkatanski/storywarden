@@ -1,0 +1,16 @@
+schemaVersion: 1
+version: 2
+engine:
+  locale: ../outside
+  showDcs: false
+  allowHiddenRolls: true
+judgment:
+  rollDisposition: standard
+  failForward: soft
+  informationGenerosity: medium
+  retreatSafetyValve: soft
+  rewardCadence: standard
+tone:
+  narrationDensity: rich
+  npcWarmth: warm
+  kidSafetyLevel: cautious

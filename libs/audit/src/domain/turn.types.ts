@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const turnStatusSchema = z.enum(['in_progress', 'completed', 'failed']);
 
+export type TurnStatus = z.infer<typeof turnStatusSchema>;
+
 /** A turn as the turn repository returns it: every column of its `turns` row. */
 export const turnRecordSchema = z.object({
   id: z.string(),

@@ -33,6 +33,15 @@ describe('RollDiceHandler', () => {
     expect(published).toEqual([]);
   });
 
+  it('rolls notation written with spaces, as the compendium writes it, and logs it without them', async () => {
+    const { commandBus, eventLog } = await openDice([42]);
+
+    const roll = await commandBus.execute(new RollDiceCommand(checksSession, ' 1d6 + 2 '));
+
+    expect(roll).toEqual({ notation: '1d6+2', seed: 42, rolls: [3], modifier: 2, total: 5 });
+    expect(eventLog.events.map((event) => event.payload)).toEqual([roll]);
+  });
+
   it('draws a seed for each roll, so a reroll is a new roll with an entry of its own', async () => {
     const { commandBus, eventLog } = await openDice([42, 7]);
 

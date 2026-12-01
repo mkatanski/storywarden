@@ -5,6 +5,11 @@ import { InvalidPolicyChangeError } from '../invalid-policy-change.error';
 import { SETTABLE_POLICY_PATHS, acceptedPolicyValues, withPolicyValue } from './policy-change';
 import type { CampaignPolicy } from './policy.types';
 
+/** What a locale may hold, as the shared locale rule describes it. */
+const LOCALE_RULE =
+  'a locale such as en or pt-BR, of at least 2 letters, digits, dots, underscores and hyphens, ' +
+  'starting with a letter or a digit';
+
 const policy: CampaignPolicy = {
   schemaVersion: 1,
   version: 1,
@@ -130,15 +135,38 @@ describe('withPolicyValue', () => {
         'standard, cautious, strict)'
     );
   });
+
+  it('sets a locale that is a single safe path segment, listed by the module or not', () => {
+    expect(withPolicyValue(policy, 'engine.locale', 'pt-BR').engine.locale).toBe('pt-BR');
+    expect(withPolicyValue(policy, 'engine.locale', 'x-pirate').engine.locale).toBe('x-pirate');
+  });
+
+  it.each(['../x', '..', 'en/x', '/en', '.en', 'e', 'en US'])(
+    'refuses the locale %j, saying what a locale may hold',
+    (locale) => {
+      expect(() => withPolicyValue(policy, 'engine.locale', locale)).toThrow(
+        expect.objectContaining({
+          name: 'InvalidPolicyChangeError',
+          message: `Invalid policy value for engine.locale; value is ${LOCALE_RULE}`,
+          path: null,
+          cause: expect.any(z.ZodError)
+        })
+      );
+      // The locale is refused whether the change sets the field or its whole section.
+      expect(() => withPolicyValue(policy, 'engine', { ...policy.engine, locale })).toThrow(
+        'Invalid policy value for engine; value is an object with locale ('
+      );
+    }
+  );
 });
 
 describe('acceptedPolicyValues', () => {
   it('names the values a field or a section takes, read from the policy schema', () => {
     expect(acceptedPolicyValues('judgment.failForward')).toBe('one of: off, soft, strong');
     expect(acceptedPolicyValues('engine.allowHiddenRolls')).toBe('true or false');
-    expect(acceptedPolicyValues('engine.locale')).toBe('a text of at least 2 characters');
+    expect(acceptedPolicyValues('engine.locale')).toBe(LOCALE_RULE);
     expect(acceptedPolicyValues('engine')).toBe(
-      'an object with locale (a text of at least 2 characters), showDcs (true or false), ' +
+      `an object with locale (${LOCALE_RULE}), showDcs (true or false), ` +
         'allowHiddenRolls (true or false)'
     );
   });

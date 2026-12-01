@@ -11,18 +11,21 @@ type SettableTarget = {
   accepted: string;
 };
 
-/** The values a field of the policy takes, read from its schema. */
+/**
+ * The values a field of the policy takes, read from its schema: its description when it has one,
+ * as the locale has.
+ */
 function describeValues(schema: z.ZodType): string {
+  if (schema.description !== undefined) {
+    return schema.description;
+  }
+
   if (schema instanceof z.ZodEnum) {
     return `one of: ${schema.options.join(', ')}`;
   }
 
   if (schema instanceof z.ZodBoolean) {
     return 'true or false';
-  }
-
-  if (schema instanceof z.ZodString && schema.minLength !== null) {
-    return `a text of at least ${String(schema.minLength)} characters`;
   }
 
   return `a value of type ${schema.type}`;

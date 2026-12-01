@@ -1,30 +1,11 @@
-import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { drizzleDatabaseOn } from '../testing/game-databases';
 import { transactionRunnerOn } from '../testing/transaction-runners';
+import { holdWriteLock } from '../testing/write-lock-holder';
 import { BUSY_TIMEOUT_MS, createDatabase, runInTransaction, type GameDb } from './database';
-
-// A second connection in another thread: it takes the write lock, reports it, and holds it until
-// the main thread signals, then for `holdAfterSignalMs` more, and commits. node:sqlite blocks its
-// thread while it waits for a lock, so the other connection has to live in another thread for the
-// two to overlap, and the signal is a shared flag rather than a message.
-const LOCK_HOLDER = `
-const { parentPort, workerData } = require('node:worker_threads');
-const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(workerData.file);
-const signal = new Int32Array(workerData.signal);
-db.exec('BEGIN IMMEDIATE');
-db.prepare("INSERT INTO notes (text) VALUES ('worker')").run();
-parentPort.postMessage('locked');
-Atomics.wait(signal, 0, 0);
-Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, workerData.holdAfterSignalMs);
-db.exec('COMMIT');
-db.close();
-`;
 
 const tempDirs: string[] = [];
 const openConnections: GameDb[] = [];
@@ -41,32 +22,12 @@ async function createNotesDatabase() {
   return { db, file };
 }
 
-/**
- * Starts the lock holder on `file` and resolves once it holds the write lock. `signal()` lets it go
- * on; `released` settles once it has committed and closed. Both sit in an object, because an async
- * function that returned the promise would wait for it.
- */
-async function holdWriteLock(file: string, holdAfterSignalMs: number) {
-  const signal = new Int32Array(new SharedArrayBuffer(4));
-  const worker = new Worker(LOCK_HOLDER, {
-    eval: true,
-    workerData: {
-      file,
-      signal: signal.buffer,
-      holdAfterSignalMs
-    }
+/** Another connection that adds the note `worker` and holds the write lock (`holdWriteLock`). */
+function holdLockAddingNote(file: string, holdAfterSignalMs: number) {
+  return holdWriteLock(file, {
+    sql: "INSERT INTO notes (text) VALUES ('worker')",
+    holdAfterSignalMs
   });
-  const released = once(worker, 'exit');
-
-  await once(worker, 'message');
-
-  return {
-    signal() {
-      Atomics.store(signal, 0, 1);
-      Atomics.notify(signal, 0);
-    },
-    released
-  };
 }
 
 function readPragma(db: GameDb, pragma: string) {
@@ -99,7 +60,7 @@ describe('createDatabase', () => {
 
   it("reads while another connection writes, and waits for that connection's write lock", async () => {
     const { db, file } = await createNotesDatabase();
-    const lock = await holdWriteLock(file, 100);
+    const lock = await holdLockAddingNote(file, 100);
 
     // The reader is not blocked, and sees only what was committed.
     expect(db.prepare('SELECT text FROM notes').all()).toEqual([]);
@@ -117,7 +78,7 @@ describe('createDatabase', () => {
 
   it('fails at once as locked without the busy timeout', async () => {
     const { db, file } = await createNotesDatabase();
-    const lock = await holdWriteLock(file, 0);
+    const lock = await holdLockAddingNote(file, 0);
 
     db.exec('PRAGMA busy_timeout = 0');
 
@@ -158,7 +119,7 @@ describe('a transaction that reads before it writes, while another connection ho
     'waits for the lock in %s transaction, which begins immediate, and reads what the other committed',
     async (_name, readThenWriteIn) => {
       const { db, file } = await createNotesDatabase();
-      const lock = await holdWriteLock(file, 100);
+      const lock = await holdLockAddingNote(file, 100);
 
       // The holder commits 100 ms after this signal, while BEGIN IMMEDIATE waits for its lock.
       lock.signal();
@@ -175,7 +136,7 @@ describe('a transaction that reads before it writes, while another connection ho
 
   it('fails at once at its first write when it began deferred and read before the other committed', async () => {
     const { db, file } = await createNotesDatabase();
-    const lock = await holdWriteLock(file, 100);
+    const lock = await holdLockAddingNote(file, 100);
 
     // The read takes a snapshot without the holder's row. The holder commits after the signal,
     // which outdates that snapshot, and SQLite refuses the write without waiting the busy timeout.
