@@ -125,7 +125,19 @@ describe('EncounterEntityDerivedCaches', () => {
 
     expect(read).toThrow(EncounterEntityDerivedCacheError);
     expect(read).toThrow(
-      /^Encounter entity "Hungry Wolf" \(wolf_1, creature wolf\) cannot be compiled by advancement provider creature_provider: [\s\S]*armorClass/
+      /^Advancement provider creature_provider cannot compute the derived cache of encounter entity "Hungry Wolf" \(wolf_1, creature wolf\): [\s\S]*armorClass/
+    );
+    expect(read).toThrow(
+      expect.objectContaining({
+        failure: {
+          entityId: 'wolf_1',
+          displayName: 'Hungry Wolf',
+          blueprintRef: { kind: 'creature', id: 'wolf' },
+          providerId: 'creature_provider',
+          providerVersion: '2'
+        },
+        cause: expect.any(Error)
+      })
     );
   });
 
