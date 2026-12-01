@@ -20,10 +20,14 @@ export function assertTurnTakesWrites(
   settlesFailedTurn: boolean
 ): void {
   if (!settlesFailedTurn && sessionStatus === 'closed') {
-    throw TurnEndedError.ofSession(sessionId, turnId);
+    throw TurnEndedError.sessionEnded(sessionId, turnId);
   }
 
-  if (status === 'completed' || (status === 'failed' && !settlesFailedTurn)) {
-    throw TurnEndedError.ofTurn(turnId, status);
+  if (status === 'completed') {
+    throw TurnEndedError.turnCompleted(turnId);
+  }
+
+  if (status === 'failed' && !settlesFailedTurn) {
+    throw TurnEndedError.turnFailed(turnId);
   }
 }

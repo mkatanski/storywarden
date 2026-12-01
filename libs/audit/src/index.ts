@@ -28,7 +28,7 @@ export { StartTurnCommand } from './application/commands/start-turn.command';
 export { GetOwnerAuditQuery } from './application/queries/get-owner-audit.query';
 export { GetTurnExplanationQuery } from './application/queries/get-turn-explanation.query';
 export type { AbandonedTurn, StartedTurn, TurnRecord } from './domain/turn.types';
-export { TurnEndedError } from './domain/turn-ended.error';
+export { TurnEndedError, type TurnEndedReason } from './domain/turn-ended.error';
 export { DICE_ROLLED, RESOLUTION_RESOLVED } from './domain/roll-events';
 export type {
   AppendEventOptions,
