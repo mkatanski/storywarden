@@ -99,6 +99,25 @@ function createModuleRootWithCapabilityMissingCompendium() {
   return rootDir;
 }
 
+/** A copy of `example-fantasy` whose manifest names `../en` as its default and listed locale. */
+function createModuleRootWithUnsafeLocale() {
+  const sourceRoot = fileURLToPath(
+    new URL('../../../../../systems/example-fantasy/0.2.0/', import.meta.url)
+  );
+  const rootDir = mkdtempSync(path.join(os.tmpdir(), 'module-check-unsafe-locale-'));
+
+  cpSync(sourceRoot, rootDir, { recursive: true });
+
+  const manifestPath = path.join(rootDir, 'module.yaml');
+  const manifest = readFileSync(manifestPath, 'utf8').replace(
+    'defaultLocale: en\nsupportedLocales:\n  - en\n',
+    'defaultLocale: ../en\nsupportedLocales:\n  - ../en\n'
+  );
+  writeFileSync(manifestPath, manifest, 'utf8');
+
+  return rootDir;
+}
+
 describe('module diagnostics', () => {
   it('parses module targets with and without explicit versions', () => {
     expect(parseModuleTarget('example-fantasy')).toEqual({
@@ -184,6 +203,26 @@ describe('module diagnostics', () => {
         })
       ])
     );
+    expect(hasModuleErrors(result.diagnostics)).toBe(true);
+  });
+
+  it('reports a manifest locale that is no single safe path segment, saying what a locale may hold', () => {
+    const rule =
+      'must be a locale such as en or pt-BR, of at least 2 letters, digits, dots, underscores ' +
+      'and hyphens, starting with a letter or a digit';
+
+    const result = checkSystemModuleRoot(
+      pathToFileURL(createModuleRootWithUnsafeLocale() + path.sep),
+      builtInModuleCheck
+    );
+
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'module_manifest_invalid',
+        file: 'module.yaml',
+        message: expect.stringContaining(`defaultLocale: ${rule}; supportedLocales.0: ${rule}`)
+      })
+    ]);
     expect(hasModuleErrors(result.diagnostics)).toBe(true);
   });
 

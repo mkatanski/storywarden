@@ -206,6 +206,27 @@ describe('loadSystemModule', () => {
     ).toThrow(/defaultLocale.*supportedLocales/i);
   });
 
+  it.each([
+    ['defaultLocale', ['../outside', ['en', '../outside']], 'defaultLocale'],
+    ['supportedLocales', ['en', ['en', 'pl/x']], 'supportedLocales.1'],
+    ['supportedLocales', ['en', ['en', 'e']], 'supportedLocales.1']
+  ] as const)(
+    'rejects a locale in %s that is no single safe path segment, naming the field and the rule',
+    (_field, [defaultLocale, supportedLocales], fieldPath) => {
+      const moduleRoot = createModuleRoot({
+        defaultLocale,
+        supportedLocales: [...supportedLocales]
+      });
+
+      expect(() =>
+        loadSystemModule(pathToFileURL(moduleRoot + path.sep), builtInAdvancementProviders)
+      ).toThrow(
+        `${fieldPath}: must be a locale such as en or pt-BR, of at least 2 letters, digits, ` +
+          'dots, underscores and hyphens, starting with a letter or a digit'
+      );
+    }
+  );
+
   it('rejects missing schema files before loading rules or prompts', () => {
     const moduleRoot = createModuleRoot({
       omitCharacterMetadata: false,
