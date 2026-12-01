@@ -61,9 +61,10 @@ async function seedCampaign(dataDir: string) {
 
 const classTrack = { trackId: 'class_progression', rank: 1, selections: [], breakpointIds: [] };
 /**
- * A track `srd5e-basic` does not have, as a hand-edited sheet may list. The module's schema checks
- * the class track's rank only, so such a sheet passes it, but its tracks add up to level 4, past
- * the class tables: the `srd5e_v1` provider refuses it, and a reload without the track fixes it.
+ * A track `srd5e-basic` does not have, as a hand-edited sheet may list. The module's schema takes
+ * any track whose rank is 1 to 3 and compares only the class track's rank with the sheet's level,
+ * so such a sheet passes it, but its tracks add up to level 4, past the class tables: the
+ * `srd5e_v1` provider refuses it, and a reload without the track fixes it.
  */
 const strayTrack = { trackId: 'stray_track', rank: 3, selections: [], breakpointIds: [] };
 
