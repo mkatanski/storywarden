@@ -73,9 +73,38 @@ Creature records:
 - Wolf
 - Zombie
 
-Creature records are compendium data. The example files may use temporary
-character-shaped NPC proxies only because the current authoring example harness
-runs deterministic tools against character subjects.
+Creature records are compendium data. A record keys its `skills` by skill id,
+with the bonus of each skill the creature is proficient in, and gives each
+action with an `attackBonus` an `id`: the item id of the weapon it uses when the
+weapon is in the creature's `gear` (`scimitar`, `light_crossbow`), else a name
+of its own (`bite`, `slam`). The creature schema checks the form of both, and
+that each action with an `attackBonus` has an `id`;
+`libs/game-systems/src/bundled-systems/srd5e-basic/compendium-records.spec.ts`
+checks that each skill exists, that an attack with a weapon of the gear takes
+the weapon's id, and that each action's id is unique.
+
+The GM brings a creature into play with `instantiate_encounter_entity`. The
+entity's module state is the record's `data`, and the `srd5e_v1` provider
+computes its derived cache from it each time a check reads it, at the paths of
+a character's cache:
+
+- `/defense/armorClass` and `/defense/hitPointsMax`: the record's `armorClass`
+  and `hitPoints.average`.
+- `/checks/<ability>/total`: the ability's `modifier`.
+- `/saves/<ability>/total`: the ability's `save`.
+- `/skills/<skill>/total`: the record's bonus for the skill, else the
+  `modifier` of the skill's ability, for each of the 18 skills.
+- `/attacks/<action id>/hitBonus`: the `attackBonus` of each attack action.
+
+So a weapon or spell attack against a creature reads its Armor Class, a spell
+save reads its saving throw, and the creature's own checks, saves and attacks
+read its numbers. A creature record without these numbers, a skill the
+compendium lacks, and an attack action without an id of its own fail the check
+with an error that names the entity and the record.
+
+The example files may use temporary character-shaped NPC proxies only because
+the current authoring example harness runs deterministic tools against
+character subjects.
 
 ## Runtime Mechanics
 
@@ -99,9 +128,10 @@ The resolution profiles take parameters, which the GM passes as
   record's `saveAbility`), which the target rolls against the caster's spell
   save DC.
 - `weapon_attack`: `weapon`, the item id of one of the actor's equipped
-  weapons; it adds that weapon's attack bonus. A weapon the character has not
-  equipped has no bonus, and the attack fails with an error that names the path
-  it read (`/attacks/<weapon>/hitBonus`).
+  weapons, or for a creature the id of one of its attack actions; it adds that
+  weapon's or action's attack bonus. A weapon the character has not equipped has
+  no bonus, and the attack fails with an error that names the path it read
+  (`/attacks/<weapon>/hitBonus`).
 - `spell_attack` takes none.
 
 The `srd5e_v1` provider computes these totals into the derived cache, under
@@ -137,6 +167,9 @@ number from the compendium records, and applies the SRD 5.2.1 rules to them:
   and `properties` (`finesse`).
 - `spell`: `level`, 0 for a cantrip.
 - `skill`: `ability`, for the 18 skills.
+- `creature`: `armorClass`, `hitPoints.average`, each ability's `modifier` and
+  `save`, `skills` by skill id, and each action's `id` and `attackBonus` (see
+  "Items And Creatures").
 
 Hit points are the hit die's highest roll plus the Constitution modifier at
 level 1, and its fixed value (half the die plus one) plus the Constitution

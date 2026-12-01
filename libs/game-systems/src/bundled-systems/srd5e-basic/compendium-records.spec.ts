@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { loadSystemModule } from '../../infrastructure/system-module.loader';
 import {
   idsByKind,
@@ -252,6 +253,59 @@ describe('srd5e-basic module', () => {
         .sort() ?? [];
 
     expect(unresolvedGear).toEqual([]);
+  });
+
+  it('keys creature skills by skill id, and names each attack action by the weapon it uses or an id of its own', () => {
+    const creatureSchema = z.looseObject({
+      skills: z.record(z.string(), z.int()).default({}),
+      gear: z.array(z.string()).default([]),
+      actions: z.array(
+        z.looseObject({
+          id: z.string().optional(),
+          name: z.string(),
+          attackBonus: z.int().optional()
+        })
+      )
+    });
+    const records = loadSystemModule(moduleUrl, builtInAdvancementProviders).compendium?.records;
+    const skillIds = new Set(idsByKind('skill'));
+    const itemIdsByName = new Map(
+      records?.filter((record) => record.kind === 'item').map((record) => [record.name, record.id])
+    );
+    const problems =
+      records
+        ?.filter((record) => record.kind === 'creature')
+        .flatMap((record) => {
+          const creature = creatureSchema.parse(record.data);
+          const actionIds = creature.actions.flatMap((action) => (action.id ? [action.id] : []));
+          // An attack with a weapon of the creature's gear takes the weapon's item id; any other
+          // attack, such as a bite, an id of its own.
+          const attackProblems = creature.actions
+            .filter((action) => action.attackBonus !== undefined)
+            .flatMap((action) => {
+              const itemId = itemIdsByName.get(action.name);
+              const weaponId = itemId && creature.gear.includes(itemId) ? itemId : undefined;
+
+              if (weaponId && action.id !== weaponId) {
+                return [`${record.id}: ${action.name} is not ${weaponId}`];
+              }
+
+              return action.id ? [] : [`${record.id}: ${action.name} has no id`];
+            });
+
+          return [
+            ...Object.keys(creature.skills)
+              .filter((skillId) => !skillIds.has(skillId))
+              .map((skillId) => `${record.id}: no skill ${skillId}`),
+            ...attackProblems,
+            ...actionIds
+              .filter((actionId, index) => actionIds.indexOf(actionId) !== index)
+              .map((actionId) => `${record.id}: two actions ${actionId}`)
+          ];
+        })
+        .sort() ?? [];
+
+    expect(problems).toEqual([]);
   });
 
   it('links poison-immune undead creatures to the Poisoned condition', () => {
