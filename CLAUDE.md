@@ -36,7 +36,9 @@ Done:
 - the owner audit and `/audit`, turn explanations and `/explain-turn`
 - prompt-assisted character creation, and YAML export and reload
 - structured resolution for checks, saves, attacks and contests, with passive, auto and hidden
-  rolls
+  rolls, through the module's resolution profiles, whose parameters (an ability, a skill, a
+  weapon) the resolve tools take as `profileArguments`; the engine draws every roll's seed, and
+  every roll is logged and listed in `/audit` and `/explain-turn`
 - resources, effects, recovery, combat, initiative, time, travel and rest
 - narrative refs, relationships, consequences, threads and narrative influence audit
 - module validation for authors (`npm run module:check`) and the module example harness
@@ -66,7 +68,13 @@ Done:
   `LICENSE` and the SRD's attribution statement at the top of its `README.md`
 - three bundled modules: `reference-adventure`, `example-fantasy`, and `srd5e-basic`, a focused,
   SRD-backed 5e slice (Fighter and Cleric at levels 1-3, a bounded set of species and
-  backgrounds, starter equipment, selected spells and starter monsters)
+  backgrounds, starter equipment, selected spells and starter monsters); its `srd5e_v1` provider
+  reads its numbers from the module's compendium (Armor Class, hit points, the attack bonus of
+  each weapon, saves and skills with proficiency, spell slots) and enforces the slice's rules for
+  equipped armour and shields and the Cleric's prepared spells; creatures have no derived values
+  yet (SW-160)
+- ending a campaign's open session without its wrap-up, when its opening keeps failing: from the
+  TUI (`/campaign end-session`) and from an MCP client (`end_session_without_wrap_up`)
 
 Not done:
 
