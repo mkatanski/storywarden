@@ -78,7 +78,18 @@ function seedPendingInfluence() {
 
   turns.recordGmResponseEventId({ id: turn.id, gmResponseEventId: outcomeEventId });
 
-  return { service, eventLog, explanations, pending, session, sessionId, turn, outcomeEventId };
+  return {
+    db,
+    service,
+    eventLog,
+    explanations,
+    pending,
+    turns,
+    session,
+    sessionId,
+    turn,
+    outcomeEventId
+  };
 }
 
 function hasRecordedInfluence(
@@ -164,6 +175,31 @@ describe('NarrativeInfluenceService', () => {
       true
     );
     expect(pending.listByTurn(turn.id)).toEqual([]);
+  });
+
+  it('drains the records of a turn that failed after its response, also once its session ended', () => {
+    const { db, service, explanations, pending, turns, session, sessionId, turn, outcomeEventId } =
+      seedPendingInfluence();
+    turns.fail({ id: turn.id, gmResponseEventId: outcomeEventId });
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(sessionId);
+
+    expect(service.drainPending(session)).toEqual([
+      expect.objectContaining({ outcomeEventId, stateIds: [STATE_ID] })
+    ]);
+    expect(explanations.listByTurn(turn.id)).toEqual([
+      expect.objectContaining({ outcomeEventId, stateIds: [STATE_ID] })
+    ]);
+    expect(pending.listByTurn(turn.id)).toEqual([]);
+  });
+
+  it('drains nothing when a record belongs to a completed turn, and keeps every record', () => {
+    const { service, eventLog, pending, turns, session, sessionId, turn, outcomeEventId } =
+      seedPendingInfluence();
+    turns.complete({ id: turn.id, gmResponseEventId: outcomeEventId });
+
+    expect(() => service.drainPending(session)).toThrow(`Turn ${turn.id} has already completed`);
+    expect(eventLog.listRecent(sessionId).map(({ kind }) => kind)).toEqual(['gm_response']);
+    expect(pending.listByTurn(turn.id)).toHaveLength(1);
   });
 
   it('discards pending records for a turn', () => {

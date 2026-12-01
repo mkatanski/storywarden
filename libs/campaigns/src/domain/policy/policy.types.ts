@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localeSchema } from '@storywarden/shared/domain';
 
 export const policySchemaVersionSchema = z.literal(1);
 export const failForwardSchema = z.enum(['off', 'soft', 'strong']);
@@ -18,7 +19,7 @@ export const campaignPolicySchema = z
     version: z.number().int().min(1),
     engine: z
       .object({
-        locale: z.string().min(2),
+        locale: localeSchema,
         showDcs: z.boolean(),
         allowHiddenRolls: z.boolean()
       })

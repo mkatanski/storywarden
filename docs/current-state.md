@@ -71,7 +71,8 @@ The repo is therefore in this state:
   `session_wrap_up_abandoned` entry, which leaves the session open. Only the
   session's first open in a process closes anything, so opening it again in
   the same process never ends what is in progress there; two processes that
-  play one session at once are not supported
+  play one session at once are not supported, but the event log refuses a write
+  into a turn or a session that another process ended, and stores nothing of it
 
 ### MCP Server (Host Mode)
 

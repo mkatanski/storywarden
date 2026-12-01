@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { YAMLParseError } from 'yaml';
 import { z } from 'zod';
@@ -28,6 +29,11 @@ const ownerToolInputs: [string, Record<string, unknown>][] = [
 ];
 
 const PIN = { systemModuleId: 'srd5e-basic', systemModuleVersion: '1.0.0' };
+
+/** What a locale may hold, as the shared locale rule describes it. */
+const LOCALE_RULE =
+  'a locale such as en or pt-BR, of at least 2 letters, digits, dots, underscores and hyphens, ' +
+  'starting with a letter or a digit';
 
 const created = z.object({ campaign: z.object({ id: z.string() }) });
 const imported = z.object({ characterId: z.string() });
@@ -253,6 +259,44 @@ describe('HostOwnerTools', () => {
     });
     await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({ version: 1 });
     expect(sessionEvents(storage, sessionId)).toEqual([]);
+  });
+
+  it('refuses a locale that is no single safe path segment, by a draft or an activation, changing nothing', async () => {
+    const { tools, storage, sessionId, campaignId } = await startPlaying();
+
+    // The path is fine, so the refusal names what a locale may hold and lists no paths.
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'engine.locale', value: '../x' })
+    ).rejects.toMatchObject({
+      name: 'InvalidPolicyChangeError',
+      message: `Invalid policy value for engine.locale; value is ${LOCALE_RULE}`,
+      cause: expect.any(z.ZodError)
+    });
+    // A draft whose file the owner then edits by hand is refused when activated, naming the file.
+    await expect(
+      tools.execute('set_campaign_policy', { path: 'engine.locale', value: 'pl' })
+    ).resolves.toEqual({ version: 2 });
+    const draftFile = path.join(
+      storage.dataDir,
+      'campaigns',
+      campaignId,
+      'policy',
+      'policy.v2.yaml'
+    );
+    const draft = await fs.readFile(draftFile, 'utf8');
+    await fs.writeFile(draftFile, draft.replace('locale: pl', 'locale: ../outside'), 'utf8');
+
+    await expect(tools.execute('activate_campaign_policy', { version: 2 })).rejects.toThrow(
+      `Invalid policy file ${draftFile}: engine.locale: must be ${LOCALE_RULE}. Fix the file, ` +
+        'then try again.'
+    );
+    await expect(tools.execute('get_campaign_policy', {})).resolves.toMatchObject({
+      version: 1,
+      engine: { locale: 'en' }
+    });
+    expect(sessionEvents(storage, sessionId).map(({ kind, payload }) => [kind, payload])).toEqual([
+      ['policy_change', { changeKind: 'version_created', path: 'engine.locale', version: 2 }]
+    ]);
   });
 
   it('lets the model raise the kid safety level but never lower it, by a draft or an activation', async () => {

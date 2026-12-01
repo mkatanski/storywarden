@@ -35,7 +35,7 @@ describe('toJsonSchema', () => {
     const idSchema = z.object({ id: z.union([z.string(), z.number()]).transform(String) });
 
     expect(toJsonSchema(idSchema, 'input')).toMatchObject({
-      properties: { id: { anyOf: [{ type: 'string' }, { type: 'number' }] } }
+      properties: { id: { type: ['string', 'number'] } }
     });
     expect(() => toJsonSchema(idSchema, 'output')).toThrow();
   });
