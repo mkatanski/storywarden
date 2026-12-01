@@ -70,8 +70,10 @@ Done:
   SRD-backed 5e slice (Fighter and Cleric at levels 1-3, a bounded set of species and
   backgrounds, starter equipment, selected spells and starter monsters); its `srd5e_v1` provider
   computes a character's numbers from the module's compendium (Armor Class, hit points, the
-  attack bonus of each weapon, saves and skills with proficiency, spell slots) and enforces the
-  slice's rules for equipped armor and shields and the Cleric's prepared spells
+  attack bonus of each weapon, saves and skills with proficiency, spell slots), gives an
+  encounter entity of a creature its record's Armor Class, hit points, checks, saves, skills and
+  the attack bonus of each attack action, and enforces the slice's rules for equipped armor and
+  shields and the Cleric's prepared spells
 - ending a campaign's open session without its wrap-up, when its opening keeps failing: from the
   TUI (`/campaign end-session <campaign-id>` when no session is live) and from an MCP client
   (`end_session_without_wrap_up`)
@@ -80,8 +82,6 @@ Not done:
 
 - 5e content beyond that slice: more classes, species, spells, monsters, items and progression
 - a manual live-play proof of the `srd5e-basic` slice through the GM runtime
-- derived values for creatures (encounter entities), so attacks and spell saves against a
-  monster cannot read its Armor Class or saves yet (SW-160)
 - initiative scores and damage amounts rolled by the engine: the GM still passes them as numbers
   (SW-159)
 - a live API call through the OpenAI or Claude API runtime; their specs run on fake clients, and

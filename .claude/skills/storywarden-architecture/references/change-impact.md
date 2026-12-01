@@ -273,6 +273,14 @@ Includes the migration runner and the connection on node:sqlite (`createDatabase
   commands' and tools' specs in `libs/characters/src/`, and
   `libs/game-systems/src/bundled-systems/srd5e-basic/owned-collection-rules.spec.ts`; a change to
   what `list_power_state` returns or a tool's description updates the `tools/list` snapshot
+- For a provider's derived cache for encounter entities (`encounterEntityDerivedCache`) or how
+  characters reads it: `libs/characters/src/application/encounter-entities/encounter-entity-derived-caches.spec.ts`,
+  `libs/characters/src/application/runtime-subject-sheets.spec.ts`, `libs/checks/src/**/*.spec.ts`,
+  `libs/game-systems/src/bundled-systems/srd5e-basic/creature-derived-caches.spec.ts` and
+  `example-derived-caches.spec.ts` (a creature stand-in's `defense`), and
+  `libs/play/src/application/live-session/encounter-entity-checks.spec.ts`, which resolves through
+  the tools against an `srd5e-basic` creature. The cache is computed on each read and never
+  stored, so a change to it needs no version bump
 - For a change to the derived cache's shape or its numbers: bump the provider's version, so the
   session startup compiles stored characters again (one that fails keeps its stored derived and
   runtime state, unreconciled, and is logged as `derived_state_compile_failed`), and run

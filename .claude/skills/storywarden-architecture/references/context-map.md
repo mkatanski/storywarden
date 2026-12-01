@@ -255,7 +255,9 @@ tools.
   `CharacterCollectionRules`, the pinned module's `OwnedCollectionRules` for a character's sheet,
   which its advancement provider sets), `state/` (`CharacterEffectExpiry`, `RecoveryStateService` and the other services combat calls
   inside its own transaction), `advancement/`, `encounter-entities/` (`EncounterEntityScope`,
-  an entity belongs to the session that instantiated it, and `CompendiumBlueprints`),
+  an entity belongs to the session that instantiated it, `CompendiumBlueprints`, and
+  `EncounterEntityDerivedCaches`, the derived cache the module's provider computes from an
+  entity's module state, on each read, which `RuntimeSubjectSheets` gives the checks),
   `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
   subject, which combat also uses) and `commands/collection-changes.ts`. Design doc 5.8 lists
   every scope check.
@@ -446,7 +448,8 @@ The lookup's readers (`characterClass`, `subclass`, `species`, `background`, `fe
 cannot read; the SRD rules over those numbers are in `derived-values.ts` and
 `proficiency-totals.ts`. The provider's `ownedCollectionRules` (`owned-collection-rules.ts`, over
 `equipment-rules.ts` and `spell-preparation.ts`) sets the rules for a character's owned items and
-prepared spells.
+prepared spells, and its `encounterEntityDerivedCache` (`creature-derived-cache.ts`) computes the
+derived cache of an encounter entity of a creature from its record's data.
 
 ## Workspace tooling and `systems/`
 

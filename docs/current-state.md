@@ -194,6 +194,10 @@ The repo is therefore in this state:
 - instantiate authored blueprints into light encounter entities with stable
   source refs, summaries, and auditable runtime mutations; an entity belongs
   to the session that instantiated it and may exist before or without combat
+- give an encounter entity the derived cache that its module's advancement
+  provider computes from the entity's module state, each time a check reads
+  it, so resolution profiles read an entity as they read a character; a
+  module without a provider leaves the cache empty
 - route shared mechanics hooks through explicit runtime subjects for:
   - characters
   - encounter entities
@@ -334,7 +338,14 @@ attack takes the equipped weapon as a profile argument. The `srd5e_v1` provider
 reads every number it derives (Armor Class, hit points, each weapon's attack
 bonus, the proficiency bonus, feature uses, spell slots, skills and saving
 throws) from the module's compendium, and refuses a class, species, background,
-item or skill the compendium lacks. When a stored character cannot be compiled
+item or skill the compendium lacks. For an encounter entity of a creature, it
+reads the creature record's Armor Class, average hit points, ability modifiers
+and saving throws, skill bonuses (else the skill's ability modifier) and the
+attack bonus of each attack action, at the paths of a character's derived
+cache, so attacks, spell saves and contests against a monster read its numbers,
+and so do its own checks, saves and attacks; a creature's weapon attack takes
+the id of one of its attack actions (`scimitar`, `bite`) as its weapon.
+When a stored character cannot be compiled
 again as a session opens (after a provider version bump), it keeps its stored
 derived state and resources as they are, the owner audit (`/audit`) names it and
 the error (`derived_state_compile_failed`), and the session opens; a reload of
