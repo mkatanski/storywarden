@@ -8,6 +8,8 @@ import type { CompiledCharacterDerivedState } from '../ports/advancement-provide
 import { EvaluateEffectExpiryQuery } from '../queries/evaluate-effect-expiry.query';
 import { GetRuntimeStateQuery } from '../queries/get-runtime-state.query';
 import type { ResourceDefinition } from '../../domain/character-state.types';
+import { EncounterBlueprintNotInstantiableError } from '../../domain/encounter-blueprint-not-instantiable.error';
+import { EncounterEntityDerivedCacheError } from '../../domain/encounter-entity-derived-cache.error';
 import { EncounterEntityInstantiatedEvent } from '../../domain/events/encounter-entity-instantiated.event';
 import { EncounterEntityRemovedEvent } from '../../domain/events/encounter-entity-removed.event';
 import { ResourceReconciledEvent } from '../../domain/events/resource-reconciled.event';
@@ -496,10 +498,22 @@ describe("an encounter entity's resources", () => {
     const countRows = (table: string) =>
       db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()?.count;
 
-    await expect(instantiate()).rejects.toThrow(
-      'Advancement provider hit_points_provider cannot compute the derived cache of encounter ' +
-        'entity "Skeleton"'
+    const refusal = await instantiate().then(
+      () => null,
+      (error: unknown) => error
     );
+
+    // The message names the blueprint and the provider, never the id of the entity it rolled back.
+    expect(refusal).toBeInstanceOf(EncounterBlueprintNotInstantiableError);
+    expect(refusal).toMatchObject({
+      blueprintRef: { kind: 'creature', id: 'skeleton' },
+      message:
+        'Cannot instantiate creature skeleton: advancement provider hit_points_provider cannot ' +
+        'compute its derived cache: the record has no hit points. No encounter entity was ' +
+        "created. Instantiate another creature, or tell the campaign's owner that the module's " +
+        'creature record "skeleton" needs fixing.',
+      cause: expect.any(EncounterEntityDerivedCacheError)
+    });
     expect(countRows('instantiated_encounter_entities')).toBe(0);
     expect(countRows('runtime_subject_resource_states')).toBe(0);
     expect(eventLog.listRecent(session.sessionId, 10)).toEqual([]);

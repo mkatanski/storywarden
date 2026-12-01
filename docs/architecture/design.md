@@ -476,11 +476,13 @@ Only `game-systems` imports a plugin, in one file:
   provider computes none leaves every entity an empty cache. An entity's module state never
   changes after it is instantiated, so the cache is computed each time it is read and never
   stored: no column, and no stale cache when the provider changes. A provider that fails names the
-  entity (`EncounterEntityDerivedCacheError`), and an instantiation it fails writes nothing. The
-  `srd5e_v1` provider computes a creature's from its record (`creature-derived-cache.ts`): Armor
-  Class and average hit points, each ability's modifier and save, each skill's bonus or else its
-  ability's modifier, and the hit bonus of each attack action by its id; an entity of another
-  blueprint kind gets an empty cache.
+  entity (`EncounterEntityDerivedCacheError`). An instantiation it fails writes nothing and is
+  refused with `EncounterBlueprintNotInstantiableError`, which names the blueprint and the provider
+  instead of the entity it rolled back, and tells the GM to pick another creature or to report the
+  record to the campaign's owner. The `srd5e_v1` provider computes a creature's from its record
+  (`creature-derived-cache.ts`): Armor Class and average hit points, each ability's modifier and
+  save, each skill's bonus or else its ability's modifier, and the hit bonus of each attack action
+  by its id; an entity of another blueprint kind gets an empty cache.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`

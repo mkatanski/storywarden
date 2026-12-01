@@ -8,7 +8,9 @@ import {
   type TurnMetadata
 } from '@storywarden/shared/domain';
 import { promiseTry } from '@storywarden/shared/util';
+import { EncounterBlueprintNotInstantiableError } from '../../domain/encounter-blueprint-not-instantiable.error';
 import { EncounterEntity } from '../../domain/encounter-entity';
+import { EncounterEntityDerivedCacheError } from '../../domain/encounter-entity-derived-cache.error';
 import { EncounterEntityNotFoundError } from '../../domain/encounter-entity-not-found.error';
 import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import type { RuntimeSubjectState } from '../../domain/runtime-subject-state';
@@ -17,15 +19,17 @@ import { EncounterEntityScope } from '../encounter-entities/encounter-entity-sco
 import { CharactersSystemSource } from '../ports/characters-system-source.port';
 import { EncounterEntityRepository } from '../ports/encounter-entity.repository';
 import { RuntimeSubjectStateRepository } from '../ports/runtime-subject-state.repository';
-import { RuntimeSubjectSheets } from '../runtime-subject-sheets';
+import { RuntimeSubjectSheets, type RuntimeSubjectSheet } from '../runtime-subject-sheets';
 import { InstantiateEncounterEntityCommand } from './instantiate-encounter-entity.command';
 
 /**
  * Brings the blueprint into the encounter as a new active entity of the session, starts its runtime
  * resources from the pinned module's resource definitions against its module state and derived
- * cache, and logs `encounter_entity_instantiated` and then `encounter_entity_resources_initialized`,
- * in one transaction and turn; then publishes the entity's events and its state's. The encounter
- * may be one the session started and is still going, or one no combat has started yet.
+ * cache, and logs `encounter_entity_instantiated` and then
+ * `encounter_entity_resources_initialized`, in one transaction and turn; then publishes the
+ * entity's events and its state's. The encounter may be one the session started and is still
+ * going, or one no combat has started yet. A creature whose derived cache the module's provider
+ * cannot compute is refused, and nothing is written.
  */
 @CommandHandler(InstantiateEncounterEntityCommand)
 export class InstantiateEncounterEntityHandler implements ICommandHandler<InstantiateEncounterEntityCommand> {
@@ -117,7 +121,7 @@ export class InstantiateEncounterEntityHandler implements ICommandHandler<Instan
     const state = this.states.load({ kind: 'encounter_entity', id: entity.id });
     const resources = state.initializeResources(
       this.systems.get(session.system),
-      this.sheets.ofEntity(session, entity)
+      this.sheetOf(session, entity)
     );
 
     this.states.save(state);
@@ -135,5 +139,25 @@ export class InstantiateEncounterEntityHandler implements ICommandHandler<Instan
     }
 
     return state;
+  }
+
+  /**
+   * The entity's sheet. A derived cache the module's provider cannot compute refuses the blueprint
+   * with `EncounterBlueprintNotInstantiableError`, which names the blueprint rather than the entity
+   * the refusal rolls back.
+   */
+  private sheetOf(
+    session: SessionContext,
+    entity: InstantiatedEncounterEntity
+  ): RuntimeSubjectSheet {
+    try {
+      return this.sheets.ofEntity(session, entity);
+    } catch (error) {
+      if (error instanceof EncounterEntityDerivedCacheError) {
+        throw new EncounterBlueprintNotInstantiableError(entity.blueprintRef, error);
+      }
+
+      throw error;
+    }
   }
 }
