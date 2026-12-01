@@ -2271,9 +2271,11 @@ Some aggregates and rules worth knowing:
   rules fails the character's write. `CampaignSheets.reload` compiles the new sheet before it
   writes anything (a sheet the provider cannot read fails the reload), and compiles it again
   inside the transaction, after the reconciliation, from the reconciled collection: the derived
-  cache reads the equipped items and prepared powers from the collection. The `srd5e_v1` provider
-  still falls back to the sheet's `equipped` and `preparedSpells` when the collection has no
-  equipped item or no prepared spell. The reload's result carries the reconciliation, which
+  cache reads the equipped items and prepared powers from the collection alone. The sheet's
+  `equipped` and `preparedSpells` seed a new character, and the `srd5e_v1` provider reads them only
+  when no collection is passed: the new character's first compile, before the seeding. A sheet
+  reload does not apply edits to them: it only moves back to carried, or unprepares, what the
+  reloaded sheet's rules refuse. The reload's result carries the reconciliation, which
   `reload_character_yaml`, `reload_first_character` and `/character reload` show.
   `list_power_state` answers for a character whose rules cannot be read from its stored sheet (one
   the session startup kept), with `preparationRulesUnavailable` and the reason.
