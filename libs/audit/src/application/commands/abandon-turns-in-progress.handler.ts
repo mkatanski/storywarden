@@ -45,11 +45,12 @@ export class AbandonTurnsInProgressHandler implements ICommandHandler<AbandonTur
     const playerInput = this.eventLog.findLatest(sessionId, { kinds: [PLAYER_INPUT], turnId: id });
 
     this.turns.fail({ id, playerInputEventId: playerInput?.eventId ?? null });
+    // The turn has just failed, and its session may have ended since the earlier process left it.
     this.eventLog.append(
       sessionId,
       TURN_ABANDONED,
       { sequence, message: ABANDONED_MESSAGE },
-      { visibility: 'owner_audit', turn: { turnId: id, policyVersionId } }
+      { visibility: 'owner_audit', turn: { turnId: id, policyVersionId }, settlesFailedTurn: true }
     );
 
     return { id, gmResponseEventId };

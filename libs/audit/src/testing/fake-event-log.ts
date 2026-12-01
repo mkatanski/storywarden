@@ -29,6 +29,10 @@ export class FakeEventLog extends EventLogRepository {
     return this.events.length;
   }
 
+  override checkTurn(): void {
+    // It knows no turns, so it takes every one; a spec of the check uses the SQLite log.
+  }
+
   override listRecent(): AuditEventEntry[] {
     return notStubbed('FakeEventLog.listRecent')();
   }
