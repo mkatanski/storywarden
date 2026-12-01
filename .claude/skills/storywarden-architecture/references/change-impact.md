@@ -192,13 +192,21 @@ A tool schema or class, `@Tool`, the tool registry, or an update of `@modelconte
   to the APIs
 - For an update of `zod`: the SDK turns the tools' schemas into JSON Schema with zod's own
   `toJSONSchema`, so a zod minor release can change the `tools/list` snapshot (zod 4.5 writes a
-  nullable output field as `"type": [X, "null"]` instead of an `anyOf`); read zod's release notes
-  first, then regenerate the snapshot and explain its diff. The specs that pin zod's messages:
-  `libs/characters/src/infrastructure/persistence/drizzle-*.repository.spec.ts`,
+  union of bare types, such as `z.string().nullable()`, as `"type": ["string", "null"]` instead
+  of an `anyOf`, while `z.string().min(1).nullable()` keeps its `anyOf`); read zod's release
+  notes first, then regenerate the snapshot and explain its diff.
+  `libs/core/src/ai/json-schema.spec.ts` pins zod's `toJSONSchema` output too. The specs that pin
+  zod's messages: `libs/characters/src/infrastructure/persistence/drizzle-*.repository.spec.ts`,
   `libs/rules/src/infrastructure/persistence/drizzle-rules.repository.spec.ts`,
   `libs/combat/src/domain/progression-record.types.spec.ts`,
   `libs/game-systems/src/infrastructure/system-module.loader.manifest.spec.ts` and
   `libs/core/src/mcp/parse-error-message.spec.ts`
+- For an update of `zod`, `openai` or `@anthropic-ai/sdk`: no committed spec pins the schemas the
+  OpenAI and Claude adapters build for the real tools, or which tools go strict to OpenAI (34 of
+  the 57 today); the adapters' specs use sample tools. Before and after the update, dump for each
+  tool `toJsonSchema(input)`, `toOpenAiSchema(input)` with its `strict` flag and the Claude
+  `input_schema`, and the campaign draft's output schemas, then compare the two dumps (SW-153 did
+  it with a throwaway spec in play over the tool table)
 - design doc section 6
 
 ## The AI runtime port, its config or an adapter
