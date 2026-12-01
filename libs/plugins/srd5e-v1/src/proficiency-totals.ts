@@ -6,7 +6,8 @@ import { abilitiesFromSheet, skillProficienciesFromSheet } from './sheet-readers
 
 type Total = { total: number };
 
-function totalsBy<K extends string>(
+/** A total for each key, as the derived cache keeps check, save and skill totals. */
+export function totalsBy<K extends string>(
   keys: readonly K[],
   total: (key: K) => number
 ): Record<K, Total> {

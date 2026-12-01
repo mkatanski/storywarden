@@ -4,6 +4,7 @@ import {
   type AdvancementDerivedStateProvider,
   type ProviderAdvancementView
 } from '@storywarden/characters';
+import { srd5eCreatureDerivedCache } from './creature-derived-cache';
 import {
   abilityModifier,
   armorClass,
@@ -44,6 +45,7 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
   lookupSchema: srd5eLookupSchema,
   createLookup: createSrd5eV1Lookup,
   ownedCollectionRules: srd5eOwnedCollectionRules,
+  encounterEntityDerivedCache: srd5eCreatureDerivedCache,
   compile(input) {
     const { lookup, moduleSheet } = input;
     const canonical = getPointer(moduleSheet, input.config.canonicalAdvancementPath);
