@@ -79,6 +79,27 @@ describe('DrizzleEncounterEntityRepository', () => {
     ]);
   });
 
+  it("lists one session's entities in every encounter, oldest first, removed ones included", () => {
+    const { db, entities } = seedRepository();
+    const otherSessionId = seedSession(db, { campaignId: seedCampaign(db, { name: 'Emberfall' }) });
+    entities.create(goblin({ id: 'ent_b' }));
+    entities.create(goblin({ id: 'ent_a', status: 'removed' }));
+    entities.create(goblin({ id: 'ent_c', encounterId: 'enc_2' }));
+    entities.create(goblin({ id: 'ent_other', sessionId: otherSessionId }));
+    db.prepare('UPDATE instantiated_encounter_entities SET created_at = ?').run(LONG_AGO);
+    db.prepare(
+      `UPDATE instantiated_encounter_entities SET created_at = '1999-01-01 00:00:00' WHERE id = 'ent_c'`
+    ).run();
+
+    expect(entities.listBySession(SESSION_ID).map((row) => [row.id, row.status])).toEqual([
+      ['ent_c', 'active'],
+      ['ent_a', 'removed'],
+      ['ent_b', 'active']
+    ]);
+    expect(entities.listBySession(otherSessionId).map((row) => row.id)).toEqual(['ent_other']);
+    expect(entities.listBySession('missing-session')).toEqual([]);
+  });
+
   it('marks an entity removed and returns it, or null for an unknown id', () => {
     const { db, entities } = seedRepository();
     entities.create(goblin({ id: 'ent_1' }));

@@ -1,34 +1,35 @@
 import { Injectable } from '@nestjs/common';
 import {
   CharacterEffectExpiry,
-  CharacterScope,
-  RecoveryStateService
+  RecoveryStateService,
+  RuntimeSubjectScope
 } from '@storywarden/characters';
 import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
 import type { CombatDerivedContext } from '../../domain/combat.types';
 import type { ProgressionRecordDraft } from '../../domain/progression-record.types';
 import { CombatStateRepository } from '../ports/combat-state.repository';
 
-function normalizeNonEmptyStrings(values: readonly unknown[]) {
-  return [...new Set(values)]
-    .map((value) => (typeof value === 'string' ? value.trim() : ''))
-    .filter((value): value is string => value.length > 0);
-}
-
 /**
- * What committed progression does to the characters of the session's campaign and to the
- * combatants: time and rounds passing expire effects; a completed rest applies its kind's
- * recoveries to each resting character. The combat commands run it after saving, in their
- * transaction and in the records' order, so a failure here rolls the change back.
+ * What committed progression does to the session's runtime subjects: time passing counts down and
+ * expires the effects of every subject in the session's play, the campaign's characters and the
+ * session's active encounter entities, in combat or not; a round advancing does the same for the
+ * encounter's combatants; a completed rest applies its kind's recoveries to each resting
+ * character. The combat commands run it after saving, in their transaction and in the records'
+ * order, so a failure here rolls the change back.
  */
 @Injectable()
 export class ProgressionSideEffects {
   constructor(
     private readonly state: CombatStateRepository,
-    /** Lists the characters of the session's campaign, whose effects count down as time passes. */
-    private readonly characterScope: CharacterScope,
+    /** Lists the session's subjects whose effects count down as time passes. */
+    private readonly subjects: RuntimeSubjectScope,
     private readonly characterEffectExpiry: CharacterEffectExpiry,
-    /** Applies a completed rest's recoveries; `rest_completed` subjects are always characters. */
+    /**
+     * Applies a completed rest's recoveries. `rest_completed` subjects are always characters:
+     * `start_rest` takes only character subjects, and the stored `rest_started` and
+     * `rest_completed` records hold only character subjects, so a rest never reaches an encounter
+     * entity, whose effects still count down with time.
+     */
     private readonly recoveryService: RecoveryStateService
   ) {}
 
@@ -38,18 +39,11 @@ export class ProgressionSideEffects {
   ): void {
     for (const record of records) {
       if (record.kind === 'time_advanced') {
-        this.applyEffectExpiry(
-          session,
-          normalizeNonEmptyStrings(this.listCharacterIds(session)).map((characterId) => ({
-            kind: 'character' as const,
-            id: characterId
-          })),
-          {
-            kind: 'elapsed_time',
-            unit: record.payload.unit,
-            amount: record.payload.amount
-          }
-        );
+        this.applyEffectExpiry(session, this.subjects.listActive(session), {
+          kind: 'elapsed_time',
+          unit: record.payload.unit,
+          amount: record.payload.amount
+        });
         continue;
       }
 
@@ -91,10 +85,6 @@ export class ProgressionSideEffects {
         }
       }
     }
-  }
-
-  private listCharacterIds(session: SessionContext): string[] {
-    return this.characterScope.listSummaries(session).map((summary) => summary.id);
   }
 
   private applyEffectExpiry(

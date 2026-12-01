@@ -31,14 +31,14 @@ function checkedLookup<TLookup extends AdvancementDerivedStateLookup>(
 
 /**
  * Erases a provider's lookup type so it can sit in a registry next to other providers. The
- * returned `compile` and `ownedCollectionRules` parse the lookup with the provider's
- * `lookupSchema` first, so a lookup of the wrong shape fails with `InvalidAdvancementLookupError`
- * instead of inside the provider.
+ * returned `compile`, `ownedCollectionRules` and `encounterEntityDerivedCache` parse the lookup
+ * with the provider's `lookupSchema` first, so a lookup of the wrong shape fails with
+ * `InvalidAdvancementLookupError` instead of inside the provider.
  */
 export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
   provider: AdvancementDerivedStateProvider<TLookup>
 ): RegisteredAdvancementDerivedStateProvider {
-  const { ownedCollectionRules } = provider;
+  const { ownedCollectionRules, encounterEntityDerivedCache } = provider;
 
   return {
     id: provider.id,
@@ -51,6 +51,12 @@ export function withLookupCheck<TLookup extends AdvancementDerivedStateLookup>(
       ? {
           ownedCollectionRules: (input) =>
             ownedCollectionRules({ ...input, lookup: checkedLookup(provider, input.lookup) })
+        }
+      : {}),
+    ...(encounterEntityDerivedCache
+      ? {
+          encounterEntityDerivedCache: (input) =>
+            encounterEntityDerivedCache({ ...input, lookup: checkedLookup(provider, input.lookup) })
         }
       : {})
   };

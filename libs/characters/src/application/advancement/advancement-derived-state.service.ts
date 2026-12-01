@@ -4,6 +4,8 @@ import type { RuntimeCharacter } from '../../domain/character.types';
 import type { CharacterDerivedStateRecord } from '../../domain/advancement.types';
 import { displayNameOf } from '../../domain/character-summary';
 import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
+import { EncounterEntityDerivedCacheError } from '../../domain/encounter-entity-derived-cache.error';
+import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
 import type { OwnedCollectionRules } from '../../domain/owned-collection-rules';
 import type {
@@ -50,6 +52,12 @@ export type CompileCharacterDerivedStateInput = {
   lookup: AdvancementDerivedStateLookup;
 };
 
+/** An encounter entity, as `encounterEntityDerivedCache` reads it. */
+export type EncounterEntityDerivedCacheSubject = Pick<
+  InstantiatedEncounterEntity,
+  'id' | 'displayName' | 'blueprintRef' | 'moduleState'
+>;
+
 /** The pinned module's advancement capability and the provider it names. */
 type ActiveProvider = {
   contract: AdvancementDerivedActorStateContract;
@@ -59,8 +67,9 @@ type ActiveProvider = {
 /**
  * Compiles characters' advancement into derived state with the provider the campaign's pinned
  * module names, and keeps the compiled state; it also reads that provider's rules for a
- * character's owned collection. For a module without the `advancement_derived_actor_state`
- * capability it is disabled: nothing needs a rebuild, nothing compiles and no rules apply.
+ * character's owned collection, and the derived cache it computes for an encounter entity. For a
+ * module without the `advancement_derived_actor_state` capability it is disabled: nothing needs a
+ * rebuild, nothing compiles, no rules apply and no entity has a derived cache.
  */
 @Injectable()
 export class AdvancementDerivedStateService {
@@ -170,6 +179,58 @@ export class AdvancementDerivedStateService {
     return this.withCharacterFailure(campaign, active.provider, input, () =>
       rulesOf({ moduleSheet: input.moduleSheet, config: active.contract.config, lookup })
     );
+  }
+
+  /**
+   * The derived cache the module's provider computes for the encounter entity from its module
+   * state; `null` when the module has no provider or its provider computes none for entities. A
+   * provider that fails fails with `EncounterEntityDerivedCacheError`, which names the entity; a
+   * lookup of the wrong shape fails with `InvalidAdvancementLookupError`.
+   */
+  encounterEntityDerivedCache(
+    campaign: CampaignContext,
+    input: {
+      entity: EncounterEntityDerivedCacheSubject;
+      lookup: AdvancementDerivedStateLookup | undefined;
+    }
+  ): Record<string, unknown> | null {
+    const provider = this.activeProvider(campaign)?.provider;
+    const cacheOf = provider?.encounterEntityDerivedCache;
+
+    if (!provider || !cacheOf) {
+      return null;
+    }
+
+    const { entity, lookup } = input;
+
+    if (!lookup) {
+      throw new Error(
+        `advancementDerivedStateLookup is required for the encounter entity derived cache of advancement provider ${provider.id}`
+      );
+    }
+
+    try {
+      return cacheOf({
+        blueprintRef: entity.blueprintRef,
+        moduleState: entity.moduleState,
+        lookup
+      });
+    } catch (error) {
+      if (error instanceof InvalidAdvancementLookupError) {
+        throw error;
+      }
+
+      throw new EncounterEntityDerivedCacheError(
+        {
+          entityId: entity.id,
+          displayName: entity.displayName,
+          blueprintRef: entity.blueprintRef,
+          providerId: provider.id,
+          providerVersion: provider.version
+        },
+        error
+      );
+    }
   }
 
   upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void {

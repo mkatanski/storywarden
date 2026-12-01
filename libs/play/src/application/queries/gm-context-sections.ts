@@ -18,8 +18,7 @@ import {
 } from './get-runtime-resources.query';
 
 const NARRATIVE_CONTEXT_CATEGORY_LIMIT = 3;
-const CHECKPOINT_LABEL_EVENT_LIMIT = 20;
-const DIALOGUE_EVENT_LIMIT = 8;
+const CHECKPOINT_LABEL_LIMIT = 20;
 
 /** What the GM context queries read the session's sections through. */
 export type GmContextSectionsDeps = {
@@ -41,14 +40,6 @@ export type GmContextSections = {
   checkpointLabels: string[];
   dialogue: string[];
 };
-
-/**
- * The player's inputs and the GM's responses among the session's latest events, oldest first, as
- * every GM context and the session brief show them.
- */
-export function readRecentDialogue(eventLog: EventLogRepository, sessionId: string): string[] {
-  return listRecentDialogue(eventLog, sessionId, DIALOGUE_EVENT_LIMIT);
-}
 
 /**
  * Reads the sections of a GM context for `session`: the campaign's runtime resources first, so a
@@ -83,7 +74,7 @@ export async function readGmContextSections(
     party,
     cadence,
     narrative,
-    checkpointLabels: listCheckpointLabels(eventLog, sessionId, CHECKPOINT_LABEL_EVENT_LIMIT),
-    dialogue: readRecentDialogue(eventLog, sessionId)
+    checkpointLabels: listCheckpointLabels(eventLog, sessionId, CHECKPOINT_LABEL_LIMIT),
+    dialogue: listRecentDialogue(eventLog, sessionId)
   };
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, it, vi } from 'vitest';
+import { afterEach, describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { charactersSystem } from '../../testing/characters-systems';
@@ -73,15 +73,18 @@ describe('CharacterEffectExpiry', () => {
     });
   });
 
-  it("leaves an encounter entity's effects alone", async () => {
-    const { expiry, providers } = await expiryOver();
-    const load = vi.spyOn(providers.runtimeSubjectStates, 'load');
+  it("evaluates an encounter entity's effects as it does a character's", async () => {
+    const { expiry } = await expiryOver();
 
     expect(expiry.evaluateEffectExpiry({ subject: wolf, context })).toEqual({
-      expiringEffectIds: [],
-      durationUpdates: []
+      expiringEffectIds: ['wolf_1_haste'],
+      durationUpdates: [
+        {
+          effectStateId: 'wolf_1_guard',
+          duration: { kind: 'step_count', counter: 'round', remaining: 1 }
+        }
+      ]
     });
-    expect(load).not.toHaveBeenCalled();
   });
 
   it("expires effects and counts others down, publishing nothing in the caller's transaction", async () => {

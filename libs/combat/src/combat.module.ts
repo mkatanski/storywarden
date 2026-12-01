@@ -37,8 +37,8 @@ import { CombatTools } from './presenters/mcp/combat.tools';
  * `CombatSystemSource`, which game-systems implements and the application binds.
  */
 @Module({
-  // Each command mirrors its commit to the event log; time, rounds and rests change the
-  // characters' effects and resources.
+  // Each command mirrors its commit to the event log; time and rounds change the runtime subjects'
+  // effects, and rests the resting characters' effects and resources.
   imports: [AuditModule, CharactersModule],
   providers: [
     { provide: CombatStateRepository, useClass: DrizzleCombatStateRepository },

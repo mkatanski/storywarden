@@ -6,15 +6,21 @@ import { createFakeEventLog, type FakeEventLog } from '@storywarden/audit/testin
 import { createDatabase, runMigrations, type GameDb } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import {
+  AdvancementDerivedStateService,
   CharacterScope,
   RuntimeSubjectSheets,
   type RuntimeSubjectSheet
 } from '@storywarden/characters';
 import {
+  DrizzleCharacterDerivedStateRepository,
   DrizzleCharacterRepository,
   DrizzleEncounterEntityRepository,
+  EncounterEntityDerivedCaches,
   EncounterEntityScope,
-  SeededSessionEncounters
+  SeededSessionEncounters,
+  StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
+  StaticCharactersSystemSource
 } from '@storywarden/characters/testing';
 import type { RuntimeSubjectRef } from '@storywarden/shared/domain';
 import { CheckSubjects } from '../application/check-subjects';
@@ -63,6 +69,14 @@ function subjectSheetsOf(findSubject: FindSubjectSheet): RuntimeSubjectSheets {
     new EncounterEntityScope(
       new DrizzleEncounterEntityRepository(drizzle),
       new SeededSessionEncounters(drizzle)
+    ),
+    new EncounterEntityDerivedCaches(
+      new AdvancementDerivedStateService(
+        new DrizzleCharacterDerivedStateRepository(drizzle),
+        new StaticAdvancementProviders(),
+        new StaticCharactersSystemSource()
+      ),
+      new StaticCharacterRulesLookups()
     )
   );
 

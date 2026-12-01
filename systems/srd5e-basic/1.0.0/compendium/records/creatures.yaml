@@ -36,13 +36,15 @@ records:
       languages: [Common, Thieves' Cant]
       gear: [leather_armor, light_crossbow, scimitar]
       actions:
-        - name: Scimitar
+        - id: scimitar
+          name: Scimitar
           type: melee_attack
           attackBonus: 3
           reach: 5 ft.
           damage: [{ average: 4, dice: 1d6 + 1, type: Slashing }]
           summary: Melee weapon attack.
-        - name: Light Crossbow
+        - id: light_crossbow
+          name: Light Crossbow
           type: ranged_attack
           attackBonus: 3
           range: 80/320 ft.
@@ -83,7 +85,7 @@ records:
         intelligence: { score: 2, modifier: -4, save: -4 }
         wisdom: { score: 10, modifier: 0, save: 0 }
         charisma: { score: 4, modifier: -3, save: -3 }
-      skills: { Perception: 2 }
+      skills: { perception: 2 }
       senses:
         - { type: Darkvision, rangeFeet: 60 }
         - { type: Passive Perception, value: 12 }
@@ -92,7 +94,8 @@ records:
         - name: Pack Tactics
           summary: Has advantage on attacks against a creature if an ally is within 5 feet of it and not Incapacitated.
       actions:
-        - name: Bite
+        - id: bite
+          name: Bite
           type: melee_attack
           attackBonus: 5
           reach: 5 ft.
@@ -130,7 +133,7 @@ records:
         intelligence: { score: 10, modifier: 0, save: 0 }
         wisdom: { score: 8, modifier: -1, save: -1 }
         charisma: { score: 10, modifier: 0, save: 0 }
-      skills: { Stealth: 6 }
+      skills: { stealth: 6 }
       senses:
         - { type: Darkvision, rangeFeet: 60 }
         - { type: Passive Perception, value: 9 }
@@ -140,13 +143,15 @@ records:
         - name: Multiattack
           type: multiattack
           summary: Makes two attacks using Scimitar or Shortbow in any combination.
-        - name: Scimitar
+        - id: scimitar
+          name: Scimitar
           type: melee_attack
           attackBonus: 4
           reach: 5 ft.
           damage: [{ average: 5, dice: 1d6 + 2, type: Slashing }]
           summary: Melee weapon attack; adds 1d4 Slashing damage if the attack had advantage.
-        - name: Shortbow
+        - id: shortbow
+          name: Shortbow
           type: ranged_attack
           attackBonus: 4
           range: 80/320 ft.
@@ -190,14 +195,15 @@ records:
         intelligence: { score: 10, modifier: 0, save: 0 }
         wisdom: { score: 8, modifier: -1, save: -1 }
         charisma: { score: 8, modifier: -1, save: -1 }
-      skills: { Stealth: 6 }
+      skills: { stealth: 6 }
       senses:
         - { type: Darkvision, rangeFeet: 60 }
         - { type: Passive Perception, value: 9 }
       languages: [Common, Goblin]
       gear: [dagger]
       actions:
-        - name: Dagger
+        - id: dagger
+          name: Dagger
           type: melee_or_ranged_attack
           attackBonus: 4
           reach: 5 ft.
@@ -239,20 +245,22 @@ records:
         intelligence: { score: 10, modifier: 0, save: 0 }
         wisdom: { score: 8, modifier: -1, save: -1 }
         charisma: { score: 8, modifier: -1, save: -1 }
-      skills: { Stealth: 6 }
+      skills: { stealth: 6 }
       senses:
         - { type: Darkvision, rangeFeet: 60 }
         - { type: Passive Perception, value: 9 }
       languages: [Common, Goblin]
       gear: [leather_armor, scimitar, shield, shortbow]
       actions:
-        - name: Scimitar
+        - id: scimitar
+          name: Scimitar
           type: melee_attack
           attackBonus: 4
           reach: 5 ft.
           damage: [{ average: 5, dice: 1d6 + 2, type: Slashing }]
           summary: Melee weapon attack; adds 1d4 Slashing damage if the attack had advantage.
-        - name: Shortbow
+        - id: shortbow
+          name: Shortbow
           type: ranged_attack
           attackBonus: 4
           range: 80/320 ft.
@@ -304,13 +312,15 @@ records:
       languages: [Understands Common plus one other language but cannot speak]
       gear: [shortbow, shortsword]
       actions:
-        - name: Shortsword
+        - id: shortsword
+          name: Shortsword
           type: melee_attack
           attackBonus: 5
           reach: 5 ft.
           damage: [{ average: 6, dice: 1d6 + 3, type: Piercing }]
           summary: Melee weapon attack.
-        - name: Shortbow
+        - id: shortbow
+          name: Shortbow
           type: ranged_attack
           attackBonus: 5
           range: 80/320 ft.
@@ -354,7 +364,7 @@ records:
         intelligence: { score: 3, modifier: -4, save: -4 }
         wisdom: { score: 12, modifier: 1, save: 1 }
         charisma: { score: 6, modifier: -2, save: -2 }
-      skills: { Perception: 5, Stealth: 4 }
+      skills: { perception: 5, stealth: 4 }
       senses:
         - { type: Darkvision, rangeFeet: 60 }
         - { type: Passive Perception, value: 15 }
@@ -363,7 +373,8 @@ records:
         - name: Pack Tactics
           summary: Has advantage on attack rolls against a creature if an ally is within 5 feet of it and not Incapacitated.
       actions:
-        - name: Bite
+        - id: bite
+          name: Bite
           type: melee_attack
           attackBonus: 4
           reach: 5 ft.
@@ -413,7 +424,8 @@ records:
         - name: Undead Fortitude
           summary: When reduced to 0 HP, makes a Constitution save unless the damage is Radiant or from a Critical Hit; on success drops to 1 HP instead.
       actions:
-        - name: Slam
+        - id: slam
+          name: Slam
           type: melee_attack
           attackBonus: 3
           reach: 5 ft.

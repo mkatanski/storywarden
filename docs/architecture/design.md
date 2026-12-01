@@ -466,6 +466,19 @@ Only `game-systems` imports a plugin, in one file:
   prepared spells: only its class's list, of a level it has spell slots for, and as many spells of
   level 1 or higher as its class table's `preparedSpells` (4, 5 and 6 at levels 1 to 3), not
   counting cantrips and the spells a feature always has prepared.
+- A provider may also compute an encounter entity's derived cache: its optional
+  `encounterEntityDerivedCache(input)` reads the entity's blueprint ref, its module state (the data
+  of the compendium record it was instantiated from) and the lookup, and returns the cache at the
+  paths a character's cache uses, so resolution profiles read an entity as they read a character.
+  `AdvancementDerivedStateService` reads it from the provider the module names, and characters'
+  `EncounterEntityDerivedCaches` serves it for an entity, which `RuntimeSubjectSheets` gives the
+  checks; a module whose provider computes none leaves every entity an empty cache. An entity's
+  module state never changes after it is instantiated, so the cache is computed each time it is
+  read and never stored: no column, and no stale cache when the provider changes. A provider that
+  fails names the entity (`EncounterEntityDerivedCacheError`). The `srd5e_v1` provider computes
+  a creature's from its record (`creature-derived-cache.ts`): Armor Class and average hit points,
+  each ability's modifier and save, each skill's bonus or else its ability's modifier, and the hit
+  bonus of each attack action by its id; an entity of another blueprint kind gets an empty cache.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`
@@ -1780,6 +1793,12 @@ run(session: SessionContext, change: CombatChange): Promise<CombatMutationResult
   and `RecoveryStateService`, which a domain may not inject. Not in a saga: sagas are asynchronous
   and cannot share the transaction. Characters' changes made this way publish nothing, because
   combat's transaction is still open; combat's own events record the progression that caused them.
+  Time passing counts down the effects of every subject characters' `RuntimeSubjectScope.listActive`
+  names: the campaign's characters in scope, then the session's active encounter entities, in
+  combat or not, since an entity belongs to the session, not to combat (2.2). A removed entity is
+  skipped; its runtime state was discarded with it. A round counts down the effects of its
+  encounter's combatants, characters and entities alike. A completed rest's recoveries reach only
+  its resting characters: `start_rest` takes only character subjects.
 - **One flow per change:** the fourteen command handlers run their change through `CombatChanges`:
   the definitions, then, in one synchronous `TransactionRunner.run`, load, the aggregate's method,
   save, the side effects, the `progression_committed` audit entry and the snapshot, then the
@@ -1822,9 +1841,10 @@ bus. The rules:
   the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`).
   Campaigns' `EndSessionCommand` logs the entry its caller hands it in the transaction that closes
   the session, such as play's `session_ended_without_wrap_up`. Play
-  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
-  for whether a session's opening completed (`GetOpeningKindQuery`), and for a step an earlier
-  process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
+  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context
+  (the newest events of their kinds, `EventLogRepository.listLatest`, whatever came between
+  them), for whether a session's opening completed (`GetOpeningKindQuery`), and for a step
+  an earlier process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
   audit could not share the caller's transaction, so the event log is a shared port, not a
   command.
 - **Every append states its visibility and its turn.** `append` takes `{ visibility, turn }` as
