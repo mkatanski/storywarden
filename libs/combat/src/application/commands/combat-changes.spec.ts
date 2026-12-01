@@ -1,12 +1,15 @@
 import { afterEach, describe, it } from 'vitest';
+import { TurnRepository } from '@storywarden/audit';
 import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
-import { expect } from '@storywarden/shared/testing';
+import { defined, expect } from '@storywarden/shared/testing';
 import type { CombatCommand } from '../../domain/combat.types';
 import { CombatEndedEvent } from '../../domain/events/combat-ended.event';
 import { CombatStartedEvent } from '../../domain/events/combat-started.event';
 import { closeCombat, openCombat } from '../../testing/combat-fixture';
 
 afterEach(closeCombat);
+
+type CombatFixture = Awaited<ReturnType<typeof openCombat>>;
 
 const startCombat: CombatCommand = {
   kind: 'start_combat',
@@ -90,6 +93,38 @@ describe('CombatChanges', () => {
     expect(eventLog.listRecent(sessionId)).toEqual([]);
     expect(published).toEqual([]);
   });
+
+  it.each([
+    {
+      ended: 'its turn failed',
+      end: ({ moduleRef, session }: CombatFixture) => {
+        moduleRef.get(TurnRepository).fail(defined(session.turn).turnId);
+      },
+      refusal: ({ session }: CombatFixture) =>
+        `Turn ${defined(session.turn).turnId} has already failed`
+    },
+    {
+      ended: 'its session ended',
+      end: ({ db, sessionId }: CombatFixture) => {
+        db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(sessionId);
+      },
+      refusal: ({ sessionId }: CombatFixture) => `Session ${sessionId} has ended`
+    }
+  ])(
+    'rolls back the progression records of a change whose log the event log refuses, because $ended',
+    async ({ end, refusal }) => {
+      const fixture = await openCombat();
+      const { execute, session, sessionId, progression, eventLog, published } = fixture;
+      end(fixture);
+
+      await expect(
+        execute(session, { kind: 'advance_time', unit: 'minute', amount: 10 })
+      ).rejects.toThrow(refusal(fixture));
+      expect(progression.listBySession(sessionId)).toEqual([]);
+      expect(eventLog.listRecent(sessionId)).toEqual([]);
+      expect(published).toEqual([]);
+    }
+  );
 
   it('refuses a change outside a turn in words that say what to do, and stores nothing of it', async () => {
     const { execute, session, sessionId, progression, published } = await openCombat();
