@@ -12,16 +12,19 @@
       "path": "../../libs/campaigns"
     },
     {
-      "path": "../../libs/game-systems"
-    },
-    {
       "path": "../../libs/characters"
     },
     {
-      "path": "../../libs/core"
+      "path": "../../libs/play"
     },
     {
-      "path": "../../libs/play"
+      "path": "../../libs/checks"
+    },
+    {
+      "path": "../../libs/game-systems"
+    },
+    {
+      "path": "../../libs/core"
     },
     {
       "path": "../../libs/shared"

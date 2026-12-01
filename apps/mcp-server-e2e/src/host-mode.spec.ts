@@ -1,5 +1,6 @@
 import { afterEach, describe, it } from 'vitest';
 import { z } from 'zod';
+import { storedResolution } from '@storywarden/checks/testing';
 import { defined, expect } from '@storywarden/shared/testing';
 import { databaseFileIn, resolveDataDir } from '@storywarden/core/config';
 import {
@@ -117,12 +118,13 @@ describe('the MCP server in host mode', () => {
     const audit = await callTool(client, 'get_owner_audit', {});
     const turnId = defined(ownerAudit.parse(audit).entries[0]?.turnId, 'the implicit turn');
 
-    // The audit reveals the hidden roll, with the implicit turn its call ran in.
+    // The audit reveals the hidden roll, with the version of the algorithm that rolled it and the
+    // implicit turn its call ran in.
     const entries = [
       expect.objectContaining({
         kind: 'resolution_resolved',
         turnId,
-        payload: check,
+        payload: storedResolution(check),
         visibility: 'gm_hidden'
       }),
       expect.objectContaining({

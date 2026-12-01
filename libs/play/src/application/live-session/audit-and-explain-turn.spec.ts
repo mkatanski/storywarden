@@ -17,6 +17,7 @@ import {
   DrizzleTurnRepository,
   DrizzleEventLogRepository
 } from '@storywarden/audit/testing';
+import { storedDiceRoll, storedResolution } from '@storywarden/checks/testing';
 import { DrizzlePendingNarrativeInfluenceRepository } from '@storywarden/narrative/testing';
 import { cleanupTempDirs, createTempDir } from '../../testing/live-session-fixture';
 import { testAppPaths } from '../../testing/app-paths';
@@ -560,7 +561,7 @@ describe('createLiveSession', () => {
         audit: [
           expect.objectContaining({
             kind: 'resolution_resolved',
-            payload: hiddenCheck,
+            payload: storedResolution(hiddenCheck),
             visibility: 'gm_hidden',
             turnId: turn?.id
           })
@@ -626,11 +627,22 @@ describe('createLiveSession', () => {
       session.session.id
     )?.id;
     const [publicCheck, hiddenCheck, freeRoll] = rolls;
-    // Newest first, each roll as the GM got it, with its seed, its turn and its own visibility.
+    // Newest first, each roll as the GM got it, with its seed, and with the version of the
+    // algorithm that rolled it, its turn and its own visibility.
     const rollEntries = [
-      { kind: 'dice_rolled', payload: freeRoll, visibility: 'owner_audit', turnId },
-      { kind: 'resolution_resolved', payload: hiddenCheck, visibility: 'gm_hidden', turnId },
-      { kind: 'resolution_resolved', payload: publicCheck, visibility: 'public', turnId }
+      { kind: 'dice_rolled', payload: storedDiceRoll(freeRoll), visibility: 'owner_audit', turnId },
+      {
+        kind: 'resolution_resolved',
+        payload: storedResolution(hiddenCheck),
+        visibility: 'gm_hidden',
+        turnId
+      },
+      {
+        kind: 'resolution_resolved',
+        payload: storedResolution(publicCheck),
+        visibility: 'public',
+        turnId
+      }
     ].map((entry) => expect.objectContaining(entry));
 
     expect(rolls).toEqual([
