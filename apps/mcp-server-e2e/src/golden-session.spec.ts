@@ -23,7 +23,8 @@ import {
  * A whole session played from MCP clients on the built server, with a turn in the TUI between two
  * chats, on one data directory. Only the models are scripted. The first chat's model creates a
  * campaign, imports a character, opens the session, narrates its opening and plays two turns, with
- * a hidden check and a fight with a free damage roll. The player then plays one turn in the TUI,
+ * a hidden check and a fight with a free damage roll, which it spends from the skeleton's hit points
+ * and reads back. The player then plays one turn in the TUI,
  * whose GM advances the fight's round in its briefing, whose `/audit` lists every roll so far, the
  * public attack too, and whose `/explain-turn` explains the turn the MCP client played the check
  * in. A second chat, on a new server process, resumes the session from the story its stored turns
@@ -58,6 +59,8 @@ const withId = z.looseObject({ id: z.string() });
 /** A roll as the event log keeps it: with the seed the server drew. */
 const seededRoll = z.looseObject({ seed: z.number().int() });
 const resolutionRolls = z.looseObject({ rolls: z.array(seededRoll) });
+/** A free roll's result, whose total the GM spends. */
+const rolledTotal = z.looseObject({ total: z.number().int() });
 
 /** The event kinds that belong to no turn: the opening's and the wrap-up's entries (design 7.6). */
 const LIFECYCLE_ENTRIES = new Set([
@@ -143,7 +146,7 @@ async function playFirstChat(client: Client) {
       ]);
       hiddenCheck = reply.structuredContent;
       await callTool(client, 'spend_resource', {
-        characterId,
+        subject: rowan,
         resourceId: 'hit_points',
         amount: 2,
         reasonCode: 'slipped_on_wet_stones'
@@ -189,6 +192,30 @@ async function playFirstChat(client: Client) {
         targetOverride: { kind: 'armor_class', value: 13, visibility: 'public' }
       });
       damageRoll = await callTool(client, 'roll_dice', { notation: '1d8+3' });
+
+      // The skeleton starts at its stat block's 13 hit points; the blow takes off what the dice
+      // show, at most 11, and the state reads it back.
+      const skeletonSubject = { kind: 'encounter_entity', id: skeleton.id };
+      const damage = rolledTotal.parse(damageRoll).total;
+      await callTool(client, 'spend_resource', {
+        subject: skeletonSubject,
+        resourceId: 'hit_points',
+        amount: damage,
+        reasonCode: 'greatsword_hit'
+      });
+      await expect(
+        callTool(client, 'get_runtime_state', { subject: skeletonSubject })
+      ).resolves.toMatchObject({
+        subject: skeletonSubject,
+        resources: expect.arrayContaining([
+          expect.objectContaining({
+            resourceId: 'hit_points',
+            currentValue: 13 - damage,
+            maxValue: 13
+          })
+        ]),
+        effects: []
+      });
     },
     KICK
   );
@@ -425,9 +452,11 @@ describe('golden session', () => {
       ['player_input', 'kick'],
       ['progression_committed', 'kick'],
       ['encounter_entity_instantiated', 'kick'],
+      ['encounter_entity_resources_initialized', 'kick'],
       ['progression_committed', 'kick'],
       ['resolution_resolved', 'kick'],
       ['dice_rolled', 'kick'],
+      ['resource_state_changed', 'kick'],
       ['gm_response', 'kick'],
       // The TUI: its briefing, whose round change ran in an implicit turn, and one turn.
       ['session_opening_started', 'none'],

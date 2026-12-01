@@ -234,8 +234,9 @@ tools.
 - Aggregates: `Character` (`domain/character.ts`: its module sheet, whose version counts each
   sheet it was given, and its derived cache); `RuntimeSubjectState` (a subject's resources and
   effects, with value objects such as `ResourcePool`, `EffectDuration` and `ReasonCode`; it
-  records each change as an event and reconciles a character's resources with its module and
-  sheet in `domain/state-reconciliation.ts`); `OwnedCollection` (items and prepared powers,
+  records each change as an event, reconciles a character's resources with its module and
+  sheet in `domain/state-reconciliation.ts`, and starts a new encounter entity's by the same
+  reconciliation); `OwnedCollection` (items and prepared powers,
   with the `OwnedItem` entity and the `ItemLocation` and `PackRef` value objects);
   `EncounterEntity`. `CharacterCreation` (`domain/character-creation.ts`) holds the creation
   rules.
@@ -247,7 +248,8 @@ tools.
   remove and expire effects, apply a recovery, the runtime state and expiry queries; grant and
   move an item, prepare and unprepare a power, `ListOwnedItemsQuery`, `GetPowerStateQuery`;
   instantiate an encounter entity of the session (into an encounter no combat started yet, or an
-  active one of the session), and remove one of the session's (the removal also removes its combatants through the `CombatantRemoval` port and
+  active one of the session; it starts the entity's resources against `RuntimeSubjectSheets.ofEntity`
+  and logs them as `encounter_entity_resources_initialized`), and remove one of the session's (the removal also removes its combatants through the `CombatantRemoval` port and
   discards its runtime state).
 - Collaborators of the handlers, in `application/`: `characters/` (`NewCharacters`,
   `CampaignSheets`, `CharacterProjections`, `CharacterScope`), `owned-collections/`
@@ -260,7 +262,7 @@ tools.
   entity's module state, on each read, which `RuntimeSubjectSheets` gives the checks),
   `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
   subject, which combat also uses; `requireActive` also refuses a removed entity, for a write that
-  brings a subject into play, and `listActive` lists the campaign's characters and the session's
+  brings a subject into play or changes its resources and effects, and `listActive` lists the campaign's characters and the session's
   active entities, whose effects count down as time passes) and `commands/collection-changes.ts`.
   Design doc 5.8 lists every scope check.
 - `CharactersModule` imports `AuditModule` and `RulesModule` (encounter blueprints come from the

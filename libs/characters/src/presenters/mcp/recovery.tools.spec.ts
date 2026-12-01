@@ -64,7 +64,7 @@ describe('recovery tools', () => {
 
     await expect(
       registry.execute('apply_recovery', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         recoveryId: ' breather ',
         context: breatherContext,
         reasonCode: 'recover'
@@ -118,7 +118,7 @@ describe('recovery tools', () => {
 
     await expect(
       registry.execute('apply_recovery', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         recoveryId: 'breather',
         context: breatherContext,
         reasonCode: 'recover'
@@ -132,12 +132,13 @@ describe('recovery tools', () => {
     expect(effectRepo.get('fx_recovery')).toMatchObject({ status: 'active', endedAt: null });
   });
 
-  it('passes a numeric recovery id as a string', async () => {
+  it('passes the subject on, an encounter entity too, and a numeric recovery id as a string', async () => {
     const { registry, stubs } = await setupFake();
     const { applyRecovery } = stubs;
+    const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
 
     applyRecovery.mockResolvedValue({
-      subject: { kind: 'character', id: 'pc_1' },
+      subject: wolf,
       recoveryId: '0',
       reasonCode: 'recover',
       resourceChanges: [],
@@ -145,7 +146,7 @@ describe('recovery tools', () => {
     });
 
     await registry.execute('apply_recovery', {
-      characterId: 'pc_1',
+      subject: { kind: 'encounter_entity', id: ' wolf_1 ' },
       recoveryId: 0,
       context: breatherContext,
       reasonCode: 'recover'
@@ -153,7 +154,7 @@ describe('recovery tools', () => {
 
     expect(applyRecovery).toHaveBeenCalledWith(
       new ApplyRecoveryCommand(fakeSession, {
-        subject: { kind: 'character', id: 'pc_1' },
+        subject: wolf,
         recoveryId: '0',
         context: breatherContext,
         reasonCode: 'recover'
@@ -166,9 +167,10 @@ describe('recovery tools', () => {
 
     for (const input of [
       { recoveryId: 'breather', context: breatherContext, reasonCode: 'recover' },
-      { characterId: 'pc_1', context: breatherContext, reasonCode: 'recover' },
-      { characterId: 'pc_1', recoveryId: 'breather', context: {}, reasonCode: 'recover' },
-      { characterId: 'pc_1', recoveryId: 'breather', context: breatherContext, reasonCode: ' ' }
+      { characterId: 'pc_1', recoveryId: 'breather', context: breatherContext, reasonCode: 'r' },
+      { subject: pcSubject, context: breatherContext, reasonCode: 'recover' },
+      { subject: pcSubject, recoveryId: 'breather', context: {}, reasonCode: 'recover' },
+      { subject: pcSubject, recoveryId: 'breather', context: breatherContext, reasonCode: ' ' }
     ]) {
       await expect(registry.execute('apply_recovery', input)).rejects.toThrow(
         /^Input validation error: Invalid arguments for tool apply_recovery: /

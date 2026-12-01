@@ -115,7 +115,7 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
     }
   ],
   [
-    'get_character_runtime_state',
+    'get_runtime_state',
     {
       subject: { kind: 'character', id: 'pc-1' },
       resources: [

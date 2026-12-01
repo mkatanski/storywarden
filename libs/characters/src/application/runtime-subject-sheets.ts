@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { RuntimeSubjectRef, SessionContext } from '@storywarden/shared/domain';
+import type {
+  CampaignContext,
+  RuntimeSubjectRef,
+  SessionContext
+} from '@storywarden/shared/domain';
+import type { EncounterEntityDerivedCacheSubject } from './advancement/advancement-derived-state.service';
 import { CharacterScope } from './characters/character-scope';
 import { EncounterEntityDerivedCaches } from './encounter-entities/encounter-entity-derived-caches';
 import { EncounterEntityScope } from './encounter-entities/encounter-entity-scope';
@@ -36,9 +41,20 @@ export class RuntimeSubjectSheets {
       return null;
     }
 
+    return this.ofEntity(session, entity);
+  }
+
+  /**
+   * The sheet of an encounter entity of the campaign: its module state, and the derived cache the
+   * module computes from it. The instantiation starts the entity's resources against it.
+   */
+  ofEntity(
+    campaign: CampaignContext,
+    entity: EncounterEntityDerivedCacheSubject
+  ): RuntimeSubjectSheet {
     return {
       moduleSheet: entity.moduleState,
-      derivedCache: this.entityDerivedCaches.of(session, entity)
+      derivedCache: this.entityDerivedCaches.of(campaign, entity)
     };
   }
 }

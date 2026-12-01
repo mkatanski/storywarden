@@ -4,6 +4,7 @@ import * as z from 'zod';
 import { visibilitySchema, type SessionContext } from '@storywarden/shared/domain';
 import {
   nonEmptyStringInputSchema,
+  runtimeSubjectRefInputSchema,
   runtimeSubjectRefOutputSchema,
   stringOrIntIdInputSchema,
   Tool
@@ -12,7 +13,6 @@ import { ApplyEffectCommand } from '../../application/commands/apply-effect.comm
 import { ExpireEffectsCommand } from '../../application/commands/expire-effects.command';
 import { RemoveEffectCommand } from '../../application/commands/remove-effect.command';
 import { EvaluateEffectExpiryQuery } from '../../application/queries/evaluate-effect-expiry.query';
-import { characterSubject } from '../../application/runtime-subjects';
 import type { RuntimeDuration } from '../../domain/runtime-subject-state.types';
 
 const runtimeDurationOutputSchema: z.ZodType<RuntimeDuration> = z.discriminatedUnion('kind', [
@@ -105,7 +105,7 @@ const durationUpdatesInputSchema = z.array(
 );
 
 const applyEffectInput = z.object({
-  characterId: nonEmptyStringInputSchema,
+  subject: runtimeSubjectRefInputSchema,
   effectId: nonEmptyStringInputSchema,
   reasonCode: nonEmptyStringInputSchema,
   state: z.record(z.string(), z.unknown()).optional()
@@ -117,7 +117,7 @@ const removeEffectInput = z.object({
 });
 
 const evaluateEffectExpiryInput = z.object({
-  characterId: nonEmptyStringInputSchema,
+  subject: runtimeSubjectRefInputSchema,
   context: effectExpiryContextInputSchema
 });
 
@@ -139,8 +139,9 @@ const expireEffectsOutput = z.object({
 });
 
 /**
- * The tools that apply, remove and expire the live runtime effects of a character in the campaign's
- * character scope: each change is a command, which logs it, and the expiry evaluation a query.
+ * The tools that apply, remove and expire the live runtime effects of a runtime subject: a
+ * character in the campaign's character scope, or an encounter entity of the session. Each change
+ * is a command, which logs it, and the expiry evaluation a query.
  */
 @Injectable()
 export class EffectTools {
@@ -151,17 +152,17 @@ export class EffectTools {
 
   @Tool({
     name: 'apply_effect',
-    description: 'Apply a live runtime effect to a character.',
+    description: 'Apply a live runtime effect to a character or an encounter entity.',
     input: applyEffectInput,
     output: applyEffectResultSchema
   })
   applyEffect(
-    { characterId, effectId, reasonCode, state }: z.output<typeof applyEffectInput>,
+    { subject, effectId, reasonCode, state }: z.output<typeof applyEffectInput>,
     session: SessionContext
   ): Promise<z.output<typeof applyEffectResultSchema>> {
     return this.commandBus.execute(
       new ApplyEffectCommand(session, {
-        subject: characterSubject(characterId),
+        subject,
         effectId,
         reasonCode,
         ...(state ? { state } : {})
@@ -190,12 +191,10 @@ export class EffectTools {
     readOnly: true
   })
   evaluateEffectExpiry(
-    { characterId, context }: z.output<typeof evaluateEffectExpiryInput>,
+    { subject, context }: z.output<typeof evaluateEffectExpiryInput>,
     session: SessionContext
   ): Promise<z.output<typeof evaluateEffectExpiryOutput>> {
-    return this.queryBus.execute(
-      new EvaluateEffectExpiryQuery(session, { subject: characterSubject(characterId), context })
-    );
+    return this.queryBus.execute(new EvaluateEffectExpiryQuery(session, { subject, context }));
   }
 
   @Tool({

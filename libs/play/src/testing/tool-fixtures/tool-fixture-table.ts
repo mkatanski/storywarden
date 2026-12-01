@@ -17,7 +17,7 @@ const runtimeToolNames = [
   'list_power_state',
   'prepare_power',
   'unprepare_power',
-  'get_character_runtime_state',
+  'get_runtime_state',
   'spend_resource',
   'restore_resource',
   'set_resource_value',

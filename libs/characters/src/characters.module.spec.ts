@@ -179,7 +179,7 @@ describe('CharactersModule', () => {
       'remove_encounter_entity'
     ]);
     expect(toolNames(consumer.runtimeStateTools)).toEqual([
-      'get_character_runtime_state',
+      'get_runtime_state',
       'spend_resource',
       'restore_resource',
       'set_resource_value'

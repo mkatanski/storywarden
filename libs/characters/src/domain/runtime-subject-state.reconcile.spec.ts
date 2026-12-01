@@ -141,6 +141,35 @@ describe('RuntimeSubjectState.reconcile', () => {
   });
 });
 
+describe('RuntimeSubjectState.initializeResources', () => {
+  const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
+
+  it("starts a new entity's resources as a reconciliation starts missing ones, against its sheet, with no character event", () => {
+    const state = RuntimeSubjectState.restore(wolf, [], []);
+
+    expect(state.initializeResources({ resources, effects }, sheet)).toEqual([
+      { resourceId: 'stamina', currentValue: 3, maxValue: 4, visibility: 'public' },
+      { resourceId: 'focus', currentValue: 2, maxValue: 2, visibility: 'gm_hidden' },
+      { resourceId: 'luck', currentValue: 1, maxValue: 3, visibility: 'owner_audit' }
+    ]);
+    expect(state.getUncommittedEvents()).toEqual([
+      new ResourceReconciledEvent(wolf, 'stamina', 3, 4, 'public'),
+      new ResourceReconciledEvent(wolf, 'focus', 2, 2, 'gm_hidden'),
+      new ResourceReconciledEvent(wolf, 'luck', 1, 3, 'owner_audit')
+    ]);
+    expect(state.resource('luck').pool.currentValue).toBe(1);
+  });
+
+  it('starts nothing when the module defines no resources', () => {
+    const state = RuntimeSubjectState.restore(wolf, [], []);
+
+    expect(
+      state.initializeResources({ resources: { resources: [], recoveries: [] }, effects }, sheet)
+    ).toEqual([]);
+    expect(state.getUncommittedEvents()).toEqual([]);
+  });
+});
+
 describe('resolveResourceValue', () => {
   it('reads a non-negative whole number at the pointer, and the default (or zero) otherwise', () => {
     const pointer = (path: string, fallback?: number) => ({

@@ -85,7 +85,7 @@ describe('runtime state tools', () => {
     const { registry } = await setupFake();
 
     expect(registry.tools.map((tool) => tool.name)).toEqual([
-      'get_character_runtime_state',
+      'get_runtime_state',
       'spend_resource',
       'restore_resource',
       'set_resource_value'
@@ -96,7 +96,7 @@ describe('runtime state tools', () => {
     const { registry } = await setupSeeded();
 
     const state = runtimeStateSchema.parse(
-      await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' })
+      await registry.execute('get_runtime_state', { subject: { kind: 'character', id: ' pc_1 ' } })
     );
 
     expect(state.subject).toEqual(pcSubject);
@@ -115,7 +115,7 @@ describe('runtime state tools', () => {
     const { registry } = await setupSeeded();
 
     const state = runtimeStateSchema.parse(
-      await registry.execute('get_character_runtime_state', { characterId: 'pc_1' })
+      await registry.execute('get_runtime_state', { subject: pcSubject })
     );
     const slotlessEffect = defined(state.effects.find((effect) => effect.id === 'fx_public'));
 
@@ -127,7 +127,7 @@ describe('runtime state tools', () => {
 
     await expect(
       registry.execute('restore_resource', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         resourceId: 'stamina',
         amount: 3,
         reasonCode: ' second_wind '
@@ -141,7 +141,7 @@ describe('runtime state tools', () => {
     });
     await expect(
       registry.execute('spend_resource', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         resourceId: ' stamina ',
         amount: 1,
         reasonCode: 'dash'
@@ -149,7 +149,7 @@ describe('runtime state tools', () => {
     ).resolves.toMatchObject({ changeKind: 'spent', after: { currentValue: 4, maxValue: 6 } });
     await expect(
       registry.execute('set_resource_value', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         resourceId: 'stamina',
         value: 0,
         reasonCode: 'exhausted'
@@ -180,7 +180,7 @@ describe('runtime state tools', () => {
 
     await expect(
       registry.execute('spend_resource', {
-        characterId: 'pc_2',
+        subject: { kind: 'character', id: 'pc_2' },
         resourceId: 'stamina',
         amount: 1,
         reasonCode: 'dash'
@@ -194,7 +194,7 @@ describe('runtime state tools', () => {
 
     await expect(
       registry.execute('spend_resource', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         resourceId: 'stamina',
         amount: 1,
         reasonCode: '   '
@@ -202,13 +202,68 @@ describe('runtime state tools', () => {
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool spend_resource: /);
     await expect(
       registry.execute('spend_resource', {
-        characterId: 'pc_1',
+        subject: pcSubject,
         resourceId: 'stamina',
         amount: '1',
         reasonCode: 'dash'
       })
     ).rejects.toThrow(/^Input validation error: Invalid arguments for tool spend_resource: /);
     expect(stubs.spendResource).not.toHaveBeenCalled();
+  });
+
+  it('refuses the character id alone and a subject of an unknown kind, before any handler runs', async () => {
+    const { registry, stubs } = await setupFake();
+
+    await expect(registry.execute('get_runtime_state', { characterId: 'pc_1' })).rejects.toThrow(
+      /^Input validation error: Invalid arguments for tool get_runtime_state: /
+    );
+    await expect(
+      registry.execute('spend_resource', {
+        subject: { kind: 'npc', id: 'pc_1' },
+        resourceId: 'stamina',
+        amount: 1,
+        reasonCode: 'dash'
+      })
+    ).rejects.toThrow(/^Input validation error: Invalid arguments for tool spend_resource: /);
+    expect(stubs.getRuntimeState).not.toHaveBeenCalled();
+    expect(stubs.spendResource).not.toHaveBeenCalled();
+  });
+
+  it('passes an encounter entity subject on to the query and the commands', async () => {
+    const { registry, stubs } = await setupFake();
+    const wolf = { kind: 'encounter_entity', id: 'wolf_1' } as const;
+    const change = {
+      subject: wolf,
+      resourceId: 'stamina',
+      changeKind: 'spent',
+      before: { currentValue: 6, maxValue: 6 },
+      after: { currentValue: 2, maxValue: 6 },
+      reasonCode: 'bitten',
+      visibility: 'public'
+    } as const;
+
+    stubs.getRuntimeState.mockResolvedValue({ subject: wolf, resources: [], effects: [] });
+    stubs.spendResource.mockResolvedValue(change);
+
+    await registry.execute('get_runtime_state', {
+      subject: { kind: 'encounter_entity', id: ' wolf_1 ' }
+    });
+    await registry.execute('spend_resource', {
+      subject: wolf,
+      resourceId: 'stamina',
+      amount: 4,
+      reasonCode: 'bitten'
+    });
+
+    expect(stubs.getRuntimeState).toHaveBeenCalledWith(new GetRuntimeStateQuery(fakeSession, wolf));
+    expect(stubs.spendResource).toHaveBeenCalledWith(
+      new SpendResourceCommand(fakeSession, {
+        subject: wolf,
+        resourceId: 'stamina',
+        amount: 4,
+        reasonCode: 'bitten'
+      })
+    );
   });
 
   it('reads the state as a query and dispatches each change as a command, for the character', async () => {
@@ -228,21 +283,21 @@ describe('runtime state tools', () => {
     stubs.restoreResource.mockResolvedValue({ ...change, changeKind: 'restored' });
     stubs.setResourceValue.mockResolvedValue({ ...change, changeKind: 'set' });
 
-    await registry.execute('get_character_runtime_state', { characterId: ' pc_1 ' });
+    await registry.execute('get_runtime_state', { subject: { kind: 'character', id: ' pc_1 ' } });
     await registry.execute('spend_resource', {
-      characterId: 'pc_1',
+      subject: pcSubject,
       resourceId: ' stamina ',
       amount: 1,
       reasonCode: 'dash'
     });
     await registry.execute('restore_resource', {
-      characterId: 'pc_1',
+      subject: pcSubject,
       resourceId: 'stamina',
       amount: 2,
       reasonCode: 'rest'
     });
     await registry.execute('set_resource_value', {
-      characterId: 'pc_1',
+      subject: pcSubject,
       resourceId: 'stamina',
       value: 0,
       reasonCode: 'exhausted'
