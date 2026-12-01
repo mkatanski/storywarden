@@ -103,6 +103,10 @@ class WolfRepository extends EncounterEntityRepository {
     throw new Error('The sheets read encounter entities one by one.');
   }
 
+  override listBySession(): InstantiatedEncounterEntity[] {
+    throw new Error('The sheets read encounter entities one by one.');
+  }
+
   override markRemoved(): InstantiatedEncounterEntity | null {
     throw new Error('The sheets only read encounter entities.');
   }

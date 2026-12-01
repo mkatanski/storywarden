@@ -49,6 +49,13 @@ export class EncounterEntityScope {
     return entity;
   }
 
+  /** The session's entities that still take part in play, oldest first: every one not removed. */
+  listActive(session: SessionContext): InstantiatedEncounterEntity[] {
+    return this.entities
+      .listBySession(session.sessionId)
+      .filter((entity) => entity.status === 'active');
+  }
+
   /**
    * Throws unless the session may bring an entity into the encounter: one it started that is
    * still going, or one no session has started yet, since combat may start it later.

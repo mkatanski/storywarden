@@ -173,6 +173,17 @@ export class DrizzleEncounterEntityRepository extends EncounterEntityRepository 
     ).map(hydrateEncounterEntity);
   }
 
+  override listBySession(sessionId: string): InstantiatedEncounterEntity[] {
+    return selectRows(
+      this.db
+        .select(ENCOUNTER_ENTITY_COLUMNS)
+        .from(instantiatedEncounterEntities)
+        .where(eq(instantiatedEncounterEntities.sessionId, sessionId))
+        .orderBy(instantiatedEncounterEntities.createdAt, instantiatedEncounterEntities.id),
+      encounterEntityRow
+    ).map(hydrateEncounterEntity);
+  }
+
   override markRemoved(id: string): InstantiatedEncounterEntity | null {
     runStatement(
       this.db

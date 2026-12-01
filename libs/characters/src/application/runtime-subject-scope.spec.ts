@@ -24,6 +24,7 @@ const scopedCharacter = fakeStoredCharacter({
   systemModuleVersion: '0.2.0'
 });
 
+// Oldest first: `pc-1` and `pc-2` are in the scope of `campaign-1` and its pin.
 const characterRecords = new Map([
   [scopedCharacter.id, scopedCharacter],
   ['pc-other-campaign', { ...scopedCharacter, id: 'pc-other-campaign', campaignId: 'campaign-2' }],
@@ -31,7 +32,11 @@ const characterRecords = new Map([
     'pc-other-module',
     { ...scopedCharacter, id: 'pc-other-module', systemModuleId: 'other-module' }
   ],
-  ['pc-other-version', { ...scopedCharacter, id: 'pc-other-version', systemModuleVersion: '9.9.9' }]
+  [
+    'pc-other-version',
+    { ...scopedCharacter, id: 'pc-other-version', systemModuleVersion: '9.9.9' }
+  ],
+  ['pc-2', { ...scopedCharacter, id: 'pc-2' }]
 ]);
 
 /** The stored characters above; the scope reads nothing else. */
@@ -44,8 +49,10 @@ class RecordedCharacters extends CharacterRepository {
     notStubbed('characters.upsert')();
   }
 
-  override listByCampaign(): CharacterIdRow[] {
-    return notStubbed('characters.listByCampaign')();
+  override listByCampaign(campaignId: string): CharacterIdRow[] {
+    return [...characterRecords.values()]
+      .filter((character) => character.campaignId === campaignId)
+      .map(({ id }) => ({ id }));
   }
 
   override listSummaries(): CharacterSummary[] {
@@ -71,8 +78,8 @@ function entity(
 }
 
 /**
- * `goblin-1`, instantiated in `session-1`, `goblin-fled`, instantiated in `session-1` and removed
- * since, and `goblin-2`, in `session-2`.
+ * Oldest first: `goblin-1`, instantiated in `session-1`, `goblin-fled`, instantiated in `session-1`
+ * and removed since, `goblin-2`, in `session-2`, and `goblin-3`, in `session-1`.
  */
 class RecordedEntities extends EncounterEntityRepository {
   private readonly records = new Map<
@@ -81,7 +88,8 @@ class RecordedEntities extends EncounterEntityRepository {
   >([
     ['goblin-1', { sessionId: 'session-1', status: 'active' }],
     ['goblin-fled', { sessionId: 'session-1', status: 'removed' }],
-    ['goblin-2', { sessionId: 'session-2', status: 'active' }]
+    ['goblin-2', { sessionId: 'session-2', status: 'active' }],
+    ['goblin-3', { sessionId: 'session-1', status: 'active' }]
   ]);
 
   override getInSession(sessionId: string, id: string): InstantiatedEncounterEntity | null {
@@ -108,6 +116,12 @@ class RecordedEntities extends EncounterEntityRepository {
 
   override listByEncounter(): InstantiatedEncounterEntity[] {
     return notStubbed('entities.listByEncounter')();
+  }
+
+  override listBySession(sessionId: string): InstantiatedEncounterEntity[] {
+    return [...this.records]
+      .filter(([, record]) => record.sessionId === sessionId)
+      .map(([id, record]) => entity(id, record.status));
   }
 
   override markRemoved(): InstantiatedEncounterEntity | null {
@@ -205,6 +219,26 @@ describe('RuntimeSubjectScope', () => {
       ]
     ] as const)('rejects %o, missing or out of scope, as not found', (subject, message) => {
       expect(() => scope.requireActive(session, subject)).toThrow(message);
+    });
+  });
+
+  describe('listActive', () => {
+    it("lists the campaign's characters in scope, then the session's active encounter entities, each oldest first", () => {
+      expect(scope.listActive(session)).toEqual([
+        { kind: 'character', id: 'pc-1' },
+        { kind: 'character', id: 'pc-2' },
+        { kind: 'encounter_entity', id: 'goblin-1' },
+        { kind: 'encounter_entity', id: 'goblin-3' }
+      ]);
+    });
+
+    it("lists another session's subjects apart: its campaign's characters and its own entities", () => {
+      const otherSession = charactersSession(charactersCampaign('campaign-2'), 'session-2');
+
+      expect(scope.listActive(otherSession)).toEqual([
+        { kind: 'character', id: 'pc-other-campaign' },
+        { kind: 'encounter_entity', id: 'goblin-2' }
+      ]);
     });
   });
 });

@@ -34,6 +34,8 @@ export abstract class EncounterEntityRepository {
   abstract getInSession(sessionId: string, id: string): InstantiatedEncounterEntity | null;
   /** Oldest first, removed entities included. */
   abstract listByEncounter(encounterId: string): InstantiatedEncounterEntity[];
+  /** The session's entities, in every encounter, oldest first, removed entities included. */
+  abstract listBySession(sessionId: string): InstantiatedEncounterEntity[];
   /** Marks the entity removed and returns it, or `null` for an unknown id. */
   abstract markRemoved(id: string): InstantiatedEncounterEntity | null;
 }
