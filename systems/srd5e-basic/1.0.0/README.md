@@ -174,9 +174,9 @@ prepared spells, from its sheet and these records:
   (Aid, Bless, Cure Wounds, Lesser Restoration), which a Life Domain Cleric
   always has prepared from level 3.
 - The spells a feature always has prepared stay prepared. From the level the
-  feature comes at, the derived state lists them after the character's prepared
-  spells, whether or not those hold them: a Cleric who reaches level 3 has them
-  without preparing them, and one who unprepares one keeps it.
+  feature comes at, the derived state lists the character's prepared spells in
+  their order, then each of these spells they lack: a Cleric who reaches level 3
+  has them without preparing them, and one who unprepares one keeps it.
 
 `list_power_state` states these limits and the spells the character always has
 prepared, `prepare_power` and
