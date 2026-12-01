@@ -3,6 +3,7 @@ import type { SessionContext, TurnMetadata } from '@storywarden/shared/domain';
 import {
   EventLogRepository,
   ExplanationRepository,
+  type AppendEventOptions,
   type OwnerAuditEntry
 } from '@storywarden/audit';
 import { TransactionRunner } from '@storywarden/core/database';
@@ -34,13 +35,15 @@ export class NarrativeInfluenceService {
 
   /**
    * Appends `narrative_influence_recorded` to the session's event log, in the turn the influence
-   * belongs to, and stores the owner-audit explanation for it.
+   * belongs to, and stores the owner-audit explanation for it. The turn must be in progress in an
+   * open session, unless `options` settle a failed turn, as the drain's do.
    */
   persist(
     session: SessionContext,
     record: PendingNarrativeInfluenceRow,
     outcomeEventId: number,
-    turn: TurnMetadata
+    turn: TurnMetadata,
+    options: Pick<AppendEventOptions, 'settlesFailedTurn'> = {}
   ): OwnerAuditEntry {
     const eventId = this.eventLog.append(
       session.sessionId,
@@ -52,7 +55,7 @@ export class NarrativeInfluenceService {
         outcomeEventId,
         summary: record.summary
       },
-      { visibility: record.visibility, turn }
+      { visibility: record.visibility, turn, ...options }
     );
 
     return this.explanations.create({
@@ -101,7 +104,8 @@ export class NarrativeInfluenceService {
   /**
    * Persists the pending influences of the session's turns that already have a GM response event,
    * and deletes them, in one transaction. The live session runs it once at startup, to recover
-   * influences a crash left pending.
+   * influences a crash left pending. Their turns have failed by then (abandoned, or failed after
+   * their response), and the session may have ended, so each entry settles a failed turn.
    */
   drainPending(session: SessionContext): OwnerAuditEntry[] {
     return this.transaction.run(() => {
@@ -110,10 +114,13 @@ export class NarrativeInfluenceService {
 
       for (const record of this.pending.listFinalizableBySession(session.sessionId)) {
         finalized.push(
-          this.persist(session, record, record.outcomeEventId, {
-            turnId: record.turnId,
-            policyVersionId: record.policyVersionId
-          })
+          this.persist(
+            session,
+            record,
+            record.outcomeEventId,
+            { turnId: record.turnId, policyVersionId: record.policyVersionId },
+            { settlesFailedTurn: true }
+          )
         );
         drainedTurnIds.add(record.turnId);
       }

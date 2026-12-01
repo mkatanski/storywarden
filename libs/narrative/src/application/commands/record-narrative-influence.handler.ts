@@ -17,7 +17,8 @@ import { RecordNarrativeInfluenceCommand } from './record-narrative-influence.co
  * Records the influence in one transaction, with the most restrictive visibility of the states it
  * names, which must be the campaign's, then publishes `NarrativeInfluenceRecordedEvent`. With an
  * outcome event, which must be the session's, it persists the explanation at once; without one it
- * queues a pending influence, which the turn finalizes against its GM response.
+ * queues a pending influence, which the turn finalizes against its GM response. Either way the turn
+ * must still be in progress in an open session (audit's `TurnEndedError` otherwise).
  */
 @CommandHandler(RecordNarrativeInfluenceCommand)
 export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNarrativeInfluenceCommand> {
@@ -64,6 +65,9 @@ export class RecordNarrativeInfluenceHandler implements ICommandHandler<RecordNa
         }
 
         if (outcomeEventId === undefined) {
+          // A pending influence appends no event yet, so it checks its turn as an append would.
+          this.eventLog.checkTurn(session.sessionId, turn);
+
           const pendingRecord = this.pending.enqueue({
             explanationRef,
             turnId: turn.turnId,
