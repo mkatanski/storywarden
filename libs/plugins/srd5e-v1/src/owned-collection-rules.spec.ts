@@ -180,7 +180,13 @@ describe('srd5e_v1 owned-collection rules', () => {
       rulesFor('Cleric', 3).describePreparation(spells('aid', 'bless', 'guidance', 'command'))
     ).toEqual([
       'A level 3 Cleric prepares spells of the Cleric spell list: cantrips, and spells of a level it has spell slots for (it has spell slots up to level 2).',
-      'It prepares 6 spells of level 1 or higher, and 1 is prepared (command). Cantrips, and the spells it always has prepared (aid, bless, cure_wounds, lesser_restoration), do not count.'
+      'It prepares 6 spells of level 1 or higher, and 1 is prepared (command). Cantrips, and the spells it always has prepared, do not count.',
+      'The spells it always has prepared (aid, bless, cure_wounds, lesser_restoration) stay prepared whether or not they are listed as prepared: they need no preparing, and unpreparing one leaves it prepared.'
+    ]);
+    // Below level 3 the Life Domain spells are not always prepared.
+    expect(rulesFor('Cleric', 2, 'life_domain').describePreparation([])).toEqual([
+      'A level 2 Cleric prepares spells of the Cleric spell list: cantrips, and spells of a level it has spell slots for (it has spell slots up to level 1).',
+      'It prepares 5 spells of level 1 or higher, and 0 are prepared. Cantrips do not count.'
     ]);
     expect(rulesFor('Cleric', 1).describePreparation([])).toEqual([
       'A level 1 Cleric prepares spells of the Cleric spell list: cantrips, and spells of a level it has spell slots for (it has spell slots up to level 1).',
