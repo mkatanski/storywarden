@@ -110,7 +110,7 @@ Jest spies; with Vitest use `vi.spyOn`.
 | `@rekog/mcp-nest`                                           | community (rekog-labs), 2.x                         | most downloads (2026-11); CommonJS; SDK v2 packages; stdio through a Nest microservice strategy. The Nest docs have a migration page from it to `@nestjs/mcp`             |
 | `@nest-mcp/server`, `@nestjs-mcp/server`, `nestjs-mcp`, ... | small community packages                            | older SDK v1, older Nest peers, or low activity                                                                                                                           |
 
-The repo's MCP server uses `@modelcontextprotocol/sdk` 1.x and `zod` 4.1. `@nestjs/mcp`
+The repo's MCP server uses `@modelcontextprotocol/sdk` 1.x and `zod` 4.6. `@nestjs/mcp`
 needs the SDK v2 packages and Zod 4.2 or later.
 
 ## `@nestjs/mcp`: module, tools, stdio

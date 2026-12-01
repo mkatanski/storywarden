@@ -357,7 +357,7 @@ describe('createLiveSession', () => {
     ]);
   });
 
-  it('recovers pending narrative influence explanations after a restart when the turn already has a gm response event', async () => {
+  it('recovers pending narrative influence explanations after a restart when the turn failed after its gm response event', async () => {
     const dataDir = await createTempDir();
     const dataFile = path.join(dataDir, 'storywarden.sqlite');
     const db = createDatabase(dataFile);
@@ -415,7 +415,9 @@ describe('createLiveSession', () => {
       { visibility: 'public', turn: { turnId: turn.id, policyVersionId: turn.policyVersionId } }
     );
 
-    turns.complete({
+    // A completion finalizes the influences before it completes the turn, so only a turn that
+    // failed after its response keeps them for the drain.
+    turns.fail({
       id: turn.id,
       playerInputEventId,
       gmResponseEventId

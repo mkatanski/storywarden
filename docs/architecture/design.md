@@ -227,6 +227,7 @@ needs an encounter row writes it with `seedEncounter`.
 | `visibility.ts`                                                                    | `Visibility` and `mostRestrictiveVisibility`                           |
 | `runtime-subject.ts`                                                               | `RuntimeSubjectRef` and its schema                                     |
 | `pack-scoped-ref.ts`                                                               | `PackScopedRef` and `packScopedRefSchema`                              |
+| `locale.ts`                                                                        | `localeSchema`, the rule every locale follows                          |
 | `play-context.ts`                                                                  | `SystemModulePin`, `CampaignContext`, `SessionContext`, `TurnMetadata` |
 | `aggregate-root.ts`, `versioned-aggregate-root.ts`, `entity.ts`, `value-object.ts` | the domain bases (7.3, 7.7)                                            |
 
@@ -698,14 +699,15 @@ interfaces are erased, and the emitted parameter type is `Object`, which carries
 export abstract class EventLogRepository {
   /**
    * Appends one event and returns its id. Its turn must be a turn of the same session, under the
-   * policy version the turn started with.
+   * policy version the turn started with, still in progress, in a session that is still open (7.6).
    */
   abstract append(
     sessionId: string,
     kind: string,
     payload: unknown,
-    options: AppendEventOptions // { visibility: Visibility; turn: TurnMetadata | undefined }
+    options: AppendEventOptions // { visibility; turn: TurnMetadata | undefined; settlesFailedTurn? }
   ): number;
+  abstract checkTurn(sessionId: string, turn: TurnMetadata): void;
   abstract listRecent(sessionId: string, limit?: number): AuditEventEntry[];
   abstract listOwnerAudit(sessionId: string): AuditEventEntry[];
   abstract listOwnerAuditOfTurn(sessionId: string, turnId: string): AuditEventEntry[];
@@ -2120,11 +2122,29 @@ and before it drains the pending influences.
 - **Two processes on one session.** The engine cannot tell a live session of another process from
   one whose process stopped. A second process that opens a session the first one is playing (the
   TUI and the MCP host on one data directory) abandons the first one's turn in progress and closes
-  its begun step. The first one's completion of that turn then fails, because audit no longer has
-  the turn in progress; its next turn works. Its record or failure of the begun step still
-  succeeds, because a step is checked in memory only, so the log reads `*_started`, `*_abandoned`,
-  then `*_completed` or `*_failed`. Playing one session from two processes at once is not
-  supported.
+  its begun step. From then on the event log refuses every event the first one writes into that
+  turn (below): its next tool call in the turn fails with nothing of it stored, and so does its
+  completion of the turn, which logs no GM response; its next turn works. A second process that
+  ends the session (its wrap-up, `end_session_without_wrap_up` or `/campaign end-session`) leaves
+  the first one's turn in progress, and the event log refuses the first one's writes into it the
+  same way. The first one's record or failure of the begun step still succeeds, because a step is
+  checked in memory only, so the log reads `*_started`, `*_abandoned`, then `*_completed` or
+  `*_failed`. Playing one session from two processes at once is not supported.
+- **What the event log refuses.** `EventLogRepository.append` takes an event with a turn only
+  while the turn is `in_progress` and its session `open`; otherwise it throws audit's
+  `TurnEndedError`, whose message says that the turn or the session has ended and what the GM does
+  next, and the handler's transaction rolls back with it, so nothing the handler wrote stays (the
+  rule is `assertTurnTakesWrites` in audit's domain). The check and the insert run in one
+  transaction, a savepoint inside a handler's and `BEGIN IMMEDIATE` on its own, so another process
+  cannot end the turn or the session between them, also for the `player_input`, `gm_response` and
+  `implicit_turn_opened` entries play appends outside a handler's transaction. Narrative's pending
+  influence stores its turn without an event, so it runs the same check (`checkTurn` on the port)
+  in its transaction. The writes that close what an earlier process left say so with
+  `settlesFailedTurn` in the append's options: the abandon's `turn_abandoned` and the drain's
+  `narrative_influence_recorded` land in a failed turn, and in a session that has ended, but never
+  in a completed turn. A live session whose write was refused still holds its stale turn: a begun
+  turn clears it at its completion or failure, and an implicit turn at the next begin, which fails
+  once (SW-140 tracks a guard for the two-process case).
 
 ### 7.7 Commands, queries and the domain model
 

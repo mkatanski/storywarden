@@ -1,6 +1,5 @@
 import path from 'node:path';
-
-const SAFE_PATH_SEGMENT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+import { SAFE_PATH_SEGMENT_PATTERN } from '@storywarden/shared/util';
 
 export function assertSafePathSegment(value: string, label: string) {
   if (
