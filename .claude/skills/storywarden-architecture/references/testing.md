@@ -195,6 +195,8 @@ tools of one connection from a context of `McpServerModule` without stdio, and
   fakes.
 - `openTracedDatabase()`, `migrateTheLegacyWay(db)`, `migrationNames()`, `seedCampaign(db, input?)`,
   `seedSession(db, { campaignId })` and `seedEncounter(db, { sessionId })`: see `persistence.md`.
+  `holdWriteLock(file, { sql, params, holdAfterSignalMs })` runs a statement in another connection,
+  in a worker thread, that holds the write lock until `signal()`: another process on the same file.
   Characters' `seedEncounterEntity(db, { sessionId, id, encounterId? })` writes an entity of a
   session, and `SeededSessionEncounters`, which `CharactersPortsModule.forSpec` binds, answers the
   `SessionEncounters` port from the encounter rows.
