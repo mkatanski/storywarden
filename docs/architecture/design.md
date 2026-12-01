@@ -227,6 +227,7 @@ needs an encounter row writes it with `seedEncounter`.
 | `visibility.ts`                                                                    | `Visibility` and `mostRestrictiveVisibility`                           |
 | `runtime-subject.ts`                                                               | `RuntimeSubjectRef` and its schema                                     |
 | `pack-scoped-ref.ts`                                                               | `PackScopedRef` and `packScopedRefSchema`                              |
+| `locale.ts`                                                                        | `localeSchema`, the rule every locale follows                          |
 | `play-context.ts`                                                                  | `SystemModulePin`, `CampaignContext`, `SessionContext`, `TurnMetadata` |
 | `aggregate-root.ts`, `versioned-aggregate-root.ts`, `entity.ts`, `value-object.ts` | the domain bases (7.3, 7.7)                                            |
 
@@ -1185,7 +1186,7 @@ session, for the TUI and for the MCP server's connection alike); every id inside
 | an owned item, or the owner of items and powers    | the campaign             | the owner through `CharacterScope` (`assertScopedCollectionOwner`); an item of another campaign is not found                                                                                      |
 | an encounter entity                                | the session              | `EncounterEntityScope` (characters): an entity belongs to the session that instantiated it (`instantiated_encounter_entities.session_id`)                                                         |
 | an encounter to instantiate an entity into         | the session              | `EncounterEntityScope.assertJoinable`, over characters' `SessionEncounters` port, which combat's `CombatSessionEncounters` implements: one no combat started yet, or an active one of the session |
-| a combatant's or a resting character's subject     | campaign or session      | `RuntimeSubjectScope` in `start_combat`, `add_combatant` and `start_rest`; an entity may join any encounter of its session                                                                        |
+| a combatant's or a resting character's subject     | campaign or session      | `RuntimeSubjectScope` in `start_combat`, `add_combatant` and `start_rest`; an entity may join any encounter of its session until it is removed (`requireActive`)                                  |
 | a runtime subject, or an effect by its id          | campaign or session      | `RuntimeSubjectScope` (characters), for the resource, effect, recovery and expiry handlers; checks find subjects through `RuntimeSubjectSheets` with the same scope                               |
 | an encounter, combatant, travel or rest            | the session              | combat's `CombatSession` aggregate, one per session; a travel or rest id of another session is refused (`StateOfAnotherSessionError`)                                                             |
 | a narrative ref, relationship, consequence, thread | the campaign             | `NarrativeRefResolver` (characters through `CharacterScope`) and `NarrativeStateStore`                                                                                                            |
@@ -1793,7 +1794,10 @@ handler read for the removal (5.5), the turn of its audit entry too. An entity m
 other than the one it was instantiated into, so the removal reaches every encounter of the session,
 ended ones too, since the entity leaves every roster. The combatants leave the roster without a
 trace, an active one leaves the active place empty and the turn number as it is, and a combatant
-that joins again with one of their ids does not get the place back. A removal outside a turn that
+that joins again with one of their ids does not get the place back. The removed entity itself
+cannot join again: `start_combat` and `add_combatant` refuse it before anything is written
+(`RuntimeSubjectScope.requireActive`), while a stored combat whose records name it still replays,
+since replaying runs no handler. A removal outside a turn that
 would detach a combatant is refused before anything is written, as every combat change is
 (`libs/play/src/context-ports.module.spec.ts` drives it through both contexts). The removal's audit
 entry is characters' `encounter_entity_removed`, which names the combatants, so the remover appends
@@ -1850,7 +1854,14 @@ bus. The rules:
   opens an implicit turn. Audit names the two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
   `domain/roll-events.ts`), which checks appends, because the owner audit lists every roll (next
   rule). Specs fix the seeds by overriding the port (`FixedDiceSeeds`); no option, flag or
-  environment variable of an app does.
+  environment variable of an app does. `DiceExpression.parse` refuses notation outside its
+  limits, 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000 (`DICE_COUNT_LIMIT`,
+  `DICE_FACES_LIMIT`, `DICE_MODIFIER_LIMIT`), before a seed is drawn, so a refused roll logs
+  nothing and no roll writes an unbounded event; `roll_dice`'s description states the limits
+  from the same constants.
+  It reads spaces around the modifier's sign and around the whole notation, as the compendium
+  writes `1d6 + 2`, and checks the limits on the notation without them, which the roll keeps:
+  `roll_dice`'s result and its `dice_rolled` event say `1d6+2` however the GM wrote it.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
   explanations with the events that no explanation covers and the owner audit lists
   (`isInOwnerAudit`): every roll (`ROLL_EVENT_KINDS`), whatever its visibility, with its seed, so a
@@ -2272,9 +2283,11 @@ Some aggregates and rules worth knowing:
   rules fails the character's write. `CampaignSheets.reload` compiles the new sheet before it
   writes anything (a sheet the provider cannot read fails the reload), and compiles it again
   inside the transaction, after the reconciliation, from the reconciled collection: the derived
-  cache reads the equipped items and prepared powers from the collection. The `srd5e_v1` provider
-  still falls back to the sheet's `equipped` and `preparedSpells` when the collection has no
-  equipped item or no prepared spell. The reload's result carries the reconciliation, which
+  cache reads the equipped items and prepared powers from the collection alone. The sheet's
+  `equipped` and `preparedSpells` seed a new character, and the `srd5e_v1` provider reads them only
+  when no collection is passed: the new character's first compile, before the seeding. A sheet
+  reload does not apply edits to them: it only moves back to carried, or unprepares, what the
+  reloaded sheet's rules refuse. The reload's result carries the reconciliation, which
   `reload_character_yaml`, `reload_first_character` and `/character reload` show.
   `list_power_state` answers for a character whose rules cannot be read from its stored sheet (one
   the session startup kept), with `preparationRulesUnavailable` and the reason.

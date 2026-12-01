@@ -252,6 +252,50 @@ describe('srd5e-basic owned items and prepared powers', () => {
     expect((await powerState(fighter)).preparationRules).toEqual(['A Fighter prepares no spells.']);
   });
 
+  it('compiles a starter Fighter who carries its armor and weapon with no armor and no weapon attack', async () => {
+    const fixture = await openSrd5eCharacters();
+    const { importTemplate, itemOf, move } = fixture;
+    const characters = fixture.moduleRef.get(CharacterRepository);
+    const fighter = await importTemplate('ironvale-fighter');
+
+    // Chain Mail is a flat 16; the Greatsword adds Strength 17 (+3) and the proficiency bonus.
+    expect(characters.get(fighter.id)?.derivedCache).toMatchObject({
+      defense: { armorClass: 16 },
+      attacks: { greatsword: { hitBonus: 5 } }
+    });
+
+    await move(await itemOf(fighter, 'chain_mail'), 'carried');
+    await move(await itemOf(fighter, 'greatsword'), 'carried');
+
+    // 10 and Dexterity 13 (+1). The sheet still names the Chain Mail and the Greatsword, which
+    // only seeded the Fighter's items.
+    const derivedCache = characters.get(fighter.id)?.derivedCache;
+    expect(derivedCache).toMatchObject({ defense: { armorClass: 11 } });
+    expect(derivedCache?.attacks).toEqual({});
+  });
+
+  it('compiles a starter Cleric who unprepares every spell with no prepared spell', async () => {
+    const fixture = await openSrd5eCharacters();
+    const { commandBus, session, importTemplate, preparedIds } = fixture;
+    const characters = fixture.moduleRef.get(CharacterRepository);
+    const cleric = await importTemplate('briarbridge-cleric');
+    const seeded = await preparedIds(cleric);
+
+    expect(seeded).toHaveLength(6);
+
+    for (const id of seeded) {
+      await commandBus.execute(
+        new UnpreparePowerCommand(session, { owner: cleric, powerRef: spell(id) })
+      );
+    }
+
+    // The sheet still names the six spells, which only seeded the Cleric's prepared spells.
+    expect(await preparedIds(cleric)).toEqual([]);
+    expect(characters.get(cleric.id)?.derivedCache).toMatchObject({
+      spellcasting: { preparedSpells: [] }
+    });
+  });
+
   it('reconciles the collection on a reload against the rules for the new sheet, and logs it in the turn', async () => {
     const fixture = await openSrd5eCharacters();
     const { commandBus, campaign, session, importTemplate, prepare, preparedIds, itemOf, grant } =

@@ -257,7 +257,8 @@ tools.
   inside its own transaction), `advancement/`, `encounter-entities/` (`EncounterEntityScope`,
   an entity belongs to the session that instantiated it, and `CompendiumBlueprints`),
   `runtime-subject-scope.ts` (`RuntimeSubjectScope`, the scope check of a character or entity
-  subject, which combat also uses) and `commands/collection-changes.ts`. Design doc 5.8 lists
+  subject, which combat also uses; `requireActive` also refuses a removed entity, for a write that
+  brings a subject into play) and `commands/collection-changes.ts`. Design doc 5.8 lists
   every scope check.
 - `CharactersModule` imports `AuditModule` and `RulesModule` (encounter blueprints come from the
   compendium). It binds nine repository ports and the file ports `CharacterSchemas`,
@@ -288,7 +289,8 @@ the combat tools. The one event-sourced context (design doc 7.4).
   progression record per encounter) and `CombatSessionEncounters` (which serves characters'
   `SessionEncounters`) and `CombatTools`, exports those three, and injects `CombatSystemSource`.
   `start_combat`, `add_combatant` and `start_rest` check their subjects through characters'
-  `RuntimeSubjectScope`.
+  `RuntimeSubjectScope`; `start_combat` and `add_combatant` ask `requireActive`, so a removed
+  encounter entity cannot join combat again.
 
 ## `checks`
 
@@ -422,9 +424,10 @@ validation, the capability contract, and module authoring.
 - `/testing`: the scripted agent runtime and database helpers for specs (`testing.md`).
 
 `libs/shared/` (`scope:shared`): `/domain` is the shared kernel: visibility, runtime subject
-refs, pack-scoped refs, the play context values and the domain bases `AggregateRoot`,
+refs, pack-scoped refs, locales, the play context values and the domain bases `AggregateRoot`,
 `VersionedAggregateRoot`, `Entity` and `ValueObject`. `/util` holds errors, JSON schema and JSON
-pointer helpers and `promiseTry`. `/process` holds `runsAsProgram`, which every app's entry calls
+pointer helpers, the safe path segment pattern (`SAFE_PATH_SEGMENT_PATTERN`) and `promiseTry`.
+`/process` holds `runsAsProgram`, which every app's entry calls
 to tell that Node runs it as the program, through a symbolic link too; it reads the filesystem, so
 a domain may not import it. `/testing` holds `defined`, the typed `expect`, `notStubbed` and
 `runThroughLink`. Its folders are its entry points, not layers.

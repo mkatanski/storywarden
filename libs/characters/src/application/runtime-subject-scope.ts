@@ -7,7 +7,9 @@ import { EncounterEntityScope } from './encounter-entities/encounter-entity-scop
  * The scope check of a runtime subject a tool names: a character must be in the campaign's
  * character scope, and an encounter entity must belong to the session. The runtime-state, effect
  * and recovery handlers and combat's combatants and resting characters go through it; checks find
- * their subjects through `RuntimeSubjectSheets`, which applies the same scope.
+ * their subjects through `RuntimeSubjectSheets`, which applies the same scope. A write that brings
+ * a subject into play asks `requireActive` instead of `require`, which also refuses an entity the
+ * session removed.
  */
 @Injectable()
 export class RuntimeSubjectScope {
@@ -24,7 +26,8 @@ export class RuntimeSubjectScope {
   }
 
   /**
-   * Returns the subject a tool named once it is in scope; throws `Character not found: <id>` or
+   * Returns the subject a tool named once it is in scope, an encounter entity whether active or
+   * removed, so reads still show a removed one; throws `Character not found: <id>` or
    * `Encounter entity not found: <id>` otherwise.
    */
   require(session: SessionContext, subject: RuntimeSubjectRef): RuntimeSubjectRef {
@@ -32,6 +35,24 @@ export class RuntimeSubjectScope {
       this.characters.require(session, subject.id);
     } else {
       this.entities.require(session, subject.id);
+    }
+
+    return subject;
+  }
+
+  /**
+   * Returns the subject a tool named once it is in scope and still takes part in play: a character
+   * always does, an encounter entity until the session removes it. Throws as `require` does for a
+   * subject out of scope, and `EncounterEntityRemovedError` for a removed entity, whose message
+   * tells the GM to instantiate the creature again. A handler asks it before it writes anything,
+   * as combat's `start_combat` and `add_combatant` do for each combatant. Replaying stored records
+   * does not, so a stored combat that still holds a removed entity loads.
+   */
+  requireActive(session: SessionContext, subject: RuntimeSubjectRef): RuntimeSubjectRef {
+    if (subject.kind === 'character') {
+      this.characters.require(session, subject.id);
+    } else {
+      this.entities.requireActive(session, subject.id);
     }
 
     return subject;
