@@ -134,7 +134,7 @@ export class NewCharacters {
           characterId: id,
           sheetVersion: character.sheetVersion,
           moduleSheet: character.moduleSheet,
-          runtimeCollections: this.derivedState.buildRuntimeCollectionsView(campaign, id)
+          runtimeCollections: this.derivedState.buildRuntimeCollectionsView(id)
         });
 
         if (seededCompiled) {

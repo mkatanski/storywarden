@@ -34,11 +34,42 @@ export type PreparedPowerState = {
 export type PowerStateView = {
   granted: GrantedPowerAccessView[];
   prepared: PreparedPowerState[];
+  /**
+   * What the pinned module's rules say about the character's prepared powers, in words: which it
+   * may prepare and how many. Empty when the module sets no such rules.
+   */
+  preparationRules: string[];
+  /**
+   * Why the module's rules could not be read from the character's stored sheet, when they could
+   * not; `preparationRules` is then empty, and a change of the collection fails.
+   */
+  preparationRulesUnavailable?: string;
 };
 
-/** What a reconciliation of a character's collection changed: the powers it unprepared. */
+/** A power a reconciliation unprepared, and why: no longer granted, or the rules' reason. */
+export type RemovedPreparedPower = {
+  powerRef: PackScopedRef;
+  reason: string;
+};
+
+/**
+ * An item a reconciliation moved back to carried, from where it was (equipped or assigned), with
+ * the rules' reason.
+ */
+export type ItemMovedToCarried = {
+  itemInstanceId: string;
+  itemRef: PackScopedRef;
+  from: { location: Exclude<OwnedItemLocation, 'carried'>; assignmentKey?: string };
+  reason: string;
+};
+
+/**
+ * What a reconciliation of a character's collection changed: the items it moved back to carried
+ * and the powers it unprepared.
+ */
 export type CharacterCollectionsReconciliation = {
-  removedPreparedPowers: PackScopedRef[];
+  itemsMovedToCarried: ItemMovedToCarried[];
+  removedPreparedPowers: RemovedPreparedPower[];
 };
 
 /** A grant of items to a runtime subject, which must be a character. */

@@ -18,6 +18,7 @@ import {
 } from './derived-values';
 import { dedupeRefs, originGrantedAccess } from './granted-access';
 import { createSrd5eV1Lookup, srd5eLookupSchema, type Srd5eLookup } from './lookup';
+import { srd5eOwnedCollectionRules } from './owned-collection-rules';
 import { proficiencyTotals } from './proficiency-totals';
 import {
   abilitiesFromSheet,
@@ -42,6 +43,7 @@ export const srd5eV1Provider: AdvancementDerivedStateProvider<Srd5eLookup> = {
   version: PROVIDER_VERSION,
   lookupSchema: srd5eLookupSchema,
   createLookup: createSrd5eV1Lookup,
+  ownedCollectionRules: srd5eOwnedCollectionRules,
   compile(input) {
     const { lookup, moduleSheet } = input;
     const canonical = getPointer(moduleSheet, input.config.canonicalAdvancementPath);

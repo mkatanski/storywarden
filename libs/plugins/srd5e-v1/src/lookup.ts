@@ -12,7 +12,9 @@ import {
   type Srd5eFeature,
   type Srd5eItem,
   type Srd5eSkill,
-  type Srd5eSpecies
+  type Srd5eSpecies,
+  type Srd5eSpell,
+  type Srd5eSubclass
 } from './compendium-reader';
 import { classNameFromSheet } from './sheet-readers';
 
@@ -42,16 +44,19 @@ export const srd5eLookupSchema = z.object({
   resolveGrantedAccess:
     lookupFunction<(input: GrantedAccessLookupInput) => PackScopedRef[]>('resolveGrantedAccess'),
   characterClass: lookupFunction<(nameOrId: string) => Srd5eClass>('characterClass'),
+  subclass: lookupFunction<(id: string) => Srd5eSubclass>('subclass'),
   species: lookupFunction<(nameOrId: string) => Srd5eSpecies>('species'),
   background: lookupFunction<(nameOrId: string) => Srd5eBackground>('background'),
   feature: lookupFunction<(id: string) => Srd5eFeature>('feature'),
   item: lookupFunction<(id: string) => Srd5eItem>('item'),
+  findItem: lookupFunction<(id: string) => Srd5eItem | undefined>('findItem'),
+  spell: lookupFunction<(id: string) => Srd5eSpell>('spell'),
   skills: lookupFunction<() => Srd5eSkill[]>('skills')
 });
 
 /**
- * How the `srd5e_v1` provider reads a module's classes, species, backgrounds, features, items and
- * skills, and which refs a character's advancement grants.
+ * How the `srd5e_v1` provider reads a module's classes, subclasses, species, backgrounds,
+ * features, items, spells and skills, and which refs a character's advancement grants.
  */
 export type Srd5eLookup = z.infer<typeof srd5eLookupSchema>;
 
@@ -68,7 +73,7 @@ export function createSrd5eV1Lookup(compendium: AdvancementCompendium): Srd5eLoo
       const subclassId = track.selections.find((selection) => selection.kind === 'subclass')?.id;
 
       return subclassId
-        ? { kind: 'class', id: reader.subclassClassId(subclassId) }
+        ? { kind: 'class', id: reader.subclass(subclassId).classId }
         : { kind: 'advancement_track', id: track.trackId };
     },
     resolveGrantedAccess(input) {
@@ -77,10 +82,13 @@ export function createSrd5eV1Lookup(compendium: AdvancementCompendium): Srd5eLoo
       return className ? reader.characterClass(className).offeredSpells : [];
     },
     characterClass: reader.characterClass,
+    subclass: reader.subclass,
     species: reader.species,
     background: reader.background,
     feature: reader.feature,
     item: reader.item,
+    findItem: reader.findItem,
+    spell: reader.spell,
     skills: reader.skills
   };
 }

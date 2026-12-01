@@ -452,8 +452,19 @@ Only `game-systems` imports a plugin, in one file:
   `AdvancementCompendium`, a shape a loaded module's records match), and game-systems'
   `RegistryCharacterRulesLookups` serves that lookup for a pin through characters'
   `CharacterRulesLookups` port (5.2). The `srd5e_v1` lookup reads classes, subclasses, species,
-  backgrounds, features, items and skills, and refuses a record a sheet names that the compendium
-  lacks.
+  backgrounds, features, items, spells and skills, and refuses a record a sheet names that the
+  compendium lacks.
+- A provider may also set a system's rules for a character's owned items and prepared powers: its
+  optional `ownedCollectionRules(input)` reads the sheet, the module's config and the lookup, the
+  input `compile` reads, and returns characters' domain `OwnedCollectionRules`. Each rule judges
+  one change next to the rest of the collection and names why it refuses it, or answers `null`,
+  and the rules state the character's preparation limits for the GM. `AdvancementDerivedStateService`
+  reads them from the provider the module names, and `CharacterCollectionRules` serves them for a
+  character's stored sheet or a reloaded one; a module whose provider sets none has none (7.7).
+  The `srd5e_v1` rules are one suit of armor and one shield equipped at a time, and the Cleric's
+  prepared spells: only its class's list, of a level it has spell slots for, and as many spells of
+  level 1 or higher as its class table's `preparedSpells` (4, 5 and 6 at levels 1 to 3), not
+  counting cantrips and the spells a feature always has prepared.
 
 No other context imports a plugin, so system-specific code is registered at wiring time and the
 contexts never import a provider. A plugin's spec builds its own registry with `withLookupCheck`
@@ -2245,11 +2256,31 @@ Some aggregates and rules worth knowing:
   never need each other's invariants. Writing one statement per event keeps the statements and
   their order the old ones (a superseded effect leaves its slot before the new one takes it, which
   the unique index needs).
-- `OwnedCollection` prepares only a granted power, and a sheet reload's reconciliation unprepares
-  the powers no longer granted; `OwnedCollections` runs each change of it inside the caller's
-  transaction (the owned item and power commands, a new character's seeding, a sheet reload).
+- `OwnedCollection` prepares only a granted power, and it moves an item or prepares a power only
+  where the module's `OwnedCollectionRules` allow it next to the rest of the collection; carrying
+  an item is always allowed. A refusal is `InvalidOwnedCollectionChangeError`, whose message names
+  the change and the rule (`Cannot prepare spell:aid: ...`). A sheet reload's reconciliation judges
+  the collection against the reloaded sheet: it walks the items that are not carried oldest first
+  and the prepared powers by kind and id, keeps each one the rules allow next to the ones it kept
+  before, and moves the other items back to carried and unprepares the other powers and the ones
+  no longer granted, each with its reason. So an item or power the rules refuse on its own always
+  goes, and over a limit the first ones in that order stay. The session startup does not reconcile a
+  collection: the rules hold every change, and a reload brings in line a collection stored before
+  them. `OwnedCollections` runs each change of it inside the caller's transaction (the owned item
+  and power commands, a new character's seeding, a sheet reload), so a seeded sheet that breaks the
+  rules fails the character's write. `CampaignSheets.reload` compiles the new sheet before it
+  writes anything (a sheet the provider cannot read fails the reload), and compiles it again
+  inside the transaction, after the reconciliation, from the reconciled collection: the derived
+  cache reads the equipped items and prepared powers from the collection. The `srd5e_v1` provider
+  still falls back to the sheet's `equipped` and `preparedSpells` when the collection has no
+  equipped item or no prepared spell. The reload's result carries the reconciliation, which
+  `reload_character_yaml`, `reload_first_character` and `/character reload` show.
+  `list_power_state` answers for a character whose rules cannot be read from its stored sheet (one
+  the session startup kept), with `preparationRulesUnavailable` and the reason.
 - A character's write runs, in one transaction, the write itself, its audit entry and the
-  reconciliation's `character_state_reconciled` when there is a session, then publishes the
+  reconciliation's `character_state_reconciled` when there is a session (a reload also logs its
+  collection's reconciliation, `owned_collection_reconciled`, public and in the turn, when it moved
+  or unprepared something), then publishes the
   character's, its collection's and its state's events (`NewCharacters`, `CampaignSheets`,
   `CharacterProjections`, `CollectionChanges`). The creation rules are the domain's
   `CharacterCreation`; a draft is not saved, the campaign's handle keeps it.

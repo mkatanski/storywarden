@@ -39,7 +39,7 @@ export class SetOwnedItemLocationHandler implements ICommandHandler<SetOwnedItem
           throw new OwnedItemNotFoundError(itemInstanceId);
         }
 
-        const { item: updated, collection } = this.ownedCollections.setItemLocation({
+        const { item: updated, collection } = this.ownedCollections.setItemLocation(session, {
           itemInstanceId,
           location,
           ...(assignmentKey !== undefined ? { assignmentKey } : {})

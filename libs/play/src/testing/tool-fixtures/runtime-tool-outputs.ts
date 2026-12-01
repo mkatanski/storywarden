@@ -96,7 +96,8 @@ export const runtimeToolOutputs: ReadonlyMap<string, unknown> = new Map<string, 
           powerRef: { kind: 'spell', id: 'bless' },
           preparedAt: '2026-04-22 10:03:00'
         }
-      ]
+      ],
+      preparationRules: ['A level 1 Cleric prepares 4 spells of level 1 or higher.']
     }
   ],
   [

@@ -5,6 +5,7 @@ import type { CharacterDerivedStateRecord } from '../../domain/advancement.types
 import { displayNameOf } from '../../domain/character-summary';
 import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
+import type { OwnedCollectionRules } from '../../domain/owned-collection-rules';
 import type {
   AdvancementDerivedStateCompileInput,
   AdvancementDerivedStateLookup,
@@ -57,9 +58,9 @@ type ActiveProvider = {
 
 /**
  * Compiles characters' advancement into derived state with the provider the campaign's pinned
- * module names, and keeps the compiled state. For a module without the
- * `advancement_derived_actor_state` capability it is disabled: nothing needs a rebuild and nothing
- * compiles.
+ * module names, and keeps the compiled state; it also reads that provider's rules for a
+ * character's owned collection. For a module without the `advancement_derived_actor_state`
+ * capability it is disabled: nothing needs a rebuild, nothing compiles and no rules apply.
  */
 @Injectable()
 export class AdvancementDerivedStateService {
@@ -138,6 +139,39 @@ export class AdvancementDerivedStateService {
     };
   }
 
+  /**
+   * The rules the module's provider sets for the character's owned collection, read from
+   * `moduleSheet`; `null` when the module has no provider or its provider sets none. A provider
+   * that cannot read the sheet fails with `DerivedStateCompileError`, as its compile would.
+   */
+  ownedCollectionRules(
+    campaign: CampaignContext,
+    input: {
+      characterId: string;
+      moduleSheet: Record<string, unknown>;
+      lookup: AdvancementDerivedStateLookup | undefined;
+    }
+  ): OwnedCollectionRules | null {
+    const active = this.activeProvider(campaign);
+    const rulesOf = active?.provider.ownedCollectionRules;
+
+    if (!active || !rulesOf) {
+      return null;
+    }
+
+    const { lookup } = input;
+
+    if (!lookup) {
+      throw new Error(
+        `advancementDerivedStateLookup is required for the owned-collection rules of advancement provider ${active.provider.id}`
+      );
+    }
+
+    return this.withCharacterFailure(campaign, active.provider, input, () =>
+      rulesOf({ moduleSheet: input.moduleSheet, config: active.contract.config, lookup })
+    );
+  }
+
   upsert(input: { characterId: string; compiled: CompiledCharacterDerivedState }): void {
     this.repo.upsert({
       characterId: input.characterId,
@@ -156,8 +190,21 @@ export class AdvancementDerivedStateService {
     provider: RegisteredAdvancementDerivedStateProvider,
     input: AdvancementDerivedStateCompileInput<AdvancementDerivedStateLookup>
   ): CompiledCharacterDerivedState {
+    return this.withCharacterFailure(campaign, provider, input, () => provider.compile(input));
+  }
+
+  /**
+   * Runs `work` with the provider on one character's sheet, so its failure names the character as
+   * `DerivedStateCompileError`; a lookup of the wrong shape passes through unwrapped.
+   */
+  private withCharacterFailure<T>(
+    campaign: CampaignContext,
+    provider: RegisteredAdvancementDerivedStateProvider,
+    input: { characterId: string; moduleSheet: Record<string, unknown> },
+    work: () => T
+  ): T {
     try {
-      return provider.compile(input);
+      return work();
     } catch (error) {
       if (error instanceof InvalidAdvancementLookupError) {
         throw error;

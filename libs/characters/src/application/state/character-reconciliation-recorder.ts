@@ -6,6 +6,7 @@ import {
 } from '@storywarden/shared/domain';
 import { EventLogRepository } from '@storywarden/audit';
 import type { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
+import type { CharacterCollectionsReconciliation } from '../../domain/owned-collection.types';
 import type { CharacterStateReconciliation } from './character-state-projection.service';
 import { RuntimeSubjectResourceRepository } from '../ports/runtime-subject-resource.repository';
 
@@ -44,8 +45,10 @@ function reconciliationVisibilities(
  * Records what reconciling a character did in the session's event log. A state reconciliation is
  * `character_state_reconciled`, with the session's turn. The event takes the most restrictive
  * visibility of the resources the reconciliation touched, including the visibility a resource
- * changed from, so it never reveals more than the state it describes. A derived state the session
- * startup could not compile again is `derived_state_compile_failed`.
+ * changed from, so it never reveals more than the state it describes. A reconciliation of the
+ * owned collection that changed something is `owned_collection_reconciled`, public as the item and
+ * power changes are, with the session's turn. A derived state the session startup could not
+ * compile again is `derived_state_compile_failed`.
  */
 @Injectable()
 export class CharacterReconciliationRecorder {
@@ -73,6 +76,29 @@ export class CharacterReconciliationRecorder {
         ...reconciliation
       },
       { visibility, turn: session.turn }
+    );
+  }
+
+  /**
+   * Records what a reconciliation of the character's owned collection changed: the items it moved
+   * back to carried and the powers it unprepared, each with its reason. One that changed nothing is
+   * not recorded.
+   */
+  recordCollection(
+    session: SessionContext,
+    input: { characterId: string; reconciliation: CharacterCollectionsReconciliation }
+  ): void {
+    const { itemsMovedToCarried, removedPreparedPowers } = input.reconciliation;
+
+    if (itemsMovedToCarried.length === 0 && removedPreparedPowers.length === 0) {
+      return;
+    }
+
+    this.eventLog.append(
+      session.sessionId,
+      'owned_collection_reconciled',
+      { characterId: input.characterId, itemsMovedToCarried, removedPreparedPowers },
+      { visibility: 'public', turn: session.turn }
     );
   }
 

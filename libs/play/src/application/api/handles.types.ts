@@ -18,6 +18,7 @@ import type {
   CampaignInfo,
   CampaignSummary,
   CharacterDraftView,
+  CharacterReloaded,
   CheckpointInfo,
   DraftChoiceOutcome,
   Narration,
@@ -35,7 +36,7 @@ export type CampaignCharacters = {
   startDraft(seedPrompt: string): Promise<CharacterDraftView>;
   choose(selection: string): Promise<UseCaseResult<DraftChoiceOutcome, NoActiveDraft>>;
   exportFirst(): Promise<UseCaseResult<{ characterId: string; filePath: string }, NoCharacters>>;
-  reloadFirst(): Promise<UseCaseResult<{ characterId: string; displayName: string }, NoCharacters>>;
+  reloadFirst(): Promise<UseCaseResult<CharacterReloaded, NoCharacters>>;
 };
 export type SessionPolicy = {
   show(): Promise<ActivePolicyView>;

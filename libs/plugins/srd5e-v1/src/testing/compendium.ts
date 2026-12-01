@@ -35,6 +35,21 @@ const fighter = record(
   links('grants_feature', 'feature', ['second_wind'])
 );
 
+/** The Cleric spells of the slice, by id, with their spell level: cantrips are level 0. */
+const clericSpells = new Map([
+  ['guidance', 0],
+  ['light', 0],
+  ['bane', 1],
+  ['bless', 1],
+  ['command', 1],
+  ['cure_wounds', 1],
+  ['guiding_bolt', 1],
+  ['healing_word', 1],
+  ['shield_of_faith', 1],
+  ['aid', 2],
+  ['lesser_restoration', 2]
+]);
+
 const cleric = record(
   'class',
   'cleric',
@@ -46,12 +61,26 @@ const cleric = record(
     armorTraining: ['light', 'medium', 'shield'],
     spellcastingAbility: 'wisdom',
     levels: [
-      { level: 1, proficiencyBonus: 2, spellSlots: [2] },
-      { level: 2, proficiencyBonus: 2, featureUses: { channel_divinity: 2 }, spellSlots: [3] },
-      { level: 3, proficiencyBonus: 2, featureUses: { channel_divinity: 2 }, spellSlots: [4, 2] }
+      { level: 1, proficiencyBonus: 2, cantrips: 3, preparedSpells: 4, spellSlots: [2] },
+      {
+        level: 2,
+        proficiencyBonus: 2,
+        featureUses: { channel_divinity: 2 },
+        cantrips: 3,
+        preparedSpells: 5,
+        spellSlots: [3]
+      },
+      {
+        level: 3,
+        proficiencyBonus: 2,
+        featureUses: { channel_divinity: 2 },
+        cantrips: 3,
+        preparedSpells: 6,
+        spellSlots: [4, 2]
+      }
     ]
   },
-  links('offers_spell', 'spell', ['guidance', 'bless', 'aid'])
+  links('offers_spell', 'spell', [...clericSpells.keys()])
 );
 
 /** A class with no armor training and only its first level, for the rules those leave out. */
@@ -75,7 +104,13 @@ export const testCompendium: AdvancementCompendium = [
   cleric,
   scholar,
   record('subclass', 'champion', 'Champion', { classId: 'fighter' }),
-  record('subclass', 'life_domain', 'Life Domain', { classId: 'cleric' }),
+  record(
+    'subclass',
+    'life_domain',
+    'Life Domain',
+    { classId: 'cleric' },
+    links('grants_feature', 'feature', ['life_domain_spells'])
+  ),
   record(
     'species',
     'dwarf',
@@ -88,6 +123,11 @@ export const testCompendium: AdvancementCompendium = [
   record('feature', 'dwarven_toughness', 'Dwarven Toughness', { hitPointBonusPerLevel: 1 }),
   record('feature', 'human_skillful', 'Skillful', {}),
   record('feature', 'second_wind', 'Second Wind', {}),
+  record('feature', 'life_domain_spells', 'Life Domain Spells', {
+    level: 3,
+    alwaysPreparedSpellIds: ['aid', 'bless', 'cure_wounds', 'lesser_restoration']
+  }),
+  ...[...clericSpells].map(([id, level]) => record('spell', id, id, { level })),
   record('background', 'acolyte', 'Acolyte', {}, links('grants_feat', 'feat', ['magic_initiate'])),
   record('background', 'soldier', 'Soldier', {}, links('grants_feat', 'feat', ['savage_attacker'])),
   armor('leather_armor', 'Leather Armor', { base: 11, addsDexterity: true }),

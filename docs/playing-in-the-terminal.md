@@ -82,7 +82,7 @@ Type `/` to see the commands you can use at that moment.
 - `/character create <prompt>` starts a prompt-assisted character draft
 - `/character choose <option-id>` applies the next draft choice
 - `/character export` writes the first campaign character to YAML
-- `/character reload` reloads the exported YAML back into runtime state
+- `/character reload` reloads the exported YAML back into runtime state, and lists the items it moved back to carried and the prepared spells it unprepared because the reloaded sheet no longer allows them
 - `/rules <query>` searches the local rules pack
 - `/checkpoint <label>` saves a checkpoint snapshot to the local SQLite store
 - `/policy show` displays the active campaign policy

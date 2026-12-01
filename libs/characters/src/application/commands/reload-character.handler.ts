@@ -10,8 +10,9 @@ import { ReloadCharacterCommand } from './reload-character.command';
 
 /**
  * Reloads the sheet of a character in the campaign's scope and, with a session, logs
- * `character_reloaded` when the player asked for it and the reconciliation, in the turn in progress
- * and in one transaction; then publishes the events of the character and its runtime state.
+ * `character_reloaded` when the player asked for it, the owned collection's reconciliation when it
+ * changed something and the state's reconciliation, in the turn in progress and in one
+ * transaction; then publishes the events of the character, its collection and its runtime state.
  */
 @CommandHandler(ReloadCharacterCommand)
 export class ReloadCharacterHandler implements ICommandHandler<ReloadCharacterCommand> {
@@ -51,6 +52,10 @@ export class ReloadCharacterHandler implements ICommandHandler<ReloadCharacterCo
         }
 
         if (session) {
+          this.recorder.recordCollection(session, {
+            characterId,
+            reconciliation: reloaded.collectionReconciliation
+          });
           this.recorder.record(session, { characterId, reconciliation: reloaded.reconciliation });
         }
 

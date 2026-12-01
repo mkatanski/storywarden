@@ -3,16 +3,21 @@ import type { PackScopedRef } from '@storywarden/shared/domain';
 import { createDatabase, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn } from '@storywarden/core/testing';
 import { DrizzleCharacterDerivedStateRepository } from '../../infrastructure/persistence/drizzle-character-derived-state.repository';
+import { DrizzleCharacterRepository } from '../../infrastructure/persistence/drizzle-character.repository';
+import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
+import type { OwnedCollectionRules } from '../../domain/owned-collection-rules';
 import { DrizzleOwnedItemRepository } from '../../infrastructure/persistence/drizzle-owned-item.repository';
 import { DrizzlePreparedPowerRepository } from '../../infrastructure/persistence/drizzle-prepared-power.repository';
 import { AdvancementDerivedStateService } from '../advancement/advancement-derived-state.service';
 import { AdvancementGrantedPowers } from './advancement-granted-powers';
+import { CharacterCollectionRules } from './character-collection-rules';
 import { OwnedCollections } from './owned-collections';
 import { DrizzleOwnedCollectionRepository } from '../../infrastructure/persistence/drizzle-owned-collection.repository';
 import { charactersCampaign } from '../../testing/characters-contexts';
 import {
   charactersSystem,
   StaticAdvancementProviders,
+  StaticCharacterRulesLookups,
   StaticCharactersSystemSource
 } from '../../testing/characters-systems';
 
@@ -40,19 +45,26 @@ function ref(kind: string, id: string): PackScopedRef {
 function createService(
   options: {
     listGrantedPowerRefs?: (owner: CharacterOwner) => PackScopedRef[];
+    /** The module's rules for every character; by default the campaign's module sets none. */
+    rules?: OwnedCollectionRules;
+    /** Why the module's rules cannot be read from a character's stored sheet. */
+    rulesFailure?: Error;
   } = {}
 ) {
   const db = createDatabase(':memory:');
   runMigrations(db);
   const drizzle = drizzleDatabaseOn(db);
   const systems = new StaticCharactersSystemSource(charactersSystem());
-
-  const grantedPowers = new AdvancementGrantedPowers(
-    new AdvancementDerivedStateService(
-      new DrizzleCharacterDerivedStateRepository(drizzle),
-      new StaticAdvancementProviders(),
-      systems
-    )
+  const derivedState = new AdvancementDerivedStateService(
+    new DrizzleCharacterDerivedStateRepository(drizzle),
+    new StaticAdvancementProviders(),
+    systems
+  );
+  const grantedPowers = new AdvancementGrantedPowers(derivedState);
+  const rules = new CharacterCollectionRules(
+    new DrizzleCharacterRepository(drizzle),
+    derivedState,
+    new StaticCharacterRulesLookups()
   );
 
   // Grants what `options.listGrantedPowerRefs` lists, whatever the derived state holds.
@@ -60,11 +72,25 @@ function createService(
     (_campaign, owner) => options.listGrantedPowerRefs?.(owner) ?? []
   );
 
+  if (options.rules) {
+    vi.spyOn(rules, 'of').mockReturnValue(options.rules);
+    vi.spyOn(rules, 'forSheet').mockReturnValue(options.rules);
+  }
+
+  const { rulesFailure } = options;
+
+  if (rulesFailure) {
+    vi.spyOn(rules, 'of').mockImplementation(() => {
+      throw rulesFailure;
+    });
+  }
+
   const collections = new OwnedCollections(
     new DrizzleOwnedCollectionRepository(drizzle),
     new DrizzleOwnedItemRepository(drizzle),
     new DrizzlePreparedPowerRepository(drizzle),
-    grantedPowers
+    grantedPowers,
+    rules
   );
 
   // The collections' reads, and each change narrowed to the stored row it wrote, which is what the
@@ -75,8 +101,6 @@ function createService(
       collections.listOwnedItems(owner),
     listPowerState: (...args: Parameters<OwnedCollections['listPowerState']>) =>
       collections.listPowerState(...args),
-    listGrantedPowerRefs: (...args: Parameters<OwnedCollections['listGrantedPowerRefs']>) =>
-      collections.listGrantedPowerRefs(...args),
     grantItem: (...args: Parameters<OwnedCollections['grantItem']>) =>
       collections.grantItem(...args).item,
     setItemLocation: (...args: Parameters<OwnedCollections['setItemLocation']>) =>
@@ -101,7 +125,7 @@ describe('OwnedCollections', () => {
       quantity: 1
     });
 
-    const updated = service.setItemLocation({
+    const updated = service.setItemLocation(campaign, {
       itemInstanceId: item.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -144,7 +168,8 @@ describe('OwnedCollections', () => {
           source: 'lookup'
         }
       ],
-      prepared: []
+      prepared: [],
+      preparationRules: []
     });
 
     service.preparePower(campaign, {
@@ -228,7 +253,7 @@ describe('OwnedCollections', () => {
       quantity: 1
     });
 
-    service.setItemLocation({
+    service.setItemLocation(campaign, {
       itemInstanceId: armor.id,
       location: 'equipped',
       assignmentKey: 'armor'
@@ -241,8 +266,11 @@ describe('OwnedCollections', () => {
     grantedPowerRefs = [];
 
     expect(
-      service.reconcileCharacterCollections({ owner: characterOwner, grantedPowerRefs })
-    ).toEqual({ removedPreparedPowers: [bless] });
+      service.reconcileCharacterCollections(campaign, { owner: characterOwner, moduleSheet: {} })
+    ).toEqual({
+      itemsMovedToCarried: [],
+      removedPreparedPowers: [{ powerRef: bless, reason: 'no longer granted' }]
+    });
     expect(service.listOwnedItems(characterOwner)).toEqual([
       expect.objectContaining({
         id: armor.id,
@@ -252,7 +280,68 @@ describe('OwnedCollections', () => {
     ]);
     expect(service.listPowerState(campaign, characterOwner)).toEqual({
       granted: [],
-      prepared: []
+      prepared: [],
+      preparationRules: []
     });
+  });
+
+  it("applies the module's rules for the character to moves, preparations and the reconciliation, and states them", () => {
+    const bless = ref('spell', 'bless');
+    const aid = ref('spell', 'aid');
+    const oneOfEach: OwnedCollectionRules = {
+      refuseItemPlacement: (item, others) =>
+        item.location === 'equipped' && others.some((other) => other.location === 'equipped')
+          ? 'one equipped item at a time'
+          : null,
+      refusePreparation: (_powerRef, others) =>
+        others.length > 0 ? 'one prepared power at a time' : null,
+      describePreparation: (prepared) => [`${String(prepared.length)} of 1 prepared`]
+    };
+    const service = createService({ listGrantedPowerRefs: () => [bless, aid], rules: oneOfEach });
+    const grant = (id: string) =>
+      service.grantItem({ owner: characterOwner, itemRef: ref('item', id), quantity: 1 });
+    const mail = grant('chain_mail');
+    const shirt = grant('chain_shirt');
+
+    service.setItemLocation(campaign, { itemInstanceId: mail.id, location: 'equipped' });
+    expect(() =>
+      service.setItemLocation(campaign, { itemInstanceId: shirt.id, location: 'equipped' })
+    ).toThrow('Cannot move item:chain_shirt to equipped: one equipped item at a time');
+    service.preparePower(campaign, { owner: characterOwner, powerRef: bless });
+    expect(() => service.preparePower(campaign, { owner: characterOwner, powerRef: aid })).toThrow(
+      'Cannot prepare spell:aid: one prepared power at a time'
+    );
+
+    expect(service.listPowerState(campaign, characterOwner).preparationRules).toEqual([
+      '1 of 1 prepared'
+    ]);
+    expect(service.getOwnedItem(shirt.id)?.location).toBe('carried');
+    expect(
+      service.reconcileCharacterCollections(campaign, { owner: characterOwner, moduleSheet: {} })
+    ).toEqual({ itemsMovedToCarried: [], removedPreparedPowers: [] });
+  });
+
+  it('lists the powers of a character whose rules cannot be read, marking them unavailable, and refuses its changes', () => {
+    const bless = ref('spell', 'bless');
+    const failure = new DerivedStateCompileError(
+      {
+        characterId: 'pc_1',
+        characterName: 'Elian',
+        providerId: 'srd5e_v1',
+        providerVersion: '3'
+      },
+      new Error(`The module's compendium has no class "Wizard"`)
+    );
+    const service = createService({ listGrantedPowerRefs: () => [bless], rulesFailure: failure });
+
+    expect(service.listPowerState(campaign, characterOwner)).toEqual({
+      granted: [{ owner: characterOwner, powerRef: bless, source: 'lookup' }],
+      prepared: [],
+      preparationRules: [],
+      preparationRulesUnavailable: failure.message
+    });
+    expect(() =>
+      service.preparePower(campaign, { owner: characterOwner, powerRef: bless })
+    ).toThrow(failure);
   });
 });

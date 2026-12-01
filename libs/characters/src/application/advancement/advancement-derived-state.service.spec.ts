@@ -13,6 +13,7 @@ import { charactersCampaign } from '../../testing/characters-contexts';
 import { DerivedStateCompileError } from '../../domain/derived-state-compile.error';
 import { InvalidAdvancementLookupError } from '../../domain/invalid-advancement-lookup.error';
 import type { RegisteredAdvancementDerivedStateProvider } from '../ports/advancement-providers.port';
+import { NO_OWNED_COLLECTION_RULES } from '../../domain/owned-collection-rules';
 import { withLookupCheck } from './provider-registry';
 
 /** A derived-state store that holds one stored record and keeps what is upserted. */
@@ -30,12 +31,9 @@ class OneRecordRepository extends CharacterDerivedStateRepository {
   }
 }
 
-/**
- * A compile of Elian's sheet through a service over `provider`, the provider of the campaign's
- * module, with an empty lookup.
- */
-function serviceOver(provider: RegisteredAdvancementDerivedStateProvider) {
-  const service = new AdvancementDerivedStateService(
+/** A service whose campaign's module names `provider`. */
+function serviceWith(provider: RegisteredAdvancementDerivedStateProvider) {
+  return new AdvancementDerivedStateService(
     new OneRecordRepository({
       characterId: 'none',
       advancementState: { tracks: [] },
@@ -58,6 +56,14 @@ function serviceOver(provider: RegisteredAdvancementDerivedStateProvider) {
       })
     )
   );
+}
+
+/**
+ * A compile of Elian's sheet through a service over `provider`, the provider of the campaign's
+ * module, with an empty lookup.
+ */
+function serviceOver(provider: RegisteredAdvancementDerivedStateProvider) {
+  const service = serviceWith(provider);
 
   return () =>
     service.compile(charactersCampaign('cmp_1'), {
@@ -221,5 +227,97 @@ describe('AdvancementDerivedStateService', () => {
 
     expect(compile).toThrow(InvalidAdvancementLookupError);
     expect(compile).not.toThrow(DerivedStateCompileError);
+  });
+
+  it("reads the rules the provider sets for a character's sheet, with the module's config and the lookup", () => {
+    const rules = { ...NO_OWNED_COLLECTION_RULES, describePreparation: () => ['none'] };
+    const ownedCollectionRules = vi.fn().mockReturnValue(rules);
+    const service = serviceWith({
+      id: 'srd5e_v1',
+      version: '3',
+      compile: () => {
+        throw new Error('not reached');
+      },
+      ownedCollectionRules
+    });
+    const moduleSheet = { identity: { name: 'Elian' } };
+    const lookup = { proficiencyBonus: 2 };
+
+    expect(
+      service.ownedCollectionRules(charactersCampaign('cmp_1'), {
+        characterId: 'pc_cleric_1',
+        moduleSheet,
+        lookup
+      })
+    ).toBe(rules);
+    expect(ownedCollectionRules).toHaveBeenCalledWith({
+      moduleSheet,
+      config: { canonicalAdvancementPath: '/mechanics/advancement' },
+      lookup
+    });
+    expect(() =>
+      service.ownedCollectionRules(charactersCampaign('cmp_1'), {
+        characterId: 'pc_cleric_1',
+        moduleSheet,
+        lookup: undefined
+      })
+    ).toThrow(
+      'advancementDerivedStateLookup is required for the owned-collection rules of advancement provider srd5e_v1'
+    );
+  });
+
+  it('has no rules for a provider that sets none, or a module without a provider', () => {
+    const provider = {
+      id: 'srd5e_v1',
+      version: '3',
+      compile: () => {
+        throw new Error('not reached');
+      }
+    };
+    const input = { characterId: 'pc_1', moduleSheet: {}, lookup: undefined };
+    const withoutProvider = new AdvancementDerivedStateService(
+      new OneRecordRepository({
+        characterId: 'none',
+        advancementState: { tracks: [] },
+        document: {
+          providerId: 'srd5e_v1',
+          providerVersion: '3',
+          sourceSheetVersion: 1,
+          compiledAt: '2026-04-20T11:00:00.000Z',
+          outputs: []
+        }
+      }),
+      new StaticAdvancementProviders({ srd5e_v1: provider }),
+      new StaticCharactersSystemSource(charactersSystem())
+    );
+
+    expect(
+      serviceWith(provider).ownedCollectionRules(charactersCampaign('cmp_1'), input)
+    ).toBeNull();
+    expect(withoutProvider.ownedCollectionRules(charactersCampaign('cmp_1'), input)).toBeNull();
+  });
+
+  it('names the character when the provider cannot read its sheet for the rules', () => {
+    const failure = new Error(`The module's compendium has no class "Wizard"`);
+    const service = serviceWith({
+      id: 'srd5e_v1',
+      version: '3',
+      compile: () => {
+        throw new Error('not reached');
+      },
+      ownedCollectionRules: () => {
+        throw failure;
+      }
+    });
+
+    expect(() =>
+      service.ownedCollectionRules(charactersCampaign('cmp_1'), {
+        characterId: 'pc_cleric_1',
+        moduleSheet: { identity: { name: 'Elian' } },
+        lookup: {}
+      })
+    ).toThrow(
+      `Character "Elian" (pc_cleric_1) cannot be compiled by advancement provider srd5e_v1: The module's compendium has no class "Wizard"`
+    );
   });
 });

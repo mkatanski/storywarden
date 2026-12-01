@@ -60,10 +60,7 @@ export class DerivedStateCompiler {
   }
 
   /** The character's owned items and prepared powers. */
-  buildRuntimeCollectionsView(
-    campaign: CampaignContext,
-    characterId: string
-  ): DerivedRuntimeCollectionsView {
+  buildRuntimeCollectionsView(characterId: string): DerivedRuntimeCollectionsView {
     const { ownedCollections } = this;
     const owner = { kind: 'character' as const, id: characterId };
 
@@ -73,9 +70,7 @@ export class DerivedStateCompiler {
         location: item.location,
         ...(item.assignmentKey ? { assignmentKey: item.assignmentKey } : {})
       })),
-      preparedPowerRefs: ownedCollections
-        .listPowerState(campaign, owner)
-        .prepared.map((prepared) => prepared.powerRef)
+      preparedPowerRefs: ownedCollections.listPreparedPowerRefs(owner)
     };
   }
 

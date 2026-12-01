@@ -152,7 +152,15 @@ export function createFakeCharacters(
 
       return Promise.resolve(
         first
-          ? { ok: true, value: { characterId: first.id, displayName: first.displayName } }
+          ? {
+              ok: true,
+              value: {
+                characterId: first.id,
+                displayName: first.displayName,
+                itemsMovedToCarried: [],
+                removedPreparedPowers: []
+              }
+            }
           : { ok: false, error: { kind: 'no_characters' } }
       );
     })

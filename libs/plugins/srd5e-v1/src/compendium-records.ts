@@ -24,7 +24,9 @@ const classLevelSchema = z.looseObject({
   /** Uses of a limited feature at this level, by the feature's id (`second_wind: 2`). */
   featureUses: z.record(z.string(), z.int().min(0)).default({}),
   /** Spell slots by spell level, from level 1. */
-  spellSlots: z.array(z.int().min(0)).default([])
+  spellSlots: z.array(z.int().min(0)).default([]),
+  /** How many spells of level 1 and higher a class that prepares spells prepares at this level. */
+  preparedSpells: z.int().min(0).optional()
 });
 
 export type Srd5eClassLevel = z.output<typeof classLevelSchema>;
@@ -44,9 +46,15 @@ export const classDataSchema = z.looseObject({
 export const subclassDataSchema = z.looseObject({ classId: z.string().min(1) });
 
 export const featureDataSchema = z.looseObject({
+  /** The class level a class or subclass feature comes at. */
+  level: z.int().min(1).default(1),
   /** How much the feature raises the Hit Point maximum for each character level. */
-  hitPointBonusPerLevel: z.int().default(0)
+  hitPointBonusPerLevel: z.int().default(0),
+  /** The spells a character with the feature always has prepared, such as a domain's spells. */
+  alwaysPreparedSpellIds: z.array(z.string().min(1)).default([])
 });
+
+export const spellDataSchema = z.looseObject({ level: z.int().min(0) });
 
 export const skillDataSchema = z.looseObject({ ability: abilitySchema });
 

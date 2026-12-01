@@ -112,9 +112,19 @@ describe('srd5eV1Provider', () => {
       { kind: 'numeric_value', id: 'proficiency_bonus', value: 2 },
       { kind: 'resource_ceiling', id: 'hit_dice', value: 3 },
       ...[
-        { kind: 'spell', id: 'guidance' },
-        { kind: 'spell', id: 'bless' },
-        { kind: 'spell', id: 'aid' },
+        ...[
+          'guidance',
+          'light',
+          'bane',
+          'bless',
+          'command',
+          'cure_wounds',
+          'guiding_bolt',
+          'healing_word',
+          'shield_of_faith',
+          'aid',
+          'lesser_restoration'
+        ].map((id) => ({ kind: 'spell', id })),
         { kind: 'feature', id: 'dwarven_resilience' },
         { kind: 'feature', id: 'dwarven_toughness' },
         { kind: 'feat', id: 'magic_initiate' }

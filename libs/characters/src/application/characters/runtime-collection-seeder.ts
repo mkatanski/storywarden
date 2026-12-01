@@ -22,7 +22,9 @@ function readSeedStringValues(input: unknown) {
 
 /**
  * Grants the items and prepares the powers the system's seed paths name on the sheet, one change
- * of the character's owned collection at a time, in the order the seeds name them.
+ * of the character's owned collection at a time, in the order the seeds name them. Each change
+ * goes through the module's rules, so a sheet whose seeds break them fails the character's write
+ * with the rules' reason.
  */
 @Injectable()
 export class RuntimeCollectionSeeder {
@@ -56,7 +58,7 @@ export class RuntimeCollectionSeeder {
 
         if (seed.location !== 'carried') {
           changed.push(
-            ownedCollections.setItemLocation({
+            ownedCollections.setItemLocation(campaign, {
               itemInstanceId: granted.item.id,
               location: seed.location,
               ...(seed.assignmentKey ? { assignmentKey: seed.assignmentKey } : {})

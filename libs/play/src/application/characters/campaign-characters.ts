@@ -120,7 +120,7 @@ export class CharacterHandles {
           return { ok: false, error: { kind: 'no_characters' } };
         }
 
-        await commandBus.execute(
+        const { collectionReconciliation } = await commandBus.execute(
           new ReloadCharacterCommand(campaign, session, characterId, 'player')
         );
 
@@ -128,7 +128,7 @@ export class CharacterHandles {
         const displayName =
           summaries.find((summary) => summary.id === characterId)?.displayName ?? characterId;
 
-        return { ok: true, value: { characterId, displayName } };
+        return { ok: true, value: { characterId, displayName, ...collectionReconciliation } };
       }
     };
   }

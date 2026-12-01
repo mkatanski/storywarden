@@ -91,7 +91,8 @@ export class OwnedItemTools {
 
   @Tool({
     name: 'set_owned_item_location',
-    description: 'Update the canonical location and assignment for one owned item instance.',
+    description:
+      "Update the canonical location and assignment for one owned item instance. The pinned module's rules may refuse a placement, such as a second suit of armor; a refusal names the rule it breaks. Moving an item to carried is always allowed.",
     input: setOwnedItemLocationInput,
     output: ownedItemInstanceSchema
   })

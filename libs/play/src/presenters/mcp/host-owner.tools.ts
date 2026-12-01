@@ -8,7 +8,10 @@ import {
   SETTABLE_POLICY_PATHS,
   campaignPolicySchema
 } from '@storywarden/campaigns';
-import { nonEmptyStringInputSchema } from '@storywarden/core/mcp';
+import {
+  collectionReconciliationOutputSchema,
+  nonEmptyStringInputSchema
+} from '@storywarden/core/mcp';
 import type { SessionContext } from '@storywarden/shared/domain';
 import type { SessionPolicy } from '../../application/api/handles.types';
 import { createSessionPolicy } from '../../application/live-session/session-policy';
@@ -84,7 +87,8 @@ const reloadFirstCharacterInput = z.object({});
 
 const reloadFirstCharacterOutput = z.object({
   characterId: z.string().min(1),
-  displayName: z.string().min(1)
+  displayName: z.string().min(1),
+  ...collectionReconciliationOutputSchema.shape
 });
 
 /**
@@ -266,7 +270,9 @@ export class HostOwnerTools {
     name: 'reload_first_character',
     description:
       "Read the campaign YAML file of the campaign's first character back as its sheet, after " +
-      `the owner edited what export_first_character wrote. ${OWNER_TOOL}`,
+      'the owner edited what export_first_character wrote. The result names the items the reload ' +
+      'moved back to carried and the powers it unprepared, because the reloaded sheet no longer ' +
+      `allows them, each with the pinned module's reason. ${OWNER_TOOL}`,
     input: reloadFirstCharacterInput,
     output: reloadFirstCharacterOutput
   })

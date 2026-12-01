@@ -1,6 +1,10 @@
 import type { PackScopedRef } from '@storywarden/shared/domain';
+import type { ItemLocationData } from './value-objects/item-location';
 
-/** An owned collection refuses a change: a grant of no items, or a power the owner was not granted. */
+/**
+ * An owned collection refuses a change: a grant of no items, a power the owner was not granted, or
+ * a move or preparation the pinned module's rules forbid.
+ */
 export class InvalidOwnedCollectionChangeError extends Error {
   override readonly name = 'InvalidOwnedCollectionChangeError';
 
@@ -17,6 +21,29 @@ export class InvalidOwnedCollectionChangeError extends Error {
   static powerNotGranted(powerRef: PackScopedRef): InvalidOwnedCollectionChangeError {
     return new InvalidOwnedCollectionChangeError(
       `Power is not granted: ${powerRef.kind}:${powerRef.id}`
+    );
+  }
+
+  /** The module's rules refuse the item at `to`, for `reason`. */
+  static placementRefused(
+    itemRef: PackScopedRef,
+    to: ItemLocationData,
+    reason: string
+  ): InvalidOwnedCollectionChangeError {
+    const place = to.assignmentKey ? `${to.location} (${to.assignmentKey})` : to.location;
+
+    return new InvalidOwnedCollectionChangeError(
+      `Cannot move ${itemRef.kind}:${itemRef.id} to ${place}: ${reason}`
+    );
+  }
+
+  /** The module's rules refuse to prepare the power, for `reason`. */
+  static preparationRefused(
+    powerRef: PackScopedRef,
+    reason: string
+  ): InvalidOwnedCollectionChangeError {
+    return new InvalidOwnedCollectionChangeError(
+      `Cannot prepare ${powerRef.kind}:${powerRef.id}: ${reason}`
     );
   }
 
