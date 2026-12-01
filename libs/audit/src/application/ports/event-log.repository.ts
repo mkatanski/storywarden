@@ -6,6 +6,12 @@ export type FindLatestEventInput = {
   readonly turnId?: string;
 };
 
+/** Which events `listLatest` lists: the newest `limit` of those of `kinds`. */
+export type ListLatestEventsInput = {
+  readonly kinds: readonly string[];
+  readonly limit: number;
+};
+
 /** The append-only log of everything that happened in a session, with each entry's visibility. */
 export abstract class EventLogRepository {
   /**
@@ -31,6 +37,11 @@ export abstract class EventLogRepository {
   abstract includes(sessionId: string, eventId: number): boolean;
   /** Whether the session logged at least one event of `kind`, whatever its visibility. */
   abstract hasEvent(sessionId: string, kind: string): boolean;
+  /**
+   * The session's newest `limit` events of the kinds `input` names, newest first, whatever their
+   * visibility; events of other kinds between them do not count towards the limit.
+   */
+  abstract listLatest(sessionId: string, input: ListLatestEventsInput): AuditEventEntry[];
   /**
    * The session's newest event of one of the kinds `input` names, whatever its visibility, among
    * the events of its turn if it names one; null when there is none.

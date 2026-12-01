@@ -7,7 +7,8 @@
 export { AuditModule } from './audit.module';
 export {
   EventLogRepository,
-  type FindLatestEventInput
+  type FindLatestEventInput,
+  type ListLatestEventsInput
 } from './application/ports/event-log.repository';
 export {
   ExplanationRepository,

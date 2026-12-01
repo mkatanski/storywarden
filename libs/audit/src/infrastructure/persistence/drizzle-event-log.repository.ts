@@ -17,7 +17,8 @@ import { ROLL_EVENT_KINDS } from '../../domain/roll-events';
 import { visibilitySchema, type TurnMetadata } from '@storywarden/shared/domain';
 import {
   EventLogRepository,
-  type FindLatestEventInput
+  type FindLatestEventInput,
+  type ListLatestEventsInput
 } from '../../application/ports/event-log.repository';
 
 const turnMetadataRow = {
@@ -164,6 +165,21 @@ export class DrizzleEventLogRepository extends EventLogRepository {
         .from(eventLog)
         .where(and(eq(eventLog.sessionId, sessionId), eq(eventLog.kind, kind)))
     );
+  }
+
+  override listLatest(
+    sessionId: string,
+    { kinds, limit }: ListLatestEventsInput
+  ): AuditEventEntry[] {
+    return selectRows(
+      this.db
+        .select(EVENT_COLUMNS)
+        .from(eventLog)
+        .where(and(eq(eventLog.sessionId, sessionId), inArray(eventLog.kind, [...kinds])))
+        .orderBy(desc(eventLog.id))
+        .limit(limit),
+      eventRow
+    ).map(toAuditEventEntry);
   }
 
   override findLatest(
