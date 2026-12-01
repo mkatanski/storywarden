@@ -3,7 +3,11 @@ import { seedCampaign, seedSession } from '@storywarden/core/testing';
 import { expect } from '@storywarden/shared/testing';
 import { NarrativeInfluenceRecordedEvent } from '../../domain/events/narrative-influence-recorded.event';
 import { NarrativeThread } from '../../domain/narrative-thread';
-import { closeNarrative, openNarrative } from '../../testing/narrative-fixture';
+import {
+  closeNarrative,
+  openNarrative,
+  type NarrativeFixture
+} from '../../testing/narrative-fixture';
 import { RecordNarrativeInfluenceCommand } from './record-narrative-influence.command';
 import { RecordNarrativeInfluenceHandler } from './record-narrative-influence.handler';
 
@@ -92,6 +96,47 @@ describe('RecordNarrativeInfluenceHandler', () => {
     expect(fixture.eventLog.listRecent(sessionId)).toEqual([]);
     expect(fixture.published).toEqual([new NarrativeInfluenceRecordedEvent(sessionId, influence)]);
   });
+
+  it.each([
+    {
+      ended: 'a turn that failed',
+      end: ({ turns, turn }: NarrativeFixture) => {
+        turns.fail(turn.id);
+      },
+      refusal: ({ turn }: NarrativeFixture) => `Turn ${turn.id} has already failed`
+    },
+    {
+      ended: 'a turn that completed',
+      end: ({ turns, turn }: NarrativeFixture) => {
+        turns.complete({ id: turn.id });
+      },
+      refusal: ({ turn }: NarrativeFixture) => `Turn ${turn.id} has already completed`
+    },
+    {
+      ended: 'a turn whose session ended',
+      end: ({ db, sessionId }: NarrativeFixture) => {
+        db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(sessionId);
+      },
+      refusal: ({ sessionId }: NarrativeFixture) => `Session ${sessionId} has ended`
+    }
+  ])(
+    'queues no influence without an outcome event in $ended, and publishes nothing',
+    async ({ end, refusal }) => {
+      const fixture = await openWithThreads();
+      end(fixture);
+
+      await expect(
+        fixture.commandBus.execute(
+          new RecordNarrativeInfluenceCommand(fixture.session, {
+            stateIds: ['thr-1'],
+            summary: 'Too late.'
+          })
+        )
+      ).rejects.toThrow(refusal(fixture));
+      expect(fixture.pendingNarrativeInfluences.listByTurn(fixture.turn.id)).toEqual([]);
+      expect(fixture.published).toEqual([]);
+    }
+  );
 
   it('records and publishes nothing outside a turn or for a state the campaign lacks', async () => {
     const fixture = await openWithThreads();

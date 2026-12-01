@@ -1,7 +1,8 @@
 import { describe, it } from 'vitest';
 import { expect } from '@storywarden/shared/testing';
-import { createDatabase, runMigrations } from '@storywarden/core/database';
+import { createDatabase, runInTransaction, runMigrations } from '@storywarden/core/database';
 import { drizzleDatabaseOn, seedCampaign, seedSession } from '@storywarden/core/testing';
+import { TurnEndedError } from '../../domain/turn-ended.error';
 import { DrizzleTurnRepository } from './drizzle-turn.repository';
 import { DrizzleEventLogRepository } from './drizzle-event-log.repository';
 
@@ -187,6 +188,112 @@ describe('DrizzleEventLogRepository', () => {
     expect(appendIn(turn.id, 2)).toThrow(
       `Cannot append event with policy version 2 for turn ${turn.id}`
     );
+    expect(events.listRecent(sessionId)).toEqual([]);
+    db.close();
+  });
+
+  it('refuses an event into a completed or a failed turn, or into a turn whose session has ended, and appends nothing', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const completed = turns.start({ sessionId, policyVersionId: 1 });
+    turns.complete({ id: completed.id });
+    const failed = turns.start({ sessionId, policyVersionId: 1 });
+    turns.fail(failed.id);
+    const inProgress = turns.start({ sessionId, policyVersionId: 1 });
+    const appendIn = (turnId: string) => () =>
+      events.append(
+        sessionId,
+        'gm_roll',
+        { total: 18 },
+        { visibility: 'gm_hidden', turn: { turnId, policyVersionId: 1 } }
+      );
+
+    expect(appendIn(completed.id)).toThrow(TurnEndedError);
+    expect(appendIn(completed.id)).toThrow(`Turn ${completed.id} has already completed`);
+    expect(appendIn(failed.id)).toThrow(`Turn ${failed.id} has already failed`);
+
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(sessionId);
+
+    expect(appendIn(inProgress.id)).toThrow(TurnEndedError);
+    expect(appendIn(inProgress.id)).toThrow(
+      `Session ${sessionId} has ended, so nothing more can be recorded in its turn ${inProgress.id}`
+    );
+    expect(events.listRecent(sessionId)).toEqual([]);
+    db.close();
+  });
+
+  it('rolls back the transaction it runs in when it refuses the event', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const failed = turns.start({ sessionId, policyVersionId: 1 });
+    turns.fail(failed.id);
+
+    expect(() => {
+      runInTransaction(db, () => {
+        events.append(
+          sessionId,
+          'policy_change',
+          {},
+          { visibility: 'owner_audit', turn: undefined }
+        );
+        events.append(
+          sessionId,
+          'gm_roll',
+          { total: 18 },
+          { visibility: 'gm_hidden', turn: { turnId: failed.id, policyVersionId: 1 } }
+        );
+      });
+    }).toThrow(TurnEndedError);
+    expect(events.listRecent(sessionId)).toEqual([]);
+    db.close();
+  });
+
+  it('takes an event that settles a failed turn into a failed turn, also once its session ended, but never into a completed turn', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const failed = turns.start({ sessionId, policyVersionId: 1 });
+    turns.fail(failed.id);
+    const completed = turns.start({ sessionId, policyVersionId: 1 });
+    turns.complete({ id: completed.id });
+    const settling = (turnId: string) => () =>
+      events.append(
+        sessionId,
+        'turn_abandoned',
+        {},
+        { visibility: 'owner_audit', turn: { turnId, policyVersionId: 1 }, settlesFailedTurn: true }
+      );
+
+    const inOpenSession = settling(failed.id)();
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(sessionId);
+    const inEndedSession = settling(failed.id)();
+
+    expect(settling(completed.id)).toThrow(`Turn ${completed.id} has already completed`);
+    expect(
+      events.listRecent(sessionId).map(({ eventId, turnId }) => ({ eventId, turnId }))
+    ).toEqual([
+      { eventId: inEndedSession, turnId: failed.id },
+      { eventId: inOpenSession, turnId: failed.id }
+    ]);
+    db.close();
+  });
+
+  it('checks a turn without appending, as it checks the turn of an event', () => {
+    const { db, events, turns, sessionId } = openSession();
+    const inProgress = turns.start({ sessionId, policyVersionId: 1 });
+    const failed = turns.start({ sessionId, policyVersionId: 1 });
+    turns.fail(failed.id);
+    const check =
+      (turnId: string, policyVersionId = 1) =>
+      () => {
+        events.checkTurn(sessionId, { turnId, policyVersionId });
+      };
+
+    expect(check(inProgress.id)).not.toThrow();
+    expect(check(inProgress.id, 2)).toThrow(
+      `Cannot append event with policy version 2 for turn ${inProgress.id}`
+    );
+    expect(check(failed.id)).toThrow(`Turn ${failed.id} has already failed`);
+
+    db.prepare("UPDATE sessions SET status = 'closed' WHERE id = ?").run(sessionId);
+
+    expect(check(inProgress.id)).toThrow(`Session ${sessionId} has ended`);
     expect(events.listRecent(sessionId)).toEqual([]);
     db.close();
   });

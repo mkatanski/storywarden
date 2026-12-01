@@ -363,6 +363,13 @@ the packet projection for the GM, and narrative influences; the narrative tools.
   provides the handlers, and exports the event log and explanation ports. Every other context
   appends to the event log inside its own transaction, so an audit entry commits or rolls back
   with the change it records; `append` takes the visibility and the turn as required options.
+- The event log refuses an event into a turn that is not `in_progress`, or whose session is not
+  `open`, with `TurnEndedError` (the rule is `assertTurnTakesWrites` in `domain/turn-writes.ts`),
+  checked in one transaction with the insert, so the change it records rolls back with it.
+  `checkTurn` runs the same check for a write that stores a turn without an event (narrative's
+  pending influence). Only the abandon's `turn_abandoned` and the drain's
+  `narrative_influence_recorded` pass `settlesFailedTurn`, which lets them into a failed turn and
+  an ended session, never a completed turn (design doc 7.6).
 
 ## `game-systems`
 
