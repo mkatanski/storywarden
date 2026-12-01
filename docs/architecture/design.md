@@ -1849,7 +1849,11 @@ bus. The rules:
   opens an implicit turn. Audit names the two kinds (`RESOLUTION_RESOLVED` and `DICE_ROLLED` in
   `domain/roll-events.ts`), which checks appends, because the owner audit lists every roll (next
   rule). Specs fix the seeds by overriding the port (`FixedDiceSeeds`); no option, flag or
-  environment variable of an app does.
+  environment variable of an app does. `DiceExpression.parse` refuses notation outside its
+  limits, 1 to 100 dice, 2 to 1000 faces and a modifier from -1000 to +1000 (`DICE_COUNT_LIMIT`,
+  `DICE_FACES_LIMIT`, `DICE_MODIFIER_LIMIT`), before a seed is drawn, so a refused roll logs
+  nothing and no roll writes an unbounded event; `roll_dice`'s description states the limits
+  from the same constants.
 - **`/audit` and `/explain-turn` list one owner audit.** `ownerAuditOf` merges the structured
   explanations with the events that no explanation covers and the owner audit lists
   (`isInOwnerAudit`): every roll (`ROLL_EVENT_KINDS`), whatever its visibility, with its seed, so a
