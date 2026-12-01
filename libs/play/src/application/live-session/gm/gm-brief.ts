@@ -42,7 +42,10 @@ export type GmSessionBrief = {
   readonly locale?: string;
   /** The session's recap, which every completed turn adds its exchange to. */
   readonly recap: string;
-  /** The player's inputs and the GM's responses among the session's latest events. */
+  /**
+   * The session's latest player inputs and GM responses, oldest first, however many tool events
+   * came between them (`listRecentDialogue`).
+   */
   readonly recentDialogue: readonly string[];
 };
 

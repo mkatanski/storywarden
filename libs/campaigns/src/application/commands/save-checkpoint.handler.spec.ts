@@ -87,6 +87,59 @@ describe('SaveCheckpointHandler', () => {
     expect(published).toEqual([new CheckpointSavedEvent(SESSION_ID, checkpointId, 'dawn')]);
   });
 
+  it('snapshots the last exchange however many tool events came after it', async () => {
+    const { commandBus, checkpoints, eventLog, campaignId, session } =
+      await openCheckpointFixture();
+    const outsideATurn = { visibility: 'public', turn: undefined } as const;
+    eventLog.append(SESSION_ID, 'player_input', { text: 'We wait.' }, outsideATurn);
+    eventLog.append(SESSION_ID, 'gm_response', { text: 'Dawn breaks.' }, outsideATurn);
+    for (let roll = 1; roll <= 9; roll += 1) {
+      eventLog.append(SESSION_ID, 'dice_rolled', { total: roll }, outsideATurn);
+    }
+    eventLog.append(
+      SESSION_ID,
+      'gm_roll',
+      { total: 4 },
+      { visibility: 'gm_hidden', turn: undefined }
+    );
+
+    const checkpointId = await commandBus.execute(
+      new SaveCheckpointCommand(session(SESSION_ID), 'dawn')
+    );
+
+    expect(checkpoints.load(campaignId, checkpointId)).toMatchObject({
+      recentDialogue: ['Player: We wait.', 'GM: Dawn breaks.']
+    });
+  });
+
+  it("snapshots the session's last 8 dialogue events, oldest first", async () => {
+    const { commandBus, checkpoints, eventLog, campaignId, session } =
+      await openCheckpointFixture();
+    const outsideATurn = { visibility: 'public', turn: undefined } as const;
+    for (let exchange = 1; exchange <= 5; exchange += 1) {
+      eventLog.append(SESSION_ID, 'player_input', { text: `Step ${exchange}.` }, outsideATurn);
+      eventLog.append(SESSION_ID, 'dice_rolled', { total: exchange }, outsideATurn);
+      eventLog.append(SESSION_ID, 'gm_response', { text: `Answer ${exchange}.` }, outsideATurn);
+    }
+
+    const checkpointId = await commandBus.execute(
+      new SaveCheckpointCommand(session(SESSION_ID), 'later')
+    );
+
+    expect(checkpoints.load(campaignId, checkpointId)).toMatchObject({
+      recentDialogue: [
+        'Player: Step 2.',
+        'GM: Answer 2.',
+        'Player: Step 3.',
+        'GM: Answer 3.',
+        'Player: Step 4.',
+        'GM: Answer 4.',
+        'Player: Step 5.',
+        'GM: Answer 5.'
+      ]
+    });
+  });
+
   it('logs checkpoint_saved in the turn in progress', async () => {
     const { commandBus, db, eventLog, sessionReadingTurn } = await openCheckpointFixture();
     const started = new DrizzleTurnRepository(drizzleDatabaseOn(db)).start({

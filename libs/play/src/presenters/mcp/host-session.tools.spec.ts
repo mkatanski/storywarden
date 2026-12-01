@@ -24,6 +24,8 @@ const takenUp = z.object({
   story: z.object({ recap: z.string(), recentDialogue: z.array(z.string()) })
 });
 
+const savedCheckpoint = z.object({ checkpointId: z.string() });
+
 const PIN = { systemModuleId: 'example-fantasy', systemModuleVersion: '0.2.0' };
 
 /** A connection that chose a new `example-fantasy` campaign, named `Ashfall`. */
@@ -49,6 +51,13 @@ function sessionStatuses({ storage }: HostConnectionContext, campaignId: string)
   return storage.campaign.sessions
     .listByCampaign(campaignId)
     .map(({ title, status }) => `${title}: ${status}`);
+}
+
+/** Rolls `1d20` `times` times through the connection's `roll_dice`, as a busy GM does. */
+async function rollDice({ tools }: HostConnectionContext, times: number) {
+  for (let roll = 0; roll < times; roll += 1) {
+    await tools.execute('roll_dice', { notation: '1d20' });
+  }
 }
 
 /**
@@ -180,6 +189,33 @@ describe('HostSessionTools', () => {
       recap: 'Player: I knock on the gate.\nGM: A hatch slides open.',
       recentDialogue: ['Player: I knock on the gate.', 'GM: A hatch slides open.']
     });
+  });
+
+  it('keeps the last exchange in the story, the next turn and a checkpoint, however many tool calls came after it', async () => {
+    const context = await openWithCampaign();
+    await context.tools.execute('import_character', { templateId: 'apprentice-scout' });
+    await context.tools.execute('open_session', {});
+    await context.tools.execute('begin_turn', { playerInput: 'I knock on the gate.' });
+    await rollDice(context, 9);
+    await context.tools.execute('complete_turn', { narration: 'A hatch slides open.' });
+    await rollDice(context, 9);
+    const { checkpointId } = savedCheckpoint.parse(
+      await context.tools.execute('save_checkpoint', { label: 'gate' })
+    );
+    const other = context.app.get(HostToolRegistries).connect();
+    await other.execute('choose_campaign', { campaignId: context.campaignId });
+
+    const resumed = takenUp.parse(await other.execute('open_session', {}));
+    const begun = await other.execute('begin_turn', { playerInput: 'I step through.' });
+
+    const exchange = ['Player: I knock on the gate.', 'GM: A hatch slides open.'];
+    expect(resumed.story.recentDialogue).toEqual(exchange);
+    expect(begun).toMatchObject({
+      contextPacket: { recentDialogue: [...exchange, 'Player: I step through.'] }
+    });
+    expect(
+      context.storage.campaign.checkpoints.load(context.campaignId, checkpointId)
+    ).toMatchObject({ recentDialogue: exchange });
   });
 
   it('shows nothing played on a new connection', async () => {

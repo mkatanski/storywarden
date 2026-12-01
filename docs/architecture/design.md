@@ -1822,9 +1822,10 @@ bus. The rules:
   the GM turn, the `session_opening_*` and `session_wrap_up_*` entries, `campaign_drafted`).
   Campaigns' `EndSessionCommand` logs the entry its caller hands it in the transaction that closes
   the session, such as play's `session_ended_without_wrap_up`. Play
-  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context,
-  for whether a session's opening completed (`GetOpeningKindQuery`), and for a step an earlier
-  process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
+  reads it directly too, for the recent dialogue and the checkpoint labels of the GM's context
+  (the newest events of their kinds, `EventLogRepository.listLatest`, whatever came between
+  them), for whether a session's opening completed (`GetOpeningKindQuery`), and for a step
+  an earlier process left begun (`EventLogRepository.findLatest`, 7.6). A command dispatched to
   audit could not share the caller's transaction, so the event log is a shared port, not a
   command.
 - **Every append states its visibility and its turn.** `append` takes `{ visibility, turn }` as

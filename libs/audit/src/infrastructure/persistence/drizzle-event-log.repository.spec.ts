@@ -403,6 +403,59 @@ describe('DrizzleEventLogRepository', () => {
     db.close();
   });
 
+  it("lists the session's newest events of the kinds it names, newest first, however many others came between", () => {
+    const { db, events, sessionId } = openSession();
+    const outsideATurn = { visibility: 'public', turn: undefined } as const;
+    const kinds = ['player_input', 'gm_response'];
+
+    expect(events.listLatest(sessionId, { kinds, limit: 2 })).toEqual([]);
+
+    events.append(sessionId, 'player_input', { text: 'I wait.' }, outsideATurn);
+    const inputId = events.append(sessionId, 'player_input', { text: 'I knock.' }, outsideATurn);
+    const responseId = events.append(sessionId, 'gm_response', { text: 'Open.' }, outsideATurn);
+    for (let roll = 0; roll < 10; roll += 1) {
+      events.append(sessionId, 'dice_rolled', { total: roll }, outsideATurn);
+    }
+    events.append('other-session', 'gm_response', { text: 'Elsewhere.' }, outsideATurn);
+
+    expect(events.listLatest(sessionId, { kinds, limit: 2 })).toEqual([
+      expect.objectContaining({
+        eventId: responseId,
+        kind: 'gm_response',
+        payload: { text: 'Open.' }
+      }),
+      expect.objectContaining({
+        eventId: inputId,
+        kind: 'player_input',
+        payload: { text: 'I knock.' }
+      })
+    ]);
+    expect(events.listLatest(sessionId, { kinds, limit: 10 }).map(({ kind }) => kind)).toEqual([
+      'gm_response',
+      'player_input',
+      'player_input'
+    ]);
+    expect(events.listLatest(sessionId, { kinds: ['session_ended'], limit: 10 })).toEqual([]);
+    db.close();
+  });
+
+  it('lists the newest events of a kind whatever their visibility', () => {
+    const { db, events, sessionId } = openSession();
+
+    events.append(sessionId, 'gm_roll', { total: 3 }, { visibility: 'gm_hidden', turn: undefined });
+    events.append(sessionId, 'gm_roll', { total: 9 }, { visibility: 'public', turn: undefined });
+
+    expect(
+      events
+        .listLatest(sessionId, { kinds: ['gm_roll'], limit: 5 })
+        .map(({ payload, visibility }) => ({ payload, visibility }))
+    ).toEqual([
+      { payload: { total: 9 }, visibility: 'public' },
+      { payload: { total: 3 }, visibility: 'gm_hidden' }
+    ]);
+    db.close();
+  });
+
   it('names the event log rows when a stored event does not match its schema', () => {
     const db = createDatabase(':memory:');
     runMigrations(db);

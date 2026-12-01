@@ -1,12 +1,11 @@
 import { QueryBus, QueryHandler, type IQueryHandler } from '@nestjs/cqrs';
 import { EventLogRepository } from '@storywarden/audit';
-import { GetSessionQuery } from '@storywarden/campaigns';
+import { GetSessionQuery, listRecentDialogue } from '@storywarden/campaigns';
 import type { CampaignContext } from '@storywarden/shared/domain';
 import { requireCampaign } from '../campaign-record';
 import { buildGmSessionBrief, type GmSessionBrief } from '../live-session/gm/gm-brief';
 import { GetGmSessionBriefQuery } from './get-gm-session-brief.query';
 import { GetRuntimeResourcesQuery } from './get-runtime-resources.query';
-import { readRecentDialogue } from './gm-context-sections';
 
 /**
  * Reads the campaign's runtime resources, so a module or policy file that fails to load fails the
@@ -38,7 +37,7 @@ export class GetGmSessionBriefHandler implements IQueryHandler<GetGmSessionBrief
         enginePolicy,
         policySummary
       },
-      { recap, recentDialogue: readRecentDialogue(this.eventLog, session.sessionId) }
+      { recap, recentDialogue: listRecentDialogue(this.eventLog, session.sessionId) }
     );
   }
 }
