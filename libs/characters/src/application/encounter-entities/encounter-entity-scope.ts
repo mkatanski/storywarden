@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { SessionContext } from '@storywarden/shared/domain';
 import { EncounterEntityNotFoundError } from '../../domain/encounter-entity-not-found.error';
+import { EncounterEntityRemovedError } from '../../domain/encounter-entity-removed.error';
 import type { InstantiatedEncounterEntity } from '../../domain/encounter-entity.types';
 import { EncounterNotJoinableError } from '../../domain/encounter-not-joinable.error';
 import { EncounterEntityRepository } from '../ports/encounter-entity.repository';
@@ -29,6 +30,20 @@ export class EncounterEntityScope {
 
     if (!entity) {
       throw new EncounterEntityNotFoundError(entityId);
+    }
+
+    return entity;
+  }
+
+  /**
+   * Like `require`, but also throws `EncounterEntityRemovedError` when the session removed the
+   * entity: a write that brings it into play needs it active.
+   */
+  requireActive(session: SessionContext, entityId: string): InstantiatedEncounterEntity {
+    const entity = this.require(session, entityId);
+
+    if (entity.status === 'removed') {
+      throw new EncounterEntityRemovedError(entityId);
     }
 
     return entity;

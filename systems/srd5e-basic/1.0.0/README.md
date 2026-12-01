@@ -185,9 +185,11 @@ result names what it changed and why (`reload_character_yaml`,
 `/character reload`), and so does the audit (`owned_collection_reconciled`).
 The derived state is then compiled from the reconciled items and spells: Armor
 Class, attacks and prepared spells read the character's owned items and
-prepared spells. The sheet's `equipped` and `preparedSpells` seed a new
-character; the provider still falls back to them when the character has no
-equipped item or no prepared spell.
+prepared spells alone, so a character with nothing equipped has no armor,
+shield or weapon attack, and one with nothing prepared has no prepared spell.
+The sheet's `equipped` and `preparedSpells` seed a new character. A sheet
+reload does not apply edits to them: it only moves back to carried, or
+unprepares, what the reloaded sheet's rules refuse.
 
 The sheet does not record the spells of the Acolyte's Magic Initiate feat, so a
 prepared one counts against the Cleric's limit, and the slice has no Divine
