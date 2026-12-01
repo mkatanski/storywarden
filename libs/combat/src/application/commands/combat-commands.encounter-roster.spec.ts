@@ -1,4 +1,5 @@
 import { afterEach, describe, it } from 'vitest';
+import { EncounterEntityRepository } from '@storywarden/characters';
 import { runInTransaction } from '@storywarden/core/database';
 import { expect } from '@storywarden/shared/testing';
 import { CombatantRemover } from '../combatant-remover';
@@ -30,6 +31,10 @@ const startCombat: StartCombatData = {
   ],
   activeCombatantId: 'pc_1'
 };
+
+const removedMessage = (entityId: string) =>
+  `Encounter entity was removed: ${entityId}. A removed entity takes no further part in play; ` +
+  'to bring the creature back, instantiate it again as a new encounter entity.';
 
 afterEach(closeCombat);
 
@@ -207,5 +212,67 @@ describe('combat commands on the encounter roster', () => {
       activeCombatantId: null,
       activeTurnNumber: 2
     });
+  });
+
+  it('refuses start_combat with an encounter entity the session removed, and commits nothing', async () => {
+    const { execute, session, moduleRef, progression, combatState, eventLog, sessionId } =
+      await openCombat();
+    const eventsBefore = eventLog.listRecent(sessionId, 50);
+
+    moduleRef.get(EncounterEntityRepository).markRemoved('npc_1');
+
+    await expect(execute(session, startCombat)).rejects.toThrow(removedMessage('npc_1'));
+    expect(progression.listBySession(sessionId)).toEqual([]);
+    expect(combatState.getEncounter('enc_1')).toBeNull();
+    expect(eventLog.listRecent(sessionId, 50)).toEqual(eventsBefore);
+  });
+
+  it('refuses add_combatant with an encounter entity the session removed, and commits nothing', async () => {
+    const { execute, session, moduleRef, progression, combatState, eventLog, sessionId } =
+      await openCombat();
+
+    await execute(session, startCombat);
+    moduleRef.get(EncounterEntityRepository).markRemoved('npc_2');
+    const recordsBefore = progression.listBySession(sessionId);
+    const eventsBefore = eventLog.listRecent(sessionId, 50);
+
+    await expect(
+      execute(session, {
+        kind: 'add_combatant',
+        encounterId: 'enc_1',
+        combatantId: 'npc_2',
+        displayName: 'Archer',
+        subject: { kind: 'encounter_entity', id: 'npc_2' }
+      })
+    ).rejects.toThrow(removedMessage('npc_2'));
+    expect(progression.listBySession(sessionId)).toEqual(recordsBefore);
+    expect(eventLog.listRecent(sessionId, 50)).toEqual(eventsBefore);
+    expect(
+      combatState
+        .listEncounterCombatants('enc_1')
+        .map((combatant) => combatant.combatantId)
+        .toSorted()
+    ).toEqual(['npc_1', 'pc_1']);
+  });
+
+  it('replays a stored combat that still holds a removed encounter entity, and changes it', async () => {
+    const { execute, session, moduleRef, combatState } = await openCombat();
+
+    await execute(session, startCombat);
+    // The entity's removal skipped its combatant, as a database written before a removal took an
+    // entity's combatants out of combat holds it. Replaying the records checks no subject.
+    moduleRef.get(EncounterEntityRepository).markRemoved('npc_1');
+
+    await expect(
+      execute(session, { kind: 'remove_combatant', encounterId: 'enc_1', combatantId: 'npc_1' })
+    ).resolves.toMatchObject({ ok: true });
+    expect(
+      combatState
+        .listEncounterCombatants('enc_1')
+        .map(({ combatantId, participationStatus }) => ({ combatantId, participationStatus }))
+    ).toEqual([
+      { combatantId: 'pc_1', participationStatus: 'active' },
+      { combatantId: 'npc_1', participationStatus: 'removed' }
+    ]);
   });
 });
