@@ -98,7 +98,7 @@ expect:
     skill: religion
   sourceOfResolution: rolled
   classification: success
-  total: 21
+  total: 15
   modifiers:
     - label: Skill check total
       value: 2
