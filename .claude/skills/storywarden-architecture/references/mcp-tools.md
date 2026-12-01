@@ -87,9 +87,11 @@ applyEffect(
 - A method without `@Tool` is not a tool. Helpers are private methods or module-level functions.
 - Schemas several areas share live in `@storywarden/core/mcp` (`common.dto.ts`) or the area's
   `dto/` folder; a schema another area reuses stays exported from the area that owns it.
-- A tool that names a runtime subject takes it as `{ kind, id }` (`runtimeSubjectRefInputSchema`,
-  as `subject`, `actorSubject` or `owner`), never a bare character id; its handler's scope check
-  decides which kinds it accepts (`RuntimeSubjectScope` takes both, an owner only a character).
+- A tool that names a runtime subject takes it as `{ kind, id }`, never a bare character id:
+  `runtimeSubjectRefInputSchema` (`subject`, `actorSubject`, `owner`) where either kind may be
+  named, and `characterSubjectRefInputSchema` where the schema allows only a character
+  (`start_rest`'s `subjects`). With the first, the handler's scope check refuses a kind it does not
+  serve: `RuntimeSubjectScope` takes both, an owner of items and powers only a character.
 - Tool names, descriptions and JSON property names are a contract with the GM model: some keep
   old words (`get_cadence_state`, the `cadence` key) on purpose (design doc 3.2).
 

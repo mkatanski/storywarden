@@ -9,8 +9,10 @@ import { characterSubject } from './runtime-subjects';
  * character scope, and an encounter entity must belong to the session. The runtime-state, effect
  * and recovery handlers and combat's combatants and resting characters go through it; checks find
  * their subjects through `RuntimeSubjectSheets`, which applies the same scope. A write that brings
- * a subject into play asks `requireActive` instead of `require`, which also refuses an entity the
- * session removed. `listActive` lists every subject `requireActive` accepts.
+ * a subject into play (combat's `start_combat` and `add_combatant`) or changes its resources or
+ * effects (the resource, effect and recovery handlers) asks `requireActive` instead of `require`,
+ * which also refuses an entity the session removed; the reads ask `require`, so a removed entity
+ * still reads. `listActive` lists every subject `requireActive` accepts.
  */
 @Injectable()
 export class RuntimeSubjectScope {
@@ -46,8 +48,9 @@ export class RuntimeSubjectScope {
    * always does, an encounter entity until the session removes it. Throws as `require` does for a
    * subject out of scope, and `EncounterEntityRemovedError` for a removed entity, whose message
    * tells the GM to instantiate the creature again. A handler asks it before it writes anything,
-   * as combat's `start_combat` and `add_combatant` do for each combatant. Replaying stored records
-   * does not, so a stored combat that still holds a removed entity loads.
+   * as combat's `start_combat` and `add_combatant` do for each combatant and the resource, effect
+   * and recovery handlers for their subject. Replaying stored records does not, so a stored combat
+   * that still holds a removed entity loads.
    */
   requireActive(session: SessionContext, subject: RuntimeSubjectRef): RuntimeSubjectRef {
     if (subject.kind === 'character') {
